@@ -2,22 +2,21 @@
  * @module sidepanel/components/shared/identityDescriptor
  * @description The descriptor a tab hands the header to describe the entity you are browsing.
  *
- * {@link sidepanel/components/shared/PageHeader.PageHeader} renders its facts row
- * from this descriptor and must not learn what a group or a user is, nor should
- * each tab hand-roll that interior. The descriptor is the seam: a
- * **pure function** per entity kind turns the entity into this plain data, and
- * one shared renderer
- * ({@link sidepanel/components/shared/EntityIdentity.EntityIdentity}) turns the
- * data into markup. Adding an entity kind is one new pure function plus a unit
- * test, with no edit to anything shared.
+ * @remarks
+ * - {@link sidepanel/components/shared/PageHeader.PageHeader} renders its facts row from this
+ *   descriptor and does not know what a group or a user is. A pure function per entity kind
+ *   turns the entity into this plain data, and one shared renderer
+ *   ({@link sidepanel/components/shared/EntityIdentity.EntityIdentity}) turns the data into
+ *   markup. Adding an entity kind is one new pure function plus a unit test, with no edit to
+ *   anything shared.
+ * - A builder omits a fact it cannot answer yet rather than emitting a zero (a group's
+ *   `usedInRuleCount` arrives only with the rules payload). An empty row is dropped, so the
+ *   region shrinks to what is known.
+ * - A descriptor carries no `oktaOrigin` and no resolved URL. The panel's chrome builds the
+ *   Admin Console link from {@link EntityIdentityDescriptor.link} itself.
+ * - The `id` fact is published to the address bar, not drawn in the facts row.
  *
- * A builder **omits** a fact it cannot answer yet rather than emitting a zero —
- * a group's `usedInRuleCount` arrives only with the rules payload — and an empty
- * row is dropped, so the region shrinks to what is known. It carries no
- * `oktaOrigin` and no resolved URL: the panel's chrome builds the Admin Console
- * link from {@link EntityIdentityDescriptor.link} itself, which is what keeps
- * builders pure. The `id` fact is published to the address bar, not drawn in
- * the facts row.
+ * @see docs/page-shell.md
  */
 import type { IconType } from '../shared/Icon';
 import type { OktaAdminTarget } from '../../../shared/utils/oktaUrl';
@@ -46,13 +45,13 @@ export type IdentityFact =
       kind: 'status';
       variant: BadgeVariant;
       text: string;
-      /** What the status is of — `Type` for a group, `Status` for a user or rule. */
+      /** What the status is of: `Type` for a group, `Status` for a user or rule. */
       label?: string;
     };
 
 /**
  * Facts that share one line, separated by a middot and wrapping together.
- * Grouping is the builder's call; the convention is one row per category —
+ * Grouping is the builder's call; the convention is one row per category:
  * identity, counts, timestamps.
  */
 export type IdentityRow = IdentityFact[];
@@ -61,13 +60,13 @@ export type IdentityRow = IdentityFact[];
  * Everything the header needs to describe one entity.
  *
  * `name` and `link` are published to the panel's address bar, which names the
- * entity and offers its Admin Console actions — they live here so the builder
+ * entity and offers its Admin Console actions. They live here so the builder
  * stays the single place those decisions are made. Only
  * {@link EntityIdentityDescriptor.rows} is rendered by `EntityIdentity`.
  */
 export interface EntityIdentityDescriptor {
   /**
-   * Stable identity of the described entity — normally its Okta id. Drives the header's
+   * Stable identity of the described entity, normally its Okta id. Drives the header's
    * crossfade: a changed key means a different entity and animates, an unchanged key means
    * the same entity's data refreshed and swaps silently.
    */

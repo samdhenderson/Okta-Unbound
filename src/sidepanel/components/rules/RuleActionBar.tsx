@@ -2,40 +2,26 @@
  * @module sidepanel/components/rules/RuleActionBar
  * @description The rule detail rung's verb strip, for a single rule.
  *
- * Follows `UserActionBar`'s reference shape exactly: the entity plus one
- * callback per verb in, the `ActionDescriptor[]` and the tier's contents out,
- * and no disclosure button of its own — `ActionBar` owns **More**.
- *
- * A rule's activate/deactivate pair looks reversible and is not: **deactivating
- * a rule removes nobody** (D-052). Okta's rule engine only ever adds, so
- * activation writes memberships deactivation will not take back, and
- * deactivation strands memberships reactivation will not re-attribute. Both
- * start behind **More**, with the consequence stated beside the control
- * ({@link RuleLifecycleActions}).
- *
- * *Edit groups* is not here. Its object is one section's data — the rule's
- * target groups — so it sits in that section's `DetailSection.actions` slot
- * (`RuleTargetsEditor`), not on the page's strip. The old *Add target group*
- * tier verb is gone with the replacement-rule flow it fronted: Okta now edits a
- * rule's targets in place.
- *
- * That leaves the row *Preview impact*, which writes nothing and holds
- * `primary`. A rule that targets no groups has no population to compute a change
- * for, so the verb is omitted and the strip has no `primary` at all.
- *
- * *Check user* sits beside it: read-only, so it belongs in the row, but it
- * fetches a subject — two requests — so it is never `primary` and names its
- * cost in its `title`. Offered only with a tab to read from; with none it is
- * omitted, never disabled (ADR-0010).
- *
- * Three verbs are deliberately absent. **Delete rule** has no standalone hook —
- * `deleteGroupRule` is reachable only as the retire half of a merge. **Edit
- * condition** (**Draft condition** while a save cannot be offered) is not a strip
- * verb for the same reason *Edit groups* is not: its object is one section's data,
- * so it sits in the *When* card's `DetailSection.actions` slot
- * (`RuleConditionSection`) and opens the builder rung, whose own strip saves. **View
- * in Okta** stays a real `<a>` in the detail view's metadata row, because a
- * descriptor carries no `href` and Okta has no per-rule route.
+ * @remarks
+ * - It follows `UserActionBar`'s reference shape: the entity plus one callback per verb in, the
+ *   `ActionDescriptor[]` and the tier's contents out. `ActionBar` owns **More**.
+ * - Activate and deactivate look reversible and are not: **deactivating a rule removes nobody**.
+ *   Okta's rule engine only ever adds, so activation writes memberships deactivation will not take
+ *   back, and deactivation strands memberships reactivation will not re-attribute. Both start
+ *   behind **More**, with the consequence stated beside the control ({@link RuleLifecycleActions}).
+ * - The row holds *Preview impact*, which writes nothing and is `primary`. A rule that targets no
+ *   groups has no population to compute a change for, so the verb is omitted and the strip has no
+ *   `primary`.
+ * - *Check user* is read-only, so it sits in the row. It fetches a subject, which is two requests,
+ *   so it is never `primary` and names its cost in its `title`. With no tab to read from it is
+ *   omitted, never disabled.
+ * - *Edit groups* and **Edit condition** are not strip verbs: each one's object is one section's
+ *   data, so each sits in that section's `DetailSection.actions` slot (`RuleTargetsEditor`,
+ *   `RuleConditionSection`). **Edit condition** reads **Draft condition** while a save cannot be
+ *   offered and opens the builder rung, whose own strip saves.
+ * - **Delete rule** is absent because `deleteGroupRule` is reachable only as the retire half of a
+ *   merge. **View in Okta** stays a real `<a>` in the detail view's metadata row, because a
+ *   descriptor carries no `href` and Okta has no per-rule route.
  */
 import React from 'react';
 import { ActionBar, type ActionDescriptor } from '../shared';
@@ -66,7 +52,7 @@ export interface RuleActionBarProps {
   onRequestActivate: () => void;
   onCancelActivate: () => void;
   onConfirmActivate: () => void;
-  /** Request deactivation — opens `RuleImpactModal`, which is this verb's confirm. */
+  /** Request deactivation. Opens `RuleImpactModal`, which is this verb's confirm. */
   onRequestDeactivate: () => void;
   /** Defaults to `true`; pass `false` in a story, where there is nothing to scroll. */
   sticky?: boolean;

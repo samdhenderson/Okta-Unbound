@@ -2,15 +2,18 @@
  * @module sidepanel/components/rules/builder/useRuleDrafts
  * @description The Rules tab's in-memory condition drafts, one per rule or new-rule slot.
  *
- * A draft is the text an admin typed into the builder rung that differs from where
- * it started — the rule's live condition, or nothing for a new rule. A new rule
- * seeded from another tab starts as a draft holding the seed. `RulesTab` owns the
- * one instance, so a draft survives popping the builder and switching tabs (tabs stay
- * mounted). It is **never persisted**: a condition can name groups and attribute
- * values, and nothing about it needs to outlive the panel.
+ * @remarks
+ * - A draft is the text an admin typed into the builder rung that differs from where it
+ *   started: the rule's live condition, or nothing for a new rule. A new rule seeded from
+ *   another tab starts as a draft holding the seed.
+ * - `RulesTab` owns the one instance, so a draft survives popping the builder and switching
+ *   tabs (tabs stay mounted).
+ * - Drafts are never persisted. A condition can name groups and attribute values, and nothing
+ *   about it needs to outlive the panel.
+ * - A draft that is edited back to its starting text is dropped, so "a draft exists" always
+ *   means "there is text here Okta does not hold".
  *
- * A draft that is edited back to its starting text is dropped, so "a draft exists"
- * always means "there is text here Okta does not hold".
+ * @see docs/rule-builder.md
  */
 import { useCallback, useMemo, useRef, useState } from 'react';
 
@@ -49,12 +52,12 @@ export interface RuleDrafts {
   /** The draft under `key`, or `undefined` when there is none. */
   get: (key: RuleDraftKey) => RuleDraft | undefined;
   /**
-   * Store `source` under `key`, or drop the draft when `source` equals `baseline` —
+   * Store `source` under `key`, or drop the draft when `source` equals `baseline`,
    * the text the editor started from.
    */
   write: (key: RuleDraftKey, source: string, baseline: string) => void;
   /**
-   * Stage `envelope` under `key` (`undefined` clears it), keeping the draft's text —
+   * Stage `envelope` under `key` (`undefined` clears it), keeping the draft's text,
    * or `baseline` when there is no draft yet. A draft left with its baseline text and
    * no envelope is dropped.
    */
@@ -65,7 +68,7 @@ export interface RuleDrafts {
   nextNewKey: () => RuleDraftKey;
   /**
    * Which editor `key` shows: the last mode picked for `key` (or its starting
-   * draft's), else `text`. A mode outlives the draft text — switching editors is not
+   * draft's), else `text`. A mode outlives the draft text: switching editors is not
    * an edit, so it neither creates a draft nor dies when the text returns to baseline.
    */
   modeOf: (key: RuleDraftKey) => RuleDraftMode;
@@ -76,7 +79,7 @@ export interface RuleDrafts {
 /**
  * Hold the Rules tab's condition drafts in memory.
  *
- * @param initial - Drafts to start with — a story's seam; the tab starts empty.
+ * @param initial - Drafts to start with. A story's seam; the tab starts empty.
  * @returns Read, write, discard and new-slot allocation over the draft map.
  */
 export function useRuleDrafts(initial?: Iterable<readonly [RuleDraftKey, RuleDraft]>): RuleDrafts {

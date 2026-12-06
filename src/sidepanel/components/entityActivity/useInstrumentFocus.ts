@@ -1,10 +1,14 @@
 /**
  * @module sidepanel/components/entityActivity/useInstrumentFocus
- * @description The instrument's half of {@link module:sidepanel/components/entityActivity/ActivityFocus}:
- * it states what it drew and what it has selected, answers a row's ask to be
- * selected with the stop that holds it, and finds the stops a pointed row holds.
+ * @description The instrument's half of
+ * {@link module:sidepanel/components/entityActivity/ActivityFocus}:
+ * it states what it drew and what it has selected, answers a row's ask to be selected with
+ * the stop that holds it, and finds the stops a pointed row holds.
  *
- * Outside a pane there is no focus and every part of this is inert.
+ * @remarks
+ * - Outside a pane there is no focus, and every part of this is inert.
+ *
+ * @see docs/activity.md
  */
 import { useEffect, useMemo, useRef, type RefObject } from 'react';
 import type { InstrumentLane } from '../../activity/instrument';
@@ -24,7 +28,6 @@ export interface InstrumentFocusOptions {
 /**
  * Wire the instrument to its pane's focus.
  *
- * @param options - See {@link InstrumentFocusOptions}.
  * @returns The stops a row under the pointer or focus holds.
  */
 export function useInstrumentFocus({

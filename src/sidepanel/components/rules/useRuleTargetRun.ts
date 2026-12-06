@@ -1,32 +1,29 @@
 /**
  * @module sidepanel/components/rules/useRuleTargetRun
- * @description Runs the rule card's staged target-group change through the
- * house `VerbRunner`, and reacts to how it ends.
+ * @description Runs the rule card's staged target-group change through the house
+ * `VerbRunner`, and reacts to how it ends.
  *
- * The shape is `components/groups/detail/useGroupCohortVerb`'s: an ad-hoc basket
- * (here, exactly one rule — `selection/cohortBasket.ruleBasket`), one
- * `useVerbRun` machine, and a verb imported by name rather than looked up in a
- * registry. The verbs are factories (`selection/verbs/ruleTargets`)
- * because what they save is the card's draft, not anything a basket holds.
- *
- * What this owns beyond the run:
- *
- * - **After a write**, the loaded rule is stale, so the host's reload runs; a
- *   saved draft leaves edit mode and the card plays `affirm-flash` once.
- * - **A rule left paused** after its groups were saved raises the rung's danger
- *   banner with *Resume rule* — reusing `useRuleLifecycle.activateRule` through
- *   the host — and it is shown only while the reloaded rule still reads
- *   Inactive, so a resume that did land retires it.
- * - **Follow-ups**: *Undo* starts the undo verb in place (its own confirm),
- *   *Resume rule* resumes, *Review groups* reloads and re-opens the editor clean,
- *   *Back to edit* closes and leaves the staged change in the card.
- *
- * It mounts no Okta client of its own: the rung hands it its one `useOktaApi`
- * instance, and the verb context, the picker's search and the edit's writes go
- * through it. A second client would be a second `wrapOperation` island, and the
- * ActivityBar's one cancel control could then target the wrong operation. The
- * undo is the exception: it runs through the shared `useUndoAction`, which
- * still mounts its own client for every surface that undoes.
+ * @remarks
+ * - The shape is `components/groups/detail/useGroupCohortVerb`'s: an ad-hoc basket of
+ *   exactly one rule (`selection/cohortBasket.ruleBasket`), one `useVerbRun` machine, and a
+ *   verb imported by name rather than looked up in a registry. The verbs are factories
+ *   (`selection/verbs/ruleTargets`) because what they save is the card's draft, not
+ *   anything a basket holds.
+ * - After a write the loaded rule is stale, so the host's reload runs; a saved draft leaves
+ *   edit mode and the card plays `affirm-flash` once.
+ * - A rule left paused after its groups were saved raises the rung's danger banner with
+ *   *Resume rule* (reusing `useRuleLifecycle.activateRule` through the host). The banner is
+ *   shown only while the reloaded rule still reads Inactive, so a resume that did land
+ *   retires it.
+ * - Follow-ups: *Undo* starts the undo verb in place (its own confirm), *Resume rule*
+ *   resumes, *Review groups* reloads and re-opens the editor clean, *Back to edit* closes
+ *   and leaves the staged change in the card.
+ * - It mounts no Okta client of its own: the rung hands it its one `useOktaApi` instance,
+ *   and the verb context, the picker's search and the edit's writes go through it. A second
+ *   client would be a second `wrapOperation` island, and the ActivityBar's one cancel
+ *   control could then target the wrong operation. The undo is the exception: it runs
+ *   through the shared `useUndoAction`, which still mounts its own client for every surface
+ *   that undoes.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormattedRule } from '../../../shared/types';
@@ -57,9 +54,9 @@ export interface UseRuleTargetRunOptions {
   rule: FormattedRule;
   /** The card's draft. */
   edit: RuleTargetEdit;
-  /** The rung's one Okta client — never a second instance mounted here. */
+  /** The rung's one Okta client: never a second instance mounted here. */
   api: VerbApi;
-  /** The connected Okta tab, or `null` — with none, nothing can be saved. */
+  /** The connected Okta tab, or `null`. With none, nothing can be saved. */
   targetTabId: number | null;
   /** The connected org's origin, for the verb context. */
   oktaOrigin?: string | null;
@@ -92,11 +89,11 @@ export interface RuleTargetRun {
   flash: boolean;
   /** Clear {@link RuleTargetRun.flash} when the animation ends. */
   endFlash: () => void;
-  /** Notice when the last write could not name the acting admin (`D-013c`). */
+  /** Notice when the last write could not name the acting admin. */
   actorNotice: AlertMessageData | null;
   /** Dismiss {@link RuleTargetRun.actorNotice}. */
   dismissActorNotice: () => void;
-  /** Run one edit — the same write the card's own run uses, for the move flow. */
+  /** Run one edit: the same write the card's own run uses, for the move flow. */
   writeTargets: ReturnType<typeof useRuleTargetWrite>['writeTargets'];
   /** Raise (or retire) the left-paused banner from a run this hook did not start. */
   notePaused: (paused: boolean) => void;

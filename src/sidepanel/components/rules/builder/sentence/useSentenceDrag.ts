@@ -2,18 +2,19 @@
  * @module sidepanel/components/rules/builder/sentence/useSentenceDrag
  * @description Drag-and-drop for sentence rows, on native HTML5 drag events.
  *
- * - A row is dragged by its ⋮⋮ handle; while it is, it shows at 40% opacity.
- * - Over a row, a 2px primary line shows before or after it, by which half of
- *   the row the pointer is over.
- * - Over a group's header, the top half drops before the group and the bottom
- *   half into it, first; over the root's header, into it.
- * - Over "+ Add condition", the row drops at the end of that group.
+ * @remarks
+ * - A row is dragged by its ⋮⋮ handle. While it is dragged, it shows at 40% opacity.
+ * - Over a row, a 2px primary line shows before or after it, by which half of the row the
+ *   pointer is over.
+ * - Over a group's header, the top half drops before the group and the bottom half into it,
+ *   first. Over the root's header, the drop goes into it. Over "+ Add condition", the row
+ *   drops at the end of that group.
+ * - The drop runs the lens's `relocateRow`, the same move the menu's verbs run. A drop the
+ *   text cannot take (a group into itself: `into-itself`) is refused like any other edit, and
+ *   nothing changes.
+ * - Every row has a keyboard equivalent: Alt+Up/Down and the ⋯ menu.
  *
- * The drop runs the lens's `relocateRow`, the same move the menu's verbs run,
- * so a drop the text cannot take (a group into itself: `into-itself`) is
- * refused like any other edit, and nothing changes.
- *
- * Dragging has a keyboard equivalent on every row: Alt+↑/↓ and the ⋯ menu.
+ * @see docs/rule-builder.md
  */
 import { useCallback, useMemo, useState, type DragEvent } from 'react';
 import type { NodePath } from '../../../../../shared/rules/builder/tree/types';

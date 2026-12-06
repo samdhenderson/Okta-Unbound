@@ -1,8 +1,11 @@
 /**
  * @module sidepanel/components/qualification/UserPickerModal
- * @description Pick one user by type-ahead and hand them back. A pure view
- * over {@link useUserPicker}; selecting a row is the whole action, so there is
- * no confirm button and no selected-user chip.
+ * @description Pick one user by type-ahead and hand them back. A pure view over
+ * {@link useUserPicker}.
+ *
+ * @remarks
+ * - Selecting a row is the whole action, so there is no confirm button and no
+ *   selected-user chip.
  */
 import React from 'react';
 import { Modal, SearchDropdown } from '../shared';
@@ -20,7 +23,7 @@ export interface UserPickerModalProps {
   hint?: string;
 }
 
-/** One user as a two-line row — display name over login. */
+/** One user as a two-line row: display name over login. */
 const userRow = (user: OktaUser) => (
   <>
     <div className="text-sm font-medium text-neutral-900">{userDisplayName(user)}</div>

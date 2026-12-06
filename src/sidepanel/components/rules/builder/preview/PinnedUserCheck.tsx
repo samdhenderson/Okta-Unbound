@@ -1,12 +1,12 @@
 /**
  * @module sidepanel/components/rules/builder/preview/PinnedUserCheck
- * @description The user open in the Okta tab, checked against the draft
- * condition: offered with its cost, loaded on a press, then a mark (matches,
- * does not match, excluded, not determined) that follows every edit, over the
- * clause ledger that explains it.
+ * @description The user open in the Okta tab, checked against the draft condition. It is
+ * offered with its cost, loaded on a press, and then shows a mark (matches, does not match,
+ * excluded, not determined) that follows every edit, over the clause ledger that explains it.
  *
- * Rendered only while a user is open in the Okta tab — with none there is
- * nothing to check, and the block is omitted rather than shown disabled.
+ * @remarks
+ * - Rendered only while a user is open in the Okta tab. With none there is nothing to check,
+ *   so the block is omitted rather than shown disabled.
  */
 import React from 'react';
 import {
@@ -32,7 +32,7 @@ import {
 
 /** Props for {@link PinnedUserCheck}. */
 export interface PinnedUserCheckProps {
-  /** The pinned user's state; never `null` here — the caller omits the block. */
+  /** The pinned user's state. Never `null` here, because the caller omits the block. */
   view: NonNullable<PinnedUserView>;
   /** Load the pinned user. */
   onCheck: () => void;
@@ -55,11 +55,7 @@ function verdictKey(verdict: RuleUserVerdict): VerdictKey {
   return verdict.exclusion !== 'none' ? 'excluded' : verdict.condition.outcome;
 }
 
-/**
- * The pinned test user block.
- *
- * @param props - See {@link PinnedUserCheckProps}.
- */
+/** The pinned test user block. */
 const PinnedUserCheck: React.FC<PinnedUserCheckProps> = ({ view, onCheck, resolveGroupName }) => {
   if (view.kind === 'offer' || view.kind === 'failed') {
     return (

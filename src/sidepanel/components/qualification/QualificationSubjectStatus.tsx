@@ -1,10 +1,12 @@
 /**
  * @module sidepanel/components/qualification/QualificationSubjectStatus
- * @description The non-verdict states of a subject load: a spinner while the
- * two requests run, a failed-read alert naming the leg that failed, why, and a
- * Retry when retrying can change the answer. Never a
- * verdict — absent is not zero, and a subject that has not loaded has no
- * answer to show.
+ * @description The non-verdict states of a subject load: a spinner while the two requests
+ * run, and a failed-read alert naming the leg that failed, why, and a Retry when retrying
+ * can change the answer.
+ *
+ * @remarks
+ * - Never a verdict. Absent is not zero, and a subject that has not loaded has no answer
+ *   to show.
  */
 import React from 'react';
 import { LoadingSpinner, ReadFailureAlert } from '../shared';

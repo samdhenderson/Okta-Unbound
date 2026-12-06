@@ -1,12 +1,13 @@
 /**
  * @module sidepanel/export/descriptors/groups
- * @description The Groups (with stats) export descriptor.
+ * @description The Groups (with stats) export descriptor, whole-org and from a selection.
  *
- * Exports every group in the org (optionally narrowed by a built `search`
- * expression) with base identity, profile, and membership/app/push-mapping
- * counts. Counts come from `expand=stats`, nested under `_embedded.stats` — a
- * shape the shared {@link oktaGroupListItemSchema} does not expose, so this
- * descriptor extends it locally.
+ * @remarks
+ * - Exports every group in the org, optionally narrowed by a built `search` expression,
+ *   with base identity, profile, and membership/app/push-mapping counts.
+ * - Counts come from `expand=stats`, nested under `_embedded.stats`. The shared
+ *   {@link oktaGroupListItemSchema} does not expose that shape, so this descriptor extends
+ *   it locally.
  */
 
 import { z } from 'zod';
@@ -191,10 +192,12 @@ export const groupsDescriptor: EntityExport<GroupWithStats> = {
 };
 
 /**
- * The ticked groups, and only those. One `GET /api/v1/groups/{id}?expand=stats`
- * per tick, so the member/app/push-mapping counts the catalog reads are present
- * on a selection-scoped row exactly as they are on a whole-org one. A ticked
- * group that has since been deleted 404s and is counted as missing.
+ * The Selected Groups export: the ticked groups, and only those.
+ *
+ * One `GET /api/v1/groups/{id}?expand=stats` per tick, so the member/app/push-mapping
+ * counts the catalog reads are present on a selection-scoped row exactly as they are on
+ * a whole-org one. A ticked group that has since been deleted 404s and is counted as
+ * missing.
  */
 export const selectedGroupsDescriptor: EntityExport<GroupWithStats> = {
   id: 'groups-selected',

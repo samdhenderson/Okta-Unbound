@@ -1,31 +1,22 @@
 /**
  * @module sidepanel/components/shared/actionBarFit
- * @description The `ActionBar` fit ladder, as a pure function: given the measured
- * widths of a strip's actions and the room it has, it decides how many stay in the
- * bar and whether every bar action drops its icon to buy that. DOM-free — the
- * measuring half lives in `useActionOverflow`.
+ * @description The `ActionBar` fit ladder as a pure function. Given the measured widths of a
+ * strip's actions and the room it has, it decides how many stay in the bar and whether every
+ * bar action drops its icon. The measuring half lives in `useActionOverflow`.
  *
- * The ladder spends icons before seats: a label still names a verb without its
- * glyph, while an overflowed action moves behind a disclosure. {@link FitResult.compact}
- * is global, never per-action, so the ladder has four rungs rather than `2^n`.
+ * @remarks
+ * - Icons go before seats. {@link FitResult.compact} is global, never per action, so the ladder
+ *   has four rungs rather than `2^n`.
+ * - Compact is one-way: as the panel narrows the row only gets plainer. The moment the bar
+ *   loses an action it goes compact and stays compact.
+ * - The deadband is one-sided. Demotion is immediate. Promotion needs
+ *   {@link FitInput.hysteresis} px of slack beyond what the action needs.
+ * - {@link FitInput.overflowWidth} must not vary with how many actions overflowed (no
+ *   "More (3)" count, no badge), because the requirement for keeping `k` actions includes the
+ *   cluster's width.
+ * - DOM-free.
  *
- * Compact is a one-way door. The rule is monotonicity, not thrift: as the panel
- * narrows the row may only get plainer, so the moment the bar is cramped enough to
- * lose an action it goes compact and stays compact. A thriftier rule ("go compact
- * only when it buys a seat") is non-monotonic in width and hands the glyphs back at
- * widths where the two ladders tie, which reads as a flicker on a drag. It costs no
- * seats: compact widths are never wider, so the compact ladder always seats at
- * least as many actions.
- *
- * The deadband is one-sided. Demotion is immediate — an action that does not fit
- * would clip or wrap the row. Promotion demands {@link FitInput.hysteresis} px of
- * slack beyond what the action needs, so a drag has to cross the boundary twice to
- * oscillate.
- *
- * This places one constraint on the caller: {@link FitInput.overflowWidth} must not
- * vary with how many actions overflowed. No "More (3)" count, no badge. The
- * requirement for keeping `k` actions includes the cluster's width, so a width that
- * is itself a function of `n - k` makes the split self-referential.
+ * @see docs/action-bars.md
  */
 /** Input to {@link fitActions}. All measurements are CSS pixels. */
 export interface FitInput {
@@ -35,7 +26,7 @@ export interface FitInput {
    */
   widths: readonly number[];
   /**
-   * The same actions measured with their icons dropped — same length, same
+   * The same actions measured with their icons dropped: same length, same
    * order as {@link FitInput.widths}. A short or missing entry falls back to
    * the natural width, which simply means compact can never win there.
    */
@@ -45,14 +36,14 @@ export interface FitInput {
   /** Flex gap between row items. */
   gap: number;
   /**
-   * Width of the entire trailing cluster — hairline separator, its inner spacing,
+   * Width of the entire trailing cluster: hairline separator, its inner spacing,
    * and the **More** control. Must be independent of how many actions overflow, or
    * the split thrashes.
    */
   overflowWidth: number;
   /**
    * How many actions at the head of {@link FitInput.widths} may never
-   * overflow. When even those do not fit, the row wraps rather than emptying —
+   * overflow. When even those do not fit, the row wraps rather than emptying,
    * so this is a floor on the result, not a hint.
    */
   pinned: number;
@@ -107,7 +98,7 @@ function prefixSums(widths: readonly number[], length: number): number[] {
  * the full-width row and, if it cannot seat every action, drop the icons and run the
  * ladder again, keeping that result unconditionally.
  *
- * Total by construction — never throws, and returns a sane split for a
+ * Total by construction: never throws, and returns a sane split for a
  * zero-or-negative budget, an empty list, an oversized `pinned`, a short
  * `compactWidths`, and non-finite measurements, all of which a hidden rung produces.
  *
@@ -117,7 +108,7 @@ function prefixSums(widths: readonly number[], length: number): number[] {
  * @example
  * ```ts
  * // Three 100px actions, an 8px gap and a 50px More cluster, in 250px:
- * // the full row seats one, but dropping icons seats two — so icons go.
+ * // the full row seats one, but dropping icons seats two, so icons go.
  * fitActions({
  *   widths: [100, 100, 100],
  *   compactWidths: [80, 80, 80],

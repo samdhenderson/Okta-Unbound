@@ -1,28 +1,25 @@
 /**
  * @module guide/shell/Scene
- * @description One stage and its legend, side by side.
+ * @description One stage and its legend, side by side: the unit a chapter is built from, and
+ * the only unit.
  *
- * The unit a chapter is built from, and the only unit: a heading, a sentence
- * or two, the panel, the numbered sentences that explain it, and anything
- * left to say afterwards. Stacks to one column when the page is narrow.
+ * @remarks
+ * - A scene is a heading, a sentence or two, the panel, the numbered sentences that explain
+ *   it, and anything left to say afterwards. It stacks to one column when the page is narrow.
+ * - Everything a chapter says belongs to a scene. A paragraph standing between two scenes would
+ *   get no heading, no place in the contents, and a screen of its own to be stranded on, so
+ *   prose that leads into a feature is that scene's `intro` and prose that follows from it is
+ *   its `outro`.
+ * - The stage is bare unless `stageLabel` is given, which is the rarer case (`Stage`).
+ * - Arrival order is heading, stage, then the legend rows one by one, so the numbers appear
+ *   after the things they point at. The stage and legend carry their own leads (`guide.css`),
+ *   and a scene below the fold holds them until it scrolls into view (`useRevealOnView`). This
+ *   component only lays them out.
+ * - A scene is one screen and settles at one screen (`guide.css`). The frame is fitted to the
+ *   room the band has (`FitBox`), so whatever a frame's natural height, it is whole without
+ *   scrolling through it.
  *
- * Everything a chapter says belongs to a scene. A paragraph standing between
- * two scenes gets no heading, no place in the contents, and a screen of its
- * own to be stranded on, so there are none: prose that leads into a feature
- * is that scene's `intro` and prose that follows from it is its `outro`.
- *
- * The stage is bare unless `stageLabel` is given, which is the rarer case
- * (`Stage`).
- *
- * Arrival order is heading, stage, then the legend rows one by one, so the
- * numbers appear after the things they point at. The stage and legend carry
- * their own leads (`guide.css`); a scene below the fold holds them until it
- * scrolls into view (`useRevealOnView`). This component only lays them out.
- *
- * A scene is one screen and settles at one screen (`guide.css`), so a reader
- * meets features one at a time. The frame is fitted to the room the band has
- * (`FitBox`): whatever a frame's natural height, it is whole without
- * scrolling through it.
+ * @see docs/guide.md
  */
 import React, { useCallback, useState } from 'react';
 import FitBox from './FitBox';

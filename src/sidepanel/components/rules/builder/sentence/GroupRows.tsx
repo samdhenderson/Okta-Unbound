@@ -2,13 +2,17 @@
  * @module sidepanel/components/rules/builder/sentence/GroupRows
  * @description A group's rows on its rail, and a group standing as a row.
  *
- * - {@link GroupBody}: the rows, on a 14px rail (a 2px `neutral-200` line,
- *   rows padded 12px past it), then a pending row being added, then "+ Add
- *   condition". No card in a card, no AND/OR badges: the group's mode, said
- *   once in its header, is the connective.
- * - {@link GroupRow}: a nested group — its header (⋮⋮, the mode select, "of:",
- *   its ⋯) and its body. A group nested past `MAX_INDENT_DEPTH` folds to one
- *   tile (`FoldedGroup`), opened on its own as the focused view.
+ * @remarks
+ * - {@link GroupBody}: the rows, on a 14px rail (a 2px `neutral-200` line, rows padded 12px
+ *   past it), then a pending row being added, then "+ Add condition".
+ * - There is no card in a card and there are no AND/OR badges: the group's mode, said once
+ *   in its header, is the connective.
+ * - {@link GroupRow}: a nested group, with its header (⋮⋮, the mode select, "of:", its ⋯)
+ *   and its body.
+ * - A group nested past `MAX_INDENT_DEPTH` folds to one tile (`FoldedGroup`), opened on its
+ *   own as the focused view.
+ *
+ * @see docs/rule-builder.md
  */
 import React from 'react';
 import { Select } from '../../../shared';
@@ -32,9 +36,7 @@ interface ModeSelectProps {
 }
 
 /**
- * A group's mode select: all, any or none — 92px wide.
- *
- * @param props - See {@link ModeSelectProps}.
+ * A group's mode select: all, any or none, 92px wide.
  */
 export const ModeSelect: React.FC<ModeSelectProps> = ({ group }) => {
   const { actions } = useSentence();
@@ -63,8 +65,6 @@ interface GroupBodyProps {
 
 /**
  * A group's rows on its rail.
- *
- * @param props - See {@link GroupBodyProps}.
  */
 export const GroupBody: React.FC<GroupBodyProps> = ({ group, depth, label }) => {
   const { editing } = useSentence();
@@ -97,8 +97,6 @@ interface GroupRowProps {
 
 /**
  * A nested group, or its folded tile past the indent limit.
- *
- * @param props - See {@link GroupRowProps}.
  */
 export const GroupRow: React.FC<GroupRowProps> = ({ placed, depth }) => {
   const control = useRowPanel();

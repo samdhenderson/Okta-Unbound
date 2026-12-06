@@ -1,6 +1,10 @@
 /**
- * @module hooks/useOktaApi/userOperations
- * @description User management operations
+ * @module sidepanel/hooks/useOktaApi/userOperations
+ * @description User management operations: per-user reads (last login, apps, group count, MFA
+ * factors, search, by-id), batch detail loading, and the suspend, unsuspend and reset-password
+ * lifecycle calls.
+ *
+ * @see docs/architecture.md
  */
 
 import type { CoreApi } from './core';
@@ -39,7 +43,7 @@ export interface UserAppAssignment {
   /** Display label, falling back to the app name and then the id. */
   label: string;
   /**
-   * The app's Okta `name` — the app *type* key (`oidc_client`, `salesforce`),
+   * The app's Okta `name`, the app *type* key (`oidc_client`, `salesforce`),
    * not the display label. The Admin Console route is
    * `/admin/app/{name}/instance/{id}`, so without it no "Open in Okta" link can
    * be built; absent when the org reported none, and the link is then withheld.
@@ -51,11 +55,11 @@ export interface UserAppAssignment {
    * Id of the group Okta named as the source of this assignment, when it named
    * one (`_embedded.user._links.group.href` on the expanded app row).
    *
-   * `undefined` means **Okta named no group here** — not that no group path
+   * `undefined` means **Okta named no group here**, not that no group path
    * exists, and never to be rendered as "assigned directly". It is also not the
    * complement of {@link UserAppAssignment.scope}: Okta reports one scope per
    * app-user and prefers `'USER'`, so a row can carry both `scope: 'USER'` and a
-   * `grantGroupId`. Costs no extra request — it rides the same
+   * `grantGroupId`. Costs no extra request: it rides the same
    * `expand=user/{userId}` response the scope is read from; the fallback when it
    * is absent is `appOperations.getAppGroupAssignments`.
    */
@@ -63,7 +67,7 @@ export interface UserAppAssignment {
   /**
    * Whether Okta reports this app as a **profile source** (`features` contains
    * `PROFILE_MASTERING`). The per-user half of the profile-attribute editability
-   * gate — see `sidepanel/components/users/profileEditability`.
+   * gate; see `sidepanel/components/users/profileEditability`.
    *
    * `false` covers both "listed features, not one of them" and "named no
    * features". The gate never unlocks on this field alone, so the two need not
@@ -79,7 +83,7 @@ export interface UserAppAssignment {
  * answer" the same value.
  */
 export interface UserAppsResult {
-  /** Every assignment collected — all of them when `complete`, otherwise a prefix. */
+  /** Every assignment collected: all of them when `complete`, otherwise a prefix. */
   apps: UserAppAssignment[];
   /**
    * `true` when the pagination walk ran to the end. `false` means the list is
@@ -127,7 +131,7 @@ export function createUserOperations(coreApi: CoreApi) {
    *
    * @param userId - User whose apps to list.
    * @returns A {@link UserAppsResult}. A failed or part-way-failed walk resolves
-   * with `complete: false` and whatever was collected — it never rejects, and
+   * with `complete: false` and whatever was collected. It never rejects, and
    * never reports a failure as an empty list. Each entry carries an optional
    * {@link AppAssignmentScope}; Okta reports one scope per app-user and prefers
    * `'USER'` when both paths exist, so `'USER'` must never be rendered as
@@ -201,8 +205,8 @@ export function createUserOperations(coreApi: CoreApi) {
    * never starves interactive work. A cancel returns the partial map; a per-user
    * failure is logged and its id omitted, never thrown.
    *
-   * Each response is parsed with `oktaUserSchema` — the same treatment
-   * `profileOperations.getUserRaw` gives this endpoint — because a value read
+   * Each response is parsed with `oktaUserSchema`, the same treatment
+   * `profileOperations.getUserRaw` gives this endpoint, because a value read
    * here can reach a write (the bulk membership verb preflights through it). A
    * row that fails is dropped and logged by id, issue path and issue code only;
    * the body is never logged.
@@ -272,7 +276,7 @@ export function createUserOperations(coreApi: CoreApi) {
    * Scan MFA factor enrollment for a list of users.
    *
    * @param userIds - Users to scan.
-   * @param onProgress - Called after each batch with `(processed, total)`.
+   * @param _onProgress - Not called.
    * @returns Map of userId → {@link MemberMfaResult} (summarized via {@link summarizeFactors}).
    * @remarks Costs one API call per user (`GET /api/v1/users/{id}/factors`), run
    * through {@link CoreApi.runOperation} at `low` priority. Responses are

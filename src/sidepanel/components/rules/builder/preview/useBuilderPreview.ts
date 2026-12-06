@@ -1,24 +1,23 @@
 /**
  * @module sidepanel/components/rules/builder/preview/useBuilderPreview
- * @description The builder preview's one state: the armed preview
- * (`useRulePreview`) and the reader-picked group scope
- * (`useGroupScopedPreview`), folded into the single {@link BuilderPreviewView}
- * the section renders.
+ * @description The builder preview's one state: the armed preview (`useRulePreview`) and the
+ * reader-picked group scope (`useGroupScopedPreview`), folded into the single
+ * {@link BuilderPreviewView} the section renders.
  *
- * **Which answer is on screen.** A walk or preview in flight wins; then a
- * finished preview for the current text; then a held group scope, re-decided
- * against the current text (or `stale-attributes` when the edit reads an
- * attribute its projection dropped); then whatever the preview offers (armed,
- * needs-scope with the group picker, withheld, idle). A finished preview belongs
- * to the text that produced it and is dropped on edit (`useRulePreview`); a held
- * scope is a population, not an answer, so it survives edits.
+ * @remarks
+ * - Which answer is on screen, in order: a walk or preview in flight; a finished preview for
+ *   the current text; a held group scope, re-decided against the current text (or
+ *   `stale-attributes` when the edit reads an attribute its projection dropped); then
+ *   whatever the preview offers (armed, needs-scope with the group picker, withheld, idle).
+ * - A finished preview belongs to the text that produced it and is dropped on edit
+ *   (`useRulePreview`). A held scope is a population, not an answer, so it survives edits.
+ * - Re-deciding a held scope costs no request. Each valid edit, debounced, runs the
+ *   evaluator over the held members and the step-down over the verdicts.
+ * - While the debounce is pending the outcome is marked `stale`, so the text and the numbers
+ *   beside it are never presented as agreeing when they do not.
+ * - Holds no users itself. Logs nothing.
  *
- * **Re-deciding a held scope costs no request.** Each valid edit, debounced, runs
- * the evaluator over the held members and the step-down over the verdicts. While
- * the debounce is pending the outcome is marked `stale`, so the text and the
- * numbers beside it are never presented as agreeing when they do not.
- *
- * Holds no users itself. Logs nothing.
+ * @see docs/rule-builder.md
  */
 import { useCallback, useMemo } from 'react';
 import type { FormattedRule } from '../../../../../shared/types';
@@ -145,8 +144,6 @@ export interface UseBuilderPreviewOptions {
 
 /**
  * Compose the builder's preview.
- *
- * @param options - See {@link UseBuilderPreviewOptions}.
  */
 export function useBuilderPreview({
   source,

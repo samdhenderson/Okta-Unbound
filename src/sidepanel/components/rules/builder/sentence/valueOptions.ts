@@ -1,9 +1,14 @@
 /**
  * @module sidepanel/components/rules/builder/sentence/valueOptions
- * @description The value picker's sections: use what was typed, the
- * attributes that fit (✓ on the current one), the function steps the value
- * takes, Combine (join with more text, or fall back to another value — on a
- * value, never on a subject), and Remove for a part or a fallback.
+ * @description Builds the value picker's sections: use what was typed, the attributes that fit
+ * (✓ on the current one), the function steps the value takes, Combine, and Remove for a part
+ * or a fallback.
+ *
+ * @remarks
+ * - Combine (join with more text, or fall back to another value) is offered on a value, never
+ *   on a subject.
+ *
+ * @see docs/rule-builder.md
  */
 import type { PopoverSection } from '../../../shared';
 import { SURFACES } from '../../../../../shared/rules/dialect/catalog';

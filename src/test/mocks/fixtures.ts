@@ -2,8 +2,11 @@
  * @module test/mocks/fixtures
  * @description Shared Okta-shaped fixtures for stories and tests.
  *
- * The side panel makes no `fetch` of its own to intercept — mocking happens at the
- * `useOktaApi` facade (`docs/testing.md`), so this module holds data only.
+ * @remarks
+ * - This module holds data only. The side panel makes no `fetch` of its own to intercept,
+ *   because mocking happens at the `useOktaApi` facade.
+ *
+ * @see docs/testing.md
  */
 import type { OktaUser, OktaGroup } from '../../shared/types';
 

@@ -2,33 +2,30 @@
  * @module guide/chapters/policies
  * @description The Policies chapter: what sign-in requires, and for whom.
  *
- * The show runs the tab's whole story in three poses: the count line states
- * how many policies loaded while the rows land, the first policy's rung opens
- * and its rules cascade in, then the list gives way to the refusal the tab
- * shows when your admin role cannot read policies at all. Every pose is the
- * same row, rung and empty state the reader scenes use, fed the same fixtures.
+ * @remarks
+ * - The show runs the tab's whole story in three poses: the count line states how many policies
+ *   loaded while the rows land, the first policy's rung opens and its rules cascade in, then the
+ *   list gives way to the refusal the tab shows when your admin role cannot read policies at
+ *   all. Every pose is the same row, rung and empty state the reader scenes use, fed the same
+ *   fixtures.
+ * - Three reader scenes follow: the list of app authentication policies, the rung a row opens
+ *   with that policy's rules in the order Okta evaluates them, and the state the tab shows when
+ *   Okta refuses the read.
+ * - The rows are the real `PolicyCard`, which fetches nothing: a click opens the rung. The rung
+ *   reads its rules through the entity cache in the panel, which the frame rule forbids, so the
+ *   guide composes it from the same identity builder and the real `PolicyRulesList`, fed
+ *   fixtures.
+ * - What the stage draws is what `PoliciesListPanel` draws, and nothing else: the rows sit
+ *   straight on the panel's canvas under a `ListCountRow`, and the refusal is the bare
+ *   `EmptyState` that rung hands to `ScrollableList`. The only borders in the frame are ones the
+ *   panel has of its own.
+ * - Below the show, motion is all response: a card presses and lifts under the pointer, its
+ *   rules rise in once the disclosure has opened, and a legend line lights together with the
+ *   element it explains when either is hovered or the element takes focus. Nothing in a reader
+ *   scene moves on its own, and nothing a marker points at changes position. The shell owns the
+ *   arrival sequence.
  *
- * Three reader scenes follow: the list of app authentication policies, the
- * rung a row opens with that policy's rules in the order Okta evaluates them,
- * and the state the tab shows when Okta refuses the read.
- *
- * The rows are the real `PolicyCard`, which fetches nothing: a click opens the
- * rung (ADR-0024). The rung reads its rules through the entity cache in the
- * panel, which the frame rule forbids, so the guide composes it from the same
- * identity builder and the real `PolicyRulesList`, fed fixtures.
- *
- * What the stage draws is what `PoliciesListPanel` draws, and nothing else:
- * the rows sit straight on the panel's canvas under a `ListCountRow`, and the
- * refusal is the bare `EmptyState` that rung hands to `ScrollableList`. The
- * only borders in the frame are ones the panel has of its own, so the guide
- * cannot promise chrome the tab does not draw.
- *
- * Below the show, motion is all response: a card presses and lifts under the
- * pointer, its rules rise in once the disclosure has opened, and a legend
- * line lights together with the element it explains when either is hovered
- * or the element takes focus. Nothing in a reader scene moves on its own, and
- * nothing a marker points at changes position. The shell owns the arrival
- * sequence.
+ * @see docs/guide.md
  */
 import React, { useState } from 'react';
 import ChapterPage, { type ShowSpec } from '../shell/ChapterPage';

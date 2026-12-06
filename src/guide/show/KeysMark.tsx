@@ -1,34 +1,26 @@
 /**
  * @module guide/show/KeysMark
- * @description The overture's title, in portrait: the mark building itself
- * above the headline.
+ * @description The overture's title, in portrait: the mark building itself above the headline.
  *
- * `show/KeysTitle` is a landscape composition, the mark with the lockup set
- * beside it, and a phone cannot hold that at a legible size. What does not need
- * the landscape is the part a reader actually watches: eighteen keys descending
- * a track, taken up one at a time by the rolling ring, and the ring unfurling
- * into the U. So narrow keeps the arrival and the unfurl and drops what the
- * lockup needed, the slide left and the words and the railroad that cleared the
- * stage for them. The headline underneath stays the plain display type it has
- * always been, and this is what now sits above it.
+ * @remarks
+ * - `KeysTitle` is a landscape composition, the mark with the lockup beside it, which a phone
+ *   cannot hold at a legible size. Narrow keeps the arrival (eighteen keys descending a track,
+ *   taken up one at a time by the rolling ring) and the unfurl into the U, and drops the slide
+ *   left, the words and the railroad. The headline underneath stays the plain display type.
+ * - It is the same arithmetic as the card, not a second animation: {@link arrivalAt} is the
+ *   wide card's own first two scenes at a fixed centre, so the sweep, the cue, the easing and
+ *   the wave are shared, and `keysGeometry.test.ts` pins them once for both.
+ * - The first frame is the pose the build starts from where a clock is coming, and the settled
+ *   U where none is (`willAnimate`, the one answer the card reads too). The effect that runs
+ *   after paint settles the pose again, so the two can never disagree.
+ * - The mark is watched once. Having built itself it stays built: scrolling away and back does
+ *   not take the U apart again.
+ * - Which of the two (card or mark) appears is a stylesheet decision (`guide.css`, the 64rem
+ *   boundary the card already used). Mounting the one that is not shown costs nothing: its clock
+ *   starts from an `IntersectionObserver`, and a `display: none` element never intersects. This
+ *   component also measures nothing, which is the other half of why that is safe.
  *
- * It is the same arithmetic, not a second animation: {@link arrivalAt} is the
- * wide card's own first two scenes at a fixed centre, so the sweep, the cue,
- * the easing and the wave are shared and `keysGeometry.test.ts` pins them once
- * for both.
- *
- * Its first frame is the pose the build starts from where a clock is coming, and
- * the settled U where none is (`willAnimate`, the same one answer the card
- * reads). The settled U in both cases is what made the mark arrive whole and
- * then come apart to assemble itself.
- *
- * Which of the two appears is a stylesheet decision (`guide.css`, the 64rem
- * boundary the card already used), so the breakpoint is stated once. Mounting
- * the one that is not shown costs nothing: its clock starts from an
- * `IntersectionObserver`, and a `display: none` element never intersects. This
- * component also measures nothing at all, which is the other half of why that
- * is safe here (`KeysTitle` had to be taught the same lesson; see its
- * `measure`).
+ * @see docs/guide.md
  */
 import React, { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { useReducedMotion } from '../../sidepanel/hooks/useReducedMotion';
@@ -96,10 +88,8 @@ const KeysMark: React.FC = () => {
      * effect above did: a stylesheet that had not landed when the pose was chosen
      * has landed by now, and the motion scale it carries is what `willAnimate`
      * reads. So the pose is settled here, not there, and the two can never
-     * disagree. They did: where the scale arrived late the card was left holding
-     * the finished picture with a clock armed behind it, and a reader who scrolled
-     * to it watched the mark vanish and build itself. The layout effect's paint is
-     * only a first guess, to keep the untransformed markup off the screen.
+     * disagree. The layout effect's paint is only a first guess, to keep the
+     * untransformed markup off the screen.
      */
     if (!willAnimate(reduced)) {
       settle();

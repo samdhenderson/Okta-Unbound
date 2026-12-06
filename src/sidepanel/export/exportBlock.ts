@@ -1,25 +1,25 @@
 /**
  * @module sidepanel/export/exportBlock
- * @description Why Preview and Download are off — one typed reason, never a string.
+ * @description Why Preview and Download are off, as one typed reason and never a string.
  *
- * The Export tab used to fold five causes into one `canExport` boolean, so a
- * disabled button could not say why. {@link exportBlockOf} returns the single
- * reason that applies first, as a code the footer maps to copy; no gate reads the
- * copy, so the words can be rewritten without moving a gate.
+ * @remarks
+ * - {@link exportBlockOf} returns the single reason that applies first, as a code the
+ *   footer maps to copy.
+ * - No gate reads the copy, so the words can be rewritten without moving a gate.
  */
 import type { ConditionIssue } from './filter/compile';
 
 /**
  * The one reason Preview and Download are off.
  *
- * - `no-tab` — no Okta tab is connected.
- * - `no-context` — a search-to-select export has no group or app chosen.
- * - `filter-incomplete` — a builder row cannot compile; `label` and `issue` name it.
- * - `filter-rejected` — Okta answered the filter with a 400.
- * - `filter-checking` — the filter has changed and Okta has not answered it yet.
- * - `no-columns` — every column is off.
- * - `snapshot-reading` — a report's snapshot collections have not been read yet.
- * - `snapshot-unavailable` — a report's collections cannot support an answer: there is
+ * - `no-tab`: no Okta tab is connected.
+ * - `no-context`: a search-to-select export has no group or app chosen.
+ * - `filter-incomplete`: a builder row cannot compile; `label` and `issue` name it.
+ * - `filter-rejected`: Okta answered the filter with a 400.
+ * - `filter-checking`: the filter has changed and Okta has not answered it yet.
+ * - `no-columns`: every column is off.
+ * - `snapshot-reading`: a report's snapshot collections have not been read yet.
+ * - `snapshot-unavailable`: a report's collections cannot support an answer: there is
  *   no export (the tab omits the footer and states the missing read instead).
  */
 export type ExportBlock =

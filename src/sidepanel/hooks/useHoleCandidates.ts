@@ -1,28 +1,23 @@
 /**
  * @module sidepanel/hooks/useHoleCandidates
- * @description Finds the ids that could fill a `{hole}` in an Explorer path, from
- * the cheapest source that has one.
+ * @description Finds the ids that could fill a `{hole}` in an Explorer path, from the cheapest
+ * source that has one.
  *
- * Three sources, and the order is the point:
+ * @remarks
+ * - Three sources, in this order. (1) The Okta tab that is open: zero requests, so if you are
+ *   looking at a group and type `/api/v1/groups/`, that group is the answer. (2) The org
+ *   snapshot: zero requests; groups, rules and apps are held locally and `searchByName` scans
+ *   what has been synced. (3) A name search: one request, debounced, and only past two
+ *   characters.
+ * - Users come from the name search only. They are deliberately not indexed
+ *   (`useOrgEntityIndex`), so a user hole always costs a call.
+ * - The selection basket is deliberately not a source: it is a set of entities gathered to act
+ *   on together, and the Explorer is one request at a time against one id.
+ * - The snapshot cannot report absence: a collection whose walk never finished still matches
+ *   what it has. The hook returns candidates and never a "no such group"; an empty list means
+ *   nothing was found, which is not the same claim.
  *
- * 1. **The Okta tab that is open.** Zero requests. If you are looking at a group
- *    and type `/api/v1/groups/`, that group is the answer, and asking Okta for it
- *    would be asking about something already on screen.
- * 2. **The org snapshot.** Zero requests. Groups, rules and apps are held locally;
- *    `searchByName` scans what has been synced.
- * 3. **A name search.** One request, debounced, and only past two characters.
- *    Users are here and nowhere else — they are deliberately not indexed
- *    (`useOrgEntityIndex`), so a user hole always costs a call.
- *
- * The **selection basket is deliberately not a source.** The basket is a set of
- * entities a reader has gathered to act on together; the Explorer is one request
- * at a time against one id. Wiring them together would make each surface's
- * contents a side effect of the other's, and neither reads better for it.
- *
- * What the snapshot cannot do is report absence: a collection whose walk never
- * finished still matches what it has. So this hook returns candidates and never a
- * "no such group" — an empty list means nothing was found, which is not the same
- * claim (`docs/claims.md`).
+ * @see docs/claims.md
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useOktaApi } from './useOktaApi';

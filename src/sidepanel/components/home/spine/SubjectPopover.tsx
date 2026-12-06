@@ -1,20 +1,21 @@
 /**
  * @module sidepanel/components/home/spine/SubjectPopover
- * @description The small panel Spine's foot chip opens: who the Okta tab is on,
- * and **Use here** — or, with a subject in use, its name and facts, **Open page**
- * and **Stop using**, plus **Use instead** once the Okta tab has moved on.
+ * @description The small panel Spine's foot chip opens: who the Okta tab is on, and **Use
+ * here**. With a subject in use it shows the subject's name and facts, **Open page** and **Stop
+ * using**, plus **Use instead** once the Okta tab has moved on.
  *
- * A non-modal `role="dialog"` on the two hooks every overlay in the panel shares
- * (`useDismissable`, `useFocusReturn`): focus moves to its first button on open;
- * Escape, a press outside or tabbing out closes it and hands focus back to the
- * chip. It is anchored beside the chip and opens upward from the chip's foot
- * slot, inside Spine's own container, so no scroller clips it and it covers the
- * rows only while open — the one overlay that is not in flow, because opening
- * in flow would move the rows the chip exists not to move. Its width is capped
- * by the viewport less the spine and the gutters, so it holds at the 360px floor.
- *
- * "Use here" is Home's verb and only makes the page Home's subject; the panel
- * top's pill offers "Show here", which navigates. The two never share a control.
+ * @remarks
+ * - A non-modal `role="dialog"` on the two hooks every overlay in the panel shares
+ *   (`useDismissable`, `useFocusReturn`). Focus moves to its first button on open. Escape, a
+ *   press outside or tabbing out closes it and hands focus back to the chip.
+ * - It is anchored beside the chip and opens upward from the chip's foot slot, inside Spine's
+ *   own container, so no scroller clips it and it covers the rows only while open. It is the
+ *   one overlay that is not in flow, because opening in flow would move the rows the chip
+ *   exists not to move.
+ * - Its width is capped by the viewport less the spine and the gutters, so it holds at the
+ *   360px floor.
+ * - "Use here" is Home's verb and only makes the page Home's subject. The panel top's pill
+ *   offers "Show here", which navigates. The two never share a control.
  */
 import React, { useRef } from 'react';
 import Button from '../../shared/Button';
@@ -32,7 +33,7 @@ export type SubjectPopoverState =
   | { mode: 'offer'; entity: SubjectRef; free: boolean }
   /**
    * The subject in use, its member count once read, and the Okta tab's entity
-   * when it has moved to another one — `movedFree` when using that reads nothing.
+   * when it has moved to another one; `movedFree` when using that reads nothing.
    */
   | {
       mode: 'used';
@@ -54,7 +55,7 @@ export interface SubjectPopoverProps {
   returnFocusTo: React.RefObject<HTMLElement | null>;
   /** Close the panel. */
   onClose: () => void;
-  /** Make the offered entity Home's subject — Use here, or Use instead. */
+  /** Make the offered entity Home's subject: Use here, or Use instead. */
   onUse: () => void;
   /** Open the subject's page. */
   onOpen: () => void;
@@ -78,7 +79,7 @@ function metaLine(entity: SubjectRef, host: string | null, memberCount: number |
 }
 
 /**
- * What pulling an entity in reads, in the house cost sentence — stated the same
+ * What pulling an entity in reads, in the house cost sentence, stated the same
  * way for Use here and for Use instead.
  */
 function pullInNote(entity: SubjectRef, free: boolean): string {

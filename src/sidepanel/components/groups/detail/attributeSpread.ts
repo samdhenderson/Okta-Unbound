@@ -1,10 +1,11 @@
 /**
  * @module sidepanel/components/groups/detail/attributeSpread
- * @description The paint an attribute's value distribution takes — pure, so the
- * bar and the value list beneath it cannot disagree about which colour a value is.
+ * @description The paint an attribute's value distribution takes. It is pure, so the bar and
+ * the value list beneath it cannot disagree about which colour a value is.
  *
- * Two surfaces consume it: the bar draws the segments, and the card's expanded
- * value list draws a swatch per row from the same walk.
+ * @remarks
+ * - Two surfaces consume it. The bar draws the segments, and the card's expanded value list
+ *   draws a swatch per row from the same walk.
  */
 import { CHART_TAIL_HATCH, INDIGO_RAMP } from '../../../theme/chartPalette';
 import { NONE_VALUE, OTHER_VALUE, type BreakdownRow } from '../../members/memberAnalytics';
@@ -16,7 +17,7 @@ const RAMP_FALLBACK = 'var(--color-primary)';
 export interface SpreadSegment {
   /** The distribution row this segment draws. */
   row: BreakdownRow;
-  /** A CSS `background` value — a ramp stop, or the tail's hatch. */
+  /** A CSS `background` value: a ramp stop, or the tail's hatch. */
   background: string;
   /** `true` for the aggregated `Other` segment. */
   isTail: boolean;

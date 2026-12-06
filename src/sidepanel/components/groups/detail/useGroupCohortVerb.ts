@@ -1,30 +1,26 @@
 /**
  * @module sidepanel/components/groups/detail/useGroupCohortVerb
- * @description Runs the bulk profile verb against the Members tab's filtered
- * cohort, from the group detail rung's action strip.
+ * @description Runs the bulk profile verb against the Members tab's filtered cohort, from the
+ * group detail rung's action strip.
  *
- * The verb itself is unchanged and unaware:
- * {@link module:sidepanel/selection/verbs/definitions/profile.setUserProfileAttribute}
- * derives its cohort from `VerbContext.basket`, and a basket is a plain value,
- * so handing it {@link userCohortBasket}'s ad-hoc one is not a special case —
- * it is the same contract with a different producer. Everything the verb owns
- * stays where it is: the schema read, the per-user mastering gate, the observed
- * value spreads, the preflight's measurement, the write cap, the undo capture,
- * and every refusal.
+ * @remarks
+ * - The verb is unchanged and unaware of this hook.
+ *   {@link module:sidepanel/selection/verbs/definitions/profile.setUserProfileAttribute}
+ *   derives its cohort from `VerbContext.basket`, and this hook hands it the ad-hoc basket from
+ *   {@link userCohortBasket}. The schema read, the per-user mastering gate, the observed value
+ *   spreads, the preflight's measurement, the write cap, the undo capture and every refusal
+ *   stay in the verb.
+ * - The cohort is not truncated to fit the capture bound. The verb refuses whole and names the
+ *   remedy, so this file does not import `MAX_CAPTURED_COHORT`.
+ * - `makeContext` closes over the live values, matching `SelectionTab`'s wiring, rather than a
+ *   snapshot taken at `start`. The verb's `run` acts on the targets its preflight measured
+ *   (`preflight.payload`) and never re-reads the basket, so a filter changed mid-dialog cannot
+ *   widen a measured run.
+ * - The verb is imported by name, not looked up through `buildVerbRegistry()`. A lookup keyed
+ *   by an id string can return `undefined`, which is a correctness decision made from a string
+ *   (`docs/claims.md`).
  *
- * **What this hook must not do**, in the words of the mistakes it would be:
- *
- * - *Truncate the cohort to fit the capture bound.* A run the reader did not ask
- *   for, over people they did not choose, is worse than a refusal. The verb
- *   refuses whole and names the remedy; this surface does not second-guess it,
- *   and deliberately does not import `MAX_CAPTURED_COHORT` to pre-empt it.
- * - *Snapshot the cohort at `start`.* `makeContext` closes over the live values,
- *   matching `SelectionTab`'s wiring. Harmless, because the verb's `run` acts on
- *   the targets its preflight measured (`preflight.payload`) and never re-reads
- *   the basket — so a filter changed mid-dialog cannot widen a measured run.
- * - *Reach for the registry.* The verb is imported by name. A
- *   `buildVerbRegistry()` lookup keyed by an id string can return `undefined`,
- *   which is a correctness decision made from a string (`docs/claims.md`).
+ * @see docs/selection-verbs.md
  */
 import { useCallback, useMemo } from 'react';
 import type { OktaUser } from '../../../../shared/types';
@@ -39,7 +35,7 @@ import { useVerbRun, type VerbRun } from '../../selection/run/useVerbRun';
 export interface UseGroupCohortVerbOptions {
   /** Exactly the members surviving the Members tab's search and facets. */
   cohort: OktaUser[];
-  /** The rung's one Okta client — shared, never a second instance. */
+  /** The rung's one Okta client, shared and never a second instance. */
   api: VerbApi;
   /** The connected org's origin, or `null`/absent when no tab is connected. */
   oktaOrigin?: string | null;
@@ -48,7 +44,7 @@ export interface UseGroupCohortVerbOptions {
    * screen, the gated roster read has landed, and an Okta tab is connected.
    *
    * `false` makes {@link GroupCohortVerb.count} `undefined`, which is what omits
-   * the strip's descriptor. It does not disable the run machine — a dialog
+   * the strip's descriptor. It does not disable the run machine: a dialog
    * already open stays open and finishes, because a tab change is not a
    * cancellation.
    */
@@ -63,8 +59,8 @@ export interface GroupCohortVerb {
   basket: SelectionBasket;
   /**
    * How many members the verb would act on, or `undefined` when it may not be
-   * offered. `undefined` is *not yet known / not being looked at*, and — like
-   * `0` — omits the descriptor rather than rendering as a figure.
+   * offered. `undefined` is *not yet known / not being looked at*, and, like
+   * `0`, omits the descriptor rather than rendering as a figure.
    */
   count: number | undefined;
   /** Open the run surface on the bulk profile verb. */

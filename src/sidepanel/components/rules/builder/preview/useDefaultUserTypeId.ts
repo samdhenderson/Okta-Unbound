@@ -1,15 +1,20 @@
 /**
  * @module sidepanel/components/rules/builder/preview/useDefaultUserTypeId
- * @description The org's default user type id, for the preview's custom-type
- * count: `GET /api/v1/meta/types/user`, the type with `default: true`.
+ * @description The org's default user type id, for the preview's custom-type count:
+ * `GET /api/v1/meta/types/user`, the type with `default: true`.
  *
- * One request, cache-first (`cacheKeys.defaultUserTypeId`, {@link TTL_LONG}),
- * made while the rung is on screen and an Okta tab is connected; held per org.
- * The list is read through the scheduler path (`makeApiRequest`), validated with
- * zod, and reduced to one id. **Exactly one** default type answers; none or
- * several, a failed read, or a malformed response yields `null`, and the count
- * stays withheld (`default-user-type-not-read`) — never guessed. A failure is not cached,
- * so the next mount reads again. Logs a code only.
+ * @remarks
+ * - One request, cache-first (`cacheKeys.defaultUserTypeId`, `TTL_LONG`), made while the rung
+ *   is on screen and an Okta tab is connected. The id is held per org.
+ * - The list is read through the scheduler path (`makeApiRequest`), validated with zod, and
+ *   reduced to one id.
+ * - Exactly one default type answers. None or several, a failed read, or a malformed
+ *   response yields `null`, and the count stays withheld (`default-user-type-not-read`),
+ *   never guessed.
+ * - A failure is not cached, so the next mount reads again.
+ * - Logs a code only.
+ *
+ * @see docs/rule-builder.md
  */
 import { useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
@@ -58,8 +63,6 @@ export interface UseDefaultUserTypeIdOptions {
 /**
  * The org's default user type id, or `null` while unread, unavailable, or not
  * exactly one.
- *
- * @param options - See {@link UseDefaultUserTypeIdOptions}.
  */
 export function useDefaultUserTypeId({
   makeApiRequest,

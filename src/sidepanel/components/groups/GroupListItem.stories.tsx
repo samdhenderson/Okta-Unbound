@@ -249,7 +249,7 @@ export const Selected: Story = {
 };
 
 /**
- * The row's one action: a click opens the group (ADR-0024). There is no chevron
+ * The row's one action: a click opens the group. There is no chevron
  * and no inline preview to expand.
  */
 export const ClickOpens: Story = {

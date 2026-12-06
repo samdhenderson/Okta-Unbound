@@ -1,30 +1,26 @@
 /**
  * @module sidepanel/components/groups/detail/useInsightsSectionArrival
- * @description Lands a group rung on one Insights section — today only MFA
- * coverage — so a link from Home arrives on the feature rather than one press
- * short of it.
+ * @description Lands a group rung on one Insights section (today only MFA coverage), so a link
+ * from Home arrives on the feature rather than one press short of it.
  *
- * An arrival does three things, once:
- *
- * 1. Switches the rung to Insights (already true on a fresh rung, whose
- *    `initialPane` names it; needed when the arrival targets the rung already
- *    open).
- * 2. Opens the section and scrolls it to the top of the panel. The section is a
- *    `collapsible` `DetailSection` that reads `defaultOpen` once, so an arrival
- *    re-keys it — a fresh mount that starts open — and the open flag is dropped
- *    once the reader leaves the pane. A later visit finds it closed again.
- * 3. Shows the scan's own confirm once the roster is in hand. The roster read is
- *    the rung's ordinary auto-load, within `AUTO_LOAD_MEMBER_CAP`; this hook
- *    never starts one. Over the cap, or with no tab connected, there is nothing
- *    to wait for and the arrival lands on the section's "Load members" button.
- *    A scan already run (or running, or failed) is left as it is.
- *
- * The confirm is the stopping point because it states what the scan reads, and
- * a link must never be the thing that starts a per-member walk.
- *
- * Each arrival is a fresh object; it is spent on first sight, so a re-render
- * never re-opens the section and a second navigation with the same destination
- * does. Nothing happens while the tab is hidden ("Tabs stay mounted").
+ * @remarks
+ * - An arrival does three things, once. First it switches the rung to Insights (already true
+ *   on a fresh rung, whose `initialPane` names it; needed when the arrival targets the rung
+ *   already open).
+ * - Second, it opens the section and scrolls it to the top of the panel. The section is a
+ *   `collapsible` `DetailSection` that reads `defaultOpen` once, so an arrival re-keys it, a
+ *   fresh mount that starts open. The open flag is dropped once the reader leaves the pane, so
+ *   a later visit finds it closed again.
+ * - Third, it shows the scan's own confirm once the roster is in hand. The roster read is the
+ *   rung's ordinary auto-load, within `AUTO_LOAD_MEMBER_CAP`; this hook never starts one. Over
+ *   the cap, or with no tab connected, there is nothing to wait for and the arrival lands on the
+ *   section's "Load members" button. A scan already run (or running, or failed) is left as it
+ *   is.
+ * - The confirm is the stopping point because it states what the scan reads, and a link must
+ *   never be the thing that starts a per-member walk.
+ * - Each arrival is a fresh object and is spent on first sight, so a re-render never re-opens
+ *   the section and a second navigation with the same destination does.
+ * - Nothing happens while the tab is hidden ("Tabs stay mounted").
  */
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useReducedMotion } from '../../../hooks/useReducedMotion';
@@ -79,7 +75,7 @@ interface UseInsightsSectionArrivalOptions {
   memberStatus: SourceStatus;
   /** The loaded roster's size, or `null` before it has loaded. */
   rosterSize: number | null;
-  /** Whether the rung will load the roster itself — within the auto-load cap, with a tab connected. */
+  /** Whether the rung loads the roster itself: within the auto-load cap, with a tab connected. */
   rosterAutoLoads: boolean;
   /** The MFA scan's lifecycle status. */
   scanStatus: MfaScanStatus;

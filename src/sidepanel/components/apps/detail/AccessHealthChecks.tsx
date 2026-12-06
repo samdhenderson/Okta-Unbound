@@ -1,20 +1,18 @@
 /**
  * @module sidepanel/components/apps/detail/AccessHealthChecks
- * @description The Access pane's opening: what the health checks found in how
- * an app is assigned, or one quiet line saying they found nothing.
+ * @description The Access pane's opening: what the health checks found in how an app is
+ * assigned, or one quiet line saying they found nothing.
  *
- * Each finding is drawn from its reason code through
- * {@link module:sidepanel/components/apps/detail/appAccessText.findingText}, so
- * nothing here decides whether a check fired. A finding's mark pairs a shape
- * and a character (`!` for a warning, `i` for a note) with screen-reader text —
- * status is never colour alone.
- *
- * Before the assigned users are counted, an empty list narrows its claim to the
- * checks that ran rather than calling the app clean.
- *
- * The individual-assignment finding links into the Profiles pane, which finds
- * the individual assignments a group could hold instead — that link is the
- * feature's way in, so it reads as a link, not a hint.
+ * @remarks
+ * - Each finding is drawn from its reason code through
+ *   {@link module:sidepanel/components/apps/detail/appAccessText.findingText}, so nothing here
+ *   decides whether a check fired.
+ * - A finding's mark pairs a shape and a character (`!` for a warning, `i` for a note) with
+ *   screen-reader text, so status is never colour alone.
+ * - Before the assigned users are counted, an empty list narrows its claim to the checks that
+ *   ran rather than calling the app clean.
+ * - The individual-assignment finding links into the Profiles pane, which finds the individual
+ *   assignments a group could hold instead. It reads as a link, not a hint.
  */
 import React from 'react';
 import Icon from '../../shared/Icon';
@@ -28,7 +26,7 @@ export interface AccessHealthChecksProps {
   findings: AccessFinding[];
   /** The app's display label. */
   appLabel: string;
-  /** How many groups are assigned — for the narrowed no-findings line. */
+  /** How many groups are assigned, for the narrowed no-findings line. */
   groupCount: number;
   /** Where the read-dependent individual-assignment check stands. */
   individualCheck: IndividualCheckState;

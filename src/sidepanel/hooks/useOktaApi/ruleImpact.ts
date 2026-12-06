@@ -1,19 +1,21 @@
 /**
- * @module hooks/useOktaApi/ruleImpact
- * @description Read-only capture of what a group rule currently holds up.
+ * @module sidepanel/hooks/useOktaApi/ruleImpact
+ * @description Read-only capture of what a group rule currently holds up. It gathers the raw
+ * inputs the pure {@link summarizeRuleImpact} engine needs, then hands off to the engine for the
+ * set math.
  *
- * Gathers the raw inputs the pure {@link summarizeRuleImpact} engine needs — the
- * org's rules (with their exclusion lists) and each target group's current
- * members — from the org snapshot plus the rate-limited scheduler path, then
- * hands off to the engine for the set math. No mutation, and no per-member API
- * calls: the "held by this rule alone" answer comes from rules metadata + the
- * members already fetched. What that population means depends on the verb the
- * caller is about to perform — see `shared/membership/ruleImpact`'s header.
+ * @remarks
+ * - The inputs are the org's rules (with their exclusion lists) and each target group's current
+ *   members, read from the org snapshot plus the rate-limited scheduler path.
+ * - No mutation, and no per-member API calls: the "held by this rule alone" answer comes from
+ *   rules metadata and the members already fetched.
+ * - What that population means depends on the verb the caller is about to perform; see the
+ *   header of `shared/membership/ruleImpact`.
+ * - The rule list `fetchRawRules` returns is the inventory `summarizeRuleImpact` classifies
+ *   against, so `RuleImpactSummary.emptyRuleInventory` ("nothing to compare this rule to"
+ *   versus "checked, nothing collided") falls out of that same list.
  *
- * The rule list `fetchRawRules` returns is exactly the inventory
- * `summarizeRuleImpact` classifies against, so
- * `RuleImpactSummary.emptyRuleInventory` — "nothing to compare this rule to"
- * versus "checked, nothing collided" — falls out of that same list.
+ * @see docs/features.md
  */
 
 import type { CoreApi } from './core';
@@ -85,11 +87,11 @@ export function createRuleImpactOperations(
    * @remarks Served from the org snapshot's `rules` collection when that
    * collection's walk **completed** for this org, so the preview neither
    * re-paginates `/api/v1/groups/rules` nor disagrees with the attribution other
-   * surfaces derive from the same rows. A cold or mid-walk snapshot — or no
-   * origin yet — falls through to the fetch below.
+   * surfaces derive from the same rows. A cold or mid-walk snapshot, or no
+   * origin yet, falls through to the fetch below.
    *
    * The gate is `complete` from the collection's sync meta, not "the snapshot
-   * returned rows" (D-038): a partial walk can still hold a rule already deleted
+   * returned rows": a partial walk can still hold a rule already deleted
    * in Okta, which reads as "another active rule still covers this member" and
    * understates who this rule holds alone.
    */
@@ -152,7 +154,7 @@ export function createRuleImpactOperations(
       }
     } catch {
       // The try can throw whatever the request path raises, including Okta's
-      // errorSummary (D-106): log a fixed string, never the caught message.
+      // errorSummary: log a fixed string, never the caught message.
       log.warn('Failed to fetch group meta for impact preview', { groupId });
     }
     return { name: fallbackName };
@@ -165,8 +167,8 @@ export function createRuleImpactOperations(
    * @param opts - Optional progress callback.
    * @returns A {@link RuleImpactSummary} with per-group and org-level counts.
    * @remarks Cost is one rules listing (usually free, from the org snapshot)
-   * plus, per target group, one group-meta read and one paginated member fetch —
-   * no per-member calls. Target groups load through
+   * plus, per target group, one group-meta read and one paginated member fetch,
+   * with no per-member calls. Target groups load through
    * {@link CoreApi.runOperation}, so the capture is cancellable and activity-bar
    * visible. The first failing group aborts the capture with its error re-raised;
    * a cancel raises {@link OperationCancelledError}.

@@ -1,11 +1,9 @@
 /**
  * @module sidepanel/hooks/useRuleImpact
- * @description Owns the read-only rule-impact-preview flow for the Rules tab.
- *
- * Drives a single {@link RuleImpactModal}: which rule is being examined, whether
- * the intent is a plain preview or a deactivation confirmation, and the async
- * status of capturing the impact summary. Keeping this here keeps `RulesTab`
- * focused on rule loading/mutation.
+ * @description Owns the read-only rule-impact-preview flow for the Rules tab. It drives a
+ * single {@link RuleImpactModal}: which rule is being examined, whether the intent is a plain
+ * preview or a deactivation confirmation, and the async status of capturing the impact
+ * summary.
  */
 
 import { useCallback, useRef, useState } from 'react';
@@ -99,7 +97,7 @@ export function useRuleImpact(captureRuleImpact: CaptureRuleImpact): UseRuleImpa
         })
         .catch((err) => {
           if (runId !== runIdRef.current) return;
-          // Throws: captureRuleImpact's scheduler path; its message can be Okta's errorSummary. Fixed string only (D-187).
+          // Throws: captureRuleImpact's scheduler path; its message can be Okta's errorSummary. Fixed string only.
           log.error('Failed to capture rule impact');
           setFailure(readFailureOf(err));
           setStatus('error');

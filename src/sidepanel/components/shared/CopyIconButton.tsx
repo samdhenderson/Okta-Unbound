@@ -1,10 +1,9 @@
 /**
  * @module sidepanel/components/shared/CopyIconButton
- * @description The ghost copy-to-clipboard icon button shared by {@link CopyableId}
- * and {@link EntityLink}'s `copyId` control.
+ * @description The ghost copy-to-clipboard icon button. `CopyableId` and the `copyId`
+ * control of `EntityLink` both use it.
  *
- * `IconButton` + `Icon` (`clipboard`/`clipboard-check`) + `useCopyToClipboard` +
- * an accessible-name flip to "Copied!" for ~1.5s.
+ * @see docs/components.md
  */
 import React from 'react';
 import IconButton from './IconButton';
@@ -25,8 +24,8 @@ export interface CopyIconButtonProps {
 }
 
 /**
- * A ghost icon button that copies `value` to the clipboard, confirming with a
- * checkmark glyph and a `"Copied!"` accessible name for ~1.5s.
+ * A ghost icon button that copies `value` to the clipboard. It confirms with a checkmark
+ * glyph and a `"Copied!"` accessible name for ~1.5s.
  */
 const CopyIconButton: React.FC<CopyIconButtonProps> = ({
   value,

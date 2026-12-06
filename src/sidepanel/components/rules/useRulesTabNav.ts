@@ -1,22 +1,21 @@
 /**
  * @module sidepanel/components/rules/useRulesTabNav
- * @description The Rules tab's rung stack: which rung is on screen, how one is
- * pushed, and the requests that push one from outside the list.
+ * @description The Rules tab's rung stack: which rung is on screen, how one is pushed, and
+ * the requests that push one from outside the list.
  *
- * Owns the `useViewStack` instance and its crumb label/key, the open rule
- * (re-resolved against the live list), the list's scroll capture before a push,
- * the group-name resolver for the open rule's condition, and the effect that opens
- * a requested rule — a cross-tab deep-link or a local "View" press.
- *
- * A deep link may name a verb to land on (`RuleDestination`). The parent clears its
- * request as soon as the rule is opened, so the verb is held here as the pending
- * {@link RulesTabNav.arrival} until the rule rung spends it (`useRuleArrival`), and
- * dropped if the reader moves to another rung first.
- *
- * The stack holds three kinds of rung ({@link RulesViewEntry}): a rule's detail, the
- * **Duplicates** rung that **View duplicates** pushes, and the condition **builder**. A
- * rule viewed from the Duplicates rung is pushed over it, so back returns to the sets
- * as they were left; the builder is kept mounted under a pushed rule the same way.
+ * @remarks
+ * - Owns the `useViewStack` instance and its crumb label and key, the open rule
+ *   (re-resolved against the live list), the list's scroll capture before a push, the
+ *   group-name resolver for the open rule's condition, and the effect that opens a
+ *   requested rule (a cross-tab deep link or a local "View" press).
+ * - A deep link may name a verb to land on (`RuleDestination`). The parent clears its
+ *   request as soon as the rule is opened, so the verb is held here as the pending
+ *   {@link RulesTabNav.arrival} until the rule rung spends it (`useRuleArrival`), and
+ *   dropped if the reader moves to another rung first.
+ * - The stack holds three kinds of rung ({@link RulesViewEntry}): a rule's detail, the
+ *   **Duplicates** rung that **View duplicates** pushes, and the condition **builder**.
+ * - A rule viewed from the Duplicates rung is pushed over it, so back returns to the sets
+ *   as they were left. The builder is kept mounted under a pushed rule the same way.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormattedRule } from '../../../shared/types';

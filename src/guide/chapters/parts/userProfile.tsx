@@ -4,39 +4,32 @@
  * would a rule pick this person up, what moves when you edit their profile,
  * and the account verbs behind More.
  *
- * These were a chapter of their own once, indented under Users in the
- * contents. They are scenes now, because a tab has one page in the guide and
- * a second job on that tab is a scene on it. The Users chapter renders them
- * after its own two (`chapters/users.tsx`); nothing else imports this file.
+ * @remarks
+ * - A tab has one page in the guide and a second job on that tab is a scene on it, so these are
+ *   scenes of the Users chapter. It renders them after its own two (`chapters/users.tsx`);
+ *   nothing else imports this file.
+ * - Every frame is a real leaf component fed fixtures from the demo org, under the frame rule
+ *   (`docs/guide.md`): nothing here, or anything it imports, reaches the API, storage, or
+ *   `chrome`.
+ * - Every frame is built the way the rung builds it, so a reader recognises the thing they are
+ *   looking at. The Profile pane is one card holding the real `UserProfilePaneHeader` over the
+ *   real category blocks, the way `UserProfilePane` stacks them; a checked rule is the card
+ *   `DetailSection` draws around `RuleUserReport`; the account verbs are the rung's own
+ *   `UserActionBar` with its **More** tier open, so the reset confirm is reached by pressing the
+ *   button that opens it. The only part of the pane left out is its attribute filter row.
+ * - The frames are poke-able: edit mode, the draft, the open modals and the cleared reports live
+ *   in each scene as local state, and every write goes to a `noop`. One builder (`cellsFor`)
+ *   makes the edit cells, and the figure the copy states is counted from it rather than typed
+ *   out.
+ * - Motion in this file is all response, none of it arrival: the shell already brings the stage
+ *   and the legend in. Hovering a legend row tints the element it describes, and the other way
+ *   round (`useLinked`); Clear folds a report away and Check again brings it back (`.disclose`,
+ *   so the frame never jumps); confirming the save flashes the profile card once. Nothing moves
+ *   a marker's target on its own.
+ * - Two of the three scenes keep a frame, both because they open a `Modal`, which needs a box to
+ *   be centred in.
  *
- * Every frame is a real leaf component fed fixtures from the demo org, under
- * the frame rule (`docs/guide.md`): nothing here, or anything it imports,
- * reaches the API, storage, or `chrome`.
- *
- * Every frame is built the way the rung builds it, so a reader recognises the
- * thing they are looking at. The Profile pane is one card holding the real
- * `UserProfilePaneHeader` over the real category blocks, the way
- * `UserProfilePane` stacks them; a checked rule is the card `DetailSection`
- * draws around `RuleUserReport`; the account verbs are the rung's own
- * `UserActionBar` with its **More** tier open, so the reset confirm is reached
- * by pressing the button that opens it rather than by a box drawn here. The
- * only part of the pane this chapter leaves out is its attribute filter row,
- * which acts on rows a frame of five attributes does not need to narrow.
- *
- * The frames are poke-able: edit mode, the draft, the open modals and the
- * cleared reports live in each scene as local state, and every write goes to a
- * `noop`. One builder (`cellsFor`) makes the edit cells, and the figure the
- * copy states is counted from it rather than typed out.
- *
- * Motion in this file is all response, none of it arrival: the shell already
- * brings the stage and the legend in. What is added here answers the reader's
- * own pointer. Hovering a legend row tints the element it describes, and the
- * other way round (`useLinked`); Clear folds a report away and Check again
- * brings it back (`.disclose`, so the frame never jumps); confirming the save
- * flashes the profile card once. Nothing moves a marker's target on its own.
- *
- * Two of the three scenes keep a frame, and both for the same reason: they
- * open a `Modal`, which needs a box to be centred in.
+ * @see docs/guide.md
  */
 import React, { useCallback, useId, useMemo, useState } from 'react';
 import Scene from '../../shell/Scene';

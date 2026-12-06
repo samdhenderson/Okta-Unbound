@@ -1,13 +1,10 @@
 /**
  * @module sidepanel/components/shared/entityKind
- * @description The glyph and the noun for each {@link EntityType} — one decision, two readers.
+ * @description The glyph and the noun for each `EntityType`, for the five entity kinds.
  *
- * `EntityLink` was the only reader of these maps until a second component
- * (`SelectionSummaryButton`, the selection-basket chip in the panel top) needed
- * the same glyph and the same noun for the same five kinds. Two private copies
- * would let "which icon means group" drift into two different answers the
- * moment one file changed without the other — so the decision moves here, and
- * both components import it rather than each holding its own map.
+ * @remarks
+ * - The glyph and noun decisions live here. `EntityLink` and `SelectionSummaryButton`
+ *   both import them. Two private copies would drift apart.
  */
 import type { IconType } from './Icon';
 import type { EntityType } from '../../contexts/NavigationContext';
@@ -36,14 +33,12 @@ export const capitalisedNoun = (type: EntityType): string =>
   typeNoun[type].charAt(0).toUpperCase() + typeNoun[type].slice(1);
 
 /**
- * Each kind's singular and plural noun, for {@link module:shared/utils/plural.pluralize}
- * and {@link module:shared/utils/plural.pluralNoun}.
+ * Each kind's singular and plural noun, for `pluralize` and `pluralNoun` in
+ * `shared/utils/plural`.
  *
- * A second map rather than deriving the plural from {@link typeNoun} with a bare
- * `+ 's'`: `policy`/`policies` is irregular, and `SelectionSummaryButton` did the
- * naive append until a basket holding two or more policies announced "2 policys"
- * to a screen reader. `typeNoun` itself is unchanged — `EntityLink` states the
- * bare singular and has no plural to get wrong.
+ * @remarks
+ * - Plurals come from this map, not from `typeNoun` with an added `s`. `policy` becomes
+ *   `policies`, which an added `s` gets wrong.
  */
 export const typeNounForms: Record<EntityType, NounForms> = {
   rule: { one: 'rule', other: 'rules' },

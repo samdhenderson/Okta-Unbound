@@ -1,10 +1,13 @@
 /**
  * @module sidepanel/components/rules/builder/sentence/useGroupHits
- * @description The org's group search behind a picker's search field, as
- * `RuleTargetPicker` runs it: debounced, asked only from the searcher's
- * minimum query length, and the last query typed wins — a slow answer to an
- * earlier query is never shown against a newer one. A search that rejects says
- * so rather than showing no groups.
+ * @description The org's group search behind a picker's search field, as `RuleTargetPicker`
+ * runs it.
+ *
+ * @remarks
+ * - Debounced, and asked only from the searcher's minimum query length.
+ * - The last query typed wins. A slow answer to an earlier query is never shown against a
+ *   newer one.
+ * - A search that rejects says so rather than showing no groups.
  */
 import { useEffect, useState } from 'react';
 import { useDebouncedValue } from '../../../../hooks/useDebouncedValue';

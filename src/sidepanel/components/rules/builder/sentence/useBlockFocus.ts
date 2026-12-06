@@ -1,14 +1,15 @@
 /**
  * @module sidepanel/components/rules/builder/sentence/useBlockFocus
- * @description Moves focus to the row an edit left it on — the moved row, a
- * new row, a removed row's neighbour, or the row whose refusal was just
- * dismissed — once the commit that re-rendered it lands. Without it, focus
- * falls to `body` when the focused control unmounts, and a keyboard user starts
- * over from the top of the panel.
+ * @description Moves focus to the row an edit left it on, once the commit that re-rendered it
+ * lands. That row is the moved row, a new row, a removed row's neighbour, or the row whose
+ * refusal was just dismissed.
  *
- * Blocks carry `data-block-path`. A target that is not a rendered block (a slot
- * inside one, a block inside a collapsed group) falls back to its nearest
- * rendered ancestor, then to the first block, then to the first control.
+ * @remarks
+ * - Without it, focus falls to `body` when the focused control unmounts, and a keyboard user
+ *   starts over from the top of the panel.
+ * - Blocks carry `data-block-path`. A target that is not a rendered block (a slot inside one,
+ *   or a block inside a collapsed group) falls back to its nearest rendered ancestor, then to
+ *   the first block, then to the first control.
  */
 import { useEffect, type RefObject } from 'react';
 import type { NodePath } from '../../../../../shared/rules/builder/tree/types';

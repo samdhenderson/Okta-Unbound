@@ -2,7 +2,10 @@
  * @module guide/shell/StatusChip
  * @description The chip that says how settled a chapter's subject is.
  *
- * Branches on {@link ChapterStatus} for its colour, never on the label.
+ * @remarks
+ * - Branches on {@link ChapterStatus} for its colour, never on the label.
+ *
+ * @see docs/guide.md
  */
 import React from 'react';
 import Badge, { type BadgeVariant } from '../../sidepanel/components/shared/Badge';

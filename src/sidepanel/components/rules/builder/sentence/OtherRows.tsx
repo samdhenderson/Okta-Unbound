@@ -1,14 +1,14 @@
 /**
  * @module sidepanel/components/rules/builder/sentence/OtherRows
- * @description The sentence rows that are not a condition, a membership or a
- * group:
+ * @description The sentence rows that are not a condition, a membership or a group.
  *
- * - a function row — any other boolean function, its label then its
- *   labelled arguments;
- * - a value row — a value standing where a condition goes (`user.isContractor`);
- * - a kept row — text Visual does not model, on a dashed white tile, in mono,
- *   with "Kept as written." and why, and **Edit in Text**;
- * - a folded group — a group nested past the indent limit, as one dashed tile
+ * @remarks
+ * - A function row is any other boolean function, shown as its label then its labelled
+ *   arguments.
+ * - A value row is a value standing where a condition goes (`user.isContractor`).
+ * - A kept row is text Visual does not model. It sits on a dashed white tile, in mono, with
+ *   "Kept as written." and why, and **Edit in Text**.
+ * - A folded group is a group nested past the indent limit, shown as one dashed tile
  *   ("any of 3 conditions · title is “VP”, …") with **Open**.
  */
 import React from 'react';

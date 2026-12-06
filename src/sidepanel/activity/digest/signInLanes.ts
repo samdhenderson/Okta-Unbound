@@ -1,9 +1,14 @@
 /**
  * @module sidepanel/activity/digest/signInLanes
- * @description The Sign-ins picture's lanes: one per background client (its
- * stretches of check-ins, and its failed checks), then one per device the
- * person signed in from (each sign-in, refusal and failure). Every mark is
- * labelled in words, from the facts.
+ * @description The lanes of the Sign-ins picture: one per background client, then one per
+ * device the person signed in from.
+ *
+ * @remarks
+ * - A client lane shows its stretches of check-ins and its failed checks.
+ * - A device lane shows each sign-in, refusal and failure.
+ * - Every mark is labelled in words, from the facts.
+ *
+ * @see docs/activity.md
  */
 import { uncovered, type InstrumentLane, type InstrumentMark, type TimeRange } from '../instrument';
 import type { ActivityWindow } from '../activityReadPlan';
@@ -98,8 +103,6 @@ function clientLane(client: BackgroundClient, unread: TimeRange[]): InstrumentLa
  * The lanes, background clients first, then devices by their latest sign-in.
  *
  * @param signIns - Interactive sign-ins, newest first.
- * @param clients - Background clients.
- * @param window - The window.
  * @param checksRead - Where background checks were read.
  */
 export function signInLanes(

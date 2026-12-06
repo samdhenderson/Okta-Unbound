@@ -1,15 +1,17 @@
 /**
  * @module sidepanel/apiCatalog/pathTemplate
- * @description Reading a catalog path as a template: where its holes are, what
- * kind of thing each one wants, and which template a typed path came from.
+ * @description Reading a catalog path as a template: where its holes are, what kind of thing
+ * each one wants, and which template a typed path came from.
  *
- * Pure string work over catalog data. Nothing here fetches, and nothing here
- * decides whether a value is safe to send — that gate is `shared/utils/apiPath`,
- * which the content script can also reach.
+ * @remarks
+ * - Pure string work over catalog data. Nothing here fetches, and nothing here decides whether
+ *   a value is safe to send: that gate is `shared/utils/apiPath`, which the content script can
+ *   also reach.
+ * - A hole's kind is owned here rather than inferred from the token name at the call site, so
+ *   `{userId}` and `{associatedUserId}` can want the same thing without two places agreeing on
+ *   a regular expression.
  *
- * A hole's kind is owned here rather than inferred from the token name at the call
- * site, so `{userId}` and `{associatedUserId}` can want the same thing without two
- * places agreeing on a regular expression.
+ * @see docs/api-explorer.md
  */
 import { CATALOG_ENDPOINTS } from './registry';
 import type { CatalogEndpoint } from './types';
@@ -22,7 +24,7 @@ export type HoleKind = 'user' | 'group' | 'rule' | 'app' | 'policy' | 'unknown';
  *
  * A token missing from this map resolves to `'unknown'`: the hole is still
  * rendered and still typed into, it simply has nowhere to draw suggestions from.
- * That is the honest rendering — an empty picker would claim the org holds no
+ * That is the honest rendering: an empty picker would claim the org holds no
  * matches (`docs/claims.md`).
  */
 export const HOLE_KINDS: Readonly<Record<string, HoleKind>> = {
@@ -35,7 +37,7 @@ export const HOLE_KINDS: Readonly<Record<string, HoleKind>> = {
 
 /** One hole in a path, located by character offset in the original string. */
 export interface PathHole {
-  /** The token, braces excluded — `userId`. */
+  /** The token, braces excluded: `userId`. */
   readonly token: string;
   /** What it wants. */
   readonly kind: HoleKind;
@@ -101,9 +103,8 @@ export function matchesTemplate(path: string, template: string): boolean {
  * @param path - The path as typed, query string already removed.
  * @param method - Narrow to one method when the caller knows it; several
  *   endpoints share a path and differ only by verb.
- * @returns The endpoint, or `null` when the path matches nothing in the catalog —
- *   which is a perfectly ordinary state, since the Explorer sends paths the
- *   catalog has never heard of.
+ * @returns The endpoint, or `null` when the path matches nothing in the catalog. That is an
+ *   ordinary state, since the Explorer sends paths the catalog has never heard of.
  */
 export function findEndpoint(
   path: string,

@@ -1,7 +1,7 @@
 /**
  * @module hooks/useDetectedUser.test
  * @description Pins the request path {@link useDetectedUser}'s `loadUserById`
- * sends. The id arrives from a deep link — untrusted input (D-167) — so one
+ * sends. The id arrives from a deep link — untrusted input — so one
  * holding `/` must reach the scheduler as a single encoded segment rather than
  * addressing a different endpoint than the read names.
  *
@@ -18,7 +18,7 @@ vi.mock('./useOktaApi', () => ({
 }));
 
 describe('useDetectedUser', () => {
-  it('sends a hostile user id as one encoded path segment (D-167)', async () => {
+  it('sends a hostile user id as one encoded path segment', async () => {
     makeApiRequest.mockResolvedValue({ success: true, data: { id: 'x/lifecycle/deactivate' } });
     const { result } = renderHook(() =>
       useDetectedUser({

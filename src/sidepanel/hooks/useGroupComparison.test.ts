@@ -6,7 +6,7 @@
  * other owner: the search never offers the group you are already looking at, it does
  * not run behind a closed dialog, and only a confirmed pick reaches `onConfirm`.
  *
- * Retargeted when the result modal became a pushed rung (ADR-0024): `comparedWith` was
+ * Retargeted when the result modal became a pushed rung: `comparedWith` was
  * the hook's "a comparison is open" state; the same assertions now read `onConfirm`,
  * which is how the hook opens one. "Closing the comparison" moved to the rung's Back,
  * which `GroupsTab.test` covers, because the hook no longer holds an open comparison.

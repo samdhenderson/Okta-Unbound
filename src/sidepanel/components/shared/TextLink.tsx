@@ -1,15 +1,17 @@
 /**
  * @module sidepanel/components/shared/TextLink
- * @description The chromeless text control — a phrase in a line of text that acts.
+ * @description The chromeless text control: a phrase in a line of text that acts.
  *
- * No box, no padding and no minimum height, so it sits inside a 20px line
- * without moving it. That is the difference from `Button variant="link"`, which
- * keeps the vertical half of the size scale so a row of links matches a row of
- * buttons. It stays a real `<button>`: the look is a link, the semantics are not.
+ * @remarks
+ * - It has no box, no padding and no minimum height, so it sits inside a 20px line without
+ *   moving it. That is the difference from `Button variant="link"`, which keeps the vertical
+ *   half of the size scale so a row of links matches a row of buttons.
+ * - It stays a real `<button>`: the look is a link, the semantics are not.
+ * - Callers may add layout classes (`gap-*`, `h-*`, `px-*`, `truncate`) through `className`.
+ *   The base sets none of those, so they never collide.
+ * - A link that opens a popover passes `expanded`, `hasPopup` and `controls`.
  *
- * Callers may add layout classes (`gap-*`, `h-*`, `px-*`, `truncate`) through
- * `className`; the base deliberately sets none of those, so they never collide.
- * A link that opens a popover passes `expanded`, `hasPopup` and `controls`.
+ * @see docs/components.md
  */
 import React from 'react';
 
@@ -19,7 +21,7 @@ import React from 'react';
  * one thing to do about a fault (Sign in).
  */
 export type TextLinkTone = 'neutral' | 'muted' | 'primary' | 'danger';
-/** Type size — `sm` 12px, `md` 14px, `lg` 16px, each with its Tailwind line height. */
+/** Type size: `sm` 12px, `md` 14px, `lg` 16px, each with its Tailwind line height. */
 export type TextLinkSize = 'sm' | 'md' | 'lg';
 /** Font weight. */
 export type TextLinkWeight = 'regular' | 'medium' | 'semibold';
@@ -39,17 +41,17 @@ export interface TextLinkProps {
   /** Native tooltip. */
   title?: string;
   /**
-   * Overrides the accessible name. Only when the visible text cannot carry it —
+   * Overrides the accessible name. Only when the visible text cannot carry it,
    * and the override must contain the visible text (WCAG 2.5.3).
    */
   ariaLabel?: string;
   /** Layout classes only (gap, height, padding, truncation). */
   className?: string;
-  /** For a link that opens a region or popover — reflected as `aria-expanded`. Pair with {@link TextLinkProps.controls}. */
+  /** For a link that opens a region or popover; reflected as `aria-expanded`. Pair with {@link TextLinkProps.controls}. */
   expanded?: boolean;
-  /** Announces that the link opens a popup of this kind — reflected as `aria-haspopup`. */
+  /** Announces that the link opens a popup of this kind; reflected as `aria-haspopup`. */
   hasPopup?: 'menu' | 'dialog' | 'listbox';
-  /** `id` of the region or popover this link opens — reflected as `aria-controls`. */
+  /** `id` of the region or popover this link opens; reflected as `aria-controls`. */
   controls?: string;
   /** Ref to the underlying `<button>`, for focus handling. */
   buttonRef?: React.Ref<HTMLButtonElement>;
@@ -77,7 +79,7 @@ const weightClasses: Record<TextLinkWeight, string> = {
 const baseClasses =
   'inline-flex items-center min-w-0 rounded-sm text-left transition-colors duration-(--dur-instant) focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary';
 
-/** A chromeless inline text control — see the module description for when to use it over `Button`. */
+/** A chromeless inline text control. See the module remarks for when to use it over `Button`. */
 const TextLink: React.FC<TextLinkProps> = ({
   children,
   onClick,

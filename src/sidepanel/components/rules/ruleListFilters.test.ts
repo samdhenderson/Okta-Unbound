@@ -18,7 +18,7 @@ describe('ruleMatchesStatus', () => {
     expect(ruleMatchesStatus({ status: 'ACTIVE' }, 'active')).toBe(true);
     expect(ruleMatchesStatus({ status: 'INACTIVE' }, 'active')).toBe(false);
     expect(ruleMatchesStatus({ status: 'INACTIVE' }, 'inactive')).toBe(true);
-    // A broken rule is not an inactive one (D-085): the buckets do not overlap.
+    // A broken rule is not an inactive one: the buckets do not overlap.
     expect(ruleMatchesStatus({ status: 'INVALID' }, 'inactive')).toBe(false);
     expect(ruleMatchesStatus({ status: 'INVALID' }, 'broken')).toBe(true);
   });

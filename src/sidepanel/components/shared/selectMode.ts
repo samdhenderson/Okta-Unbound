@@ -2,34 +2,28 @@
  * @module sidepanel/components/shared/selectMode
  * @description Select mode: the one way a list row is ticked.
  *
- * Outside the mode a tap on a row does what the row does — opens it, expands it,
- * follows its link. Inside it, a tap anywhere on the row ticks it instead. The
- * reader enters and leaves with the **Select** control on the list's count row
- * ({@link sidepanel/components/shared/ListSelectionControls}), and every row that
- * declares a `selection` on {@link sidepanel/components/shared/ListRow} follows
- * the mode through this context, so a list needs no per-row prop to join it.
+ * @remarks
+ * - Outside the mode a tap on a row does what the row does: opens it, expands it, follows its
+ *   link. Inside it, a tap anywhere on the row ticks it. The reader enters and leaves with the
+ *   **Select** control on the list's count row
+ *   ({@link sidepanel/components/shared/ListSelectionControls}), and every row that declares a
+ *   `selection` on {@link sidepanel/components/shared/ListRow} follows the mode through this
+ *   context.
+ * - {@link useSelectMode} owns the on/off state and the sentence a screen reader hears when it
+ *   changes. The state is local to one list on one screen.
+ * - `SelectModeScope` (its own module) publishes the state to the rows beneath it. It renders
+ *   no element of its own, so wrapping a list does not disturb the `space-y-*` spacing of the
+ *   box it sits in.
+ * - {@link useSelectModeScope} is what `ListRow` reads. It is context rather than a prop
+ *   because the rows are memoised behind hand-written comparators, and a context change
+ *   reaches a consumer whatever its parent decided.
+ * - Escape leaves the mode from wherever focus is while it is on (a row's checkbox or the
+ *   Select control itself), and focus goes back to the control. Each of those handles the key
+ *   on its own element, so an Escape pressed inside a dialog is that dialog's alone.
+ * - Ticks survive the mode. Leaving it never clears the selection, and a ticked row keeps its
+ *   mark at rest and can be unticked there.
  *
- * Three pieces, and why each exists:
- *
- * - {@link useSelectMode} owns the on/off state and the sentence a screen reader
- *   hears when it changes. Local state on purpose: the mode belongs to one list
- *   on one screen, and leaving the screen should not leave rows somewhere else
- *   ticking on tap.
- * - `SelectModeScope` (its own module) publishes the state to the rows beneath it. It
- *   renders no element of its own, so wrapping a list cannot disturb the
- *   spacing rhythm (`space-y-*`) of the box it sits in.
- * - {@link useSelectModeScope} is what `ListRow` reads. Context rather than a
- *   prop, because the rows are memoised behind hand-written comparators and a
- *   context change reaches a consumer whatever its parent decided.
- *
- * **Escape leaves the mode** from wherever focus is while it is on — a row's
- * checkbox (the only focusable thing in a row in the mode) or the Select
- * control itself — and focus goes back to the control. Each of those handles
- * the key on its own element, so an Escape pressed inside a dialog is that
- * dialog's alone.
- *
- * Ticks survive the mode. Leaving it never clears the selection; a ticked row
- * keeps its mark at rest, and can be unticked there without re-entering.
+ * @see docs/component-primitives.md
  */
 import { createContext, useCallback, useContext, useId, useState } from 'react';
 
@@ -43,7 +37,7 @@ export interface SelectMode {
   exit: () => void;
   /**
    * The sentence the last change should announce, or `''` before anything
-   * changed — a live region that speaks on mount says something nobody did.
+   * changed: a live region that speaks on mount says something nobody did.
    */
   announcement: string;
   /**
@@ -54,7 +48,7 @@ export interface SelectMode {
   controlId: string;
 }
 
-/** Announced on entering — what a tap now does, which is the whole change. */
+/** Announced on entering: what a tap now does, which is the whole change. */
 export const SELECT_MODE_ON = 'Select mode on. Tapping a row ticks it.';
 /** Announced on leaving. */
 export const SELECT_MODE_OFF = 'Select mode off. Tapping a row opens it again.';
@@ -98,7 +92,7 @@ export const SelectModeContext = createContext<SelectModeScopeValue>(NO_SCOPE);
 
 /**
  * The nearest `SelectModeScope`'s state. Outside any scope the mode is off,
- * so a row rendered on its own — a story, a picker — opens on tap.
+ * so a row rendered on its own (a story, a picker) opens on tap.
  */
 export function useSelectModeScope(): SelectModeScopeValue {
   return useContext(SelectModeContext);

@@ -1,21 +1,21 @@
 /**
  * @module guide/shell/GuideShell
- * @description The page: the dock beside the chapter, the chapter in one
- * column wide enough for a show.
+ * @description The page: the dock beside the chapter, and the chapter in one column wide enough
+ * for a show.
  *
- * The dock (`Dock`) is the contents and follows the scroll through the
- * scene registry this shell provides. Wide, it is a white sidebar the full
- * height of the window, flush to the left edge and closed by one rule, the
- * shape the Okta admin console's own nav has; narrow, a strip along the
- * bottom edge with a slim line at the top naming the guide.
+ * @remarks
+ * - The dock (`Dock`) is the contents and follows the scroll through the scene registry this
+ *   shell provides. Wide, it is a white sidebar the full height of the window, flush to the
+ *   left edge and closed by one rule. Narrow, it is a strip along the bottom edge with a slim
+ *   line at the top naming the guide.
+ * - `data-guide-arrival` tells the chapter whether it is the first one shown or a change. On
+ *   the welcome chapter's first paint the dock holds until the reader scrolls, then forms out
+ *   of the overture's rail.
+ * - `guide-main` is the hook the stylesheet needs to give the column back the room the
+ *   floating strip takes, including the handset's bottom inset, which a utility cannot
+ *   express.
  *
- * Motion: `data-guide-arrival` tells the chapter whether it is the first one
- * shown or a change, and on the welcome chapter's first paint the dock holds
- * until the reader scrolls, then forms out of the overture's rail.
- *
- * `guide-main` is the hook the stylesheet needs to give the column back the room
- * the floating strip takes, including the handset's bottom inset, which a utility
- * cannot express.
+ * @see docs/guide.md
  */
 import React, { useState } from 'react';
 import { type ChapterId } from '../chapters';

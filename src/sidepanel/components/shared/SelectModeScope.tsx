@@ -2,10 +2,11 @@
  * @module sidepanel/components/shared/SelectModeScope
  * @description Publish a list's Select mode to the rows beneath it.
  *
- * Renders no element of its own, so wrapping a list cannot disturb the spacing
- * rhythm (`space-y-*`) of the box it sits in. The state itself is
- * {@link sidepanel/components/shared/selectMode.useSelectMode}'s; a row reads it
- * with `useSelectModeScope`.
+ * @remarks
+ * - Renders no element of its own, so wrapping a list does not disturb the `space-y-*`
+ *   rhythm of the box it sits in.
+ * - The state belongs to `useSelectMode` in `shared/selectMode`. A row reads it with
+ *   `useSelectModeScope`.
  */
 import React, { useMemo } from 'react';
 import { SelectModeContext, type SelectMode } from './selectMode';

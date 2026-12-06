@@ -1,13 +1,13 @@
 /**
  * @module sidepanel/components/rules/DuplicateSetParts
- * @description The pieces the Duplicates rung's cards are built from: a member
- * rule's row, the not-mergeable card, the merged summary, and an inline list of
- * group names.
+ * @description The pieces the Duplicates rung's cards are built from: a member rule's row, the
+ * not-mergeable card, the merged summary, and an inline list of group names.
  *
- * Split from `DuplicateSetCard` to keep each file small; none of these reads
- * Okta or holds state. A member row is a `ListRow`; a keepable one is chosen
- * through a `StretchedButton` radio, so the card's own **View** and **Rename**
- * stay separate controls rather than buttons nested inside a button.
+ * @remarks
+ * - None of these reads Okta or holds state.
+ * - A member row is a `ListRow`. A keepable one is chosen through a `StretchedButton` radio, so the
+ *   card's own **View** and **Rename** stay separate controls rather than buttons nested inside a
+ *   button.
  */
 import React, { useId } from 'react';
 import {
@@ -24,7 +24,7 @@ import type { FormattedRule } from '../../../shared/types';
 import type { DuplicateSet } from '../../../shared/rules/duplicateSets';
 import { groupCount, joinNames, ruleCount, type GroupNameLookup } from './ruleMergeCopy';
 
-/** A rule's status mark: `ACTIVE`, `INACTIVE`, or `danger` **Broken** (D-085). */
+/** A rule's status mark: `ACTIVE`, `INACTIVE`, or `danger` **Broken**. */
 export const RuleStatusMark: React.FC<{ status: FormattedRule['status'] }> = ({ status }) => {
   const { text, variant, title } = ruleStatusBadge(status);
   return (
@@ -78,7 +78,7 @@ interface MemberRowProps {
   onView: () => void;
   /** Why it is kept, on the kept row. Omitted when the reader chose it. */
   reason?: string;
-  /** A control beside **View** — the kept row's **Rename**. */
+  /** A control beside **View**: the kept row's **Rename**. */
   extra?: React.ReactNode;
 }
 

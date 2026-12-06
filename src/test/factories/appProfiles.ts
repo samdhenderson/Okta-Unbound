@@ -1,7 +1,10 @@
 /**
  * @module test/factories/appProfiles
  * @description Builders for reduced scan data in the assignment-profile
- * analysis tests. Fake ids only.
+ * analysis tests.
+ *
+ * @remarks
+ * - Every id is a fake placeholder, such as `0oaFAKE1`.
  */
 import type { ComparableAttribute, MappingCheck } from '@/shared/appProfiles/appUserSchema';
 import type {

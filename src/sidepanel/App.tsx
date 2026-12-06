@@ -1,33 +1,32 @@
 /**
  * @module sidepanel/App
- * @description Root side-panel component: wires page context to the tabbed UI shell.
+ * @description Root side-panel component: wires page context to the tabbed UI shell. It
+ * mounts the panel top ({@link PanelTopChrome}: the Menu button and its launchpad, the Okta
+ * context, the selection count and Refresh, over the path line with Back), the per-tab
+ * content, {@link ActivityBar}, and the modal layer ({@link MODAL_LAYER_ID}), inside the
+ * SchedulerProvider, the panel's one {@link OrgEntityIndexProvider}, the
+ * {@link PanelAddressProvider} the active tab's header publishes its address to, and the
+ * {@link PanelHistoryProvider} that keeps Back's places in memory.
  *
- * Owns the active-tab selection (persisted to `chrome.storage.local` with legacy-tab
- * migration) and the highlighted rule id, and mounts the shell chrome — the panel top
- * ({@link PanelTopChrome}: the Menu button and its launchpad, the Okta context, the
- * selection count and Refresh, over the path line with Back), the per-tab content,
- * {@link ActivityBar}, and the modal layer ({@link MODAL_LAYER_ID}) — inside the
- * SchedulerProvider and the panel's one {@link OrgEntityIndexProvider} (`I-033`), with
- * the {@link PanelAddressProvider} the active tab's header publishes its address to and
- * the {@link PanelHistoryProvider} that keeps Back's places in memory. An expired session
- * is stated once, in the panel top's Okta context, because a 401 is a property of the
- * connection rather than of any one surface. App-wide keyboard shortcuts are owned here too
- * ({@link useCommandPalette}, whose ⌘K opens the launchpad), because a `window`
- * listener may not live in a tab.
+ * @remarks
+ * - It owns the active-tab selection, persisted to `chrome.storage.local` with legacy-tab
+ *   migration, and the highlighted rule id.
+ * - A tab mounts on first activation and stays mounted; inactive ones are hidden via
+ *   `.tab-content`. Every tab is told whether it is active and gates its own background work
+ *   on it, so no hidden tab issues Okta traffic.
+ * - The panel top is the exception: `useOktaPageContext` is ungated by tab, because the Okta
+ *   context and its offer report the live Okta tab on every section. The `document.hidden`
+ *   gate lives inside `useOktaTabContext`, so a hidden panel still probes nothing.
+ * - There is exactly one `useOktaTabContext` instance in the panel, reached through
+ *   `useOktaPageContext`; `useGroupContext` is a selector over its result. Nothing selects
+ *   between a live identity and a held one, so no surface can disagree with another about
+ *   which entity the panel is on.
+ * - An expired session is stated once, in the panel top's Okta context, because a 401 is a
+ *   property of the connection rather than of any one surface.
+ * - App-wide keyboard shortcuts are owned here ({@link useCommandPalette}, whose ⌘K opens
+ *   the launchpad), because a `window` listener may not live in a tab.
  *
- * A tab mounts on first activation and stays mounted; inactive ones are hidden via
- * `.tab-content`. Nine live tabs mean nine sets of live effects, so every tab is told
- * whether it is active and gates its own background work on it — no hidden tab issues
- * Okta traffic. The panel top is the exception: `useOktaPageContext` is ungated by tab
- * because the Okta context and its offer report the live Okta tab on every section,
- * and gating it on one would leave them describing a page the browser left minutes
- * ago. The `document.hidden` gate lives inside `useOktaTabContext`, so a hidden panel
- * still probes nothing.
- *
- * There is exactly **one** `useOktaTabContext` instance in the panel, reached through
- * `useOktaPageContext`; `useGroupContext` is a selector over its result. Nothing
- * selects between a live identity and a held one, so no surface can disagree with
- * another about which entity the panel is on.
+ * @see docs/page-shell.md
  */
 import React, { useState, useEffect, useCallback, useMemo, useRef, lazy } from 'react';
 import PageHeader from './components/shared/PageHeader';
@@ -87,7 +86,7 @@ const SELECTED_TAB_KEY = 'okta_unbound_selected_tab';
  *
  * `chrome.storage` is plaintext, so a key nothing can reach any more is one org's
  * names readable on disk indefinitely, for no reader. The group-collections key
- * was never scoped by org, so it is dropped rather than converted — there is no
+ * was never scoped by org, so it is dropped rather than converted: there is no
  * honest way to decide which org an unscoped collection belonged to.
  */
 const RETIRED_STORAGE_KEYS = ['okta_unbound_pinned_context', 'okta_unbound_group_collections'];
@@ -138,7 +137,7 @@ const App: React.FC = () => {
   // `TabPanel` so each can bank and restore its own offset on it.
   const scrollRootRef = useRef<HTMLDivElement>(null);
 
-  // The first-run show (ADR-0012): the panel top's intro, under its one flag; and
+  // The first-run show: the panel top's intro, under its one flag; and
   // the invitation to the guide above Home's tasks. Read here because ⌘K replays
   // both, and the intro gates the launchpad.
   const firstRun = useFirstRun();
@@ -349,7 +348,7 @@ const App: React.FC = () => {
   }, []);
 
   /**
-   * What `EntityLink` can reach — every `EntityType` has a handler.
+   * What `EntityLink` can reach: every `EntityType` has a handler.
    *
    * `apps` and `policies` are flat filtered lists rather than detail rungs, so
    * navigating to one means arriving with the list filtered to it.
@@ -421,7 +420,7 @@ const App: React.FC = () => {
 
   /**
    * Render one tab panel: nothing until the tab has been activated once, then a
-   * permanently mounted {@link TabPanel} — visibility, its own Suspense boundary,
+   * permanently mounted {@link TabPanel}: visibility, its own Suspense boundary,
    * and its own slice of the shared root scroller's offset all live in there.
    *
    * @param tab - The tab this panel hosts.
@@ -443,7 +442,7 @@ const App: React.FC = () => {
           `EntityLink` at any depth can navigate without a prop chain. */}
       <NavigationProvider handlers={navigationHandlers}>
         {/* The panel's one mount of the org snapshot index — Home and the
-          launchpad's search are siblings, so only the shell can serve both (`I-033`).
+          launchpad's search are siblings, so only the shell can serve both.
           Export reads this snapshot too and is NOT added to `enabled`: the flag
           gates the *sync*, not the read. */}
         <OrgEntityIndexProvider
@@ -656,7 +655,7 @@ const App: React.FC = () => {
                       ))}
                       {/* Listed on the spine, and reached from the panel top's Selection
                 count too, because the count is the thing that tells you there
-                is anything here (ADR-0005). */}
+                is anything here. */}
                       {renderTabPanel('selection', (isActive) => (
                         <SelectionTab
                           isActive={isActive}
@@ -675,7 +674,7 @@ const App: React.FC = () => {
           It must stay the **last** node in the shell — `ActivityBar` is a
           `fixed bottom-0 z-50` band sharing the top of the z-index ladder with
           `Modal`, so only source order keeps it from painting over an open modal's
-          footer actions (D-009). See `components/shared/Modal.tsx` for the ladder. */}
+          footer actions. See `components/shared/Modal.tsx` for the ladder. */}
               <div id={MODAL_LAYER_ID} />
             </OktaIntentProvider>
           </PanelAddressProvider>

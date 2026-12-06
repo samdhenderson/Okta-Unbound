@@ -1,42 +1,31 @@
 /**
  * @module sidepanel/components/selection/run/VerbRunner
- * @description The one surface every write runs through: measure, confirm,
- * run, outcome.
+ * @description The one surface every write runs through: measure, confirm, run, outcome.
  *
- * A `Modal` rather than a pushed rung, because a run is a decision with a
- * consequence and the reader should come back to exactly the pane they left
- * (`docs/ux-guidelines.md`). The shared `Modal` carries `role="dialog"`,
- * `aria-modal`, the focus trap, focus restore and Escape-to-close, so none of
- * that is re-implemented here.
+ * @remarks
+ * - It is a `Modal` rather than a pushed rung, because a run is a decision with a
+ *   consequence and the reader should come back to exactly the pane they left. The shared
+ *   `Modal` carries `role="dialog"`, `aria-modal`, the focus trap, focus restore and
+ *   Escape-to-close, so none of that is re-implemented here.
+ * - The confirm quotes measurements, never projections. For a `write` verb the body is the
+ *   preflight's own `lines` (per-group facts something actually counted) and its structured
+ *   `sections`, above the exact cost of the run those facts authorise. A verb with no
+ *   preflight (a report, a converter) states the cost it derived from the basket and
+ *   nothing else.
+ * - A failed measurement blocks the write. When the preflight, or the inputs before it,
+ *   cannot be read, the confirm is withheld, the error is stated, and **Retry** asks for the
+ *   read again.
+ * - A `write` verb declares what its write does and which History entry it records. The
+ *   confirm control's tone and the one reversibility sentence follow from that pair
+ *   (`selection/verbs/writeConfirm`), from the same table History reads. No verb chooses
+ *   its own colour or writes its own "cannot be undone".
+ * - The running dialog offers **Run in background**, and Escape, the overlay and × do the
+ *   same: the run goes on, and the activity bar carries it with **Open**. The outcome waits
+ *   in the bar until it is opened or dismissed.
+ * - **Stop run** asks the bar's one stop question, and is withheld when no bar is mounted
+ *   to ask it.
  *
- * ## The confirm quotes measurements, never projections
- *
- * For a `write` verb the body is the preflight's own `lines` — per-group facts
- * something actually counted — and its structured `sections`, above the exact
- * cost of the run those facts authorise. A verb with no preflight (a report, a
- * converter) states the cost it derived from the basket and nothing else.
- *
- * ## A failed measurement blocks the write
- *
- * When the preflight (or the inputs before it) cannot be read, the confirm is
- * withheld, the error is stated, and **Retry** asks for the read again. The
- * write is never one click away from an unmeasured confirm.
- *
- * ## Tone and reversal follow from the type
- *
- * A `write` verb declares what its write does and which History entry it
- * records (`write`). The confirm control's tone and the one reversibility
- * sentence follow from that pair (`selection/verbs/writeConfirm`), from the same
- * table History reads. No verb chooses its own colour or writes its own "cannot
- * be undone".
- *
- * ## Running: minimise, never discard
- *
- * The running dialog offers **Run in background**, and Escape, the overlay and
- * × do the same: the run goes on, and the activity bar carries it with **Open**.
- * **Stop run** asks the bar's one stop question, and is withheld when no bar is
- * mounted to ask it. The outcome waits in the bar until it is opened or
- * dismissed.
+ * @see docs/ux-guidelines.md
  */
 import React from 'react';
 import { Button, LoadingSpinner, Modal } from '../../shared';
@@ -80,8 +69,6 @@ function titleOf(run: VerbRun): string {
 /**
  * The run surface for whichever verb is in flight. Renders nothing while idle,
  * and a closed dialog while minimised.
- *
- * @param props - See {@link VerbRunnerProps}.
  */
 const VerbRunner: React.FC<VerbRunnerProps> = ({ run, basket }) => {
   const canStop = useCanRequestStop();

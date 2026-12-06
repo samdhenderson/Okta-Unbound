@@ -1,21 +1,22 @@
 /**
  * @module sidepanel/components/groups/detail/useGroupSelectionActions
- * @description The group page's selection bar: what is ticked in this group's
- * Members list, and the two verbs that act on exactly those rows — *Set
- * attribute* and *Remove from this group* — on the shared write flow.
+ * @description The group page's selection bar: what is ticked in this group's Members list, and
+ * the two verbs that act on exactly those rows, *Set attribute* and *Remove from this group*,
+ * on the shared write flow.
  *
- * The rows are this roster's ticks only ({@link module:sidepanel/selection/useRosterTicks}):
- * people ticked on other pages are counted for the bar's note and never acted
- * on. Each verb runs over a basket built as a value — this group plus those
- * members (`cohortBasket.groupMembersBasket`) — so the run neither reads nor
- * changes the reader's wider selection. The verbs are the house ones, imported by
- * name and unchanged: `remove-users-from-groups` measures which removals a rule
- * fed (and so which write an exclusion) before it confirms, and
- * `set-user-profile-attribute` asks what to set, measures, and confirms.
+ * @remarks
+ * - The rows are this roster's ticks only ({@link module:sidepanel/selection/useRosterTicks}).
+ *   People ticked on other pages are counted for the bar's note and never acted on.
+ * - Each verb runs over a basket built as a value, this group plus those members
+ *   (`cohortBasket.groupMembersBasket`), so the run neither reads nor changes the reader's
+ *   wider selection.
+ * - The verbs are the house ones, imported by name and unchanged. `remove-users-from-groups`
+ *   measures which removals a rule fed (and so which write an exclusion) before it confirms.
+ *   `set-user-profile-attribute` asks what to set, measures, and confirms.
+ * - After a run has an outcome the rung's roster is re-read, never filtered by hand, because a
+ *   run stopped part-way would make a local filter lie about who is still a member.
  *
- * After a run has an outcome the rung's roster is re-read — never filtered by
- * hand, because a run stopped part-way would make a local filter lie about who
- * is still a member.
+ * @see docs/selection-verbs.md
  */
 import { useCallback, useEffect, useMemo } from 'react';
 import type { OktaUser } from '../../../../shared/types';
@@ -40,7 +41,7 @@ export interface UseGroupSelectionActionsOptions {
   roster: readonly OktaUser[] | null;
   /**
    * Whether the bar may show: the Members pane is on screen and a tab is
-   * connected. `false` keeps the page's own row — a bar naming ticks the reader
+   * connected. `false` keeps the page's own row: a bar naming ticks the reader
    * cannot see, or verbs with no write path, would be claims with no referent.
    */
   enabled: boolean;
@@ -52,11 +53,11 @@ export interface UseGroupSelectionActionsOptions {
 export interface GroupSelectionActions {
   /** Whether the strip shows the selection bar. */
   active: boolean;
-  /** Ticked members of this group — what the verbs act on. */
+  /** Ticked members of this group: what the verbs act on. */
   here: OktaUser[];
-  /** People ticked elsewhere — counted, not acted on. */
+  /** People ticked elsewhere: counted, not acted on. */
   elsewhere: number;
-  /** Untick only this group's ticked rows — the bar's ×. */
+  /** Untick only this group's ticked rows. This is the bar's ×. */
   untickHere: () => void;
   /** The run machine, for the rung's `VerbRunner`. */
   run: VerbRun;

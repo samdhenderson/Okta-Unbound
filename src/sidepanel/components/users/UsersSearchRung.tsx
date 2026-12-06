@@ -1,11 +1,14 @@
 /**
  * @module sidepanel/components/users/UsersSearchRung
  * @description The Users tab's root rung: the search strip, the search's own failure
- * banners, and the results — hidden, never unmounted, while another rung is on screen.
+ * banners, and the results. It is hidden, never unmounted, while another rung is on screen.
  *
- * Split out of `UsersTab` so the tab stays composition only. It owns no state: the
- * search lives in {@link sidepanel/hooks/useUsersTabState.useUsersTabState}, and this
- * renders the slice of it the search rung reads.
+ * @remarks
+ * - Split out of `UsersTab` so the tab stays composition only.
+ * - It owns no state. The search lives in `useUsersTabState`, and this renders the slice of
+ *   it that the search rung reads.
+ *
+ * @see docs/page-shell.md
  */
 import React from 'react';
 import { AlertMessage, ReadFailureAlert } from '../shared';

@@ -1,23 +1,24 @@
 /**
  * @module sidepanel/components/shared/Popover
- * @description An anchored, searchable choice panel that opens **in flow,
- * directly below the row that opened it** — the rule builder's value, step and
- * add-a-condition pickers.
+ * @description An anchored, searchable choice panel that opens in flow, directly below the row
+ * that opened it. It serves the rule builder's value, step and add-a-condition pickers.
  *
- * In flow rather than portalled or absolutely positioned, for the reason
- * `SearchDropdown` gives: the side panel's own scroller (and a `Modal` body's
- * `overflow-y-auto`) would clip an overlay, and no z-index reaches past a
- * scroll container's padding box. Content below the anchor moves down while the
- * popover is open.
+ * @remarks
+ * - It opens in flow rather than portalled or absolutely positioned (the reason `SearchDropdown`
+ *   gives): the side panel's own scroller, and a `Modal` body's `overflow-y-auto`, would clip an
+ *   overlay, and no z-index reaches past a scroll container's padding box. Content below the
+ *   anchor moves down while the popover is open.
+ * - It is a non-modal `role="dialog"` holding an optional search field and one
+ *   `role="listbox"`.
+ * - Focus never moves onto an option. It sits in the search field (a `combobox` owning the
+ *   listbox) or, with no search, on the listbox itself, and the active option is pointed at
+ *   with `aria-activedescendant`.
+ * - ↑/↓ move across sections and onto disabled options too, which stay reachable so their
+ *   reason is read (Enter does nothing on one). Home/End jump, and Enter runs the option.
+ * - Escape closes and hands focus back to `returnFocusTo`. A pointer-down outside, or tabbing
+ *   out, closes too.
  *
- * Interaction model: a non-modal `role="dialog"` holding an optional search
- * field and one `role="listbox"`. Focus never moves onto an option: it sits in
- * the search field (a `combobox` owning the listbox) or, with no search, on the
- * listbox itself, and the active option is pointed at with
- * `aria-activedescendant`. ↑/↓ move it across sections and onto disabled
- * options too (they stay reachable so their reason is read; Enter does nothing
- * on one); Home/End jump; Enter runs it. Escape closes and hands focus back to
- * `returnFocusTo`; a pointer-down outside or tabbing out closes too.
+ * @see docs/components.md
  */
 import React, { useId, useRef, useState } from 'react';
 import Eyebrow from './Eyebrow';
@@ -70,13 +71,13 @@ export interface PopoverProps {
   sections: PopoverSection[];
   /** Shown in place of the list when no section has an option, e.g. "No attribute matches “dept”". */
   emptyText?: string;
-  /** Free-form content above the search and list — a step's argument field. */
+  /** Free-form content above the search and list, such as a step's argument field. */
   header?: React.ReactNode;
   /** Content between the search field and the list, e.g. a category tab strip. */
   subheader?: React.ReactNode;
   /** Free-form content below the list. */
   footer?: React.ReactNode;
-  /** Focus this on open instead of the search field or the listbox — a `header` field that comes first. */
+  /** Focus this on open instead of the search field or the listbox, for a `header` field that comes first. */
   initialFocusRef?: React.RefObject<HTMLElement | null>;
   /** DOM id of the panel, for the trigger's `aria-controls`. */
   id?: string;

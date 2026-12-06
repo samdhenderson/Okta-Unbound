@@ -1,16 +1,15 @@
 /**
  * @module sidepanel/components/home/JumpResultRow
- * @description One row in the Home tab's jump-bar results.
+ * @description One row in the Home tab's jump-bar results. It names the destination on its
+ * right edge, so pressing it is never a surprise.
  *
- * **It names the destination on its right edge, so pressing it is never a
- * surprise.** The results list mixes kinds — a group, the rules that feed it,
- * the user you searched for — and a row that does not say where it goes asks the
- * reader to guess which tab they land on.
- *
- * A kind this build cannot reach does **not** render greyed out: it renders as
- * an `OpenInOktaLink`, a working route to the same entity. Reachability is a
- * per-build runtime question, so the row upgrades itself when a handler is
- * registered, with no change here.
+ * @remarks
+ * - The results list mixes kinds (a group, the rules that feed it, the user you searched for).
+ *   A row that does not say where it goes asks the reader to guess which tab they land on.
+ * - A kind this build cannot reach does not render greyed out. It renders as an
+ *   `OpenInOktaLink`, a working route to the same entity.
+ * - Reachability is a per-build runtime question. The row upgrades itself when a handler is
+ *   registered, with no change here.
  */
 import React from 'react';
 import ListRow from '../shared/ListRow';
@@ -38,8 +37,6 @@ export interface JumpResultRowProps {
 
 /**
  * Render one jump result.
- *
- * @param props - See {@link JumpResultRowProps}.
  *
  * @example
  * ```tsx

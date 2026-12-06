@@ -1,23 +1,20 @@
 /**
  * @module sidepanel/components/members/lastLoginFilter
- * @description The member explorer's last-login filter: its type, its encoding into a `MemberFilter` value, its chip label, and the predicate that evaluates it.
+ * @description The member explorer's last-login filter: its type, its encoding into a
+ * `MemberFilter` value, its chip label, and the predicate that evaluates it.
  *
- * Pure: no React, no I/O, and the clock is a parameter. A filter is one of
- * three things, typed rather than read back from copy:
- *
- * - `within` a window — `lastLogin` is at or after the cutoff;
- * - `notWithin` a window — `lastLogin` is before the cutoff, **or** the member
- *   has never signed in (`lastLogin === null`): someone who never signed in has
- *   not signed in within any window;
- * - `never` — `lastLogin === null`.
- *
- * **Absent is not zero.** A member whose `lastLogin` is `undefined` (the field
- * did not arrive) or unparseable matches no bucket, the same rule the source
- * filter follows: an unevaluable constraint satisfies no one.
- *
- * The cutoff subtracts **calendar** months or years from `now` in UTC, so
- * "3 months" from 15 May is 15 Feb, not 90 days. A day past the end of the
- * target month clamps to its last day (31 Mar minus 1 month is 28 or 29 Feb).
+ * @remarks
+ * - Pure: no React, no I/O, and the clock is a parameter.
+ * - A filter is one of three typed modes. `within` a window matches a `lastLogin` at or after
+ *   the cutoff. `notWithin` a window matches a `lastLogin` before the cutoff, or a member who
+ *   never signed in (`lastLogin === null`), since they have not signed in within any window.
+ *   `never` matches `lastLogin === null`.
+ * - Absent is not zero. A member whose `lastLogin` is `undefined` (the field did not arrive)
+ *   or unparseable matches no bucket, the same rule the source filter follows: an
+ *   unevaluable constraint satisfies no one.
+ * - The cutoff subtracts calendar months or years from `now` in UTC, so "3 months" from 15 May
+ *   is 15 Feb, not 90 days. A day past the end of the target month clamps to its last day
+ *   (31 Mar minus 1 month is 28 or 29 Feb).
  */
 import type { OktaUser } from '../../../shared/types';
 import { getRelativeTime } from '../../../shared/utils/dateFormat';
@@ -35,7 +32,7 @@ export type LastLoginWindowMode = 'within' | 'notWithin';
 export type LastLoginFilter =
   { mode: LastLoginWindowMode; window: LastLoginWindow } | { mode: 'never' };
 
-/** Every window, shortest first — the order the panel lays its pills out in. */
+/** Every window, shortest first, in the order the panel lays its pills out. */
 export const LAST_LOGIN_WINDOWS: readonly LastLoginWindow[] = ['1m', '2m', '3m', '6m', '1y', '2y'];
 
 /** Months each window spans. */
@@ -81,7 +78,7 @@ export function encodeLastLoginFilter(filter: LastLoginFilter): string {
  * Decode a `MemberFilter` value back into a filter.
  *
  * @returns The filter, or `null` for any value {@link encodeLastLoginFilter}
- *   could not have produced — which the predicate then treats as matching no one.
+ *   could not have produced, which the predicate then treats as matching no one.
  */
 export function decodeLastLoginFilter(value: string): LastLoginFilter | null {
   if (value === 'never') return { mode: 'never' };
@@ -137,7 +134,7 @@ export function lastLoginCutoff(window: LastLoginWindow, now: number): number {
  * @param filter - The constraint.
  * @param now - Epoch milliseconds the window counts back from.
  * @returns `false` whenever `lastLogin` is `undefined` or unparseable, whatever
- *   the filter — see the module docs.
+ *   the filter. Absent is not zero.
  */
 export function matchesLastLogin(user: OktaUser, filter: LastLoginFilter, now: number): boolean {
   const { lastLogin } = user;
@@ -154,7 +151,7 @@ export function matchesLastLogin(user: OktaUser, filter: LastLoginFilter, now: n
  * The member row's caption for a sign-in.
  *
  * @returns `Last login 3 months ago` for a dated sign-in, `Never signed in` for
- *   `lastLogin === null`, and `null` — render nothing — when the field is absent
+ *   `lastLogin === null`, and `null` (render nothing) when the field is absent
  *   or unparseable.
  */
 export function lastLoginCaption(user: OktaUser): string | null {

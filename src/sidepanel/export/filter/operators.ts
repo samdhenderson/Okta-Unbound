@@ -2,10 +2,12 @@
  * @module sidepanel/export/filter/operators
  * @description The condition builder's operator vocabulary, over Okta's.
  *
- * Every builder operator compiles to exactly one wire operator a field declares.
- * Two are sugar over a date comparison: "more than … days ago" is `lt` and "in the
- * last … days" is `gt` (the value field carries the unit), with the date fixed when the expression compiles — so a
- * date operator appears only when the field declares the wire operator under it.
+ * @remarks
+ * - Every builder operator compiles to exactly one wire operator a field declares.
+ * - Two builder operators are sugar over a date comparison: "more than … days ago" is `lt`
+ *   and "in the last … days" is `gt`. The value field carries the unit, and the date is
+ *   fixed when the expression compiles.
+ * - A date operator appears only when the field declares the wire operator under it.
  */
 import type { FilterField, FilterOperator } from '../types';
 

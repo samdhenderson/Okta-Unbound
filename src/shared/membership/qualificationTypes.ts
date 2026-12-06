@@ -1,15 +1,16 @@
 /**
  * @module shared/membership/qualificationTypes
- * @description The vocabulary of a qualification check — "does this user
- * qualify for this rule / for this group?" — as typed unions a surface gates
- * on. Copy lives in the components; nothing here is a sentence.
+ * @description The types of a qualification check, "does this user qualify for this rule or
+ * this group?", as typed unions a surface gates on.
  *
- * A qualification verdict is never rendered from a {@link RuleMatchResult}
- * alone: the rule's status, its exclusion list and the user's existing
- * memberships are facts the expression cannot carry, so they ride beside the
- * condition verdict rather than being folded into it (`docs/claims.md`).
+ * @remarks
+ * - Nothing here is a sentence. Copy lives in the components.
+ * - A qualification verdict is never rendered from a {@link RuleMatchResult} alone. The rule's
+ *   status, its exclusion list and the user's existing memberships are facts the expression
+ *   cannot carry, so they ride beside the condition verdict rather than being folded into it.
+ * - Behaviour-free, like `blastRadiusTypes`, and imports no logger.
  *
- * Behaviour-free, like `blastRadiusTypes.ts`. Imports no logger.
+ * @see docs/claims.md
  */
 
 import type { ClauseGroupReference, LeafClauseNode } from '../rules/explainExpression';
@@ -22,7 +23,7 @@ export interface TargetGroupFact {
   readonly groupId: string;
   /** From the names the caller supplied; absent when nothing named it. Untrusted. */
   readonly groupName?: string;
-  /** Held today — read from the subject's **complete** group list. */
+  /** Held today: read from the subject's **complete** group list. */
   readonly member: boolean;
   /**
    * The producer's verdict that no group in the org has this id

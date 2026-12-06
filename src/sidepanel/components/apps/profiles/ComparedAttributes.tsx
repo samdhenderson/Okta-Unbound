@@ -1,11 +1,12 @@
 /**
  * @module sidepanel/components/apps/profiles/ComparedAttributes
- * @description *What gets compared*, behind a disclosure: the attributes a
- * group could hold, the mapped ones with their follows / differs split once a
- * scan has read it, and the ones left out with their reason as prose.
+ * @description The "What gets compared" disclosure: the attributes a group could hold,
+ * the mapped ones with their follows / differs split once a scan has read it, and the
+ * ones left out with their reason as prose.
  *
- * Before a scan a mapped attribute's split is not known, so it is named as the
- * scan's to read — never guessed (`docs/claims.md`).
+ * @remarks
+ * - Before a scan, a mapped attribute's split is not known. It is named as the scan's to
+ *   read, never guessed (`docs/claims.md`).
  */
 import React from 'react';
 import { DetailSection } from '../../shared';
@@ -39,11 +40,7 @@ const AttributeLine: React.FC<{ title: string | null; name: string; note?: strin
   </li>
 );
 
-/**
- * The compared and excluded attributes.
- *
- * @param props - See {@link ComparedAttributesProps}.
- */
+/** Render the compared and excluded attributes. */
 const ComparedAttributes: React.FC<ComparedAttributesProps> = ({
   attributes,
   mappingSplit,

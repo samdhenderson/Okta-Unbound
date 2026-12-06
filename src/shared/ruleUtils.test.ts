@@ -772,7 +772,7 @@ describe('ruleUtils', () => {
     // is a property of the function, not an audit of today's callers: a
     // non-string expression degrades that one field exactly as a missing one
     // does, and never throws out of a caller's `.map`.
-    describe('a non-string condition expression (D-055)', () => {
+    describe('a non-string condition expression', () => {
       /** A rule whose `conditions.expression.value` is not a string. */
       const poisonedRule = (value: unknown): OktaGroupRule =>
         ({
@@ -979,7 +979,7 @@ describe('ruleUtils', () => {
 // `fetchGroupRulesRequest.groupIdsReferencedBy` reads the same field through
 // this exported guard rather than its own copy, so this pins the contract that
 // module depends on.
-describe('expressionText (D-055 / D-066)', () => {
+describe('expressionText', () => {
   /** A rule whose `conditions.expression.value` is whatever the case supplies. */
   const withExpression = (value: unknown): OktaGroupRule =>
     ({
@@ -1019,7 +1019,7 @@ describe('expressionText (D-055 / D-066)', () => {
 // The status mark is an exhaustive map over Okta's three-state
 // `GroupRuleStatus`: a broken rule and an inactive rule are different facts and
 // must not share a mark.
-describe('ruleStatusBadge (D-085)', () => {
+describe('ruleStatusBadge', () => {
   it('marks an ACTIVE rule as in force', () => {
     expect(ruleStatusBadge('ACTIVE')).toMatchObject({ text: 'Active', variant: 'success' });
   });

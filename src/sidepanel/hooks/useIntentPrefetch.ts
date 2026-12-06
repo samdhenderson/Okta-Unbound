@@ -1,16 +1,17 @@
 /**
  * @module sidepanel/hooks/useIntentPrefetch
- * @description Turns a dwell on a control — a pointer resting on it, or keyboard
- * focus landing on it — into one early call, so the data behind a click can be
- * on its way before the click arrives.
+ * @description Turns a dwell on a control into one early call, so the data behind a click
+ * can be on its way before the click arrives. A dwell is a pointer resting on the control,
+ * or keyboard focus landing on it.
  *
- * The dwell is what separates intent from a pointer passing over a list on its
- * way somewhere else: entering starts a {@link INTENT_DWELL_MS} timer, leaving or
- * blurring before it fires cancels it. It fires at most **once per hover** — the
- * next call needs a leave and a fresh enter (or a blur and a fresh focus).
- *
- * The hook only times; it never fetches. What the call does — and whether it is
- * allowed to (a hidden tab, a group too large for one page) — is the caller's.
+ * @remarks
+ * - The dwell is what separates intent from a pointer passing over a list on its way
+ *   somewhere else. Entering starts a {@link INTENT_DWELL_MS} timer, and leaving or
+ *   blurring before it fires cancels it.
+ * - It fires at most **once per hover**. The next call needs a leave and a fresh enter,
+ *   or a blur and a fresh focus.
+ * - The hook only times; it never fetches. What the call does, and whether it is allowed
+ *   to (a hidden tab, a group too large for one page), is the caller's.
  */
 
 import { useCallback, useEffect, useMemo, useRef } from 'react';

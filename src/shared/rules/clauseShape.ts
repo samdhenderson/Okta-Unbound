@@ -1,20 +1,22 @@
 /**
  * @module shared/rules/clauseShape
- * @description The syntactic recognisers over a parsed Okta group-rule condition —
- * what a clause *is*, read off the jsep AST with no evaluation involved.
+ * @description The syntactic recognisers over a parsed Okta group-rule condition: what a
+ * clause is, read off the jsep AST with no evaluation involved. Shared by the explain tree
+ * (`explainExpression`) and anything else that has to project the same AST into structure.
  *
- * Shared by the explain tree (`explainExpression`) and anything else that has to
- * project the same AST into structure: the node narrowers, the unparser
- * ({@link stringifyNode}), connective flattening ({@link connectiveKindOf},
- * {@link collectConnectiveOperands}), `user.*` read recognition
- * ({@link attributePathOf}, {@link attributeNameOf}, {@link childExpressions}), the
- * operator and function tables, and the {@link LeafPredicate} recogniser
- * ({@link leafPredicateOf}, {@link subjectDescriptionOf}, {@link negatePredicate}).
+ * @remarks
+ * - It holds the node narrowers, the unparser ({@link stringifyNode}), connective flattening
+ *   ({@link connectiveKindOf}, {@link collectConnectiveOperands}), `user.*` read recognition
+ *   ({@link attributePathOf}, {@link attributeNameOf}, {@link childExpressions}), the
+ *   operator and function tables, and the {@link LeafPredicate} recogniser
+ *   ({@link leafPredicateOf}, {@link subjectDescriptionOf}, {@link negatePredicate}).
+ * - Everything here is exact or absent: a shape not recognised precisely yields `undefined`,
+ *   never an approximation.
+ * - It imports `jsep` for types only, so it cannot parse, and it logs nothing.
+ * - Every literal and attribute name it hands back is untrusted tenant data: render
+ *   escaped, never log.
  *
- * Everything here is exact or absent: a shape not recognised precisely yields
- * `undefined`, never an approximation. This module imports `jsep` **for types
- * only** — it cannot parse — and logs nothing. Every literal and attribute name it
- * hands back is untrusted tenant data: render escaped, never log.
+ * @see docs/rule-builder.md
  */
 
 import type jsep from 'jsep';
@@ -29,7 +31,7 @@ import { isBraceList, isElvisExpression, WORD_OPERATOR_SYMBOL } from './rulePars
 /**
  * How an `isMemberOf*` argument identifies the group it asks about. `nameRegex` is
  * the tenant-authored pattern of `isMemberOfGroupNameRegex`, evaluated by
- * `shared/rules/safeRegex` (ADR-0002) with full-match semantics.
+ * `shared/rules/safeRegex` with full-match semantics.
  */
 export type ClauseGroupMatch = 'id' | 'name' | 'nameStartsWith' | 'nameContains' | 'nameRegex';
 
@@ -41,13 +43,12 @@ export type UnarySubjectTransformFn =
 export type SeparatorSubjectTransformFn = 'substringAfter' | 'substringBefore';
 
 /**
- * A value-transforming Okta EL function this module can describe in words — a
- * closed set, listed only where there is an unambiguous English reading
- * (`String.toLowerCase` → "lowercased", `String.substringAfter(x, "@")` → the
- * part after `"@"`). Discriminated on `fn`. The separator forms are recognised
- * only when the separator is a string literal; a clause using `String.substring`,
- * `String.stringSwitch`, or a non-literal separator carries no
- * {@link LeafPredicate} at all.
+ * A value-transforming Okta EL function this module can describe in words: a closed set,
+ * listed only where there is an unambiguous English reading (`String.toLowerCase` →
+ * "lowercased", `String.substringAfter(x, "@")` → the part after `"@"`). Discriminated on
+ * `fn`. The separator forms are recognised only when the separator is a string literal; a
+ * clause using `String.substring`, `String.stringSwitch`, or a non-literal separator carries
+ * no {@link LeafPredicate} at all.
  */
 export type SubjectTransform =
   | { readonly fn: UnarySubjectTransformFn }
@@ -79,14 +80,14 @@ export interface SubjectDescription {
 export type ComparisonOperator = 'eq' | 'ne' | 'lt' | 'lte' | 'gt' | 'gte';
 
 /**
- * What a leaf clause *says*, as data — the structured half of
- * `LeafClauseNode.expressionText` in `explainExpression`.
+ * What a leaf clause says, as data: the structured half of `LeafClauseNode.expressionText`
+ * in `explainExpression`.
  *
- * Recognised syntactically off the same AST nodes the clause was evaluated from,
- * with no evaluation involved: it states what the rule asks, never what the answer
- * was. Where recognition is uncertain the field is absent rather than approximate,
- * and a caller with no predicate prints the clause text instead. Data, never
- * prose — the wording lives in the UI.
+ * Recognised syntactically off the same AST nodes the clause was evaluated from, with no
+ * evaluation involved: it states what the rule asks, never what the answer was. Where
+ * recognition is uncertain the field is absent rather than approximate, and a caller with
+ * no predicate prints the clause text instead. Data, never prose; the wording lives in the
+ * UI.
  */
 export type LeafPredicate =
   | {
@@ -249,8 +250,8 @@ export function stringifyNode(node: jsep.Expression): string {
 }
 
 /**
- * {@link stringifyNode}, parenthesising a nested binary, ternary or Elvis so
- * precedence stays visible — and so the text still reads as the same tree.
+ * {@link stringifyNode}, parenthesising a nested binary, ternary or Elvis so precedence
+ * stays visible and the text still reads as the same tree.
  */
 export function stringifyOperand(node: jsep.Expression): string {
   try {
@@ -274,7 +275,7 @@ export const GROUP_MATCH_BY_FUNCTION = new Map<string, ClauseGroupMatch>([
 // Predicate description: purely syntactic recognition over the same AST nodes the
 // clause is evaluated from. Anything not recognised exactly yields no description.
 
-/** Fully-qualified callee name — `String.toLowerCase`, or a bare `isMemberOfGroup`. */
+/** Fully-qualified callee name: `String.toLowerCase`, or a bare `isMemberOfGroup`. */
 export function calleeNameOf(call: jsep.CallExpression): string | undefined {
   const identifier = asIdentifier(call.callee);
   if (identifier) return identifier.name;
@@ -327,9 +328,8 @@ export const COMPARISON_OPERATORS = new Map<string, ComparisonOperator>([
 
 /**
  * A `user.*` read, optionally wrapped in {@link SUBJECT_TRANSFORM_BY_FUNCTION}
- * calls or `String.substringAfter/Before` with a string-literal separator — or
- * `undefined` for anything else. Transforms come back innermost first, the order
- * they are applied in.
+ * calls or `String.substringAfter/Before` with a string-literal separator, or `undefined`
+ * for anything else. Transforms come back innermost first, the order they are applied in.
  */
 export function subjectDescriptionOf(node: jsep.Expression): SubjectDescription | undefined {
   const path = attributePathOf(node);
@@ -348,8 +348,8 @@ export function subjectDescriptionOf(node: jsep.Expression): SubjectDescription 
 
 /**
  * The transform a call applies to its first argument, or `undefined` when the call
- * is not exactly a recognised transform — wrong arity, an unlisted function, or a
- * separator that is not a string literal.
+ * is not exactly a recognised transform: wrong arity, an unlisted function, or a separator
+ * that is not a string literal.
  */
 function subjectTransformOf(call: jsep.CallExpression): SubjectTransform | undefined {
   const name = calleeNameOf(call);
@@ -452,7 +452,7 @@ function comparisonPredicateOf(binary: jsep.BinaryExpression): LeafPredicate | u
   return undefined;
 }
 
-/** The call forms — `String.stringContains`, `Arrays.contains`, `Arrays.isEmpty`. */
+/** The call forms: `String.stringContains`, `Arrays.contains`, `Arrays.isEmpty`. */
 function callPredicateOf(call: jsep.CallExpression): LeafPredicate | undefined {
   const name = calleeNameOf(call);
   if (name === undefined) return undefined;
@@ -488,8 +488,8 @@ function callPredicateOf(call: jsep.CallExpression): LeafPredicate | undefined {
 }
 
 /**
- * A clause's predicate **without** looking through a negation — the positive shapes
- * only. Separate from {@link leafPredicateOf} so that `!!x` describes nothing.
+ * A clause's predicate **without** looking through a negation: the positive shapes only.
+ * Separate from {@link leafPredicateOf} so that `!!x` describes nothing.
  */
 function positivePredicateOf(node: jsep.Expression): LeafPredicate | undefined {
   const binary = asBinaryExpression(node);
@@ -522,8 +522,8 @@ export function leafPredicateOf(node: jsep.Expression): LeafPredicate | undefine
 }
 
 /**
- * The sub-expressions a node encloses — the child walk used to find the attribute
- * reads under a leaf. Every shape {@link stringifyNode} can print is descended.
+ * The sub-expressions a node encloses: the child walk used to find the attribute reads
+ * under a leaf. Every shape {@link stringifyNode} can print is descended.
  */
 export function childExpressions(node: jsep.Expression): readonly jsep.Expression[] {
   const member = asMemberExpression(node);
@@ -572,9 +572,9 @@ export function attributePathOf(node: jsep.Expression): string | undefined {
 }
 
 /**
- * The **attribute name** a `user.*` read names, or `undefined` for any other node —
- * `department` rather than {@link attributePathOf}'s `user.department`, so it can
- * be compared against a draft's keys. Both spellings collapse to one name.
+ * The **attribute name** a `user.*` read names, or `undefined` for any other node:
+ * `department` rather than {@link attributePathOf}'s `user.department`, so it can be
+ * compared against a draft's keys. Both spellings collapse to one name.
  */
 export function attributeNameOf(node: jsep.Expression): string | undefined {
   const member = asMemberExpression(node);

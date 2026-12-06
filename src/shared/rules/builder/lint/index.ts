@@ -1,15 +1,20 @@
 /**
- * @module shared/rules/builder/lint
- * @description The rule builder's lint engine: {@link lint} runs every lint
- * family over a document and its context and returns the findings — codes,
- * spans, typed data and text-patch fixes, never a sentence.
+ * @module shared/rules/builder/lint/index
+ * @description The rule builder's lint engine. {@link lint} runs every lint family over a
+ * document and its context and returns the findings: codes, spans, typed data and text-patch
+ * fixes, never a sentence.
  *
- * A source that does not parse gets only its parse finding plus the envelope
- * checks; every other family reads the parse, or the typed expression tree
- * projected from it on the `groupRule` surface (`./tree`), which types every
- * node from the catalog, the schema and the literals. Each family emits nothing when the
- * context field it needs is absent — the data-backed family (`population`) in
- * particular is silent until the preview holds users for this text. Applying a fix is `editDoc(doc, fix.patches)`.
+ * @remarks
+ * - A source that does not parse gets its parse finding. Families that need the parse emit
+ *   nothing, while the checks that read only the envelope and the org's rules still run.
+ * - Other families read the parse, or the typed expression tree projected from it on the
+ *   `groupRule` surface (`./tree`). That tree types every node from the catalog, the schema
+ *   and the literals.
+ * - Each family emits nothing when the context field it needs is absent. The data-backed
+ *   family (`population`) is silent until the preview holds users for this text.
+ * - Applying a fix is `editDoc(doc, fix.patches)`.
+ *
+ * @see docs/rule-builder.md
  */
 
 import type { RuleDoc } from '../document';

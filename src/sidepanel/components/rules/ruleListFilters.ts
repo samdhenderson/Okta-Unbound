@@ -1,12 +1,15 @@
 /**
  * @module sidepanel/components/rules/ruleListFilters
- * @description The Rules list's two filter axes — `Status` and `Show` — and the
- * pure helpers that apply them and restore them from a saved tab state.
+ * @description The Rules list's two filter axes, `Status` and `Show`, and the pure helpers
+ * that apply them and restore them from a saved tab state.
  *
- * The two axes combine, as Groups' and Apps' do (`docs/component-primitives.md`): a
- * reader can ask for the inactive rules that feed the current group. The status
- * words come from {@link shared/ruleUtils.ruleStatusBadge}, so the pill, the row
- * badge and the header fact say the same word (`docs/claims.md`).
+ * @remarks
+ * - The two axes combine, as Groups' and Apps' do: a reader can ask for the inactive rules
+ *   that feed the current group.
+ * - The status words come from {@link shared/ruleUtils.ruleStatusBadge}, so the pill, the
+ *   row badge and the header fact say the same word.
+ *
+ * @see docs/component-primitives.md
  */
 import type { FormattedRule, GroupRuleStatus } from '../../../shared/types';
 import { ruleStatusBadge } from '../../../shared/ruleUtils';

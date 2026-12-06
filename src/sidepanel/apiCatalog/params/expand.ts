@@ -1,19 +1,19 @@
 /**
  * @module sidepanel/apiCatalog/params/expand
- * @description The `expand` values that turn one-call-per-item into no extra
- * calls at all.
+ * @description The `expand` values that turn one-call-per-item into no extra calls at all.
  *
- * Transcribed from `.claude/skills/okta-api/references/request-optimization.md`.
- * **A change to that reference updates this file in the same commit.**
+ * @remarks
+ * - Transcribed from `.claude/skills/okta-api/references/request-optimization.md`. A change
+ *   to that reference updates this file in the same commit.
+ * - Every entry is named `expand`, scoped to the endpoints whose values it lists. The values
+ *   differ per endpoint, and one merged enum would offer `stats` on a member listing that has
+ *   never heard of it.
+ * - The parameter does not survive pagination uniformly. Okta echoes `expand=stats` into the
+ *   `rel="next"` link and drops `expand=group-rules`, so a walk that trusts the link loses the
+ *   attribution embed after the first page and degrades silently. Each note says which
+ *   behaviour applies.
  *
- * Every entry is named `expand`, scoped to the endpoints whose values it lists —
- * the values differ per endpoint, and one merged enum would offer `stats` on a
- * member listing that has never heard of it.
- *
- * The parameter does not survive pagination uniformly. Okta echoes `expand=stats`
- * into the `rel="next"` link and **drops** `expand=group-rules`, so a walk that
- * trusts the link loses the attribution embed after the first page and degrades
- * silently. Each note says which behaviour applies.
+ * @see docs/api-explorer.md
  */
 import type { CatalogParam } from '../types';
 

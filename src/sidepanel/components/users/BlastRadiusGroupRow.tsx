@@ -1,20 +1,18 @@
 /**
  * @module sidepanel/components/users/BlastRadiusGroupRow
- * @description One group in the blast-radius report: what this profile edit is
- * predicted to do to the user's membership of it, and — with equal standing —
- * what it declines to predict, and why.
+ * @description One group in the blast-radius report: what this profile edit is predicted to do
+ * to the user's membership of it and, with equal standing, what it declines to predict and why.
  *
- * `added` is `success`, `removed` is `warning` (a consequence to flag, not a
- * failure that occurred), and `not-predicted` is **neutral**: painting a withheld
- * prediction `danger` would restate in colour what {@link withheldReasonText}'s
- * sentences carefully avoid saying.
+ * @remarks
+ * - `added` is `success`, `removed` is `warning` (a consequence to flag, not a failure that
+ *   occurred), and `not-predicted` is neutral. Painting a withheld prediction `danger` would
+ *   restate in colour what the `withheldReasonText` sentences avoid saying.
+ * - The visible label asserts the prediction: `Added` or `Removed`. `not-predicted` is the one
+ *   place this component declines to say anything, and it always names why.
+ * - The marker is a status, not a control: a `role="img"` span carrying its own accessible
+ *   name, because it is the row's only statement of the verdict.
  *
- * The visible label asserts the prediction — `Added` / `Removed`. `not-predicted`
- * is the one place this component declines to say anything, and it always names
- * why.
- *
- * The marker is a status, not a control: a `role="img"` span carrying its own
- * accessible name, because it is the row's only statement of the verdict.
+ * @see docs/claims.md
  */
 import React, { useId } from 'react';
 import { Badge, Button, ListRow } from '../shared';
@@ -33,7 +31,7 @@ export interface BlastRadiusGroupRowProps {
   effect: GroupEffect;
   /**
    * The rules that read this group, when any do. Absent or empty renders **no
-   * disclosure and no trigger at all** — never "nothing reads this group", which
+   * disclosure and no trigger at all**, never "nothing reads this group", which
    * the cascade scan cannot back (see {@link BlastRadiusCascade}).
    */
   cascade?: readonly CascadeLine[];
@@ -42,13 +40,13 @@ export interface BlastRadiusGroupRowProps {
    * the groups/rules pill switch unmounts every row.
    */
   expanded?: boolean;
-  /** Toggle the panel. Absent, no trigger renders — a verb with no handler is omitted. */
+  /** Toggle the panel. Absent, no trigger renders: a verb with no handler is omitted. */
   onToggle?: (groupId: string) => void;
 }
 
 /** How one {@link GroupEffectKind} is presented: label, glyph, and token classes. */
 interface KindPresentation {
-  /** The marker's accessible name — the verdict in words, never colour alone. */
+  /** The marker's accessible name: the verdict in words, never colour alone. */
   readonly label: string;
   /** Glyph from the `Icon` registry, or `null` for the hedged `?` marker. */
   readonly icon: IconType | null;
@@ -75,7 +73,7 @@ const kindPresentation: Record<GroupEffectKind, KindPresentation> = {
   },
 };
 
-/** How Okta currently credits the membership — the badge's full sentence. */
+/** How Okta currently credits the membership: the badge's full sentence. */
 const bucketTitle: Record<MembershipBucket, string> = {
   rule: 'Okta currently credits this membership to a group rule.',
   direct: 'Okta currently credits this membership to a direct add.',
@@ -84,11 +82,11 @@ const bucketTitle: Record<MembershipBucket, string> = {
 };
 
 /**
- * Why a prediction was withheld — one complete sentence per reason. The reason
+ * Why a prediction was withheld: one complete sentence per reason. The reason
  * code is the engine's; the prose is the UI's, since `blastRadiusTypes` ships no
  * copy.
  *
- * @returns A complete sentence, always — including for an effect that arrives
+ * @returns A complete sentence, always, including for an effect that arrives
  *   without a reason code.
  */
 function withheldReasonText(effect: GroupEffect): string {
@@ -106,7 +104,7 @@ function withheldReasonText(effect: GroupEffect): string {
     case 'rule-inactive':
       // Does not say "inactive": this reason fires whenever no candidate rule is
       // ACTIVE, and that set includes INVALID — a rule nobody chose to pause. The
-      // engine's `active` boolean collapses the two (D-101).
+      // engine's `active` boolean collapses the two.
       return 'Okta is not applying this rule — it is deactivated or no longer evaluable — so it grants nothing either way.';
     case 'app-mastered-group':
       return 'This group is managed by its application, not by group rules.';

@@ -1,12 +1,12 @@
 /**
  * @module sidepanel/hooks/useExportPresets
- * @description React binding over {@link module:shared/storage/presetStore} for the
- * Export tab.
+ * @description React binding over {@link module:shared/storage/presetStore} for the Export tab.
  *
- * Loads the saved presets for the active entity and reconciles any persisted
- * column ids against the descriptor's current catalog (dropping ids that no longer
- * exist), so a catalog change never resurrects a stale column. All mutations are
- * fire-and-forget and refresh the in-memory list.
+ * @remarks
+ * - Loads the saved presets for the active entity and reconciles any persisted column ids
+ *   against the descriptor's current catalog, dropping ids that no longer exist. A catalog
+ *   change therefore never resurrects a stale column.
+ * - All mutations are fire-and-forget and refresh the in-memory list.
  */
 
 import { useCallback, useEffect, useState } from 'react';

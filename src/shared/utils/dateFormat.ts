@@ -1,12 +1,16 @@
 /**
  * @module shared/utils/dateFormat
- * @description Date formatting — single source of truth. Uses the runtime
- * locale (`toLocaleDateString(undefined, …)`), so output varies by user locale.
+ * @description The single source of date formatting for the panel.
  *
- * Every date carries its **weekday** ("Mon, Mar 5, 2026"): an admin reading a
- * change or a sign-in should not need a calendar to know it was the Friday
- * before a long weekend. The weekday comes from `Intl` (`weekday: 'short'`), so
- * the locale decides its words and its place in the string.
+ * @remarks
+ * - Output uses the runtime locale (`toLocaleDateString(undefined, …)`), so it varies by
+ *   user locale.
+ * - Dates carry their **weekday** ("Mon, Mar 5, 2026") so a reader does not need a calendar.
+ *   The weekday comes from `Intl` (`weekday: 'short'`), so the locale decides its words and
+ *   its place in the string. {@link formatMonthDay}, {@link formatHour} and {@link formatTime}
+ *   carry none.
+ * - The `format*` functions return `'Never'` for falsy input and the stringified input if
+ *   parsing throws.
  */
 
 import { pluralNoun } from './plural';
@@ -61,7 +65,7 @@ export function formatDateShort(date: DateInput): string {
 }
 
 /**
- * A day without its year, e.g. "Thu, Mar 5" — for a day inside a bounded window
+ * A day without its year, e.g. "Thu, Mar 5", for a day inside a bounded window
  * whose year is already on screen (an Activity list's day heading, a filter
  * chip, an axis tick).
  *
@@ -108,7 +112,7 @@ export function formatMoment(date: DateInput): string {
 }
 
 /**
- * A month and day with no weekday, e.g. "Mar 5" — only where the weekday is
+ * A month and day with no weekday, e.g. "Mar 5". Use it only where the weekday is
  * fixed by construction (a weekly gridline always falls on a Monday) and the
  * room is a gridline's.
  *
@@ -126,7 +130,7 @@ export function formatMonthDay(date: DateInput): string {
 }
 
 /**
- * An hour of the clock, e.g. "9 AM" — for an hourly gridline, where the day is
+ * An hour of the clock, e.g. "9 AM", for an hourly gridline, where the day is
  * stated by the axis around it.
  *
  * @param date - A `Date`, epoch-ms number, ISO/parseable date string, or nullish.
@@ -143,7 +147,7 @@ export function formatHour(date: DateInput): string {
 }
 
 /**
- * A weekday and the day of the month, e.g. "Thu 5" — the narrowest day label,
+ * A weekday and the day of the month, e.g. "Thu 5": the narrowest day label,
  * for a gridline on a week-long axis at 360px.
  *
  * @param date - A `Date`, epoch-ms number, ISO/parseable date string, or nullish.
@@ -163,7 +167,7 @@ export function formatWeekdayDate(date: DateInput): string {
 }
 
 /**
- * Time of day only, e.g. "02:30 PM" — for a moment within the current session,
+ * Time of day only, e.g. "02:30 PM", for a moment within the current session,
  * where the date is understood and a relative bucket ("today") says nothing.
  *
  * @param date - A `Date`, epoch-ms number, ISO/parseable date string, or nullish.

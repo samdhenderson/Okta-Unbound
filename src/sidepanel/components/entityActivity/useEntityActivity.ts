@@ -3,25 +3,26 @@
  * @description An Activity pane's reads: one scope's System Log events over one
  * window and, where the reader chose one, one category (kind).
  *
- * The opening read covers the window: page after page, up to
- * {@link ACTIVITY_READ_PAGES} (3,000 events), as one walk declared in the
- * activity bar, which can stop it. It starts the first time the pane is open
- * while its tab is visible, and again only when the scope, range or category
- * changes. Each page is drawn as it lands. Past the cap, each *Read 3 more
- * pages* is the same walk from where the last one stopped. The pane leaving the
- * screen pauses a walk between pages; it goes on when the pane is back. A
- * refusal is a standing fact about the admin role and is held as `forbidden`,
- * never as an error.
+ * @remarks
+ * - The opening read covers the window: page after page, up to {@link ACTIVITY_READ_PAGES}
+ *   (3,000 events), as one walk declared in the activity bar, which can stop it. It starts
+ *   the first time the pane is open while its tab is visible, and again only when the
+ *   scope, range or category changes. Each page is drawn as it lands.
+ * - Past the cap, each *Read 3 more pages* is the same walk from where the last one
+ *   stopped. The pane leaving the screen pauses a walk between pages; it goes on when the
+ *   pane is back.
+ * - A refusal is a standing fact about the admin role and is held as `forbidden`, never
+ *   as an error.
+ * - The first page is read refined (`activityReadPlan`): known noise is left out at the
+ *   source, and the category is sent as its event types. Okta refusing a clause (HTTP 400)
+ *   walks down `activityReadAttempts`, and what the org showed about the `requestUri`
+ *   clause is recorded for the session (`systemLogCapabilities`).
+ * - A category Okta could not be asked for is picked out of what was read, and the state
+ *   says so (`CategoryRead`).
+ * - Session-only: events live in this hook's memory for as long as the rung is mounted and
+ *   are discarded with it. Nothing is cached, persisted or logged.
  *
- * The first page is read refined (`activityReadPlan`): known noise is left out
- * at the source, and the category is sent as its event types. Okta refusing a
- * clause (HTTP 400) walks down `activityReadAttempts`, and what the org showed
- * about the `requestUri` clause is recorded for the session
- * (`systemLogCapabilities`). A category Okta could not be asked for is picked
- * out of what was read, and the state says so (`CategoryRead`).
- *
- * Session-only: events live in this hook's memory for as long as the rung is
- * mounted and are discarded with it — nothing is cached, persisted or logged.
+ * @see docs/activity.md
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOwedLoad } from '../../hooks/useOwedLoad';
@@ -146,11 +147,7 @@ type RawState =
       owed: number;
     });
 
-/**
- * Hold one scope's System Log activity.
- *
- * @param options - See {@link UseEntityActivityOptions}.
- */
+/** Hold one scope's System Log activity. */
 export function useEntityActivity({
   scope,
   range,

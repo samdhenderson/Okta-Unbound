@@ -1,12 +1,14 @@
 /**
  * @module sidepanel/components/entityActivity/signIns/SignInsReadout
- * @description What was true at the Sign-ins playhead: where each background
- * client was checking in from, or that it was quiet between when and when, and
- * the sign-ins within 45 minutes either side.
+ * @description The readout for the Sign-ins playhead: where each background client was
+ * checking in from, or that it was quiet between two times, and the sign-ins within 45
+ * minutes either side.
  *
- * Quiet is stated only inside a stretch whose checks were read, and clipped to
- * it. Where nothing was read, the readout says so and offers the one read that
- * would answer it.
+ * @remarks
+ * - Quiet is stated only inside a stretch whose checks were read, and clipped to it.
+ * - Where nothing was read, the readout says so and offers the one read that would answer it.
+ *
+ * @see docs/activity.md
  */
 import React from 'react';
 import { Button } from '../../shared';

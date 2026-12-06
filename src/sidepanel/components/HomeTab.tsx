@@ -1,34 +1,29 @@
 /**
  * @module sidepanel/components/HomeTab
- * @description The side panel's first tab: a search, and what the panel can do
- * in the reader's Okta org, by kind.
+ * @description The side panel's first tab: a search, and what the panel can do in the reader's
+ * Okta org, by kind.
  *
- * Top to bottom:
- * - **Search** — the jump bar over the org, while Home is live
- *   ({@link module:sidepanel/hooks/useHomeSearch}). First, because it takes
- *   focus when Home opens.
- * - **The guide invitation**, on first run only, until it is answered.
- * - **Spine** — the kinds down the left edge, the chosen kind's task rows in
- *   the body ({@link module:sidepanel/components/home/spine/taskRegistry},
- *   {@link module:sidepanel/hooks/useHomeTasks}). Its foot offers the Okta tab's
- *   user or group as Home's subject ({@link module:sidepanel/hooks/useHomeSubject}).
- * - **The contract line** — one sentence saying what every row does.
- * - **Pinned** — the reader's pins, when there are any
- *   ({@link module:sidepanel/hooks/useHomePinned}).
- * - The help row: the user guide and the feedback form.
+ * @remarks
+ * - Top to bottom: the **search**, the jump bar over the org while Home is live
+ *   ({@link module:sidepanel/hooks/useHomeSearch}), first because it takes focus when Home
+ *   opens; the **guide invitation**, on first run only, until it is answered; the **spine**,
+ *   the kinds down the left edge with the chosen kind's task rows in the body
+ *   ({@link module:sidepanel/components/home/spine/taskRegistry},
+ *   {@link module:sidepanel/hooks/useHomeTasks}), whose foot offers the Okta tab's user or
+ *   group as Home's subject ({@link module:sidepanel/hooks/useHomeSubject}); the **contract
+ *   line**, one sentence saying what every row does; **Pinned**, the reader's pins when there
+ *   are any ({@link module:sidepanel/hooks/useHomePinned}); and the help row, the user guide
+ *   and the feedback form.
+ * - Nothing on Home reads Okta until the reader asks: the subject's member count is read when
+ *   a group is pulled in, and a chooser searches as the reader types. Every read is gated on
+ *   `isActive`.
+ * - With no Okta tab, or with the Okta session signed out or the tab not answering, the search
+ *   is not drawn, the rows are plain text and the chip is not offered: nothing on Home
+ *   promises what cannot run. The panel top states the connection once, for every section.
+ * - Home has no `PageHeader` (one could only say "Home"). It carries a visually hidden `<h1>`,
+ *   as every header rung does, and publishes a section-only address while active.
  *
- * Nothing on Home reads Okta until the reader asks: the subject's member count is
- * read when a group is pulled in, and a chooser searches as the reader types.
- * Every read is gated on `isActive`.
- *
- * With no Okta tab, or with the Okta session signed out or the tab not answering,
- * the search is not drawn, the rows are plain text and the chip is not offered:
- * nothing on Home promises what cannot run. The panel top states the connection
- * once, for every section.
- *
- * Home has no `PageHeader` (one could only say "Home"); it carries a visually
- * hidden `<h1>`, as every header rung does, and publishes a section-only address
- * while active.
+ * @see docs/home-feature-list.md
  */
 import React, { useCallback, useId, useRef } from 'react';
 import JumpBar from './home/JumpBar';
@@ -96,7 +91,7 @@ export interface HomeTabProps {
 const HOME_JUMP_KINDS = ['group', 'user'] as const;
 
 /**
- * The kinds a chooser and an Ask slot search — one kind per search, only once the
+ * The kinds a chooser and an Ask slot search: one kind per search, only once the
  * reader types. Module-level for the same reason.
  */
 const PICK_KINDS = ['user', 'group', 'app', 'rule', 'policy'] as const;

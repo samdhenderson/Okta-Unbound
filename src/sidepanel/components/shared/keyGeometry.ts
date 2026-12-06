@@ -1,13 +1,16 @@
 /**
  * @module sidepanel/components/shared/keyGeometry
- * @description The ring formations as arithmetic: where each of the 18 keys
- * sits in every spring-driven formation (`logo`, `bloom`, `roll`, `ripple`,
- * `dot`, `shed`) and in the resting `u`, the springs that carry them there, and
- * the slot offset a released wheel coasts onto.
+ * @description The ring formations as arithmetic: where each of the 18 keys sits in every
+ * spring-driven formation (`logo`, `bloom`, `roll`, `ripple`, `dot`, `shed`) and in the
+ * resting `u`, the springs that carry them there, and the slot offset a released wheel coasts
+ * onto.
  *
- * Pure: no React, no DOM, no clock. Time arrives as an argument. The key glyph,
- * the U and the scripted U↔ring tween live in `unboundGeometry`; the role/state
- * rules that pick a formation live in `brandMarkRules`.
+ * @remarks
+ * - Pure: no React, no DOM, no clock. Time arrives as an argument.
+ * - The key glyph, the U and the scripted U↔ring tween live in `unboundGeometry`. The
+ *   role/state rules that pick a formation live in `brandMarkRules`.
+ *
+ * @see docs/components.md
  */
 
 import { N, PITCH, R, U_POSE } from './unboundGeometry';
@@ -37,7 +40,7 @@ export type Formation = 'u' | 'logo' | 'bloom' | 'roll' | 'ripple' | 'dot' | 'sh
 export interface FormationParams {
   /** `roll`: wheel speed in degrees per second. */
   speed?: number;
-  /** `logo`: settle with the slow spring after a spin (spec §5). */
+  /** `logo`: settle with the slow spring after a spin. */
   settle?: boolean;
   /** `shed`: total roll in degrees. */
   sweep?: number;
@@ -49,7 +52,7 @@ export interface FormationParams {
 
 /**
  * One key's target. `a`/`r` are present when the target is on a ring, and the
- * engine then springs angle and radius rather than x/y (spec §3).
+ * engine then springs angle and radius rather than x/y.
  */
 export interface KeyTarget {
   x: number;
@@ -121,7 +124,7 @@ export function rippleTargets(t: number): KeyTarget[] {
 export const dotTargets = (): KeyTarget[] => ring(DOT_R);
 
 /**
- * The railroad, track-in from the left (spec §6). `u` runs from 1 to 0 over the
+ * The railroad, track-in from the left. `u` runs from 1 to 0 over the
  * run; each key rides the ring until it reaches the side spoke, then lies as a
  * tie on a straight track at `y = R`.
  */
@@ -169,7 +172,7 @@ export function formationTargets(
   }
 }
 
-/** The spring a key uses while heading for `form` (spec §3). */
+/** The spring a key uses while heading for `form`. */
 export function springFor(form: Formation, params: FormationParams): Spring {
   if (form === 'shed') return { k: 1600, c: 80 };
   if (form === 'dot') return { k: 170, c: 20 };
@@ -188,7 +191,7 @@ export function rollCoast(speed: number): number {
 }
 
 /**
- * The slot offset to re-seat the ring on when leaving `roll` (spec §3): the next
+ * The slot offset to re-seat the ring on when leaving `roll`: the next
  * spoke position ahead of the wheel's current rotation, plus the coast. The
  * returned offset is always reached by turning forward, never back.
  *

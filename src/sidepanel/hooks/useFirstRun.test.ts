@@ -82,7 +82,7 @@ describe('useFirstRun', () => {
     await act(async () => result.current.browseGuide());
 
     expect(openGuide).toHaveBeenCalledWith('welcome');
-    // D-187: a fixed string only; the rejection never reaches the logger.
+    // A fixed string only; the rejection never reaches the logger.
     expect(logError).toHaveBeenCalledWith('Failed to open the guide');
     for (const call of logError.mock.calls) {
       for (const arg of call) expect(arg).not.toBeInstanceOf(Error);

@@ -1,5 +1,5 @@
 /**
- * The rule rung's "Check user" verb (ADR-0010), mocked at the `useOktaApi`
+ * The rule rung's "Check user" verb, mocked at the `useOktaApi`
  * facade: the search rides `makeApiRequest`, the subject rides
  * `loadQualificationSubject`. What these pin is the rung's contract — the verb
  * is omitted without a tab, the section shows no verdict while the subject

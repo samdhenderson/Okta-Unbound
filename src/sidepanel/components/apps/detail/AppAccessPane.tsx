@@ -1,20 +1,20 @@
 /**
  * @module sidepanel/components/apps/detail/AppAccessPane
- * @description The app detail rung's default pane: who decides who gets this
- * app, and on what basis.
+ * @description The app detail rung's default pane: who decides who gets this app, and on what
+ * basis.
  *
- * Built from the org snapshot (and, for an app the snapshot did not walk, one
- * read of its group assignments), so it opens at no or one request. In order:
- * the health checks, the summary sentence with the withheld people total, then
- * the assigned groups by priority. Its states:
- *
- * - **syncing** — the org snapshot is still being read: a skeleton and the
- *   count of collections read.
- * - **ready** — the answer; or, for an app assigned to no group, an
- *   `EmptyState` saying everyone who has it is assigned individually.
- * - **refused** — Okta refused the group-assignment read: stated as an
- *   `EmptyState`, not an error banner.
- * - **failed** — the read failed: an `EmptyState` with a retry.
+ * @remarks
+ * - Built from the org snapshot (and, for an app the snapshot did not walk, one read of its
+ *   group assignments), so it opens at no or one request.
+ * - In order: the health checks, the summary sentence with the withheld people total, then the
+ *   assigned groups by priority.
+ * - **syncing**: the org snapshot is still being read. Shows a skeleton and the count of
+ *   collections read.
+ * - **ready**: the answer. An app assigned to no group gets an `EmptyState` saying everyone who
+ *   has it is assigned individually.
+ * - **refused**: Okta refused the group-assignment read. Stated as an `EmptyState`, not an
+ *   error banner.
+ * - **failed**: the read failed. An `EmptyState` with a retry.
  */
 import React, { useCallback, useState } from 'react';
 import { EmptyState, Skeleton, type GroupNameResolver } from '../../shared';
@@ -41,7 +41,7 @@ export interface AppAccessPaneProps {
   onRetry?: () => void;
   /** Names the group ids inside rule conditions. */
   resolveGroupName?: GroupNameResolver;
-  /** Open the Profiles pane — the individual-assignment check links to it. */
+  /** Open the Profiles pane. The individual-assignment check links to it. */
   onOpenProfiles?: () => void;
 }
 

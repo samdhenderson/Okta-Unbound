@@ -1,18 +1,20 @@
 /**
  * @module sidepanel/components/policies/PolicyDetailView
- * @description The Auth Policies tab's detail rung: one app authentication
- * policy's rules, in evaluation order.
+ * @description The Auth Policies tab's detail rung: one app authentication policy's rules, in
+ * evaluation order.
  *
- * The tab's `PageHeader` states the policy — status, kind, priority, timestamps —
- * from {@link policyIdentity}, and the body never repeats them
- * (`docs/page-shell.md`): it holds what a fact cell cannot, the description,
- * then the rules. The strip is {@link PolicyActionBar}, which holds no
- * verb on a read-only rung.
+ * @remarks
+ * - The tab's `PageHeader` states the policy (status, kind, priority, timestamps) from
+ *   {@link policyIdentity}, and the body never repeats them. It holds what a fact cell cannot:
+ *   the description, then the rules.
+ * - The strip is {@link PolicyActionBar}, which holds no verb on a read-only rung.
+ * - The rules are read through {@link useEntityQuery} keyed `cacheKeys.policyRules(id)`: one
+ *   request, gated on the tab being on screen, and served from the session cache on a return
+ *   visit.
+ * - Policy and rule names are end-user-controlled Okta data, rendered as text through React's
+ *   escaping.
  *
- * The rules are read through {@link useEntityQuery} keyed
- * `cacheKeys.policyRules(id)` — one request, gated on the tab being on screen, and
- * served from the session cache on a return visit. Policy and rule names are
- * end-user-controlled Okta data, rendered as text through React's escaping.
+ * @see docs/page-shell.md
  */
 import React from 'react';
 import { DetailSection } from '../shared';

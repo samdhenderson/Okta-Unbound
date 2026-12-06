@@ -2,14 +2,16 @@
  * @module sidepanel/components/groups/groupSummary
  * @description Pure mappers from raw Okta group responses to the app's `GroupSummary`.
  *
- * {@link toGroupSummary} handles full `/api/v1/groups` payloads (incl. app-group
- * source); {@link liveSearchToGroupSummary} is a narrower variant for live-search hits.
- * Neither attributes group rules — the loader applies that separately.
+ * @remarks
+ * - {@link toGroupSummary} handles full `/api/v1/groups` payloads, including the source of an
+ *   app group.
+ * - {@link liveSearchToGroupSummary} is a narrower variant for live-search hits.
+ * - Neither attributes group rules. The loader applies that separately.
  */
 import type { GroupSummary, GroupType } from '../../../shared/types';
 
 /**
- * Raw Okta group as returned by the API — a superset of the typed `OktaGroup`
+ * Raw Okta group as returned by the API: a superset of the typed `OktaGroup`
  * (which models only id/type/profile). The extra fields (`_embedded` stats, the
  * `_links.apps` href, `source`, and the ISO date strings) are present at runtime on
  * `/api/v1/groups` responses but absent from the narrow shared type.
@@ -43,7 +45,7 @@ function readMemberCount(group: RawOktaGroup): number | null {
 /**
  * Map a raw Okta group (from `getAllGroups`) to a {@link GroupSummary}.
  *
- * Does NOT attribute group rules — `hasRules`/`ruleCount`/`usedInRuleCount` are
+ * Does NOT attribute group rules: `hasRules`/`ruleCount`/`usedInRuleCount` are
  * left at their defaults and the loader applies `annotateGroupsWithRuleCounts` in
  * a separate pass so the mapper stays pure. For `APP_GROUP`s, `source.id` takes
  * precedence over the id parsed out of the `_links.apps` href, and a `source.name`

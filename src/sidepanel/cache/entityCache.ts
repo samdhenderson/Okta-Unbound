@@ -1,22 +1,23 @@
 /**
  * @module sidepanel/cache/entityCache
- * @description Session-scoped, in-memory entity cache with request de-duplication.
+ * @description Session-scoped, in-memory entity cache with request de-duplication. Components
+ * reach it through `useEntityQuery`.
  *
- * A module-level singleton store, so cached entity data survives tab switches and
- * re-navigation within a panel session. Each entry carries a TTL and reads report
- * freshness (stale-while-revalidate); concurrent `getOrFetch` calls for one key
- * share a single in-flight promise; a pub/sub notifies every subscriber on a key
- * when it is written or invalidated.
+ * @remarks
+ * - A module-level singleton store, so cached entity data survives tab switches and
+ *   re-navigation within a panel session. It is in memory by design: it targets
+ *   unmount/remount churn, not cross-session persistence.
+ * - Each entry carries a TTL and reads report freshness (stale-while-revalidate). Concurrent
+ *   `getOrFetch` calls for one key share a single in-flight promise. A pub/sub notifies every
+ *   subscriber on a key when it is written or invalidated.
+ * - A long walk can publish what it has read so far through the {@link FetchFlight} handed to
+ *   its fetcher. That partial entry repaints subscribers page by page, but it is never a hit:
+ *   `peek` and `getOrFetch` treat it as a miss, and a second caller joins the walk still in
+ *   flight rather than taking a prefix as the answer.
+ * - The store holds at most {@link MAX_ENTRIES} entries. Subscribed and in-flight keys are
+ *   never evicted.
  *
- * A long walk can publish what it has read so far through the {@link FetchFlight}
- * handed to its fetcher. That **partial** entry repaints subscribers page by page,
- * but it is never a hit: `peek` and `getOrFetch` treat it as a miss, and a second
- * caller joins the walk still in flight rather than taking a prefix as the answer.
- *
- * In-memory by design — it targets unmount/remount churn within a session, not
- * cross-session persistence.
- *
- * @see {@link module:sidepanel/cache/useEntityQuery}
+ * @see docs/state-management.md
  */
 
 import { createLogger } from '../../shared/utils/logger';
@@ -27,8 +28,8 @@ const log = createLogger('EntityCache');
 const DEFAULT_TTL = 5 * 60 * 1000; // 5 minutes
 
 /**
- * Upper bound on retained entries. TTL does not bound the store — expiry is a
- * freshness verdict read at `peek` time, not a deletion — so browsing a few
+ * Upper bound on retained entries. TTL does not bound the store: expiry is a
+ * freshness verdict read at `peek` time, not a deletion, so browsing a few
  * hundred groups would otherwise hold tens of thousands of user objects.
  */
 export const MAX_ENTRIES = 500;
@@ -76,7 +77,7 @@ export interface FetchFlight<T> {
    * Publish the rows read so far as a partial entry and notify subscribers, so a
    * roster can paint from its first page. A no-op once this fetch is no longer the
    * key's flight (invalidated or superseded by a forced refetch), and while a
-   * complete entry is held — a revalidation never shrinks a complete answer to a
+   * complete entry is held: a revalidation never shrinks a complete answer to a
    * prefix of a new one. The fetch's own result replaces it as complete; a failed
    * fetch drops it.
    */
@@ -92,7 +93,7 @@ interface StoredEntry<T> {
   timestamp: number;
   /** Epoch millis after which the entry is stale. */
   expiresAt: number;
-  /** Epoch millis of the most recent read — the LRU signal for eviction. */
+  /** Epoch millis of the most recent read: the LRU signal for eviction. */
   lastRead: number;
   /** `false` for a partial entry published by a walk still in flight. */
   complete: boolean;
@@ -107,7 +108,7 @@ const subscribers = new Map<string, Set<() => void>>();
  * Source key prefix → the derived prefixes computed from it.
  *
  * See {@link registerDerived}. Kept separate from the store so a registration
- * survives {@link resetEntityCache} — registrations are module wiring done at
+ * survives {@link resetEntityCache}: registrations are module wiring done at
  * import time, not session state.
  */
 const derivedOf = new Map<string, Set<string>>();
@@ -158,8 +159,8 @@ export function peekEntry<T>(key: EntityKey): PeekedEntry<T> | null {
  * must not defend an entry against eviction, or a status line would keep dead
  * data alive.
  *
- * @returns Epoch millis of the write, or `null` on a miss or a partial entry —
- *   a walk still in flight has not fetched the value yet.
+ * @returns Epoch millis of the write, or `null` on a miss or a partial entry
+ *   (a walk still in flight has not fetched the value yet).
  */
 export function peekFetchedAt(key: EntityKey): number | null {
   const entry = store.get(serializeKey(key));
@@ -262,7 +263,7 @@ export function invalidate(key: EntityKey): void {
 
 /**
  * Declare that one key family is computed from another, so invalidating the source
- * also drops the derived value — a derived value outliving its source is a wrong
+ * also drops the derived value. A derived value outliving its source is a wrong
  * answer on screen, not merely a stale one.
  *
  * Requires the scope tail to match: the cascade rewrites only the leading segment,
@@ -378,7 +379,7 @@ export interface GetOrFetchOptions extends EntityCacheOptions {
  *
  * @param fetcher - Loads the value. It receives the {@link FetchFlight} for this
  *   fetch, through which a long walk can publish the rows it has read so far.
- * @param options - Optional TTL and `force` (manual refresh) — see
+ * @param options - Optional TTL and `force` (manual refresh); see
  *   {@link GetOrFetchOptions}.
  */
 export function getOrFetch<T>(
@@ -423,7 +424,7 @@ export function subscribe(key: EntityKey, callback: () => void): () => void {
 
 /**
  * Clear the store, in-flight promises, and subscriber registry. Test isolation
- * only. {@link registerDerived} registrations are not cleared — they are
+ * only. {@link registerDerived} registrations are not cleared: they are
  * import-time wiring, and resetting them would silently stop exercising the cascade.
  */
 export function resetEntityCache(): void {

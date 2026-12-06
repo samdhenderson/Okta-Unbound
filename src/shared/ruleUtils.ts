@@ -1,12 +1,12 @@
 /**
  * @module shared/ruleUtils
- * @description Pure helpers for analysing, comparing, formatting, and filtering
- * Okta group rules.
+ * @description Pure helpers for analysing, comparing, formatting and filtering Okta group
+ * rules. They extract the user attributes a rule references, detect conflicts between rules
+ * that target shared groups on overlapping attributes, shape raw rules into the
+ * {@link FormattedRule} display model, and provide search and relative-time helpers.
  *
- * Extracts the user attributes a rule references, detects conflicts between rules
- * that target shared groups on overlapping attributes, shapes raw rules into the
- * {@link FormattedRule} display model, and provides search/relative-time helpers.
- * All functions are side-effect free.
+ * @remarks
+ * - All functions are side-effect free.
  */
 import type { OktaGroupRule, RuleConflict, FormattedRule, GroupRuleStatus } from '../shared/types';
 
@@ -39,7 +39,7 @@ export function excludedUserIdsOf(rule: OktaGroupRule): string[] {
 }
 
 /**
- * The group ids a rule excludes — `conditions.people.groups.exclude`. The twin
+ * The group ids a rule excludes: `conditions.people.groups.exclude`. The twin
  * of {@link excludedUserIdsOf}, read just as defensively.
  *
  * @returns The excluded group ids, possibly empty.
@@ -100,7 +100,7 @@ export function checkRuleOverlap(rule1: OktaGroupRule, rule2: OktaGroupRule): Ru
  * The body of {@link checkRuleOverlap} once both rules are known ACTIVE, with
  * the attribute extraction injectable so {@link detectConflicts} can extract
  * each rule's attributes once instead of once per pair. Attributes are only
- * extracted for pairs that share a group, exactly as before.
+ * extracted for pairs that share a group.
  */
 function overlapOf(
   rule1: OktaGroupRule,
@@ -141,7 +141,7 @@ function overlapOf(
  *
  * Only two ACTIVE rules sharing a target group can conflict, so rather than
  * test all R² pairs this buckets the ACTIVE rules by target group id and tests
- * each rule against the later rules in its buckets — O(R + Σ bucket²) instead
+ * each rule against the later rules in its buckets. That is O(R + Σ bucket²) instead
  * of O(R²), and the same output, contents and order, as the full sweep.
  */
 export function detectConflicts(rules: OktaGroupRule[]): RuleConflict[] {
@@ -196,10 +196,10 @@ function targetGroupIdsOf(rule: OktaGroupRule): string[] {
  * Per-rule index over one conflict list, memoised by the list's identity.
  *
  * Callers format a whole page with `rules.map((r) => formatRuleForDisplay(r,
- * id, conflicts))`, passing the same array every time; filtering it per rule
- * made that O(rules × conflicts). The index is built once per array, so the
- * array must not be mutated after it is first passed in — every producer
- * ({@link detectConflicts}) returns a fresh array and none appends to it later.
+ * id, conflicts))`, passing the same array every time, so the index is built
+ * once per array rather than filtering it per rule. The array must not be
+ * mutated after it is first passed in: every producer ({@link detectConflicts})
+ * returns a fresh array and none appends to it later.
  */
 const conflictIndexes = new WeakMap<RuleConflict[], Map<string, RuleConflict[]>>();
 
@@ -340,9 +340,9 @@ export interface RuleStatusBadge {
 /**
  * Mark a rule's lifecycle status.
  *
- * The words are the panel's one vocabulary for rule state — Active, Inactive,
- * Broken — on the row badge, the header fact, the filter pill and in prose
- * (`docs/claims.md`, ADR-0024). Never `Paused`, never Okta's all-caps code.
+ * The panel's one vocabulary for rule state is Active, Inactive and Broken, on
+ * the row badge, the header fact, the filter pill and in prose
+ * (`docs/claims.md`). Never `Paused`, never Okta's all-caps code.
  *
  * The switch is exhaustive over {@link GroupRuleStatus} so a fourth status is a
  * compile error, not a silent default. `INVALID` ("no longer evaluates") gets

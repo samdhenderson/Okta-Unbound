@@ -1,18 +1,17 @@
 /**
  * @module sidepanel/components/shared/KeyMark
- * @description The 18-key mark as a live system: one SVG path per key, carried
- * to a formation — the resting `u` by the scripted U↔ring tween, the ring
- * formations (`logo`, `bloom`, `roll`, `ripple`, `dot`, `shed`) by springs.
+ * @description The 18-key mark as a live system: one SVG path per key, carried to a formation.
+ * Product code renders `BrandMark`; reach for `KeyMark` directly only to pass a formation resolved
+ * by your own table (the panel top) or to show a formation by name (the gallery).
  *
- * This is the engine, with no rules. Product code renders `BrandMark`, which
- * picks the formation, tone and size from a `role` and `state`, or (the panel
- * top) passes a formation resolved by its own table. Reach for `KeyMark`
- * directly only for that, or to show a formation by name (the gallery).
- *
- * The rAF loop runs only while something moves. It stops once the keys are at
- * rest in a static formation (`u`, `logo`, `bloom`, `dot`) and restarts when
- * the formation changes; `roll`, `ripple` and `shed` keep it running. A key's
- * `d` is rewritten only when its shape morph changes.
+ * @remarks
+ * - This is the engine, with no rules. The resting `u` is reached by the scripted U↔ring tween;
+ *   the ring formations (`logo`, `bloom`, `roll`, `ripple`, `dot`, `shed`) by springs.
+ *   `BrandMark` picks the formation, tone and size from a `role` and `state`.
+ * - The rAF loop runs only while something moves. It stops once the keys are at rest in a static
+ *   formation (`u`, `logo`, `bloom`, `dot`) and restarts when the formation changes; `roll`,
+ *   `ripple` and `shed` keep it running. A key's `d` is rewritten only when its shape morph
+ *   changes.
  */
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { type Formation, type FormationParams, OPEN_CLIP } from './keyGeometry';
@@ -40,7 +39,7 @@ interface KeyMarkProps {
 
 const EMPTY_PARAMS: FormationParams = {};
 
-/** Seconds; the integrator never takes a bigger step than this (spec §3). */
+/** Seconds; the integrator never takes a bigger step than this. */
 const MAX_DT = 1 / 30;
 
 /** Shape-morph steps per unit: a key's `d` is rewritten only when this quantised value moves. */

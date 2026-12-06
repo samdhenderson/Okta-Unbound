@@ -1,40 +1,27 @@
 /**
  * @module sidepanel/selection/verbs/definitions/rules
- * @description The two group-rule lifecycle verbs: turn the ticked rules on, and
- * turn them off.
+ * @description The two group-rule lifecycle verbs: turn the ticked rules on, and turn them off.
  *
- * ## Why the confirm is an impact preview and not a count
+ * @remarks
+ * - Both verbs read first and offer second. The preflight captures {@link RuleImpactSummary} per
+ *   rule and states which of its target groups' members it is the sole membership source for,
+ *   because "Deactivate 6 rules" tells the reader nothing about what a rule is worth.
+ * - That population is not described as "who loses access" (`shared/membership/ruleImpact`'s
+ *   header, `docs/claims.md`). On deactivate nobody moves: those members stop being explained by
+ *   any rule. The lines say what was measured and stop there.
+ * - A rule whose rule inventory came back empty is unanswered, not clean. There was nothing to
+ *   compare it against, which is a different claim from "checked, nothing else holds these
+ *   members". It is stated as unanswered and never counted as a rule holding nobody (the same
+ *   call `reports.ts` makes).
+ * - A rule that could not be read has an unknown current state, so it is not written at all.
+ * - A rule already in the target state is a no-op. It is excluded from `writes`, and the
+ *   preflight says how many were already there.
+ * - Neither verb is undoable: `hooks/useUndoAction` declares both `ACTIVATE_RULE` and
+ *   `DEACTIVATE_RULE` un-undoable, and each verb's confirm carries its own sentence. Turning a
+ *   rule back on re-evaluates it against every user, so it is a new run with its own cost and
+ *   confirmation, not a restore.
  *
- * "Deactivate 6 rules" is a true sentence that tells the reader nothing. What a
- * rule is worth is the membership it currently explains, and that is a fact
- * about Okta's data rather than about the basket — so both verbs read first and
- * offer second. The preflight captures {@link RuleImpactSummary} per rule and
- * states, per rule, **which of its target groups' members it is the sole
- * membership source for**.
- *
- * That population is deliberately *not* described as "who loses access"
- * (`shared/membership/ruleImpact`'s header, `docs/claims.md`): on deactivate
- * nobody moves — those members simply stop being explained by any rule. The
- * lines say what was measured and stop there.
- *
- * ## What the preflight refuses to round off
- *
- * - A rule whose **rule inventory came back empty** is *unanswered*, not clean:
- *   there was nothing to compare it against, which is a different claim from
- *   "checked, nothing else holds these members". It is stated as unanswered and
- *   never counted as a rule holding nobody (the same call `reports.ts` makes).
- * - A rule that **could not be read** has an unknown current state, so it is not
- *   written at all — a run cannot claim to change a rule it never saw.
- * - A rule **already in the target state** is a no-op, not a change. It is
- *   excluded from `writes` and the preflight says how many were already there,
- *   rather than quoting a write that would do nothing.
- *
- * ## Irreversibility is stated, not implied
- *
- * `hooks/useUndoAction` declares both `ACTIVATE_RULE` and `DEACTIVATE_RULE`
- * un-undoable, for different reasons, and each verb's confirm carries its own
- * sentence. Turning a rule back on re-evaluates it against every user: a new run
- * with its own cost and confirmation, not a restore.
+ * @see docs/selection-verbs.md
  */
 import type { OktaGroupRule } from '@/shared/types';
 import { createLogger } from '@/shared/utils/logger';
@@ -74,7 +61,7 @@ interface RuleRef {
  * The preflight's findings, handed to `run` so it measures nothing twice.
  *
  * A target is a rule that was readable **and** is not already in the state the
- * verb moves rules into — everything else contributes no write.
+ * verb moves rules into. Everything else contributes no write.
  */
 interface RulesPayload {
   /** The rules the run will write, in basket order. */
@@ -383,11 +370,11 @@ async function perform(
  * What the **preflight** costs, given the basket alone: per ticked rule, one
  * `/api/v1/groups/rules/{id}` read (the basket carries no rule status and no
  * target groups) plus one rules listing for the inventory the attribution is
- * computed against — served free from a complete org snapshot.
+ * computed against, served free from a complete org snapshot.
  *
  * Each target group then costs one group-meta read plus a member walk, and the
  * target list does not exist until the rule has been read, so that spend lands
- * on the capture's own plan rather than in this quote — the same arithmetic
+ * on the capture's own plan rather than in this quote, the same arithmetic
  * `rule-impact` states. The run's own cost is quoted by
  * {@link VerbPreflight.cost} once the preflight has counted it.
  */
@@ -423,8 +410,8 @@ export const activateRulesVerb: BasketVerb = {
 /**
  * Turn the ticked group rules off.
  *
- * Nobody moves when a rule is turned off — the members it held are simply no
- * longer explained by any rule — which is why the confirm reports what each rule
+ * Nobody moves when a rule is turned off. The members it held are simply no
+ * longer explained by any rule, which is why the confirm reports what each rule
  * holds up rather than claiming anyone loses access.
  */
 export const deactivateRulesVerb: BasketVerb = {

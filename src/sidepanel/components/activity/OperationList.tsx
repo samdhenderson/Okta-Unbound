@@ -22,8 +22,6 @@ export interface OperationListProps {
 
 /**
  * Render the operation ledger, or nothing when no operation has declared work.
- *
- * @param props - See {@link OperationListProps}.
  */
 const OperationList: React.FC<OperationListProps> = ({
   operations,

@@ -1,21 +1,21 @@
 /**
  * @module sidepanel/components/users/comparison/ComparisonAttributeRow
- * @description One row of the comparison's Attributes tab: an attribute's name and annotations, then the two users' values with an equality marker between.
+ * @description One row of the comparison's Attributes tab: an attribute's name and annotations,
+ * then the two users' values with an equality marker between.
  *
- * The strip is a grid quoted from {@link ComparisonDiffTab} — grid tracks, not
- * `flex-1` boxes — and the middle cell borrows the button silhouette without
- * being interactive. Values **wrap and never truncate**: two values differing
- * only in their tails would otherwise render identically beside a `≠`.
- *
- * Given an {@link AttributeEditCell} for a side, that cell delegates to
- * {@link ProfileEditCell}, so an attribute locked in the Profile pane is locked
- * identically here. The marker is **not** recomputed from a draft and the row is
- * never re-sorted: `=`/`≠` states what Okta holds, and re-verdicting live would
- * both claim an unsaved agreement and pull the row out from under the cursor. A
- * dirty side gets an `Edited` badge saying what saving would make true.
- *
- * Attribute names, labels and values are untrusted tenant data and frequently
- * PII: rendered through React's escaping, never logged.
+ * @remarks
+ * - The strip is a grid quoted from {@link ComparisonDiffTab} (grid tracks, not `flex-1` boxes),
+ *   and the middle cell borrows the button silhouette without being interactive.
+ * - Values wrap and never truncate: two values differing only in their tails would otherwise
+ *   render identically beside a `≠`.
+ * - Given an {@link AttributeEditCell} for a side, that cell delegates to {@link ProfileEditCell},
+ *   so an attribute locked in the Profile pane is locked identically here. A dirty side gets an
+ *   `Edited` badge saying what saving would make true.
+ * - The marker is not recomputed from a draft and the row is never re-sorted. `=`/`≠` states what
+ *   Okta holds; re-verdicting live would claim an unsaved agreement and move the row from under
+ *   the cursor.
+ * - Attribute names, labels and values are untrusted tenant data and frequently PII: render them
+ *   through React's escaping, and never log them.
  */
 import React from 'react';
 import { Badge } from '../../shared';
@@ -28,9 +28,9 @@ import type { AttributeEditCell } from '../../../hooks/useProfileEdit';
 export interface ComparisonAttributeRowProps {
   /** The attribute and both users' values for it, from `attributeParityRows`. */
   row: AttributeParityRow;
-  /** Display name of the context user (baseline) — the LEFT cell. */
+  /** Display name of the context user (baseline): the LEFT cell. */
   contextName: string;
-  /** Display name of the compared user — the RIGHT cell. */
+  /** Display name of the compared user: the RIGHT cell. */
   comparedName: string;
   /** Render the Okta name in mono instead of the human label (`config.showApiNames`). */
   showApiNames: boolean;
@@ -42,7 +42,7 @@ export interface ComparisonAttributeRowProps {
   readers?: readonly string[];
   /**
    * The context user's editing cell for this attribute, joined by `row.name`.
-   * **Present only while that column is editing** — absent renders the left cell
+   * **Present only while that column is editing**: absent renders the left cell
    * read-only, which is every other case.
    */
   contextCell?: AttributeEditCell;
@@ -50,7 +50,7 @@ export interface ComparisonAttributeRowProps {
   comparedCell?: AttributeEditCell;
 }
 
-/** `1 rule` / `3 rules` — the chip never says "rules" for one. */
+/** `1 rule` / `3 rules`: the chip never says "rules" for one. */
 const ruleChipLabel = (count: number): string => (count === 1 ? '1 rule' : `${count} rules`);
 
 /**
@@ -77,7 +77,7 @@ function markerFor(
 }
 
 /**
- * The descriptor {@link ProfileEditCell} renders one side from — a **display
+ * The descriptor {@link ProfileEditCell} renders one side from: a **display
  * projection**, not the authoritative one. `raw` is left unset: the descriptor
  * a patch is built from lives in `useProfileEdit`'s own index, and a
  * half-populated copy must never reach a write.
@@ -93,7 +93,7 @@ const cellAttribute = (row: AttributeParityRow, value: string): AttributeDescrip
 });
 
 /**
- * One side of a row: the user it belongs to, and their value — read-only, or the
+ * One side of a row: the user it belongs to, and their value: read-only, or the
  * control for it when that column is editing. `min-h-9` is quoted from
  * `ComparisonDiffTab` so attribute and group rows share one rhythm.
  */
@@ -129,7 +129,7 @@ const ValueCell: React.FC<{
   </span>
 );
 
-/** What saving the current drafts would make true — the `Edited` badge's tooltip. */
+/** What saving the current drafts would make true: the `Edited` badge's tooltip. */
 function hypothetical(contextValue: string, comparedValue: string): string {
   if (contextValue === comparedValue) {
     return contextValue === ''

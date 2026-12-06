@@ -2,22 +2,21 @@
  * @module sidepanel/components/export/ExportTab
  * @description The Export tab: a descriptor-driven hub for downloading Okta reports.
  *
- * Builds the {@link ExportApiDeps} from `useOktaApi`, assembles the descriptor
- * registry, and drives the flow through {@link useExportTab}. A `pick` phase
- * lists exportable entities grouped by kind ({@link EntityPicker}); a
- * `configure` phase ({@link ExportConfigure}) composes the scope, filter
- * builder, columns, presets, preview, and the sticky footer. No entity-specific
- * code lives here, so a new descriptor needs no tab change.
- *
- * A snapshot-sourced descriptor joins its rows out of the collections the shell
- * already mounts, so the tab projects `useOrgEntityIndex`'s handles onto the
- * narrow {@link module:sidepanel/export/snapshot.OrgSnapshotView}. That
- * projection carries no `sync`, so nothing here can fetch from the snapshot.
- *
- * A `from-selection` descriptor reaches the hub only while its partition of the
- * selection basket is non-empty, so there is no picker and no filter box for one
- * — just the cohort it will read, stated before a request is spent, and the
- * shortfall stated after, when a ticked entity could not be read.
+ * @remarks
+ * - Builds the {@link ExportApiDeps} from `useOktaApi`, assembles the descriptor registry,
+ *   and drives the flow through {@link useExportTab}. A `pick` phase lists exportable
+ *   entities grouped by kind ({@link EntityPicker}); a `configure` phase
+ *   ({@link ExportConfigure}) composes the scope, filter builder, columns, presets,
+ *   preview, and the sticky footer.
+ * - No entity-specific code lives here, so a new descriptor needs no tab change.
+ * - A snapshot-sourced descriptor joins its rows out of the collections the shell already
+ *   mounts, so the tab projects `useOrgEntityIndex`'s handles onto the narrow
+ *   {@link module:sidepanel/export/snapshot.OrgSnapshotView}. That projection carries no
+ *   `sync`, so nothing here can fetch from the snapshot.
+ * - A `from-selection` descriptor reaches the hub only while its partition of the
+ *   selection basket is non-empty, so there is no picker and no filter box for one: just
+ *   the cohort it will read, stated before a request is spent, and the shortfall stated
+ *   after, when a ticked entity could not be read.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { PageHeader, AlertMessage, ReadFailureAlert } from '../shared';
@@ -46,7 +45,7 @@ export interface ExportRequest {
   /** The context entity's display label (folded into the export filename). */
   contextLabel?: string;
   /**
-   * Scope a whole-org descriptor to exactly these entity ids — the Groups list's
+   * Scope a whole-org descriptor to exactly these entity ids: the Groups list's
    * *Export list*, which forwards the rows its filters left. Honoured only by a
    * descriptor with `rowId`.
    */

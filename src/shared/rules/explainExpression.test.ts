@@ -188,7 +188,7 @@ describe('clauses that need group context', () => {
   });
 });
 
-describe('isMemberOfGroupNameRegex references (ADR-0002)', () => {
+describe('isMemberOfGroupNameRegex references', () => {
   /** The user's complete membership set, as the group-context option requires. */
   const groups = [
     { id: '00gFAKEgroup0001', name: 'SecOps-Alpha' },
@@ -417,7 +417,7 @@ describe('nesting, parentheses and negation', () => {
 
   it('reads present-and-null and absent as the same value, because Okta cannot tell them apart', () => {
     // Okta reports "no value" by omitting the attribute, so absent and explicit
-    // `null` are the same fact and both compare (ADR-0004).
+    // `null` are the same fact and both compare.
     const present = leafOf(explainRuleExpression('user.nullable == null', user).tree);
     expect(present.resolvedValue).toBeNull();
     expect(present.status).toBe('pass');

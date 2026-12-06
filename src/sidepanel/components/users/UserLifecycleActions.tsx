@@ -1,31 +1,25 @@
 /**
  * @module sidepanel/components/users/UserLifecycleActions
- * @description The disclosure tier's body — the account-state verbs and their confirm modal.
+ * @description The disclosure tier's body: the account-state verbs and their confirm modal.
  *
- * A pure view over the {@link useUserLifecycleActions} state machine: the
- * suspend / unsuspend / reset-password buttons (gated by the user's status) and
- * the confirmation modal that arms each action. All state and the scheduler-backed
- * requests live in the hook.
- *
- * These are verbs whose object is the whole page, so they live behind the
- * `ActionBar`'s **More** disclosure ({@link UserActionBar}) rather than in a card.
- * Reading order is load-bearing: the non-destructive verbs first, a rule, then the
- * destructive one alone on its own row with the consequence beside it. `Each asks
- * to confirm` is stated once for the band, so nothing reads as a one-click action.
- *
- * **Reset password is one verb with four modes.** The strip offers one button
- * because the admin's question is one question; the modal is where it forks into
- * a reset email, a direct set, a one-time set, and a generated temporary value
- * (`PasswordChangeFields`). Four buttons in a strip would ask the reader to
- * choose before the consequences are in front of them.
- *
- * The copy for each action is a `Record` keyed on the action, never a chain of
- * ternaries with one arm as the fallback: a fallback silently gives a newly added
- * action the last one's title and confirm label.
- *
- * This component issues nothing and logs nothing; the user's name and email appear
- * only inside the confirm modal, through React's escaping. A typed password lives
- * in this component's state for the life of the modal and is cleared on close.
+ * @remarks
+ * - A pure view over the {@link useUserLifecycleActions} state machine: the suspend / unsuspend /
+ *   reset-password buttons (gated by the user's status) and the confirmation modal that arms each
+ *   action. All state and the scheduler-backed requests live in the hook.
+ * - These are verbs whose object is the whole page, so they live behind the `ActionBar`'s **More**
+ *   disclosure ({@link UserActionBar}) rather than in a card. Reading order is load-bearing: the
+ *   non-destructive verbs first, a rule, then the destructive one alone on its own row with the
+ *   consequence beside it. "Each asks to confirm" is stated once for the band, so nothing reads
+ *   as a one-click action.
+ * - Reset password is one verb with four modes. The strip offers one button because the admin's
+ *   question is one question; the modal is where it forks into a reset email, a direct set, a
+ *   one-time set, and a generated temporary value (`PasswordChangeFields`). Four buttons in a
+ *   strip would ask the reader to choose before the consequences are in front of them.
+ * - The confirm modal's title is a `Record` keyed on the action, never a chain of ternaries with
+ *   one arm as the fallback: a fallback silently gives a newly added action the last one's title.
+ * - This component issues nothing and logs nothing. The user's name and email appear only inside
+ *   the confirm modal, through React's escaping. A typed password lives in this component's state
+ *   for the life of the modal and is cleared on close.
  */
 import React from 'react';
 import { AlertMessage, Button, CopyButton, Eyebrow, Modal } from '../shared';
@@ -78,8 +72,6 @@ const MODAL_TITLE: Record<LifecycleAction, string> = {
  * and the confirmation modal that arms each of them. A deprovisioned user sees
  * the "no actions available" notice instead. All logic lives in
  * `useUserLifecycleActions`.
- *
- * @param props - See {@link UserLifecycleActionsProps}.
  */
 const UserLifecycleActions: React.FC<UserLifecycleActionsProps> = ({
   user,

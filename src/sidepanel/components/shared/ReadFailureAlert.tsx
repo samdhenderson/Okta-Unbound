@@ -1,14 +1,17 @@
 /**
  * @module sidepanel/components/shared/ReadFailureAlert
- * @description A failed read, in the one shape every pane uses: what failed, why,
- * and one recovery wired to the pane's own reload (`docs/ux-guidelines.md`).
+ * @description A failed read, in the one shape every pane uses: what failed, why, and one
+ * recovery wired to the pane's own reload.
  *
- * The reason line and whether a Retry is offered both come from a
- * {@link ReadFailure} code, never from an error message. A reason a retry cannot
- * change (`forbidden`, `not-found`, `refused`, `unreadable`) ships no button: a
- * verb with no effect is omitted. A session that ended renders a quiet wait line
- * instead of an alert, and a missing Okta tab renders nothing: both are one fact
- * about the whole panel, which the shell states once.
+ * @remarks
+ * - The reason line and whether Retry is offered both come from the `ReadFailure` code,
+ *   never from an error message.
+ * - No Retry ships for a reason a retry cannot change (`forbidden`, `not-found`, `refused`,
+ *   `unreadable`). An action with no effect is omitted.
+ * - `session-expired` renders a quiet wait line instead of an alert, and `no-tab` renders
+ *   nothing. Both are facts about the whole panel, which the shell states once.
+ *
+ * @see docs/ux-guidelines.md
  */
 import React from 'react';
 import AlertMessage from './AlertMessage';

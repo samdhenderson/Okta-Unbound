@@ -2,13 +2,17 @@
  * @module sidepanel/hooks/useOktaApi
  * @description Facade hook that exposes the whole Okta API surface to the side panel.
  *
- * Composes the per-concern operation modules under `useOktaApi/` (core, group
- * members/cleanup/bulk/discovery/analysis, users, profiles, apps, policies, exports, push groups) into a
- * single memoized object. No request is issued here directly: every call routes
- * through the extension's rate-limited path — side panel → background
- * `ApiScheduler` → content script `fetch` against the live Okta session. This hook
- * only owns cross-cutting run state (loading, plus cancellation shared through
- * `ProgressContext` so a single control can stop the running operation).
+ * @remarks
+ * - Composes the per-concern operation modules under `useOktaApi/` (core, group
+ *   members/cleanup/bulk/discovery/analysis, users, profiles, apps, policies, exports, push
+ *   groups) into a single memoized object.
+ * - No request is issued here directly: every call routes through the extension's rate-limited
+ *   path (side panel → background `ApiScheduler` → content script `fetch` against the live Okta
+ *   session).
+ * - This hook only owns cross-cutting run state: loading, plus cancellation shared through
+ *   `ProgressContext` so a single control can stop the running operation.
+ *
+ * @see docs/architecture.md
  */
 
 import { useCallback, useMemo, useRef } from 'react';
@@ -42,7 +46,7 @@ import { createRuleWriteOperations } from './useOktaApi/ruleWrites';
  *
  * Each returned function ultimately posts a message to the background
  * `ApiScheduler`, which rate-limits and forwards it to the content script that
- * performs the actual authenticated `fetch` — the side panel never calls Okta
+ * performs the actual authenticated `fetch`; the side panel never calls Okta
  * directly. Every multi-call operation runs through `runOperation`, which is what
  * the activity bar's Stop reaches.
  *
@@ -240,7 +244,7 @@ export function useOktaApi({ targetTabId, oktaOrigin, onResult, onProgress }: Us
       // Audit attribution for side-panel hooks that write their own
       // `AuditLogEntry`. One validated, per-tab-cached `/api/v1/users/me`
       // lookup returning a discriminated `Actor` — never hand-roll that
-      // request again, and never substitute a placeholder identity (D-013b).
+      // request again, and never substitute a placeholder identity.
       getCurrentUser: coreApi.getCurrentUser,
 
       // Group operations
@@ -280,7 +284,7 @@ export function useOktaApi({ targetTabId, oktaOrigin, onResult, onProgress }: Us
       // and what `getUserById`'s six-field projection deliberately is not.
       getUserRaw: profileOps.getUserRaw,
       // A user as a qualification subject: `getUserRaw` plus their complete
-      // group list, under one declared two-leg plan (ADR-0010).
+      // group list, under one declared two-leg plan.
       loadQualificationSubject: qualificationSubjectOps.loadQualificationSubject,
       // The extension's first profile write. Its result is three-state
       // ('saved' | 'failed' | 'unknown'); an 'unknown' MAY have applied and must

@@ -1,14 +1,15 @@
 /**
  * @module sidepanel/components/groups/groupIdentity
- * @description Turns a group into the header's identity descriptor.
+ * @description Turns a group into the header's identity descriptor. This is the one place a
+ * group's header vocabulary is decided: its type label, its badge colour, how its member count
+ * reads, and which of Okta's facts are known well enough to show.
  *
- * The one place a group's header vocabulary is decided — its type label, its badge
- * colour, how its member count reads, and which of Okta's facts are known well
- * enough to show. Pure by design: a `GroupSummary` in, plain data out, no JSX and
- * no `oktaOrigin`.
+ * @remarks
+ * - Pure: a `GroupSummary` in, plain data out, with no JSX and no `oktaOrigin`.
+ * - The type is a dot-marked `status` fact labelled `Type`, always. The page header draws facts
+ *   and no badge, so there is no louder place to promote it to.
  *
- * The type is a dot-marked `status` fact labelled `Type`, always — the page
- * header draws facts and no badge, so there is no louder place to promote it to.
+ * @see docs/page-shell.md
  */
 import type { GroupSummary, GroupType } from '../../../shared/types';
 import type {
@@ -20,7 +21,7 @@ import type { BadgeVariant } from '../shared/Badge';
 import { formatDateShort, getRelativeTime } from '../../../shared/utils/dateFormat';
 
 /**
- * The panel's one word for each Okta group type — on the row badge, the header
+ * The panel's one word for each Okta group type: on the row badge, the header
  * fact, the filter pill and its chip (`docs/claims.md`). Never the raw enum.
  */
 const TYPE_WORDS: Record<GroupType, string> = {
@@ -40,7 +41,7 @@ export const groupTypeWord = (type: GroupType): string => TYPE_WORDS[type] ?? TY
 
 /**
  * Badge label and treatment per Okta group type. `warning` on an app group reads as
- * a *category*, not a severity — it is the token that stays legible next to
+ * a *category*, not a severity. It is the token that stays legible next to
  * `primary` without claiming something is wrong.
  */
 const TYPE_BADGES: Record<GroupType, { text: string; variant: BadgeVariant }> = {
@@ -77,7 +78,7 @@ export const groupTypeMark = (type: GroupType): { text: string; variant: BadgeVa
  * Build the header identity descriptor for a group.
  *
  * Rows are identity, then counts, then timestamps. A count Okta has not reported yet is
- * **omitted rather than shown as zero** — `usedInRuleCount` is `undefined` until the rules
+ * **omitted rather than shown as zero.** `usedInRuleCount` is `undefined` until the rules
  * payload loads, and `ruleCount` reads `0` in that same window, so neither is rendered
  * until it is positive. That is deliberately asymmetric with `memberCount`, where `0 members`
  * is a real answer; the member count is omitted only when it is unread (`null`, no
@@ -89,7 +90,8 @@ export const groupTypeMark = (type: GroupType): { text: string; variant: BadgeVa
  * @example
  * ```ts
  * const identity = groupIdentity(group);
- * // rows → [[Type ● Okta · id], [1,284 members · 2 rules], [Created 12 Mar 2021 · Profile 4 days ago]]
+ * // rows → [[Type ● Okta · id], [1,284 members · 2 rules],
+ * //          [Created 12 Mar 2021 · Profile 4 days ago]]
  * ```
  */
 export function groupIdentity(group: GroupSummary): EntityIdentityDescriptor {

@@ -1,33 +1,28 @@
 /**
  * @module sidepanel/components/users/UserActionBar
- * @description The user-detail rung's action strip — which of a user's verbs are
- * one press away, and which are two.
+ * @description The user-detail rung's action strip: which of a user's verbs are one press away,
+ * and which are two.
  *
- * Every verb whose object is the whole user belongs on this strip. *Add group* and
- * *Compare* stay in the row: the worst either can do is add a membership you can
- * remove again. The account-state verbs ({@link UserLifecycleActions}) change who
- * a person is to the org with no symmetric undo, so they sit in the disclosure
- * tier, one press behind **More**. That asymmetry, not the number of buttons, is
- * why the strip has a second tier.
+ * @remarks
+ * - Every verb whose object is the whole user belongs on this strip. *Add group* and *Compare*
+ *   stay in the row, since the worst either can do is add a membership you can remove again. The
+ *   account-state verbs ({@link UserLifecycleActions}) change who a person is to the org with no
+ *   symmetric undo, so they sit in the disclosure tier, one press behind **More**.
+ * - `ActionBar` owns the tier itself: the **More** control, the region it opens and that region's
+ *   `aria-controls` target. The tier is `ActionBar`'s `expansion` slot, inside the strip,
+ *   growing it downward.
+ * - *Add group* leads as `primary` and *Compare* overflows first. The label is *Add group*, not
+ *   "Add to Group": at the 360px floor both verbs plus **More** only seat if the first is short,
+ *   and the header already names the object.
+ * - *Check rule* and *Check group* are read-only checks over the user the rung already holds,
+ *   with zero evaluation requests. They sit in the row after *Compare*, `flex`, and disable with
+ *   it while memberships load. Each is offered only when wired: *Check rule* needs the rule
+ *   inventory, *Check group* needs a tab for the group search.
+ * - Not here: **Export**, because the Export tab has no user-scoped descriptor, and **Clear
+ *   sessions**, because `useUserLifecycleActions` implements `suspend | unsuspend | resetPassword`
+ *   and nothing else.
  *
- * `ActionBar` owns the tier itself — the **More** control, the region it opens and
- * that region's `aria-controls` target — so there is no disclosure button below.
- * The tier is `ActionBar`'s `expansion` slot, inside the strip, growing it
- * downward.
- *
- * *Add group* leads as `primary`; *Compare* overflows first. The label is *Add
- * group*, not "Add to Group": at the 360px floor both verbs plus **More** only
- * seat if the first is short, and the header already names the object.
- *
- * *Check rule* and *Check group* are read-only checks over the user the
- * rung already holds — zero evaluation requests — so they sit in the row after
- * *Compare*, `flex`, and disable with it while memberships load. Each is offered
- * only when wired: *Check rule* needs the rule inventory, *Check group*
- * needs a tab for the group search (ADR-0010).
- *
- * Not here: **Export**, because the Export tab has no user-scoped descriptor, and
- * **Clear sessions**, because `useUserLifecycleActions` implements
- * `suspend | unsuspend | resetPassword` and nothing else.
+ * @see docs/action-bars.md
  */
 import React from 'react';
 import { ActionBar, type ActionDescriptor } from '../shared';

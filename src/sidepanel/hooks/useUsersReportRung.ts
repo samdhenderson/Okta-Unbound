@@ -1,23 +1,22 @@
 /**
  * @module sidepanel/hooks/useUsersReportRung
- * @description Opens the Users tab's org-wide report rung: from the search rung's strip,
- * and from Home's one-shot request.
+ * @description Opens the Users tab's org-wide report rung, from the search rung's strip and
+ * from Home's one-shot request.
  *
- * The report is a rung on the Users view stack (`{ kind: 'report' }`), pushed over the
- * search the way the Rules tab pushes its Duplicates rung: the search rung is hidden,
- * never unmounted, so the query and its results are there again on the way back. The
- * report itself is mounted only while it is in the stack (`inStack`): what it read is
- * kept only while its page is open, as its own footnote says. The
- * search rung scrolls the panel's one scroller rather than a box of its own, so its
- * offset is banked before the push — only while the search is the page on screen in
- * the tab on screen — and put back on the pop
- * ({@link sidepanel/hooks/useScrollPreservation.useScrollPreservation}).
- *
- * **Home's request lands on the rung, one level deep.** A cross-tab arrival pops
- * whatever rung is open first — Groups', Rules' and Users' own deep links do the same —
- * and pushes the report over the search on the next pass, so the stack's own push is
- * what moves focus into the rung: onto the report's read, never past it. The request
- * is fulfilled once and then cleared, so a repeat can fire again.
+ * @remarks
+ * - The report is a rung on the Users view stack (`{ kind: 'report' }`), pushed over the
+ *   search the way the Rules tab pushes its Duplicates rung. The search rung is hidden, never
+ *   unmounted, so the query and its results are there again on the way back.
+ * - The report is mounted only while it is in the stack (`inStack`), so what it read is kept
+ *   only while its page is open.
+ * - The search rung scrolls the panel's one scroller rather than a box of its own. Its offset
+ *   is banked before the push, only while the search is the page on screen in the tab on
+ *   screen, and put back on the pop
+ *   ({@link sidepanel/hooks/useScrollPreservation.useScrollPreservation}).
+ * - Home's request lands on the rung one level deep. A cross-tab arrival pops whatever rung is
+ *   open first and pushes the report over the search on the next pass, so the stack's own push
+ *   is what moves focus into the rung, onto the report's read.
+ * - The request is fulfilled once and then cleared, so a repeat can fire again.
  */
 import { useCallback, useEffect, useRef } from 'react';
 import type React from 'react';
@@ -49,14 +48,12 @@ export interface UseUsersReportRung {
    * while this is set, so a read is kept only while its page is open.
    */
   inStack: UsersReport | null;
-  /** Push a report's rung over the search, banking the search's scroll. No-op if it is already on top. */
+  /** Push a report's rung over the search, banking its scroll. No-op if already on top. */
   openReport: (report: UsersReport) => void;
 }
 
 /**
  * Open the Users tab's report rung on request.
- *
- * @param options - See {@link UseUsersReportRungOptions}.
  */
 export function useUsersReportRung({
   nav,

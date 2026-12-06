@@ -1,13 +1,14 @@
 /**
  * @module shared/rules/builder/lint/operands
- * @description Lints about what a condition's operands are, read off the typed
- * tree: a comparison whose two sides have known, different types
- * (`compare-type-mismatch`), and a read from something that is not one of the
- * surface's sources (`source-outside-surface`).
+ * @description Lints about what a condition's operands are, read off the typed tree: a
+ * comparison whose two sides have known, different types (`compare-type-mismatch`), and a
+ * read from something that is not one of the surface's sources (`source-outside-surface`).
  *
- * Types are the tree's inference; a side it leaves `unknown` (an untyped
- * attribute, `null`, a function whose result is `any`, an island) is never
- * reported.
+ * @remarks
+ * - Types are the tree's inference. A side the tree leaves `unknown` (an untyped attribute,
+ *   `null`, a function whose result is `any`, an island) is never reported.
+ *
+ * @see docs/rule-builder.md
  */
 
 import { asIdentifier, asMemberExpression } from '../../clauseShape';
@@ -43,12 +44,11 @@ function comparisonsReportedBySchemaLints(doc: RuleDoc, ctx: LintContext): Set<s
 }
 
 /**
- * `compare-type-mismatch`: a comparison whose two sides — any value nodes, not
- * only an attribute and a literal — have known, different types: a string
+ * `compare-type-mismatch`: a comparison whose two sides (any value nodes, not
+ * only an attribute and a literal) have known, different types: a string
  * against a number, a boolean against a string, a list against a number. A
  * comparison one of the schema lints already reports is left to it.
  *
- * @param doc - The document.
  * @param ctx - The lint context; `schema` types attribute sides.
  * @returns One finding per mismatched comparison, spanning the comparison.
  */
@@ -78,11 +78,10 @@ export function lintCompareTypes(doc: RuleDoc, ctx: LintContext = {}): Finding[]
 
 /**
  * `source-outside-surface`: a member read on an identifier that is not one of
- * the surface's sources — the tree's `outside-sources` island. A group-rule
+ * the surface's sources: the tree's `outside-sources` island. A group-rule
  * condition reads `user` only: Okta does not resolve `app.*` or `session.*`
  * there (okta-api skill, `groups-and-rules.md`; `SURFACES.groupRule`).
  *
- * @param doc - The document.
  * @param ctx - The lint context; only `schema` is read, to share the projection.
  * @returns One finding per such read, naming the identifier read from.
  */

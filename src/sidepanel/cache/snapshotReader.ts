@@ -4,19 +4,17 @@
  * background-owned org snapshot, so every {@link module:sidepanel/cache/useOrgSnapshot}
  * mount of one collection shares a single IndexedDB read.
  *
- * Without it, each hook instance re-read the whole collection on mount and on
- * every `snapshotUpdated` broadcast — ten instances meant ten `getAllFromIndex`
- * calls per streamed page. Here:
+ * @remarks
+ * - One `chrome.runtime.onMessage` listener serves every reader, installed with the first and
+ *   removed with the last.
+ * - A broadcast marks its reader dirty. The read runs on the next animation frame, at most one
+ *   is in flight, and a broadcast that lands mid-read queues exactly one trailing read, so a
+ *   burst of pages costs one read per frame.
+ * - Readers are ref-counted by subscriber and torn down at zero. A read that resolves after
+ *   teardown is dropped rather than published.
+ * - Holds no React: the hook subscribes with `useSyncExternalStore`.
  *
- * - one `chrome.runtime.onMessage` listener serves every reader, installed with
- *   the first and removed with the last;
- * - a broadcast marks its reader dirty; the read runs on the next animation
- *   frame, at most one is in flight, and a broadcast that lands mid-read queues
- *   exactly one trailing read — so a burst of pages costs one read per frame;
- * - readers are ref-counted by subscriber and torn down at zero, and a read that
- *   resolves after teardown is dropped rather than published.
- *
- * Holds no React: the hook subscribes with `useSyncExternalStore`.
+ * @see docs/architecture.md
  */
 
 import { orgSnapshotStore } from '../../shared/snapshot/orgSnapshotStore';
@@ -246,8 +244,8 @@ export function getSnapshotState(
 }
 
 /**
- * Re-read one collection now, skipping the frame wait — what a caller awaiting
- * its own sync needs, since it reads the result straight after.
+ * Re-read one collection now, skipping the frame wait. A caller awaiting its own
+ * sync needs this, since it reads the result straight after.
  *
  * @returns Resolves once a read that started after this call has published, or
  * at once when no one is subscribed.

@@ -1,21 +1,23 @@
 /**
  * @module sidepanel/components/panelTop/useLaunchpad
  * @description Drives the launchpad (the Menu button's menu): the
- * {@link module:sidepanel/components/panelTop/launchpad.reducer} plus the side
- * effects a reducer cannot hold — the pointer-leave timer, and focus.
+ * {@link module:sidepanel/components/panelTop/launchpad.reducer} plus the side effects a
+ * reducer cannot hold, the pointer-leave timer and focus.
  *
- * Opening is always a deliberate act: click the Menu button, or press Enter / Space on
- * it — the keyboard opens with the caret in the search field — or Down, which opens
- * with focus on the section on screen in the spine. ⌘K calls
- * `open({ focusSearch: true })` from the shell's one listener
- * (`useCommandPalette`). Hovering the button does not open it; the button answers a
- * hover with a wash (`MenuTrigger`).
+ * @remarks
+ * - Opening is always a deliberate act. Click the Menu button, or press Enter or Space on it
+ *   (the caret lands in the search field), or Down (focus lands on the section on screen in
+ *   the spine). ⌘K calls `open({ focusSearch: true })` from the shell's one listener
+ *   (`useCommandPalette`).
+ * - Hovering the button does not open it. The button answers a hover with a wash
+ *   (`MenuTrigger`).
+ * - The pointer leaving the chrome closes the menu after {@link LAUNCHPAD_LEAVE_GRACE_MS}
+ *   unless someone is typing (see `mayCloseOnLeave`), re-checked when the timer fires.
+ * - Escape, the close button and a pick call `close()`.
+ * - When focus was inside the menu (its column or its spine), closing hands it back to the
+ *   Menu button, so a keyboard user is never dropped on `<body>`.
  *
- * Closing: the pointer leaving the chrome closes it after
- * {@link LAUNCHPAD_LEAVE_GRACE_MS} unless someone is typing (see
- * `mayCloseOnLeave`), re-checked when the timer fires. Escape, ✕ and a pick call
- * `close()`. When focus was inside the menu — its column or its spine — closing hands
- * it back to the Menu button, so a keyboard user is never dropped on `<body>`.
+ * @see docs/page-shell.md
  */
 import React, { useCallback, useEffect, useReducer, useRef } from 'react';
 import {
@@ -26,17 +28,16 @@ import {
 } from './launchpad.reducer';
 
 /**
- * How long after the pointer leaves the chrome the menu waits before closing. A
- * threshold, not an animation, so it is a timer rather than a motion token —
- * the same call as `INTENT_DWELL_MS` in `useIntentPrefetch`.
+ * How long after the pointer leaves the chrome the menu waits before closing. A threshold, not
+ * an animation, so it is a timer rather than a motion token.
  */
 export const LAUNCHPAD_LEAVE_GRACE_MS = 340;
 
 /** Options for {@link useLaunchpad}. */
 export interface UseLaunchpadOptions {
   /**
-   * Blocks every way of opening — set until the first-run intro has finished.
-   * An already-open menu is left alone.
+   * Blocks every way of opening. Set until the first-run intro has finished. An already-open
+   * menu is left alone.
    */
   disabled?: boolean;
 }
@@ -64,7 +65,7 @@ export interface UseLaunchpadResult {
   isOpen: boolean;
   /** The search box's value. */
   query: string;
-  /** Sticky search mode — results instead of the launchpad until close. */
+  /** Sticky search mode: results instead of the launchpad until close. */
   searching: boolean;
   /** The highlighted index, clamped to a list of `count` rows. */
   highlightFor: (count: number) => number;
@@ -79,12 +80,12 @@ export interface UseLaunchpadResult {
   /** Move the highlight by one across `count` rows, clamped. */
   moveHighlight: (delta: 1 | -1, count: number) => void;
   /**
-   * Callback ref for the Menu button, so closing can hand focus back to it. A callback
-   * so any element type attaches without a cast.
+   * Callback ref for the Menu button, so closing can hand focus back to it. A callback so any
+   * element type attaches without a cast.
    *
-   * Destructure the result rather than passing `launchpad.attachMark` as a
-   * `ref`: the React Compiler then treats the whole result as a ref, and every
-   * other read of it in render fails `react-hooks/refs`.
+   * Destructure the result rather than passing `launchpad.attachMark` as a `ref`: the React
+   * Compiler then treats the whole result as a ref, and every other read of it in render fails
+   * `react-hooks/refs`.
    */
   attachMark: (element: HTMLElement | null) => void;
   /** Callback ref for the menu surface (`Launchpad`'s `menuRef` prop). */
@@ -93,30 +94,25 @@ export interface UseLaunchpadResult {
   attachSpine: (element: HTMLElement | null) => void;
   /** Callback ref for the search field (`Launchpad`'s `inputRef` prop). */
   attachInput: (element: HTMLInputElement | null) => void;
-  /** Spread onto the Menu button. Click and keyboard only — a hover never opens the menu. */
+  /** Spread onto the Menu button. Click and keyboard only; a hover never opens the menu. */
   markHandlers: {
     onClick: () => void;
     onKeyDown: (event: React.KeyboardEvent) => void;
   };
-  /** Spread onto the whole chrome surface — the region pointer-leave measures. */
+  /** Spread onto the whole chrome surface, the region pointer-leave measures. */
   chromeHandlers: {
     onPointerEnter: () => void;
     onPointerLeave: () => void;
   };
   /** Hand to `Launchpad`'s `onInputFocusChange`. */
   onInputFocusChange: (focused: boolean) => void;
-  /** Move focus to the search field — Left from the spine. */
+  /** Move focus to the search field. Left from the spine. */
   focusSearch: () => void;
-  /** Move focus to the section on screen in the spine — Right off the end of the search text. */
+  /** Move focus to the section on screen in the spine. Right off the end of the search text. */
   focusSection: () => void;
 }
 
-/**
- * Own the launchpad's open state, search mode, highlight, leave timer and focus.
- *
- * @param options - See {@link UseLaunchpadOptions}.
- * @returns See {@link UseLaunchpadResult}.
- */
+/** Own the launchpad's open state, search mode, highlight, leave timer and focus. */
 export function useLaunchpad({ disabled = false }: UseLaunchpadOptions = {}): UseLaunchpadResult {
   const [state, dispatch] = useReducer(launchpadReducer, initialLaunchpadState);
 

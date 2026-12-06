@@ -3,17 +3,13 @@
  * @description The two things the Members tab's source strip says that a meter
  * cannot: what "indeterminate" actually means, and which rule accounts for whom.
  *
- * The split itself belongs to the shared member explorer's source strip; these
- * two are commentary about *this group*, so they stay out of a component two
- * surfaces share.
- *
- * The indeterminate note is text, not a tooltip. Its segment is members whose
- * feeding rule's condition the client-side evaluator could not resolve — a limit
- * of the evaluator, not a failed match — and a correction that only appears on
- * hover is one most readers never see.
- *
- * Rule names are untrusted Okta data: rendered as escaped React text, never
- * logged.
+ * @remarks
+ * - The split itself belongs to the shared member explorer's source strip; these two are
+ *   commentary about *this group*, so they stay out of a component two surfaces share.
+ * - The indeterminate note is text, not a tooltip. Its segment is members whose feeding rule's
+ *   condition the client-side evaluator could not resolve, a limit of the evaluator and not a
+ *   failed match, and a correction that only appears on hover is one most readers never see.
+ * - Rule names are untrusted Okta data: rendered as escaped React text, never logged.
  */
 import React, { useState } from 'react';
 import { Button, Modal, ScrollableList } from '../../shared';

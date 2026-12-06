@@ -1,11 +1,13 @@
 /**
  * @module sidepanel/hooks/useGroupContext
- * @description Narrows the panel's single page-context engine to "the group shown
- * in the active browser tab".
+ * @description Narrows the panel's single page-context engine to "the group shown in the active
+ * browser tab".
  *
- * A pure selector over {@link useOktaPageContext}'s result — no probe, no
- * listener, no state of its own. `pageType === 'group'` is true exactly when the
- * engine's `getGroupInfo` probe came back with data.
+ * @remarks
+ * - A pure selector over {@link useOktaPageContext}'s result: no probe, no listener, no state of
+ *   its own.
+ * - `pageType === 'group'` is true exactly when the engine's `getGroupInfo` probe came back with
+ *   data.
  */
 
 import { useMemo } from 'react';

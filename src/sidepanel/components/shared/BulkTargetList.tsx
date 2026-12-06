@@ -1,25 +1,22 @@
 /**
  * @module sidepanel/components/shared/BulkTargetList
- * @description Paste a list of people, see exactly what looking them up costs,
- * and get back chips: who resolved, who is already there, and every entry that
- * did not resolve, flagged with why.
+ * @description Paste a list of people, see exactly what looking them up costs, and get back
+ * chips: who resolved, who is already there, and every entry that did not resolve, flagged with
+ * why.
  *
- * The view over {@link module:sidepanel/hooks/useBulkTargetList}; it owns no
- * state and issues no request. Three rules it keeps on screen:
- *
- * - **Every quoted cost is exact.** The login lookup is one request per distinct
- *   sendable entry, stated before anything is sent; the email search is a
- *   separate offer with its own count, only for misses shaped like an email.
- * - **Nothing is dropped silently.** Each outcome is its own titled group of
- *   chips — not found, two people share this email, cannot be looked up as
- *   typed, Okta did not answer, not looked up — and an ambiguous email is never
- *   picked for the reader.
- * - **Absent is not zero.** "Already in the group" appears only when the roster
- *   is loaded; otherwise nobody is claimed to be a member.
- *
- * Chips are pasted values and Okta names — untrusted, rendered as React text.
- * The actions that move between phases (Look up, Edit list, Add) belong to the
- * dialog's footer, so this stays a body a modal can host.
+ * @remarks
+ * - It is the view over `useBulkTargetList`: it owns no state and issues no request. The actions
+ *   that move between phases (Look up, Edit list, Add) belong to the dialog's footer, so this
+ *   stays a body a modal can host.
+ * - Every quoted cost is exact. The login lookup is one request per distinct sendable entry,
+ *   stated before anything is sent; the email search is a separate offer with its own count, only
+ *   for misses shaped like an email.
+ * - Nothing is dropped silently. Each outcome is its own titled group of chips (not found, two
+ *   people share this email, cannot be looked up as typed, Okta did not answer, not looked up),
+ *   and an ambiguous email is never picked for the reader.
+ * - "Already in the group" appears only when the roster is loaded; otherwise nobody is claimed to
+ *   be a member.
+ * - Chips are pasted values and Okta names, which are untrusted, and are rendered as React text.
  */
 import React, { useId } from 'react';
 import Button from './Button';

@@ -1,13 +1,18 @@
 /**
  * @module sidepanel/components/entityActivity/ActivityCountLine
- * @description The line above an Activity list that says what was read: a
- * count, and how far back it reaches — the window's start, or the oldest event
- * read and that older ones were not — while a walk reads, which page of how
- * many. Under it, where a category was picked out of the read rather than
- * asked of Okta, why; then the view's own note and the retention line.
+ * @description The line above an Activity list that says what was read: a count, and how
+ * far back it reaches.
  *
- * A count is a total only once the window is read to its start
- * (`docs/claims.md`, a page is not a total).
+ * @remarks
+ * - While a walk reads, the line says which page of how many. Otherwise it says how far
+ *   back the read reaches: the window's start, or the oldest event read, with a note that
+ *   older events were not read.
+ * - Under the count, the line says why a category was picked out of the read rather than
+ *   asked of Okta. Then come the view's own note and the retention line.
+ * - A count is a total only once the window is read to its start (`docs/claims.md`). A
+ *   page is not a total.
+ *
+ * @see docs/activity.md
  */
 import React from 'react';
 import { formatDateShort } from '../../../shared/utils/dateFormat';

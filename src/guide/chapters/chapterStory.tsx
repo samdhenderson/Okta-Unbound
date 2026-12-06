@@ -1,18 +1,18 @@
 /**
  * @module guide/chapters/chapterStory
- * @description The one story rig every chapter story uses.
+ * @description The one story rig every chapter story uses. A chapter story renders the chapter
+ * inside the real shell at full width, with the page CSS loaded, and pins the hash so the dock
+ * marks the right row.
  *
- * A chapter story renders the chapter inside the real shell at full width, with
- * the page CSS loaded, and pins the hash so the dock marks the right row.
- * Storybook's indexer needs the meta to be a literal, so this exports a
- * decorator and the shared parameters rather than a whole meta; a chapter story
- * spreads them into its own object.
+ * @remarks
+ * - Storybook's indexer needs the meta to be a literal, so this exports a decorator and the
+ *   shared parameters rather than a whole meta. A chapter story spreads them into its own object.
+ * - `readerCanvas` scopes queries to the reader body, so a play never matches the show's still of
+ *   the same fixture.
+ * - `awaitShow` waits for the show to finish, so a motion-on play (and the axe pass after it)
+ *   looks at settled pixels.
  *
- * Two helpers keep plays honest now that every chapter opens with a show:
- * `readerCanvas` scopes queries to the reader body, so a play never matches
- * the show's still of the same fixture; `awaitShow` waits for the show to
- * finish, so a motion-on play (and the axe pass after it) looks at settled
- * pixels.
+ * @see docs/guide.md
  */
 import { useEffect } from 'react';
 import type { Decorator } from '@storybook/react-vite';

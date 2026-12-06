@@ -2,10 +2,13 @@
  * @module shared/rules/parseErrorKind
  * @description The typed reason a condition's text did not parse.
  *
- * jsep reports a failure as a message string and an offset. Copy and gates must
- * never read that string (`docs/claims.md`), so this module is the one place that
- * does: {@link classifyParseError} turns jsep's message into a {@link ParseErrorKind}
- * code, and everything downstream reads the code. Pure; reads no context.
+ * @remarks
+ * - jsep reports a failure as a message string and an offset. Copy and gates must never read
+ *   that string, so this module is the one place that does. {@link classifyParseError} turns
+ *   jsep's message into a {@link ParseErrorKind} code, and everything downstream reads the code.
+ * - Pure. It reads no context.
+ *
+ * @see docs/claims.md
  */
 
 /**
@@ -37,7 +40,7 @@ export interface ParseErrorDetail {
   readonly kind: ParseErrorKind;
   /** The offending character or word, for `unknown-character` and `unexpected-token`; else `null`. */
   readonly token: string | null;
-  /** Offset of the failure in the source the parser was given, or `null` when none was reported. */
+  /** Offset of the failure in the parsed source, or `null` when none was reported. */
   readonly index: number | null;
 }
 

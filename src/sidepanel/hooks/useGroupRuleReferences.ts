@@ -2,14 +2,13 @@
  * @module sidepanel/hooks/useGroupRuleReferences
  * @description Loads the rules that *reference* a group in their condition expression.
  *
- * The second rule axis (see `shared/rules/groupRuleIndex`): a rule can **assign
- * into** a group (`assignUserToGroups`, resolved by
- * {@link sidepanel/hooks/useGroupSource.useGroupSource}) or merely **consult**
- * it in its condition (`isMemberOfAnyGroup("…")`). The Group Detail view lists
- * the two apart, and this hook owns the second list.
- *
- * Cost: at most one org-wide rules listing via `getOrgGroupRules`, never
- * one request per group. Read-only.
+ * @remarks
+ * - The second rule axis (see `shared/rules/groupRuleIndex`): a rule can assign into a group
+ *   (`assignUserToGroups`, resolved by {@link sidepanel/hooks/useGroupSource.useGroupSource}) or
+ *   merely consult it in its condition (`isMemberOfAnyGroup("…")`). The Group Detail view lists
+ *   the two apart, and this hook owns the second list.
+ * - Read-only. Costs at most one org-wide rules listing via `getOrgGroupRules`, never one
+ *   request per group.
  */
 
 import { useCallback, useRef, useState } from 'react';
@@ -26,7 +25,7 @@ const log = createLogger('useGroupRuleReferences');
 
 /**
  * A rule that names the group in its condition. The full display model, not a
- * narrowing of it — as with
+ * narrowing of it, as with
  * {@link module:sidepanel/hooks/useGroupSource.FeedingRule}.
  */
 export type ReferencingRule = FormattedRule;
@@ -50,7 +49,8 @@ export interface UseGroupRuleReferencesReturn {
 /**
  * Resolve the rules that consult a group in their condition expression.
  *
- * Only id-taking membership functions count — `isMemberOfGroup(...)` and
+ * @remarks
+ * Only id-taking membership functions count: `isMemberOfGroup(...)` and
  * `isMemberOfAnyGroup(...)`. Name-based variants
  * (`isMemberOfGroupName`, `…NameStartsWith`, …) are deliberately **not** matched,
  * because a name can resolve to groups from other sources; UI copy must not claim
@@ -60,7 +60,7 @@ export interface UseGroupRuleReferencesReturn {
  * @param targetTabId - Connected Okta tab id (the load no-ops when absent).
  * @param enabled - Whether the hosting tab is the visible one. The Group Detail
  *   view stays mounted while another top-level tab is selected, and a new
- *   `targetTabId` re-arms the load — so while this is `false` the load is
+ *   `targetTabId` re-arms the load, so while this is `false` the load is
  *   **deferred, not dropped**, and runs once the view is on screen again.
  *   Defaults to `true`.
  * @returns The referencing rules plus the load status/error.
@@ -114,7 +114,7 @@ export function useGroupRuleReferences(
       .catch((err) => {
         if (runId !== runIdRef.current) return;
         // Throws: the org-rules read; its message can be Okta's errorSummary, so the
-        // section renders the reason code, never the message. Fixed string only (D-187).
+        // section renders the reason code, never the message. Fixed string only.
         log.error('Failed to load referencing rules');
         setFailure(readFailureOf(err));
         setStatus('error');
@@ -124,7 +124,7 @@ export function useGroupRuleReferences(
   // A load is owed whenever the group or the API target changes, and is paid the
   // next time the view is visible.
   useOwedLoad(targetTabId == null ? groupId : `${targetTabId}:${groupId}`, enabled, load);
-  // A read the 401 interrupted reloads once when the session is back (ADR-0028).
+  // A read the 401 interrupted reloads once when the session is back.
   useReloadAfterSignIn(failure, load, enabled);
 
   return { rules, status, failure, reload: load };

@@ -1,6 +1,14 @@
 /**
- * @module hooks/useOktaApi/groupMembers
- * @description Group member management operations
+ * @module sidepanel/hooks/useOktaApi/groupMembers
+ * @description Group member management operations: add, remove, list, and the per-membership
+ * rule proof.
+ *
+ * @remarks
+ * - Every successful membership write here reports the group id through `onMembershipChanged`.
+ *   This module does not know the entity cache; the assembly point (`useOktaApi`) decides what
+ *   the change invalidates.
+ *
+ * @see docs/architecture.md
  */
 
 import type { CoreApi } from './core';
@@ -22,12 +30,12 @@ import { createLogger } from '@/shared/utils/logger';
 const log = createLogger('useOktaApi');
 
 /**
- * The rule-reference array out of a `…/group-rules` response body.
+ * The rule-reference array out of a `.../group-rules` response body.
  *
  * The documented body is the array, but Okta nests the same list under
  * `_embedded['group-rules']` on the member listing, so an object carrying that
  * key is unwrapped rather than discarded. Anything else returns `undefined`,
- * which `interpretGroupRules` reads as `unknown` — never as "no rule".
+ * which `interpretGroupRules` reads as `unknown`, never as "no rule".
  */
 function groupRulesPayload(data: unknown): unknown {
   if (Array.isArray(data)) return data;
@@ -42,10 +50,10 @@ function groupRulesPayload(data: unknown): unknown {
  *
  * @param coreApi - Shared transport surface (see {@link CoreApi}).
  * @param onMembershipChanged - Called with a group id after **every** successful
- * membership write here. This module knows nothing about the entity cache — it
- * reports that a group's membership moved and lets the assembly point
- * (`useOktaApi`) decide what that invalidates. Firing from the primitive covers
- * the call sites inside this layer (`groupBulkOps`, `groupCleanup`) too.
+ * membership write here. It reports that a group's membership moved and lets the
+ * assembly point (`useOktaApi`) decide what that invalidates. Firing from the
+ * primitive covers the call sites inside this layer (`groupBulkOps`,
+ * `groupCleanup`) too.
  * @returns `{ removeUserFromGroup, removeUserFromGroups, getAllGroupMembers,
  * getMembershipRuleProof, addUserToGroup }`.
  */
@@ -108,17 +116,17 @@ export function createGroupMemberOperations(
 
   /**
    * Remove one user from several groups as a single tracked, cancellable
-   * operation ({@link CoreApi.runOperation} → activity bar + Cancel).
+   * operation ({@link CoreApi.runOperation}: activity bar and Cancel).
    *
    * @param userId - The user to remove.
    * @param groupIds - Groups to remove the user from, processed in order.
    * @param onProgress - Optional `(completed, total)` callback fired after each
    * successful removal.
-   * @returns The full {@link BatchOutcome} (never throws for control flow —
-   * inspect `results` / `cancelled`); callers that need the legacy
+   * @returns The full {@link BatchOutcome}. It never throws for control flow, so
+   * inspect `results` / `cancelled`; callers that need the legacy
    * throw-on-first-rejection contract re-raise from `results`.
-   * @remarks Semantics pinned by GroupsTab characterization tests — do not
-   * "fix" here:
+   * @remarks CHARACTERIZED: pinned by the GroupsTab characterization tests, so do
+   * not "fix" these here:
    * - DELETEs run sequentially (`concurrency: 1`) in the given group order.
    * - The first *rejected* request halts the remaining groups (`stopOnError`).
    * - A `success: false` response (no throw) still counts as processed and the
@@ -162,18 +170,20 @@ export function createGroupMemberOperations(
    * Fetch every member of a group, following `Link` pagination (200 per page).
    *
    * @param groupId - Group whose members to load.
+   * @param options - `memberCount` prices the walk up front when the caller already holds it;
+   * `planId` joins the caller's plan instead of opening one; `onPage` is described below.
    * @returns All members across all pages. Each row carries Okta's own rule
-   * attribution under `_embedded['group-rules']` — see
+   * attribution under `_embedded['group-rules']`; see
    * `shared/membership/memberRuleAttribution`.
    * @remarks Emits per-page `onResult` progress. Throws on the first failed page.
    *
    * Requests `expand=group-rules`, the private parameter the Okta admin console
    * uses for its own "assigned by rule" column. It rides on the listing this
-   * method already issues, so attribution costs **no extra requests** — pinned by
+   * method already issues, so attribution costs **no extra requests**, pinned by
    * `useGroupSource.requestCount.test.ts`.
    *
    * `options.onPage` receives every member read so far, as a new array, after each
-   * page — a prefix of the roster for a list to paint, never the roster. It costs
+   * page: a prefix of the roster for a list to paint, never the roster. It costs
    * no request; the walk is the same walk.
    */
   const getAllGroupMembers = async (
@@ -255,7 +265,7 @@ export function createGroupMemberOperations(
    * `GET /api/v1/groups/{groupId}/users/{userId}/group-rules` is the documented
    * per-membership counterpart to the `expand=group-rules` embed
    * {@link getAllGroupMembers} rides on, and the user-detail page's only route to
-   * an authoritative answer — `GET /api/v1/users/{id}/groups` carries no embed.
+   * an authoritative answer, because `GET /api/v1/users/{id}/groups` carries no embed.
    *
    * **One call per membership, so never run it for a whole list.** A 40-group
    * user would be 40 requests; callers gate it behind an explicit per-row action.
@@ -264,7 +274,7 @@ export function createGroupMemberOperations(
    * @param userId - The member.
    * @returns The three-state {@link MemberRuleAttribution}, read through the same
    * interpreter as the embed so `no-rules` (Okta asserting a manual add) can
-   * never collapse into `unknown`. A failed request is `unknown` — the absence of
+   * never collapse into `unknown`. A failed request is `unknown`: the absence of
    * an answer, never an answer.
    * @remarks Never throws: the caller is a UI affordance and the honest failure
    * mode is "Okta did not answer".

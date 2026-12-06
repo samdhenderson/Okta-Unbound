@@ -5,6 +5,8 @@
  * flash, no refetch on remount), revalidates stale data in the background,
  * de-duplicates concurrent fetches, and stays in sync with other consumers of the
  * same key through the cache's pub/sub.
+ *
+ * @see docs/state-management.md
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -25,7 +27,7 @@ export interface UseEntityQueryOptions {
   ttl?: number;
   /**
    * When `false`, no fetch is issued. Cached data for the **current** key is
-   * still served, and `data` still tracks the key — a key change while disabled
+   * still served, and `data` still tracks the key: a key change while disabled
    * re-reads the cache rather than leaving the previous key's value in place.
    * Defaults to `true`.
    */
@@ -53,7 +55,7 @@ export interface UseEntityQueryResult<T> {
  *
  * On mount or key change: a fresh cache hit is served with no fetch; a stale hit
  * is shown immediately while a background revalidation runs; a miss triggers a
- * fetch. The `fetcher` may be an inline closure — it is read through a ref, so
+ * fetch. The `fetcher` may be an inline closure: it is read through a ref, so
  * only the key (and `enabled`/`ttl`) drive refetching.
  */
 export function useEntityQuery<T>(

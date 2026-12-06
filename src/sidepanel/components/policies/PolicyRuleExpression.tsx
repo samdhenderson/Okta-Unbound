@@ -1,19 +1,18 @@
 /**
  * @module sidepanel/components/policies/PolicyRuleExpression
- * @description An `ACCESS_POLICY` rule's custom expression on the Policies tab:
- * read as sentences, with the expression as written beneath, and a draft to
- * copy on request.
+ * @description An `ACCESS_POLICY` rule's custom expression on the Policies tab: read as
+ * sentences, with the expression as written beneath, and a draft to copy on request.
  *
- * The expression is one condition among the rule's others — Okta: "All policy
- * conditions, as well as conditions for at least one rule must be met" — so the
- * view states only what the expression requires, never the rule's verdict.
- * An `elCondition` the panel cannot read is named as such, never shown as none,
- * and an empty one is named empty.
- *
- * The policy's kind decides the reading: an app sign-in policy reads the
- * sign-in context; the Okta account management policy also reads
- * `accessRequest`. A policy that does not state its kind is read neutrally over
- * every source either reads, and no draft is offered for it.
+ * @remarks
+ * - The expression is one condition among the rule's others (Okta: "All policy conditions, as
+ *   well as conditions for at least one rule must be met"), so the view states only what the
+ *   expression requires, never the rule's verdict.
+ * - An `elCondition` the panel cannot read is named as such, never shown as none, and an empty
+ *   one is named empty.
+ * - The policy's kind decides the reading. An app sign-in policy reads the sign-in context; the
+ *   Okta account management policy also reads `accessRequest`.
+ * - A policy that does not state its kind is read neutrally over every source either reads,
+ *   and no draft is offered for it.
  */
 
 import React, { useId, useMemo, useState } from 'react';
@@ -32,8 +31,8 @@ export interface PolicyRuleExpressionProps {
   /** The profile schema: `contains` on a profile attribute reads by its type. */
   schema?: CustomExpressionSchema;
   /**
-   * The policy's kind, from its `_embedded.resourceType`. Absent when the policy
-   * does not state it.
+   * The policy's kind, from its `_embedded.resourceType`. Absent when the policy does not state
+   * it.
    */
   policyKind?: AccessPolicyKind;
 }

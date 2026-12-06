@@ -2,18 +2,18 @@
  * @module test/factories/coreApi
  * @description Fake {@link CoreApi} factory for the `useOktaApi/*` operation tests.
  *
- * Every `create*Operations` factory takes a `CoreApi` and makes no other outbound
- * call, so a fake with `vi.fn()` members is the whole test harness.
- *
- * The skeleton lives here; defaults do not travel between suites. A suite whose
- * defaults differ from the ones below passes them through `overrides` rather than
- * inheriting a value its assertions were never written against.
+ * @remarks
+ * - Every `create*Operations` factory takes a `CoreApi` and makes no other outbound call,
+ *   so a fake with `vi.fn()` members is the whole test harness.
+ * - The skeleton lives here; defaults do not travel between suites. A suite whose defaults
+ *   differ from the ones below passes them through `overrides` rather than inheriting a
+ *   value its assertions were never written against.
  */
 import { vi } from 'vitest';
 import type { CoreApi } from '@/sidepanel/hooks/useOktaApi/core';
 
 /**
- * The signed-in admin the fake `getCurrentUser` resolves to — a
+ * The signed-in admin the fake `getCurrentUser` resolves to: a
  * `kind: 'resolved'` {@link Actor}. Fake placeholder values.
  */
 export const FAKE_ADMIN = { kind: 'resolved', email: 'admin@example.com', id: 'admin' } as const;

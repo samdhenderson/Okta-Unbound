@@ -2,19 +2,19 @@
  * @module sidepanel/components/rules/builder/lintCopy
  * @description The builder's words for every lint finding and every fix.
  *
- * Pure. The lint engine (`shared/rules/builder/lint`) ships codes and typed data,
- * never a sentence; this module owns every word, and nothing gates on what it
- * returns (`docs/claims.md`, "Evidence is structural"), so the copy can be rewritten
- * without moving a check.
+ * @remarks
+ * - Pure. The lint engine (`shared/rules/builder/lint`) ships codes and typed data, never a
+ *   sentence; this module owns every word, and nothing gates on what it returns, so the copy
+ *   can be rewritten without moving a check.
+ * - Each sentence asserts or withholds. A type finding states the attribute's schema type
+ *   and what it is compared with, never a prediction of what Okta returns at runtime.
+ * - The parse cap is the panel's own limit and is stated as such. Okta's own length limit is
+ *   not claimed.
+ * - A count is printed only when the lint counted it; otherwise the reason it did not is.
+ * - Every attribute, function and group name interpolated here is tenant data: React
+ *   escapes it on render, and it is never logged.
  *
- * Each sentence asserts or withholds. A type finding states the attribute's schema
- * type and what it is compared with — never a prediction of what Okta returns at
- * runtime. The parse cap is the panel's own limit and is stated as such: Okta's own
- * length limit is not claimed. A count is printed only when the lint counted it;
- * otherwise the reason it did not is.
- *
- * Every attribute, function and group name interpolated here is tenant data:
- * React escapes it on render, and it is never logged.
+ * @see docs/claims.md
  */
 import type {
   Finding,
@@ -96,8 +96,8 @@ const UNCOUNTED_TEXT: Readonly<
 };
 
 /**
- * What a name-based membership function does that an id-based one does not — the
- * over-match sentence. Shared with the expression editor's membership block.
+ * The over-match sentence: what a name-based membership function does that an id-based one
+ * does not. Shared with the expression editor's membership block.
  *
  * @param fn - The membership function as written. **Untrusted.**
  * @returns The sentence.

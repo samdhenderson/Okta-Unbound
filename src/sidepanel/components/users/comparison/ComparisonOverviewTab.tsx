@@ -1,12 +1,12 @@
 /**
  * @module sidepanel/components/users/comparison/ComparisonOverviewTab
- * @description Summary tab: two proportion cards (groups + apps), plus the cause
- * worklist that says what to DO about the differences.
+ * @description Summary tab: two proportion cards (groups and apps), plus the cause worklist that
+ * says what to do about the differences.
  *
- * The cards answer *how much* differs; {@link CauseWorklist} answers *why*, grouped
- * by remedy. The worklist's `causes` prop is deliberately **optional**: absent means
- * "not computed", which the worklist renders differently from "computed, and there
- * are none".
+ * @remarks
+ * - The cards answer how much differs; {@link CauseWorklist} answers why, grouped by remedy.
+ * - The worklist's `causes` prop is optional. Absent means "not computed", which the worklist
+ *   renders differently from "computed, and there are none".
  */
 import React from 'react';
 import Icon from '../../shared/Icon';
@@ -42,7 +42,7 @@ interface ComparisonOverviewTabProps {
   /** Jumps to the Apps detail tab. */
   onJumpToApps: () => void;
   /**
-   * Access differences classified by remedy. **Absent when not computed** — the
+   * Access differences classified by remedy. **Absent when not computed**: the
    * worklist says so rather than claiming there is nothing to fix.
    */
   causes?: readonly AccessCause[];
@@ -53,12 +53,12 @@ interface ComparisonOverviewTabProps {
    */
   onViewClauses?: (cause: AccessCause) => void;
   /**
-   * Optional per-prerequisite-group action, forwarded to {@link CauseWorklist} —
+   * Optional per-prerequisite-group action, forwarded to {@link CauseWorklist}:
    * the "Add" that grants a group a failing `isMemberOf*` clause asks for.
    */
   renderGroupAction?: (reference: ClauseGroupReference) => React.ReactNode;
   /**
-   * Optional per-blocking-group action, forwarded to {@link CauseWorklist} — for
+   * Optional per-blocking-group action, forwarded to {@link CauseWorklist}: for
    * a group the user must *leave* to qualify.
    */
   renderBlockingGroupAction?: (reference: ClauseGroupReference) => React.ReactNode;

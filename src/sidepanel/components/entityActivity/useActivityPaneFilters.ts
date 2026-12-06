@@ -1,14 +1,17 @@
 /**
  * @module sidepanel/components/entityActivity/useActivityPaneFilters
  * @description An Activity pane's filters, split by what they do: the
- * **category** (kind) is part of the read — choosing one reads again, asking
- * Okta for that kind alone — and who acted, *Failed only* and the brushed
- * window narrow what was read, with no read.
+ * **category** (kind) is part of the read: choosing one reads again, asking
+ * Okta for that kind alone. Who acted, *Failed only* and the brushed window
+ * narrow what was read, with no read.
  *
- * Holds the narrowing filters and how many rows the list draws, and works out
- * what the controls offer: the kinds seen in a read of every kind (latched, so
- * choosing one still offers the others), and pill counts only once the window
- * is read to its start (`docs/claims.md`, a page is not a total).
+ * @remarks
+ * - Holds the narrowing filters and how many rows the list draws.
+ * - The kinds the controls offer are those seen in a read of every kind, latched so that
+ *   choosing one still offers the others.
+ * - Pill counts appear only once the window is read to its start (a page is not a total).
+ *
+ * @see docs/claims.md
  */
 import { useMemo, useState } from 'react';
 import { countBy, type ActivityItem } from '../../activity/activityItems';
@@ -31,11 +34,7 @@ export interface ActivityPaneFiltersOptions {
   onCategoryChange: (category: ActivityKind | null) => void;
 }
 
-/**
- * Hold a pane's filters.
- *
- * @param options - See {@link ActivityPaneFiltersOptions}.
- */
+/** Hold a pane's filters. */
 export function useActivityPaneFilters({
   items,
   complete,

@@ -1,13 +1,16 @@
 /**
  * @module sidepanel/activity/digest/presence
- * @description Where a background client was, and when it went quiet: its
- * checks folded into stretches of steady check-ins from one place. And the one
- * alert the two halves of the log can prove together: an interactive sign-in
- * that Okta placed somewhere other than where a managed device was checking in
- * from, minutes apart.
+ * @description Where a background client was, and when it went quiet: its checks folded into
+ * stretches of steady check-ins from one place. And the one alert the two halves of the log
+ * can prove together: an interactive sign-in that Okta placed somewhere other than where a
+ * managed device was checking in from, minutes apart.
  *
- * Pure. Both halves are logged facts — Okta's geolocation of two IP addresses —
- * and the alert says exactly that; it never claims who was where, or why.
+ * @remarks
+ * - Pure.
+ * - Both halves of the alert are logged facts (Okta's geolocation of two IP addresses), and
+ *   the alert says exactly that. It never claims who was where, or why.
+ *
+ * @see docs/activity.md
  */
 import type { BackgroundCheck, BackgroundClient } from './background';
 import type { SignInFact } from './signIns';
@@ -110,7 +113,7 @@ export function presenceAt(
 }
 
 /**
- * Ranges merged where they touch or overlap, oldest first — two days read back
+ * Ranges merged where they touch or overlap, oldest first: two days read back
  * to back are one stretch of reading.
  *
  * @param ranges - Ranges in any order.

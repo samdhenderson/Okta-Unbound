@@ -2,17 +2,18 @@
  * @module sidepanel/components/groups/detail/RuleLinkRow
  * @description One rule in a Group Detail rule list, optionally linking into the Rules tab.
  *
- * Shared by the membership-source and rules sections so a rule looks and behaves
- * the same wherever it is listed. With `onSelect` it renders as a real `<button>`
- * whose accessible name names the rule (never a bare "Open"); without one it is
- * inert markup.
+ * @remarks
+ * - Shared by the membership-source and rules sections, so a rule looks and behaves the same
+ *   wherever it is listed.
+ * - With `onSelect` it renders as a real `<button>` whose accessible name names the rule.
+ *   Without one it is inert markup.
  */
 import React from 'react';
 import Icon from '../../shared/Icon';
 
 /** Props for {@link RuleLinkRow}. */
 interface RuleLinkRowProps {
-  /** Rule name — the row's visible label and the basis of its accessible name. */
+  /** Rule name: the row's visible label and the basis of its accessible name. */
   name: string;
   /** Optional right-aligned node (a status pill, a member count). */
   trailing?: React.ReactNode;

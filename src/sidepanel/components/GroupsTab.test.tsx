@@ -48,7 +48,7 @@ const captured = vi.hoisted(() => ({
   props: {} as Record<string, any>,
 }));
 
-// The comparison is a pushed rung now (ADR-0024), not a modal; the mock captures the
+// The comparison is a pushed rung now, not a modal; the mock captures the
 // same props the modal received (`groups`, `compareGroups`, `memberCache`).
 vi.mock('./groups/compare/GroupComparisonView', () => ({
   default: (props: any) => {
@@ -1367,7 +1367,7 @@ describe('filter pipeline (cached mode)', () => {
       }),
     ]);
     // The accessible name, not `textContent`: the control reserves its badge's
-    // slot with an invisible twin (D-053f), so the button's text now carries a
+    // slot with an invisible twin, so the button's text now carries a
     // digit no reader ever sees. The name is the announced fact and the one that
     // was worth pinning all along — `Filters, 2 applied` rather than `Filters2`.
     const badge = () => screen.getByRole('button', { name: /^Filters/ }).getAttribute('aria-label');
@@ -1653,7 +1653,7 @@ describe('selection', () => {
 /*
   Retargeted from "Export list CSV". The list no longer writes a file in place: it
   forwards its filtered ids, in the order shown, to the Export tab's Groups export
-  (ADR-0024's single export path). The cell format those cases pinned — blank for an
+  (the Export tab is the single export path). The cell format those cases pinned — blank for an
   unread count, quote doubling, commas and newlines inside a field, the formula
   guard — is pinned on that descriptor's catalog in export/descriptors/groups.test;
   the id scope in hooks/useExportTab.idScope.test; the filename in
@@ -1718,7 +1718,7 @@ describe('Export list', () => {
 });
 
 describe('prop brokering', () => {
-  // The export modal's "mounted closed" half went with the modal (ADR-0024).
+  // The export modal's "mounted closed" half went with the modal.
   it('pushes no comparison on first render', async () => {
     await renderCached([cachedGroup()]);
     // Retargeted: the comparison was a modal mounted closed; it is now a rung that

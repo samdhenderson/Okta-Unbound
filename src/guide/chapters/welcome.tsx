@@ -1,34 +1,33 @@
 /**
  * @module guide/chapters/welcome
- * @description The opening chapter: the overture, how to open the panel,
- * what it is for, and where the rest of the guide goes.
+ * @description The opening chapter: the overture, how to open the panel, what it is for, and
+ * where the rest of the guide goes.
  *
- * A bookend chapter, so it carries no status chip. The overture is the one
- * show with no frame, and it takes two screens. The first is the title alone,
- * saying what the panel is. The second is the contents, standing on the
- * canvas as the dock's own rows drawn large, landing one at a time on the
- * same left edge the title held. Scroll off that screen and those rows travel
- * to the edge and are the dock (`Dock.formFromRail`), so the nav is never
- * introduced: it is the thing the reader was just reading, moved.
+ * @remarks
+ * - A bookend chapter, so it carries no status chip.
+ * - The overture is the one show with no frame, and it takes three screens: a greeting, the
+ *   title card saying what the panel is, and the contents. The contents stand on the canvas as
+ *   the dock's own rows drawn large, landing one at a time on the same left edge the title held.
+ *   Scroll off that screen and those rows travel to the edge and are the dock
+ *   (`Dock.formFromRail`), so the nav is never introduced: it is the thing the reader was just
+ *   reading, moved.
+ * - Nothing in a frame here wears chrome the panel does not wear: the panel top is its own
+ *   white band, so it is not wrapped in a card. Every piece is the real component fed local
+ *   state, under the frame rule (`docs/guide.md`): nothing here, or anything it imports,
+ *   reaches the API, storage, or `chrome`.
+ * - One reader scene shows the top of the panel, poke-able: the path field, the Menu button at
+ *   its right, and the launchpad open over them with the button grown down into its list of
+ *   sections (`parts/panelTop`). Choosing a section closes the launchpad and the path line
+ *   takes the section's name. The section count the copy quotes is read from the launchpad's own
+ *   list, and the contents list from the chapter registry, so neither can drift from the panel
+ *   or the dock.
+ * - The scene ties its markers to their legend rows: hovering (or tabbing into) the marked
+ *   panel top tints its sentence in the legend and halos its dot, and hovering the sentence
+ *   rings the frame. The link is local state in this file, so the shell's `Marker` and `Legend`
+ *   contracts stay as they are. Nothing in the tie moves: a ring and a tint, on the instant
+ *   duration, and the dot never changes place.
  *
- * Nothing in a frame here wears chrome the panel does not wear: the panel top
- * is its own white band, so it is not wrapped in a card. Every piece is the
- * real component fed local state, under the frame rule (`docs/guide.md`):
- * nothing here, or anything it imports, reaches the API, storage, or `chrome`.
- *
- * One reader scene shows the top of the panel, poke-able: the path field, the
- * Menu button at its right, and the launchpad open over them with the button
- * grown down into its list of sections (`parts/panelTop`). Choosing a section closes the launchpad and the path line
- * takes the section's name, which is how the panel moves. The section count
- * the copy quotes is read from the launchpad's own list, and the contents list
- * from the chapter registry, so neither can drift from the panel or the dock.
- *
- * The scene ties its markers to their legend rows: hovering (or tabbing into)
- * the marked panel top tints its sentence in the legend and halos its dot,
- * and hovering the sentence rings the frame. The link is local state in
- * this file, so the shell's `Marker` and `Legend` contracts stay as they are.
- * Nothing in the tie moves: a ring and a tint, on the instant duration, and
- * the dot never changes place.
+ * @see docs/guide.md
  */
 import React, { createContext, useContext, useMemo, useState } from 'react';
 import ChapterPage, { type ShowSpec } from '../shell/ChapterPage';

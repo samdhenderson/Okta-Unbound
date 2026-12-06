@@ -1,15 +1,15 @@
 /**
  * @module sidepanel/components/rules/useDuplicateChoices
- * @description The Duplicates rung's per-set choices: which rule is kept, and
- * whether — and to what — it is renamed.
+ * @description The Duplicates rung's per-set choices: which rule is kept, and whether, and
+ * to what, it is renamed.
  *
- * Pure UI state; nothing here reads Okta. The default kept rule and the merge's
- * readiness come from `shared/rules/duplicateSets`, and a rename is checked
- * with the same `renameBlock` the merge planner runs, so the field says what is
- * wrong while it is typed and the run re-checks it against a fresh read.
- *
- * Choosing a different kept rule resets the name to that rule's name: a draft
- * typed over one rule's name is not a name for another.
+ * @remarks
+ * - Pure UI state; nothing here reads Okta. The default kept rule and the merge's readiness
+ *   come from `shared/rules/duplicateSets`.
+ * - A rename is checked with the same `renameBlock` the merge planner runs, so the field
+ *   says what is wrong while it is typed and the run re-checks it against a fresh read.
+ * - Choosing a different kept rule resets the name to that rule's name: a draft typed over
+ *   one rule's name is not a name for another.
  */
 import { useCallback, useState } from 'react';
 import type { FormattedRule } from '../../../shared/types';

@@ -1,17 +1,17 @@
 /**
  * @module sidepanel/hooks/useBlastRadius
- * @description React wrapper around the pure blast-radius engine — "if I save
- * this profile edit, what happens to this user's group access?"
+ * @description React wrapper around the pure blast-radius engine, which answers "if I save this
+ * profile edit, what happens to this user's group access?"
  *
- * The engine (`shared/membership/blastRadius`) is pure and issues no Okta
- * request; the only I/O is one memoised read of the org snapshot's group names.
- * `analyze()` is the sole trigger — nothing recomputes on render or keystroke —
- * and a report is valid for exactly the draft and the user it was computed from,
- * so callers `reset()` on every draft change and the hook retracts on its own
- * when the subject user changes.
- *
- * Drafts, rule names, group names and expressions are PII and tenant data: only
- * counts and the report status are ever logged.
+ * @remarks
+ * - The engine (`shared/membership/blastRadius`) is pure and issues no Okta request. The only
+ *   I/O is one memoised read of the org snapshot's group names.
+ * - `analyze()` is the sole trigger. Nothing recomputes on render or keystroke.
+ * - A report is valid for exactly the draft and the user it was computed from. Callers
+ *   `reset()` on every draft change, and the hook retracts on its own when the subject user
+ *   changes.
+ * - Drafts, rule names, group names and expressions are PII and tenant data. Only counts and
+ *   the report status are ever logged.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -86,10 +86,10 @@ export interface UseBlastRadiusOptions {
   /**
    * The user's **COMPLETE** membership list. It becomes the context every
    * `isMemberOf*` clause is answered from, and that answer is two-valued over
-   * the list given — a partial list turns every omitted group into a confident
+   * the list given, so a partial list turns every omitted group into a confident
    * `false`.
    *
-   * `undefined` when the list has not been read — before the first load, or
+   * `undefined` when the list has not been read: before the first load, or
    * after one that failed. It yields a `not-computed` report, exactly as
    * `rules: 'unresolved'` does below: an unread list is not an empty one, and
    * the difference between them is every `isMemberOf*` answer in the report.
@@ -119,15 +119,15 @@ export interface UseBlastRadiusReturn {
    * Run the engine against a proposed patch (attribute name → raw value, merged
    * over `user.profile`; a key present with `undefined` means "clear it").
    * Fire-and-forget; a later call supersedes any run still in flight. The draft
-   * is PII — never log it.
+   * is PII: never log it.
    */
   analyze: (draft: Readonly<Record<string, unknown>>) => void;
   /**
    * Retract the report back to `not-computed`. Call it whenever the draft
-   * changes — a stale report is indistinguishable from a fresh one on screen.
+   * changes, because a stale report is indistinguishable from a fresh one on screen.
    */
   reset: () => void;
-  /** Whether a run is in flight — true only across the group-name cache read. */
+  /** Whether a run is in flight. True only across the group-name cache read. */
   isAnalyzing: boolean;
   /**
    * Names a group id from the snapshot this report was computed with, so a rule
@@ -145,8 +145,8 @@ export interface UseBlastRadiusReturn {
    * `undefined` when no report about the current subject exists.
    *
    * **Not `[]`.** Membership is answered two-valued over the list it is given, so
-   * an empty list is the claim *this user is in no groups* — the opposite of "we
-   * have not looked", not a weaker version of it. The two have to be different
+   * an empty list is the claim *this user is in no groups*, the opposite of "we
+   * have not looked" and not a weaker version of it. The two have to be different
    * values or the difference cannot be enforced, only remembered
    * (`docs/claims.md`). Pass it straight through: every consumer down to
    * `ClauseLedger` already treats an absent context as "not evaluated".

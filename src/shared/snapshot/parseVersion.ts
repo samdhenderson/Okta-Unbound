@@ -1,21 +1,18 @@
 /**
  * @module shared/snapshot/parseVersion
- * @description Whether a stored collection was written by the walk this build
- * ships.
+ * @description Whether a stored collection was written by the walk this build ships. Reach
+ * for it to decide if a collection needs one re-walk because the walk changed.
  *
- * Each collection spec carries a `parseVersion` covering what the walk asks
- * Okta for and what it stores; the snapshot records the version each
- * `(origin, collection)` was last completely walked at, and a mismatch makes
- * the next sync attempt a full walk, once. This module holds the two pure
- * halves: reading the stored version honestly, and fingerprinting a spec so a
- * wire change that forgets its bump fails a lock test.
- *
- * **This is not `DB_VERSION`**, which describes object stores and indexes and
- * must not move for a content change. `parseVersion` is an ordinary field,
- * scoped to one `(origin, collection)` pair and freely renumbered.
- *
- * @see {@link module:shared/snapshot/snapshotSync} for the specs and the branch
- * that acts on a mismatch.
+ * @remarks
+ * - Each collection spec carries a `parseVersion` covering what the walk asks Okta for and
+ *   what it stores. The snapshot records the version each `(origin, collection)` was last
+ *   completely walked at, and a mismatch makes the next sync attempt a full walk, once.
+ * - This module holds the two pure halves: reading the stored version honestly, and
+ *   fingerprinting a spec so a wire change that forgets its bump fails a lock test.
+ * - This is not `DB_VERSION`, which describes object stores and indexes and must not move for
+ *   a content change. `parseVersion` is an ordinary field, scoped to one `(origin, collection)`
+ *   pair and freely renumbered.
+ * - `shared/snapshot/snapshotSync` holds the specs and the branch that acts on a mismatch.
  */
 
 import { z } from 'zod';
@@ -23,7 +20,7 @@ import type { SnapshotCollection, SyncMeta } from './types';
 
 /**
  * A stored `parseVersion`, validated rather than trusted: IndexedDB is
- * plaintext and locally modifiable. A nonsensical value is treated as absent —
+ * plaintext and locally modifiable. A nonsensical value is treated as absent:
  * unreadable and never-written share one remedy, walking the collection again.
  */
 const storedParseVersionSchema = z.number().int().nonnegative();
@@ -31,7 +28,7 @@ const storedParseVersionSchema = z.number().int().nonnegative();
 /**
  * The version a collection's stored rows were last completely walked at.
  *
- * **`null` means "not knowable", and is treated as a mismatch** — costing one
+ * **`null` means "not knowable", and is treated as a mismatch**, costing one
  * walk for an org that has never synced the collection (which was cold-walking
  * anyway) and one upgrade walk for an org holding rows written before the field
  * existed. `undefined` collapses to `null` here, so no call site has to
@@ -75,7 +72,7 @@ export interface VersionedSpec {
  * reports as changed, and a drift check reads `in-sync` across a field
  * addition, so either would leave the gap permanent.
  *
- * The remedy is a re-walk, never a delete — stored rows keep being served while
+ * The remedy is a re-walk, never a delete: stored rows keep being served while
  * the walk runs, and an absent field renders as unknown, never as zero.
  *
  * @returns `true` when the stored rows predate the current walk.
@@ -103,7 +100,7 @@ export interface SpecFingerprint {
 }
 
 /**
- * FNV-1a, 32-bit, hex — so the lock fixture stays one short line per collection
+ * FNV-1a, 32-bit, hex, so the lock fixture stays one short line per collection
  * rather than an embedded copy of a function. Not a security primitive: it
  * guards against accident, not an adversary.
  *
@@ -127,7 +124,7 @@ function hashSource(input: string): string {
  * positive costs one deliberate look at whether stored rows are affected.
  *
  * **Known blind spot.** This watches the spec. A change to shared walk
- * machinery — `fetchAllPages`, `parseOktaList`'s leniency — can alter what gets
+ * machinery (`fetchAllPages`, `parseOktaList`'s leniency) can alter what gets
  * stored without tripping it.
  */
 export function fingerprintSpec(spec: VersionedSpec): SpecFingerprint {

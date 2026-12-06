@@ -1,31 +1,22 @@
 /**
  * @module sidepanel/selection/collectionNames
- * @description Turning a saved collection back into basket entries, which means
- * turning ids back into names.
+ * @description Turns a saved collection back into basket entries, which means turning ids back
+ * into names. A pure planner over a caller-supplied lookup, with no network.
  *
- * A collection stores ids, and a display name only for users who were saved with
- * one ({@link module:sidepanel/selection/collectionStore} explains why the
- * asymmetry is arithmetic rather than squeamishness). So loading one is a
- * name-resolution problem, and this module is the part of it that can be decided
- * without touching the network — a pure planner over a caller-supplied lookup.
+ * @remarks
+ * - A collection stores ids, and a display name only for users who were saved with one (see
+ *   {@link module:sidepanel/selection/collectionStore}). Loading one is a name-resolution
+ *   problem, and this module is the part that can be decided locally: what resolves from
+ *   memory, what needs a request, and what cannot be named at all. It is separate from the
+ *   hook that feeds it so that behaviour is testable with no React, no `chrome` and no Okta.
+ * - An unnameable row refuses the whole load. A basket entry must carry a display name
+ *   (`SelectionRef.name` is not optional), so a row whose name cannot be found cannot enter the
+ *   basket. The load refuses everything rather than loading the rest, because the next thing
+ *   that happens to a loaded collection is a bulk write, and a write that silently misses
+ *   people is the failure this feature exists to prevent. That matches `applyAddMany` and
+ *   `applyReplaceKind`, which refuse whole rather than truncate.
  *
- * The planner exists separately from the hook that feeds it so the interesting
- * behaviour is testable with no React, no `chrome`, and no Okta: what resolves
- * locally, what needs a request, and what cannot be named at all.
- *
- * ## Why an unnameable row refuses the whole load
- *
- * A basket entry must carry a display name — that is what renders a reviewable
- * row, and `SelectionRef.name` is not optional. A row whose name cannot be found
- * therefore cannot enter the basket at all, and the choice is between loading
- * the rest and refusing everything.
- *
- * It refuses everything. Loading 1,180 of 1,200 people and saying so is honest
- * about the number but not about the *cohort*: the next thing that happens to a
- * loaded collection is a bulk write, and a write that silently misses twenty
- * people is the failure this whole feature exists to prevent. That matches what
- * the basket already does — `applyAddMany` and `applyReplaceKind` refuse whole
- * rather than truncate, for the same reason.
+ * @see docs/selection-verbs.md
  */
 import type { CollectionRow } from './collectionStore';
 import type { SelectionKind, SelectionRef } from './selectionStore';
@@ -50,7 +41,7 @@ export type LocalNameSource = (kind: SelectionKind, id: string) => LocalName;
 
 /** What loading a collection will take. */
 export interface LoadPlan {
-  /** Rows that already have a name — from storage, or from a local source. */
+  /** Rows that already have a name, from storage or from a local source. */
   named: UnstampedRef[];
   /**
    * Rows that no local source could name, grouped by kind.
@@ -63,13 +54,13 @@ export interface LoadPlan {
   /**
    * Rows an authoritative local source says do not exist.
    *
-   * A deleted group, a rule someone removed. Not worth a request — the answer
+   * A deleted group, a rule someone removed. Not worth a request: the answer
    * is already known, and it is "gone".
    */
   absent: CollectionRow[];
 }
 
-/** How many requests a plan's user partition will cost — one per user. */
+/** How many requests a plan's user partition will cost: one per user. */
 export function userFetchCount(plan: LoadPlan): number {
   return plan.needsFetch.user?.length ?? 0;
 }
@@ -121,7 +112,7 @@ export function planLoad(rows: CollectionRow[], localName: LocalNameSource): Loa
  * @param rows - The collection's saved rows, so the original order is restored.
  * @param fetched - Names found by request, keyed `${kind}:${id}`.
  * @returns The entries when every row is named, or the rows that are still
- * unnamed. Never a partial cohort — see the module doc.
+ * unnamed. Never a partial cohort: see the module remarks.
  */
 export function applyFetchedNames(
   plan: LoadPlan,

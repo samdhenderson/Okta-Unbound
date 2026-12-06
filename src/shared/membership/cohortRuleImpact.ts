@@ -1,32 +1,23 @@
 /**
  * @module shared/membership/cohortRuleImpact
- * @description "If I set this one attribute across these users, which group
- * rules change their answer?"
+ * @description Which group rules change their answer if one attribute is set across a cohort of
+ * users. It is the cohort-wide counterpart to `shared/membership/blastRadius`, which answers for
+ * one user and one edit.
  *
- * The cohort-wide counterpart to {@link module:shared/membership/blastRadius},
- * which answers the same question for one user and one edit. Pure: no API calls,
- * no React, no I/O.
+ * @remarks
+ * - Pure: no API calls, no React, no I/O.
+ * - A rule is reported only when its verdict actually moves for someone. Referencing the
+ *   attribute is not enough: a rule testing `user.department == "Marketing"` is silent when
+ *   nobody holds or is given `"Marketing"`, because it fails before and after.
+ * - Group membership is never assumed. `isMemberOfGroup` cannot be answered without the user's
+ *   complete group list, which costs one request per user and which this analysis does not buy.
+ *   Those rules come back as `undetermined` with the reason, never as "no change", because the
+ *   evaluator answers group clauses two-valued over the list it is given. The context argument
+ *   is omitted rather than defaulted.
+ * - Rule names, condition expressions and profile values are untrusted tenant data: render
+ *   escaped, `escapeCSV` on export, never log. Only reason codes and counts are safe to log.
  *
- * **A rule is reported only when its verdict actually moves.** Referencing the
- * attribute is not enough — a rule testing `user.department == "Marketing"` is
- * silent when nobody in the cohort holds `"Marketing"` and nobody is being given
- * it, because it fails before and fails after and moves no one. What earns a
- * mention is a user for whom the before-verdict and the after-verdict differ.
- *
- * **Group membership is never assumed.** A condition asking `isMemberOfGroup`
- * cannot be answered without the user's complete group list, which costs one
- * request per user and which this analysis deliberately does not buy. Those
- * rules come back as {@link CohortRuleImpact.undetermined} carrying the reason,
- * never as "no change" — the evaluator answers group clauses two-valued over the
- * list it is given, so passing an empty one would invent a confident `false`.
- * The context argument is therefore omitted rather than defaulted.
- *
- * Rule names, condition expressions and profile values are untrusted tenant
- * data: render escaped, `escapeCSV` on export, never log. Only reason codes and
- * counts are safe to log.
- *
- * @see {@link module:shared/membership/blastRadius} — the per-user analysis.
- * @see {@link module:shared/rules/unevaluableReasonText} — reason code → sentence.
+ * @see docs/selection-verbs.md
  */
 import { tryEvaluateRuleExpressionDetailed, type RuleUnevaluableReason } from '../ruleEvaluator';
 import { conditionExpressionOf } from './ruleExpression';
@@ -39,8 +30,8 @@ export interface CohortRuleFlip {
   readonly ruleId: string;
   readonly ruleName: string;
   /**
-   * `starts-matching` — these users would be added to the rule's target groups.
-   * `stops-matching` — they match today and would not after, so Okta drops the
+   * `starts-matching`: these users would be added to the rule's target groups.
+   * `stops-matching`: they match today and would not after, so Okta drops the
    * memberships this rule is keeping.
    */
   readonly transition: 'starts-matching' | 'stops-matching';
@@ -54,7 +45,7 @@ export interface CohortRuleFlip {
 export interface CohortRuleUndetermined {
   readonly ruleId: string;
   readonly ruleName: string;
-  /** Why no verdict was reached — the first reason seen across the cohort. */
+  /** Why no verdict was reached: the first reason seen across the cohort. */
   readonly reason: RuleUnevaluableReason;
   /** How many of the cohort it could not be answered for. */
   readonly userCount: number;
@@ -71,8 +62,8 @@ export type CohortRuleImpact =
   | {
       readonly status: 'not-computed';
       /**
-       * `rules-unresolved` — nobody has tried to read the org's rules.
-       * `rules-unavailable` — an attempt was made and failed.
+       * `rules-unresolved`: nobody has tried to read the org's rules.
+       * `rules-unavailable`: an attempt was made and failed.
        */
       readonly reason: 'rules-unresolved' | 'rules-unavailable';
     }
@@ -89,12 +80,12 @@ export interface CohortRuleImpactInput {
   /** The profile attribute the run sets. */
   readonly attributeName: string;
   /**
-   * The value it is set to, already coerced to the schema's type. **PII** —
+   * The value it is set to, already coerced to the schema's type. **PII**:
    * never log.
    */
   readonly newValue: unknown;
   /**
-   * The users the run will actually change, as Okta currently holds them —
+   * The users the run will actually change, as Okta currently holds them,
    * never the whole selection. A user already holding the value is not written
    * to, so no rule can move for them.
    */
@@ -134,7 +125,7 @@ function targetGroupIdsOf(rule: MembershipRule): readonly string[] {
  * verdict moving changes no membership today. Only rules that reference the
  * written attribute are considered: the drafted user differs from the live one
  * in that attribute alone, so a rule that does not read it cannot answer
- * differently. Both filters are the reason the analysis is cheap — a handful of
+ * differently. Both filters are the reason the analysis is cheap: a handful of
  * candidate rules, not the whole inventory.
  *
  * @param input - See {@link CohortRuleImpactInput}.

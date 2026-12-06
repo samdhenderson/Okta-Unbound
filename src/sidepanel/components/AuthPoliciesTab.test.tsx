@@ -137,7 +137,7 @@ describe('AuthPoliciesTab', () => {
 
   /*
     Retargeted from "lazily fetches a policy's rules on expand and caches them for
-    re-expansion" (ADR-0024): a row no longer expands, it opens the policy's rung.
+    re-expansion": a row no longer expands, it opens the policy's rung.
     The same three facts hold against the rung — nothing read until it opens, one
     read when it does, and a return visit served from the entity cache. The
     disclosure's inert-while-closed assertion pinned the removed disclosure itself.
@@ -267,7 +267,7 @@ describe('AuthPoliciesTab', () => {
   });
 
   /*
-    Retargeted (ADR-0024): a deep link used to arrive with the list filtered to the
+    Retargeted: a deep link used to arrive with the list filtered to the
     policy, because the tab had no rung. It now pushes that policy's rung, once.
   */
   it('arrives at a deep-linked policy on its rung, once', async () => {

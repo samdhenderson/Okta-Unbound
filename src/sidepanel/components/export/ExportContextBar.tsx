@@ -1,11 +1,14 @@
 /**
  * @module sidepanel/components/export/ExportContextBar
- * @description Search-to-select context picker for the Export tab.
+ * @description The Export tab's search-to-select picker for the parent entity of an
+ * export, such as a group or an app. Use it for a descriptor scoped to a parent.
  *
- * For descriptors scoped to a parent entity (a group, an app), the admin first
- * picks that entity off-page. Composes {@link useSearchWithDropdown} with the
- * shared {@link SearchDropdown}; the chosen {@link EntityContextOption} is handed
- * up to the tab hook, which builds the list endpoint from its id.
+ * @remarks
+ * - The admin picks the parent entity first, off-page. The export's descriptor
+ *   decides whether one is needed.
+ * - Built on {@link useSearchWithDropdown} and the shared {@link SearchDropdown}.
+ * - The chosen {@link EntityContextOption} goes up to the tab hook, which builds the
+ *   list endpoint from its id.
  */
 import React from 'react';
 import { SearchDropdown } from '../shared';

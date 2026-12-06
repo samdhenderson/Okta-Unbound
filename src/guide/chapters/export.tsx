@@ -2,38 +2,30 @@
  * @module guide/chapters/export
  * @description The Export chapter: turn what the panel knows into a CSV you can hand over.
  *
- * The show runs the tab's own rungs in four beats: the export cards land, a
- * clause types itself into the Users filter and the first page's match count
- * climbs under it, Department and Title tick on, and the preview rises in the
- * columns that are left on. The stage stays at one height throughout; the
- * picker gives way to the configure view the way the tab does.
+ * @remarks
+ * - The show runs the tab's own rungs in four beats: the export cards land, a clause types
+ *   itself into the Users filter and the first page's match count climbs under it, Department
+ *   and Title tick on, and the preview rises in the columns that are left on. The stage stays at
+ *   one height throughout; the picker gives way to the configure view the way the tab does.
+ * - Four reader scenes follow: choose an export, scope it, pick the columns and read the rows,
+ *   and send a set of groups here from the Groups tab. Every frame is a real leaf component fed
+ *   the demo org, under the frame rule (`docs/guide.md`): nothing here, or anything it imports,
+ *   reaches the API, storage, or `chrome`.
+ * - Each frame holds what the tab holds at that spot and nothing more. The stage is the panel's
+ *   canvas, so a frame adds no card, border or wash of its own: the export cards carry their own
+ *   border because the picker gives them one, and the preview table carries its own because
+ *   `ExportPreviewTable` draws it.
+ * - The groups scene hands the shared `ActionBar` the descriptors `GroupsListActionBar` declares,
+ *   because that strip is sticky by default and a stage does not scroll.
+ * - The frames are poke-able: the column chips toggle and the preview follows them, Preview runs
+ *   the rows again, and More opens the groups strip's tier. Download and both group exports go
+ *   to a `noop`, so nothing here writes a file or leaves the page.
+ * - Each scene ties its markers to its legend both ways: rest on a marked element and its
+ *   sentence lights, rest on a sentence and its element gets a ring. The link is chapter-local
+ *   (`useHotLink`, `HotTarget`, `hotRow`), built on the shell's `Marker` and `LegendItem`.
+ *   Nothing moves: the dot stays put, the ring is a shadow, and the tint is a colour.
  *
- * Four reader scenes follow: choose an export, scope it, pick the columns and
- * read the rows, and send a set of groups here from the Groups tab. Every
- * frame is a real leaf component fed the demo org, under the frame rule
- * (`docs/guide.md`): nothing here, or anything it imports, reaches the API,
- * storage, or `chrome`.
- *
- * Each frame holds what the tab holds at that spot and nothing more. The stage
- * is the panel's canvas, so a frame adds no card, border or wash of its own: the
- * export cards carry their own border because the picker gives them one, and the
- * preview table carries its own because `ExportPreviewTable` draws it. The
- * groups scene hands the shared `ActionBar` the descriptors
- * `GroupsListActionBar` declares, the way the Groups chapters do, because that
- * strip is sticky by default and a stage does not scroll.
- *
- * The frames are poke-able: the column chips toggle and the preview follows
- * them, Preview runs the rows again, and More opens the groups strip's tier.
- * Download and both group exports go to a `noop`, so nothing here writes a file
- * or leaves the page.
- *
- * Each scene ties its markers to its legend the other way round too: rest on a
- * marked element and its sentence lights, rest on a sentence and its element
- * gets a ring. The link is chapter-local (`useHotLink`, `HotTarget`, `hotRow`),
- * built on the shell's `Marker` and `LegendItem` as they are: the sentence is a
- * `ReactNode`, so it can carry its own handlers, and the target wraps the
- * element inside the marker. Nothing moves: the dot stays put, the ring is a
- * shadow, and the tint is a colour.
+ * @see docs/guide.md
  */
 import React, { useEffect, useState } from 'react';
 import ChapterPage, { type ShowSpec } from '../shell/ChapterPage';

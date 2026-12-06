@@ -49,8 +49,7 @@ const ids = (n: number) => Array.from({ length: n }, (_, i) => `00gFAKE${i}`);
 describe('limits', () => {
   /*
     Facts about Okta's API, so the numbers themselves are pinned. This is the
-    single declaration of the name cap — the create-a-rule draft imports it
-    (`D-090`).
+    single declaration of the name cap — the create-a-rule draft imports it.
   */
   it("is Okta's 50-character group-rule name cap", () => {
     expect(MAX_RULE_NAME_LENGTH).toBe(50);

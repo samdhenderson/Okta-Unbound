@@ -2,20 +2,18 @@
  * @module sidepanel/components/rules/RulesListPanel
  * @description The Rules tab's list region: loading, empty, and populated states.
  *
- * Wraps a {@link ScrollableList} of {@link RuleCard}s and picks the right empty
- * state — "no rules loaded" vs. "nothing matches the search/filter". The
- * populated list is staggered in via `.rise-in-stagger`. Each card opens the
- * rule's own rung, whose verbs live on that rung's `ActionBar`.
- *
- * Loading draws a row `Skeleton`, not a spinner: cards always load **collapsed**,
- * and a collapsed {@link RuleCard} is a fixed `p-4` header, which is what
- * `variant="row" size="lg"` draws. `Skeleton`'s `label` carries the
- * announcement in a `role="status"` node, so the deep-link variant ("Loading
- * requested rule…") is still announced and findable by `getByText`.
- *
- * `selectedRuleIds`/`onToggleSelect` are brokered straight to each `RuleCard`. The
- * caller (`RulesTab`) owns `useRungSelection('rule', rules, …)` against the **full**
- * rule list, never `filteredRules` — so a pick survives a search or filter change.
+ * @remarks
+ * - It wraps a {@link ScrollableList} of {@link RuleCard}s and picks the right empty state: "no
+ *   rules loaded" or "nothing matches the search/filter". The populated list is staggered in via
+ *   `.rise-in-stagger`.
+ * - Each card opens the rule's own rung, whose verbs live on that rung's `ActionBar`.
+ * - Loading draws a row `Skeleton`, not a spinner: cards always load collapsed, and a collapsed
+ *   {@link RuleCard} is a fixed `p-4` header, which is what `variant="row" size="lg"` draws.
+ *   `Skeleton`'s `label` carries the announcement in a `role="status"` node, so the deep-link
+ *   variant ("Loading requested rule…") is still announced and findable by `getByText`.
+ * - `selectedRuleIds` and `onToggleSelect` go straight to each `RuleCard`. The caller (`RulesTab`)
+ *   owns `useRungSelection('rule', rules, …)` against the full rule list, never `filteredRules`,
+ *   so a pick survives a search or filter change.
  */
 import React from 'react';
 import { useStaggerReveal } from '../../hooks/useStaggerReveal';
@@ -35,7 +33,7 @@ interface RulesListPanelProps {
   hasRules: boolean;
   /** Rules after search + filter. */
   filteredRules: FormattedRule[];
-  /** How many rules are loaded before search and filter — the count line's denominator. */
+  /** How many rules are loaded before search and filter: the count line's denominator. */
   totalCount: number;
   /** Load rules (used by the empty-state action). */
   onLoad: () => void;

@@ -1,9 +1,10 @@
 /**
  * @module sidepanel/components/shared/keyMarkSprings
- * @description One key's live state and the springs that move it: polar
- * (angle and radius, for ring-to-ring moves, so the mark never collapses
- * through its centre) and Cartesian (everything else), plus the snap and the
- * at-rest test the engine's idle check reads.
+ * @description One key's live state and the springs that move it: polar (angle and radius, for
+ * ring-to-ring moves, so the mark never collapses through its centre) and Cartesian
+ * (everything else), plus the snap and the at-rest test the engine's idle check reads.
+ *
+ * @see docs/components.md
  */
 import type { Formation, FormationParams, KeyTarget, Spring } from './keyGeometry';
 import { near } from './unboundGeometry';
@@ -14,7 +15,7 @@ const D2R = Math.PI / 180;
 export const EPS_POS = 0.004;
 export const EPS_VEL = 0.01;
 
-/** A formation a key will switch to at time `at` (ms) — the travel stagger. */
+/** A formation a key will switch to at time `at` (ms): the travel stagger. */
 export interface Pending {
   form: Formation;
   params: FormationParams;

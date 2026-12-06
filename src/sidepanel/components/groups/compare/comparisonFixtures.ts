@@ -30,7 +30,7 @@ export const twoGroupResult: GroupComparisonResult = {
   totalUniqueUsers: 75,
 };
 
-/** Three groups, nobody in all three — the matrix carries the answer. */
+/** Three groups, nobody in all three. The matrix carries the answer. */
 export const threeGroupResult: GroupComparisonResult = {
   groups: [...twoGroupResult.groups, { id: '00gFAKEdes', name: 'Design', memberCount: 20 }],
   intersection: [],

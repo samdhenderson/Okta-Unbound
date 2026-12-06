@@ -1,45 +1,34 @@
 /**
  * @module sidepanel/selection/verbs/addFitUsersToGroup
- * @description The Profiles pane's *Add N users to {group}*: put the directly
- * assigned users a scan found **one group away** into that group, so a group
- * assignment can hold the app profile their direct assignment holds today.
+ * @description The Profiles pane's *Add N users to {group}*: puts the directly assigned users a
+ * scan found **one group away** into that group, so a group assignment can hold the app profile
+ * their direct assignment holds today.
  *
- * ## Built per run, not registered
+ * @remarks
+ * - It is a **factory**, built per run and not registered. The users come from a completed
+ *   assignment scan, which no basket holds, so the Profiles pane builds the verb from the scan
+ *   result and runs it through the same `useVerbRun` / `VerbRunner` every verb uses, against
+ *   `EMPTY_BASKET`. It never appears in the Actions pane, which is why it sits beside
+ *   `types.ts` rather than under `definitions/`, whose every module the registry globs. It is
+ *   not the registry's `add-users-to-groups`: that preflight reads every user (one request
+ *   each) and checks neither the group's type nor its other apps.
+ * - The preflight measures before any write. It re-reads the group and its members and lists the
+ *   apps it assigns, through one `runOperation`. A group that is not Okta-mastered is refused
+ *   `not-allowed`, by its type code (`OKTA_GROUP`) and never its name, and a type Okta did not
+ *   report refuses too.
+ * - Users who joined since the scan are left out, and the confirm states the measured count.
+ *   When nobody is left the result is `nothing-to-do`.
+ * - Every app the group assigns besides this one is named, because joining grants them too. A
+ *   list that could not be read says so.
+ * - The app profile does not move yet. While the direct assignment exists it holds the profile.
+ *   Only the Admin Console's *Convert assignments* hands it to the group, and Okta documents no
+ *   API for that. The preflight says so before the confirm, and the results repeat it.
+ * - The run is audited, not undoable: one `BULK_ADD_USERS_TO_GROUP` history entry per run,
+ *   naming exactly the users Okta confirmed. The prior state is that none of them was a member,
+ *   which the preflight measured. `NOT_UNDOABLE` already declares that removing them again is a
+ *   new run, not a restore.
  *
- * Like `ruleTargets`, this is a **factory**: the users come from a completed
- * assignment scan, which no basket holds, so the Profiles pane builds the verb
- * from its result and runs it through the same `useVerbRun` / `VerbRunner`
- * every verb uses, against `EMPTY_BASKET`. It never appears in the Actions
- * pane — which is why it sits beside `types.ts` rather than under
- * `definitions/`, whose every module the registry globs. It is deliberately not
- * the registry's `add-users-to-groups`: that preflight reads every user (one
- * request each) and checks neither the group's type nor its other apps.
- *
- * ## Measure, then write
- *
- * The preflight re-reads the group and its members and lists the apps it
- * assigns, through one `runOperation`:
- *
- * - **Not an Okta-mastered group** → refused `not-allowed`, by the group's type
- *   code (`OKTA_GROUP`), never its name. A type Okta did not report refuses too.
- * - **Joined since the scan** → left out, and the confirm states the measured
- *   count. Nobody left → `nothing-to-do`.
- * - **Other apps** → every app the group assigns besides this one is named:
- *   joining grants them too. A list that could not be read says so.
- *
- * ## What it does not do
- *
- * The app profile does not move yet. While the direct assignment exists it holds
- * the profile; only the Admin Console's *Convert assignments* hands it to the
- * group, and Okta documents no API for that. The preflight says so before the confirm,
- * and the results repeat it.
- *
- * ## Audited, not undoable
- *
- * One `BULK_ADD_USERS_TO_GROUP` history entry per run, naming exactly the users
- * Okta confirmed — the prior state is that none of them was a member, which the
- * preflight measured. `NOT_UNDOABLE` already declares that removing them again
- * is a new run, not a restore.
+ * @see docs/selection-verbs.md
  */
 import { pluralize } from '@/shared/utils/plural';
 import { logBulkAddAction } from '@/shared/undoManager';
@@ -92,11 +81,11 @@ function isFitAddPayload(value: unknown): value is FitAddPayload {
 }
 
 /**
- * Why people cannot be added to a group of this type — or `null` when they can.
+ * Why people cannot be added to a group of this type, or `null` when they can.
  * Decided by the type **code** Okta reports; the group's name is only the subject.
  *
  * @param type - The group's `type`, or `null` when Okta sent none.
- * @param name - The group's display name, or `null` when it is not known — the
+ * @param name - The group's display name, or `null` when it is not known. The
  *   sentence then says "This group", never the id.
  */
 export function addRefusal(type: GroupType | null, name: string | null): string | null {
@@ -165,7 +154,7 @@ export function addFitUsersToGroupVerb(draft: FitAddDraft, host: FitAddHost): Ba
     label: `Add ${pluralize(count, 'user')}`,
     title: `Add ${pluralize(count, 'user')} to ${spoken}`,
     path: 'write',
-    // Tone and the reversibility sentence follow from this pair (ADR-0026).
+    // Tone and the reversibility sentence follow from this pair.
     write: { effect: 'adds', records: 'BULK_ADD_USERS_TO_GROUP' },
     needs: [],
 

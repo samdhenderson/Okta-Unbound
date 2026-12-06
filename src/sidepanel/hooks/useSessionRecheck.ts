@@ -1,20 +1,21 @@
 /**
  * @module sidepanel/hooks/useSessionRecheck
- * @description When a page probe lands while the Okta tab is held as signed out,
- * ask the scheduler once whether its session is answering again.
+ * @description When a page probe lands while the Okta tab is held as signed out, ask the
+ * scheduler once whether its session is answering again.
  *
- * The scheduler clears a tab's expired session only when a later request for that
- * tab succeeds (`docs/scheduler.md`). Signing back in reloads the tab and re-probes
- * the page, but a probe talks to the content script, not to Okta, and a signed-out
- * panel sends no Okta request of its own — so without this, nothing would ever
- * succeed and "Signed out" would stay up. This hook supplies that one request: a
- * cheap authenticated read through the ordinary scheduled path, whose success the
- * scheduler's existing logic turns into "resumed". A 401 leaves the tab expired.
+ * @remarks
+ * - The scheduler clears a tab's expired session only when a later request for that tab
+ *   succeeds. Signing back in reloads the tab and re-probes the page, but a probe talks to the
+ *   content script, not to Okta, and a signed-out panel sends no Okta request of its own. This
+ *   hook supplies that one request: a cheap authenticated read through the ordinary scheduled
+ *   path, whose success the scheduler's existing logic turns into "resumed". A 401 leaves the
+ *   tab expired.
+ * - It fires only when a probe lands (the tab reloaded or navigated and answered), never when
+ *   the expiry first appears, so a dead session is not re-asked on its own.
+ * - It reads the page-context engine's landed-probe count rather than registering a tab
+ *   listener of its own: the engine is the panel's one tab listener.
  *
- * It fires only when a probe **lands** (the tab reloaded or navigated and answered),
- * never when the expiry first appears, so a dead session is not re-asked on its own.
- * It reads the page-context engine's landed-probe count rather than registering a
- * tab listener of its own: the engine is the panel's one tab listener.
+ * @see docs/scheduler.md
  */
 
 import { useEffect, useRef } from 'react';

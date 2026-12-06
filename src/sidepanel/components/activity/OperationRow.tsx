@@ -1,12 +1,12 @@
 /**
  * @module sidepanel/components/activity/OperationRow
- * @description One declared operation in the expanded activity bar: what it is,
- * how much of its request budget it has spent, which buckets it is drawing from,
- * and a control that stops it without stopping anything else.
+ * @description One declared operation in the expanded activity bar: what it is, how much of
+ * its request budget it has spent, which buckets it is drawing from, and a control that stops
+ * it without stopping anything else.
  *
- * The progress bar above tracks a single foreground loop; the scheduler's ledger
- * has no such limit, so this row is how a second or third concurrent plan
- * becomes visible at all.
+ * @remarks
+ * - The progress bar above tracks a single foreground loop, but the scheduler's ledger has no
+ *   such limit, so this row is how a second or third concurrent plan becomes visible at all.
  */
 import React from 'react';
 import type { PlanSummary } from '@/shared/scheduler/plan';
@@ -28,7 +28,7 @@ function bucketLabel(bucket: string): string {
 }
 
 /**
- * The distinct buckets an operation draws from, in declaration order — which is
+ * The distinct buckets an operation draws from, in declaration order, which is
  * what explains why it is slow, against the bucket rows below.
  */
 export function operationBuckets(operation: PlanSummary): string[] {
@@ -62,8 +62,6 @@ export function paceLabel(operation: PlanSummary): string | null {
 
 /**
  * Render one operation's row.
- *
- * @param props - See {@link OperationRowProps}.
  */
 const OperationRow: React.FC<OperationRowProps> = ({ operation, onCancel }) => {
   const buckets = operationBuckets(operation);

@@ -1,19 +1,20 @@
 /**
  * @module sidepanel/activity/activitySentences
- * @description Each System Log event classified by kind and stated as a
- * sentence written from one point of view — the user's, the group's, the app's,
- * or the actor's.
+ * @description Each System Log event classified by kind and stated as a sentence written from
+ * one point of view: the user's, the group's, the app's, or the actor's. It is pure.
  *
- * Pure. Kind and template are chosen from `eventType` — Okta's hierarchical
- * code — never from `displayMessage`, which is copy. Entities in a sentence are
- * picked from `target` by `type`, never by position, and returned as structured
- * references so the renderer can link them; names are tenant data, rendered as
- * escaped React text.
+ * @remarks
+ * - Kind and template are chosen from `eventType`, Okta's hierarchical code, never from
+ *   `displayMessage`, which is copy.
+ * - Entities in a sentence are picked from `target` by `type`, never by position, and returned
+ *   as structured references so the renderer can link them. Names are tenant data, rendered as
+ *   escaped React text.
+ * - The subject is left out of its own sentence ("Added to Finance – AP" on the user's page,
+ *   "Priya added" on the group's), which keeps a row about its page's entity.
+ * - The actor is never in the sentence. It is the row's attribution chip, so the evidence
+ *   stays in a typed field.
  *
- * Two conventions keep a row about its page's entity: the subject is left out
- * of its own sentence ("Added to Finance – AP" on the user's page, "Priya added"
- * on the group's), and the actor is never in the sentence — it is the row's
- * attribution chip, so the evidence stays in a typed field.
+ * @see docs/activity.md
  */
 import type { SystemLogEvent } from '../../shared/schemas/okta';
 import type { EntityType } from '../contexts/NavigationContext';
@@ -355,7 +356,7 @@ export function stateEvent(event: SystemLogEvent, viewpoint: ActivityViewpoint):
 }
 
 /**
- * A sentence as plain text — for accessible names and tests, never for a
+ * A sentence as plain text, for accessible names and tests, never for a
  * decision.
  *
  * @param sentence - The sentence.

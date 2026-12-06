@@ -1,23 +1,20 @@
 /**
- * @module hooks/useOktaApi/exportEngine
- * @description The descriptor-driven Export Engine operations.
+ * @module sidepanel/hooks/useOktaApi/exportEngine
+ * @description The descriptor-driven Export Engine operations. Adding an entity is writing an
+ * {@link EntityExport} descriptor; the engine never changes.
  *
- * Reads any Okta collection over the rate-limited scheduler path (paginating via
- * the `Link` header), validates each page in the side panel with
- * {@link parseOktaList} (the generic `makeApiRequest` path returns raw JSON), then
- * projects the chosen columns to an escaped CSV and downloads it. Adding an entity
- * is writing an {@link EntityExport} descriptor — this engine never changes.
- *
- * A descriptor may instead declare `source: { kind: 'snapshot' }`, in which case
- * its rows are joined out of the org snapshot by the tab and handed to
- * `runExport` directly; `fetchAllRows` and `countRows` never see one. Such a
- * descriptor's `partial` verdict force-includes the completeness column and marks
- * the filename. Every cell goes through `escapeCSV`.
- *
- * A `from-selection` descriptor is read by `fetchSelectionRows`: one request per
- * ticked entity, fanned out through `coreApi.runOperation` so the scheduler owns
- * the concurrency, and folded back by
- * {@link module:sidepanel/export/fromSelection.collectSelectionRows}.
+ * @remarks
+ * - Reads any Okta collection over the rate-limited scheduler path, paginating via the `Link`
+ *   header. Each page is validated in the side panel with {@link parseOktaList}, because the
+ *   generic `makeApiRequest` path returns raw JSON.
+ * - The chosen columns are projected to a CSV and downloaded. Every cell goes through
+ *   `escapeCSV`.
+ * - A descriptor with `source: { kind: 'snapshot' }` has its rows joined out of the org snapshot
+ *   by the tab and handed to `runExport` directly. `fetchAllRows` and `countRows` never see one.
+ *   Its `partial` verdict force-includes the completeness column and marks the filename.
+ * - A `from-selection` descriptor is read by `fetchSelectionRows`: one request per ticked
+ *   entity, fanned out through `coreApi.runOperation` so the scheduler owns the concurrency, and
+ *   folded back by {@link module:sidepanel/export/fromSelection.collectSelectionRows}.
  *
  * @see {@link module:sidepanel/export/types} for the descriptor contract.
  */
@@ -59,7 +56,7 @@ const DEFAULT_MAX_ROWS = 50_000;
  * The two statuses that mean a ticked entity is gone rather than unreadable.
  *
  * Only these are folded into {@link SelectionRowsResult.missing}. Every other
- * failure — 401, 403, 429, a transport error — says nothing about the entity and
+ * failure (401, 403, 429, a transport error) says nothing about the entity and
  * fails the whole export, because a CSV silently shaped by an expired session is
  * the confidently-wrong answer `docs/claims.md` forbids.
  */
@@ -98,8 +95,9 @@ export interface RunExportArgs<Row> {
   resolution?: CountResolution;
   /**
    * For a `from-selection` descriptor, how many entities were ticked and how
-   * many of them could not be fetched. Marks the filename — see
-   * {@link createExportEngineOperations}. Omitted for every other scoping mode.
+   * many of them could not be fetched. Marks the filename `-{requested}-ticked`,
+   * plus `-{missing}-missing` when any could not be fetched. Omitted for every
+   * other scoping mode.
    */
   selection?: { requested: number; missing: number };
 }
@@ -247,7 +245,7 @@ export function createExportEngineOperations(coreApi: CoreApi) {
    *
    * Every request goes through `coreApi.runOperation`, so the scheduler bounds
    * the concurrency, the activity bar carries the exact cost up front (the item
-   * list is in hand — nothing is estimated), and cancellation is honoured
+   * list is in hand, so nothing is estimated), and cancellation is honoured
    * between ticks. A `rows: 'list'` tick walks its own `Link` header.
    *
    * **A ticked entity that is gone is counted, never dropped.** A 404/410 (or a
@@ -375,8 +373,6 @@ export function createExportEngineOperations(coreApi: CoreApi) {
 
   /**
    * Project rows through the enabled columns, download the CSV, and audit it.
-   *
-   * @param args - Descriptor, fetched rows, enabled column ids, optional label.
    */
   const runExport = async <Row>(args: RunExportArgs<Row>): Promise<void> => {
     const { descriptor, rows, enabledColumnIds, contextLabel, resolution, selection } = args;
@@ -454,10 +450,10 @@ async function logExportAudit(
         durationMs: Date.now() - startTime,
       },
     };
-    // Throws: an IndexedDB audit write; no Okta text. Fixed string only (D-187).
+    // Throws: an IndexedDB audit write; no Okta text. Fixed string only.
     auditStore.logOperation(entry).catch(() => log.error('Failed to log export audit'));
   } catch {
-    // Throws: building the audit entry from local export state; no Okta call. Fixed string only (D-187).
+    // Throws: building the audit entry from local export state; no Okta call. Fixed string only.
     log.error('Failed to build export audit entry');
   }
 }

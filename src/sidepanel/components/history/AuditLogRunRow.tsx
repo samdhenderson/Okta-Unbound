@@ -1,18 +1,17 @@
 /**
  * @module sidepanel/components/history/AuditLogRunRow
- * @description One run of the History list: a verb pressed once that wrote several
- * entries — a membership change across six groups — as one row with its entries
- * inside.
+ * @description One run of the History list: a verb pressed once that wrote several entries (a
+ * membership change across six groups), shown as one row with its entries inside.
  *
- * The row names the run by its newest entry and how many more it holds, and states
- * its reversibility on the row: when every entry inside shares one reason it has no
- * undo, that reason; otherwise each entry inside states its own, beside its own
- * **Undo**. Opening the row lists the entries as {@link AuditLogRow}s, so undoing
- * one group's change from a six-group run is one press on the run, then one on the
- * group.
- *
- * Security: entry descriptions hold tenant names, rendered through React's escaping.
- * This component logs nothing.
+ * @remarks
+ * - The row names the run by its newest entry and how many more it holds.
+ * - It states its reversibility on the row. When every entry inside shares one reason it has no
+ *   undo, the row states that reason. Otherwise each entry inside states its own, beside its own
+ *   **Undo**.
+ * - Opening the row lists the entries as {@link AuditLogRow}s, so undoing one group's change
+ *   from a six-group run is one press on the run, then one on the group.
+ * - Entry descriptions hold tenant names, rendered through React's escaping. This component
+ *   logs nothing.
  */
 import React, { useId } from 'react';
 import { Badge, Button, IconButton, ListRow } from '../shared';

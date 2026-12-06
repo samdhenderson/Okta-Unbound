@@ -1,8 +1,10 @@
 /**
  * @module content/pageContext
- * @description Pure "where am I?" helpers: read the current page's URL and DOM to
- * recover the Okta entity (group / user / app / authentication policy) in view. No
- * network I/O and no state.
+ * @description Helpers that read the current page's URL and DOM to recover the Okta entity
+ * (group, user, app, authentication policy) in view.
+ *
+ * @remarks
+ * - Pure: no network I/O and no state.
  */
 
 import { createLogger } from '../shared/utils/logger';
@@ -365,7 +367,7 @@ export function extractPolicyIdFromUrl(url: string): string | null {
 
 /**
  * Scrape the policy's display name from the page DOM, skipping generic labels like
- * "Policy" or "Authentication". Identity only — policy settings and rules are read
+ * "Policy" or "Authentication". Identity only: policy settings and rules are read
  * from the API, never scraped from the page markup.
  *
  * @returns The trimmed policy name, or `null` if no usable selector matched.

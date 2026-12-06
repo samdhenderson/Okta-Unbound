@@ -1,9 +1,8 @@
 /**
  * @module shared/snapshot/types
- * @description Shapes for the background-owned org snapshot.
- *
- * Kept separate from the store so the sync engine, the panel read path and the
- * store's own tests share one vocabulary without importing IndexedDB code.
+ * @description Shapes for the background-owned org snapshot. They are kept apart from the
+ * store so the sync engine, the panel read path and the store's own tests share one
+ * vocabulary without importing IndexedDB code.
  */
 
 /**
@@ -38,7 +37,7 @@ export interface SnapshotRecord<T = unknown> {
 }
 
 /**
- * Per-`(origin, collection)` sync bookkeeping — the record that decides which
+ * Per-`(origin, collection)` sync bookkeeping: the record that decides which
  * sync mode may run next.
  */
 export interface SyncMeta {
@@ -48,7 +47,7 @@ export interface SyncMeta {
   collection: SnapshotCollection;
   /**
    * Epoch millis the last **complete** full walk finished, or `null` if none ever
-   * has. A walk that was interrupted does not set this — see {@link complete}.
+   * has. A walk that was interrupted does not set this; see {@link complete}.
    */
   lastFullWalkAt: number | null;
   /** Epoch millis of the last delta sync, or `null`. */
@@ -93,14 +92,14 @@ export interface SyncMeta {
    * attempt (`WalkOutcome.status`), or `null` when that attempt succeeded or
    * reported no status.
    *
-   * Overwritten on **every** sync attempt, success or failure — never merged or
-   * left stale, because it exists to name a 401/403 to an admin (`D-166`).
+   * Overwritten on **every** sync attempt, success or failure, never merged or
+   * left stale, because it exists to name a 401/403 to an admin.
    */
   status: number | null;
   /**
    * The `CollectionSpec.parseVersion` the stored rows were last **completely**
    * walked at, or absent when that is not knowable. It records what the walk
-   * asked Okta for and what it did with the answer — never the database layout
+   * asked Okta for and what it did with the answer, never the database layout
    * (`DB_VERSION`) and never what a reader does with a row it has. A mismatch
    * makes the next sync attempt a full walk, once; rows stay readable meanwhile.
    *

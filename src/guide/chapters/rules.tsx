@@ -2,50 +2,38 @@
  * @module guide/chapters/rules
  * @description The Rules chapter: what a rule does, and what breaks if it changes.
  *
- * The show runs the chapter's arc in four poses: three rule rows land, the
- * condition is read against Tomas clause by clause, the person flips to Amara
- * and both ledgers turn, then Deactivate's finished preview cascades in over
- * them. Every pose is the same leaf component the reader scenes use, fed the
- * same demo rows; a beat only changes which props are live.
+ * @remarks
+ * - The show runs four poses: three rule rows land, the condition is read against Tomas clause
+ *   by clause, the person flips to Amara and both ledgers turn, then Deactivate's finished
+ *   preview cascades in over them. Every pose is the same leaf component the reader scenes use,
+ *   fed the same demo rows; a beat only changes which props are live.
+ * - Four scenes: scan the rule list, read one condition clause by clause against a person,
+ *   preview what deactivating a rule leaves unattributed, and merge two rules that share a
+ *   condition. Four more come from `parts/ruleBuilder`, because the rule builder is a rung on
+ *   this tab rather than a tab of its own (`guide/chapters.ts`). Each is a real leaf component
+ *   fed the demo org, under the frame rule (`docs/guide.md`): nothing here, or anything it
+ *   imports, reaches the API, storage, or `chrome`.
+ * - One fixture is the chapter's own: the condition the ledger reads (`LEDGER_EXPRESSION`). It
+ *   is still real Okta Expression Language, read by the panel's own parser against real
+ *   people, so every verdict on the page is worked out rather than written down.
+ * - Every frame borrows the panel's own chrome and adds none. A `RuleCard` is a `ListRow`, so
+ *   the rows sit straight on the stage's canvas; a ledger sits in a real `DetailSection`; the
+ *   deactivate scene shows the rule's real `RuleActionBar`, with *Preview impact* in the row and
+ *   *Deactivate rule* behind **More**, where the panel puts them. The rung's own `--sp-rung`
+ *   gap separates them.
+ * - The frames are poke-able: the ledger scene switches between two people, the strip's verbs
+ *   open both modals, and the Duplicates rung's **Review merge** opens the merge confirm,
+ *   carrying whichever rule the reader keeps and any name typed. The stage's `contain: layout`
+ *   keeps each modal inside it, and the stage takes its floor only while a modal is open. Every
+ *   write goes to a `noop`.
+ * - Motion is scene-local and stays inside the frames. The list's rows land one at a time
+ *   through `Assemble`, and the ledger rises in afresh when the person changes. A marked
+ *   element and its legend line light together on hover (`useLinked`): colour only, over
+ *   `--dur-instant`, so nothing a marker points at ever moves. Every delay scales with
+ *   `--guide-motion`, which is zero under reduced motion, and the blanket freeze in
+ *   `tailwind.css` handles the durations.
  *
- * Four scenes: scan the rule list, read one condition clause by clause against a
- * person, preview what deactivating a rule leaves unattributed, and merge two
- * rules that share a condition. Four more follow from `parts/ruleBuilder`: the
- * rule builder, which is a rung on this tab rather than a tab of its own, so
- * its scenes live on this page (`guide/chapters.ts`). Each is a real leaf component fed the demo org,
- * under the frame rule (`docs/guide.md`): nothing here, or anything it imports,
- * reaches the API, storage, or `chrome`.
- *
- * One fixture is the chapter's own rather than the org's: the condition the
- * ledger reads ({@link LEDGER_EXPRESSION}). The org's rules are one or two
- * plain comparisons, which is honest about a real tenant and shows almost
- * nothing of what the ledger does. The expression is still real Okta
- * Expression Language read by the panel's own parser against real people, so
- * every verdict on the page is worked out rather than written down.
- *
- * **Every frame borrows the panel's own chrome and adds none.** A `RuleCard` is
- * a `ListRow`, so the rows sit straight on the stage's canvas with no second
- * card around them; a ledger sits in a real `DetailSection`, which is the
- * panel's card; the deactivate scene shows the rule's real `RuleActionBar`, so
- * *Preview impact* is in the row and *Deactivate rule* is behind **More**
- * exactly where the panel puts them. The rung's own `--sp-rung` gap separates
- * them, not an arbitrary one.
- *
- * Poke-able: the ledger scene switches between two people, the strip's verbs
- * open both modals, and the Duplicates rung's **Review merge** opens the merge
- * confirm, carrying whichever rule the reader keeps and any name typed; the stage's
- * `contain: layout` keeps each one inside it. The stage takes its floor only
- * while a modal is open, so the frame is not a blank box before the reader
- * presses anything. Every write goes to a `noop`.
- *
- * Motion is scene-local and stays inside the frames. The list's rows land one
- * at a time through `Assemble`, the show's own kit, so the chapter holds no
- * cascade arithmetic of its own; the ledger rises in afresh when the person
- * changes. A marked element and its legend line light together on hover
- * (`useLinked`): colour only, over `--dur-instant`, so nothing a marker points
- * at ever moves. Every delay scales with `--guide-motion`, which is zero under
- * reduced motion, and the blanket freeze in `tailwind.css` handles the
- * durations.
+ * @see docs/guide.md
  */
 import React, { useCallback, useState } from 'react';
 import ChapterPage, { type ShowSpec } from '../shell/ChapterPage';

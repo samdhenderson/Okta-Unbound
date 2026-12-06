@@ -4,6 +4,8 @@
  * moved people in or out on the playhead's day, one row per cause (a rule or a
  * person opens their page), and who was moved in and out more than once across
  * the read, one row per person, tickable into the selection.
+ *
+ * @see docs/activity.md
  */
 import React from 'react';
 import type { ActivityWindow } from '../../../activity/activityWindow';

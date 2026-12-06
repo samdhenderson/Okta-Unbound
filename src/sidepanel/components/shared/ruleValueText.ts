@@ -1,19 +1,21 @@
 /**
  * @module sidepanel/components/shared/ruleValueText
- * @description Display text for one rule value, shared by the operand inside a
- * clause sentence ({@link ClausePhrase}) and the value on a clause's evidence
- * line ({@link ClauseLedgerClause}), and an attribute's display name.
+ * @description Display text for one rule value. It is shared by the operand in a clause
+ * sentence (`ClausePhrase`), the value on a clause's evidence line (`ClauseLedgerClause`),
+ * and an attribute's display name.
  *
- * Values are untrusted tenant data; the output is plain text rendered through
- * React's escaping — never markup, never logged.
+ * @remarks
+ * - Values are untrusted tenant data. The output is plain text that React escapes. It is
+ *   never markup and never logged.
+ *
+ * @see docs/rule-expression.md
  */
 import type { RuleExprValue } from '../../../shared/ruleEvaluator';
 
 /**
- * Render one rule value: strings keep their quotes, `null` prints as the word
- * `null`, and a multi-valued attribute joins its entries — never through
- * `String(value)`, which would make `["a","b"]` indistinguishable from the
- * single string `"a,b"`.
+ * Render one rule value: strings keep their quotes, `null` prints as `null`, and a
+ * multi-valued attribute joins its entries. It never goes through `String(value)`, which would
+ * make `["a","b"]` indistinguishable from the single string `"a,b"`.
  *
  * @param value - The value to render. **Untrusted/PII:** render escaped, never log.
  * @returns The display text for the value.

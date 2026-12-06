@@ -1,27 +1,20 @@
 /**
  * @module sidepanel/hooks/useGroupNameResolver
- * @description One resolver for "what is group `00g…` called?", with a bounded
- * fetch behind it — so a group id embedded in a rule condition is never read to
- * an admin as a bare id.
+ * @description One resolver for "what is group `00g…` called?", with a bounded fetch behind it,
+ * so a group id embedded in a rule condition is never read to an admin as a bare id. Every
+ * surface that prints rule condition text resolves names here.
  *
- * Every surface that prints rule condition text resolves names here, so the four
- * that once held their own id→name lookups cannot give four answers to one
- * question. The ladder, cheapest first:
- *
- * 1. Names the caller already holds, passed in as `known` — live rows, always
- *    preferred over a walked snapshot.
- * 2. The org snapshot, through `loadCachedGroupIndex`: one IndexedDB read, no API
- *    traffic, every group the background has walked.
- * 3. `GET /api/v1/groups/{id}`, once per id, only for ids a surface asked about.
- *
- * Rung 3 fires from {@link GroupNameResolution.request}, which a rendering surface
- * calls for the ids it is about to print — never over a whole rule corpus, which
- * would be hundreds of wasted calls. In-flight requests are deduped by id and
- * results are cached under {@link cacheKeys.groupName} at `TTL_LONG`.
- *
- * Group names are tenant data: returned as plain strings for React to escape, and
- * never logged. The id is interpolated into a path, so it is checked against Okta's
- * id shape first.
+ * @remarks
+ * - The lookup ladder, cheapest first: (1) names the caller already holds, passed in as `known`
+ *   (live rows, always preferred over a walked snapshot); (2) the org snapshot, through
+ *   `loadCachedGroupIndex` (one IndexedDB read, no API traffic, every group the background has
+ *   walked); (3) `GET /api/v1/groups/{id}`, once per id, only for ids a surface asked about.
+ * - Rung 3 fires from {@link GroupNameResolution.request}, which a rendering surface calls for
+ *   the ids it is about to print, never over a whole rule corpus. In-flight requests are
+ *   deduped by id and results are cached under {@link cacheKeys.groupName} at `TTL_LONG`.
+ * - Group names are tenant data: returned as plain strings for React to escape, and never
+ *   logged.
+ * - The id is interpolated into a path, so it is checked against Okta's id shape first.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { loadCachedGroupIndex } from './fetchGroupRulesRequest';
@@ -45,7 +38,7 @@ export interface GroupNameResolution {
   /**
    * Names one group id, or `undefined` when nothing known names it yet. Stable
    * across renders while the underlying names are unchanged: `RuleExpressionText`
-   * memoises its tokenisation on this function's identity (`I-037`).
+   * memoises its tokenisation on this function's identity.
    */
   resolveGroupName: GroupNameResolver;
   /**
@@ -60,15 +53,15 @@ export interface GroupNameResolution {
 export interface UseGroupNameResolverOptions {
   /**
    * The tab whose content script issues the fallback fetch. `null`/`undefined`
-   * before one is attached, which disables rung 3 — the two lower rungs still
+   * before one is attached, which disables rung 3; the two lower rungs still
    * answer, so a warm snapshot names groups with no tab at all.
    */
   targetTabId: number | null | undefined;
-  /** The connected org's origin — what the snapshot's group rows are scoped by. */
+  /** The connected org's origin, what the snapshot's group rows are scoped by. */
   oktaOrigin?: string | null;
   /**
    * Names the caller already holds, id → name. Preferred over every other rung:
-   * these are live rows rather than walked ones. Rebuild it with `useMemo` — a
+   * these are live rows rather than walked ones. Rebuild it with `useMemo`: a
    * fresh object each render re-seeds the resolver each render.
    */
   known?: ReadonlyMap<string, string>;

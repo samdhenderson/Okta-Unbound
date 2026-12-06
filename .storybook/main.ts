@@ -119,7 +119,7 @@ const config: StorybookConfig = {
       ...(viteConfig.optimizeDeps.include ?? []),
       'zod',
       'react-dom',
-      // D-178: the addon-vitest setup files are imported by the browser runner before
+      // The addon-vitest setup files are imported by the browser runner before
       // any story, so a lazy discovery re-optimises mid-load and the import fails
       // with "Failed to fetch dynamically imported module". Pre-bundle them up front.
       // (`setup-file-with-project-annotations` cannot be listed: it imports a

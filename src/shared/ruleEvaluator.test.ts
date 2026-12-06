@@ -65,8 +65,8 @@ describe('tryEvaluateRuleExpression', () => {
   describe('an absent profile attribute is null', () => {
     // Okta reports "this user holds no value" by omitting the attribute from the
     // profile object, and Okta EL is SpEL, where `null == 'x'` is false and
-    // `null != 'x'` is true. So absence resolves; it is not a failure to read
-    // (ADR-0004). The guard this must not undo is the `user.status` test further
+    // `null != 'x'` is true. So absence resolves; it is not a failure to read.
+    // The guard this must not undo is the `user.status` test further
     // down: a top-level field resolves from the user root, not the profile.
     it('answers no-match for an equality against an attribute the profile lacks', () => {
       expect(tryEvaluateRuleExpression('user.costCenter == "1234"', user)).toBe('no-match');
@@ -96,7 +96,7 @@ describe('tryEvaluateRuleExpression', () => {
   });
 
   describe('a string predicate over an attribute with no value', () => {
-    // The weakest-footed part of ADR-0004: Okta documents no null behaviour for
+    // The weakest-footed part of the null-as-absent rule: Okta documents no null behaviour for
     // its String functions, so this rests on the argument that no value cannot
     // satisfy a positive string test.
     it('answers no-match for containment, prefix and suffix', () => {
@@ -198,8 +198,7 @@ describe('tryEvaluateRuleExpression', () => {
     it('resolves a top-level user field, not just the profile', () => {
       // `user.status` is an ordinary thing to write in a rule, and it lives on
       // the user rather than in `profile`. Reading only `profile` made this
-      // `null == "ACTIVE"` → a confident `no-match` for every user in the org
-      // (D-114).
+      // `null == "ACTIVE"` → a confident `no-match` for every user in the org.
       expect(tryEvaluateRuleExpression('user.status == "ACTIVE"', user)).toBe('match');
     });
   });
@@ -282,7 +281,7 @@ describe('tryEvaluateRuleExpression', () => {
       // the allow-list, so a user object without it means *we* did not load it —
       // a fact about our request, never about the org. An absent **profile**
       // attribute is the opposite case and resolves: see "an absent profile
-      // attribute is null" below (ADR-0004).
+      // attribute is null" below.
       const neverSignedIn = { ...user, lastLogin: undefined };
       expect(tryEvaluateRuleExpression('user.lastLogin == "2026-01-01"', neverSignedIn)).toBe(
         'unevaluable',
@@ -437,7 +436,7 @@ describe('supported subset', () => {
     expect(tryEvaluateRuleExpression('user.department > 5', user)).toBe('unevaluable');
   });
 
-  describe('negation over a missing value throws, and a non-boolean is withheld (D-188, ADR-0004 §4)', () => {
+  describe('negation over a missing value throws, and a non-boolean is withheld', () => {
     it.each([
       ['an absent attribute (null)', '!user.costCenter'],
       ['a present null attribute', '!user.notes'],
@@ -1248,7 +1247,7 @@ describe('conditional expressions', () => {
       roles: ['admin', 'dev'],
       // `roles` does double duty: an array is never a truth value, so reading it
       // is how a test operand is made UNRESOLVED rather than false. An absent
-      // attribute would not serve — it resolves to `null` (ADR-0004).
+      // attribute would not serve — it resolves to `null`.
     },
   } as unknown as OktaUser;
 
@@ -1362,7 +1361,7 @@ describe('conditional expressions', () => {
 // isMemberOfGroupNameRegex — answered by the linear-time engine, not refused.
 // A `RegExp` built from a tenant pattern is a backtracking lever pointed at the
 // panel's only thread, so `shared/rules/safeRegex` runs the pattern in linear
-// time instead, and says so explicitly when it will not run one (ADR-0002).
+// time instead, and says so explicitly when it will not run one.
 // ===========================================================================
 
 describe('isMemberOfGroupNameRegex', () => {
@@ -1577,7 +1576,7 @@ describe('string concatenation with +', () => {
 });
 
 // ===========================================================================
-// String literals read a backslash the way Okta does: literally (D-175). Okta's
+// String literals read a backslash the way Okta does: literally. Okta's
 // EL reference returns `XDOMAIN\wchurchill` from `"XDOMAIN\" + …`.
 // ===========================================================================
 describe('string literals', () => {

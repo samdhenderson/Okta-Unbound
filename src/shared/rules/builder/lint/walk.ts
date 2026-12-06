@@ -1,11 +1,13 @@
 /**
  * @module shared/rules/builder/lint/walk
- * @description Tree helpers the lint families share: a walk with ancestors,
- * the clause list of a condition, the local "remove this clause" patch, the
- * schema's attribute types, and the `attribute <op> literal` comparisons the
- * type lints read.
+ * @description Tree helpers the lint families share: a walk with ancestors, the clause list of a
+ * condition, the local "remove this clause" patch, the schema's attribute types, and the
+ * `attribute <op> literal` comparisons the type lints read.
  *
- * Pure and syntax-only. Every name and literal handed back is tenant data.
+ * @remarks
+ * - Pure and syntax-only. Every name and literal handed back is tenant data.
+ *
+ * @see docs/rule-builder.md
  */
 
 import {
@@ -126,20 +128,20 @@ function preservesPolarity(ancestor: SpannedExpression, child: SpannedExpression
 }
 
 /**
- * The patch that removes the clause holding a node — the operand of the
- * nearest `and` / `or` above it — together with the connective joining it to
+ * The patch that removes the clause holding a node (the operand of the
+ * nearest `and` / `or` above it) together with the connective joining it to
  * its sibling. A local span edit, not a tree edit: it deletes text
  * only, so every byte outside the deleted range is kept.
  *
  * Offered only when every ancestor between that connective and the root
  * preserves polarity: under a negation, `NOT (a AND b)` minus `b` is
- * `NOT (a)` — a strictly narrower condition, not the looser one deleting a
+ * `NOT (a)`, a strictly narrower condition, not the looser one deleting a
  * conjunct reads as.
  *
  * @param node - The node whose clause goes.
  * @param ancestors - The node's ancestors, outermost first (from {@link walkNodes}).
- * @returns The patch, or `null` when no connective sits above the node — the
- *   clause is the whole condition, and removing it would leave nothing — or
+ * @returns The patch, or `null` when no connective sits above the node (the
+ *   clause is the whole condition, and removing it would leave nothing) or
  *   when a negation (or any wrapper not provably polarity-preserving) sits
  *   between that connective and the root.
  */

@@ -1,11 +1,11 @@
 /**
  * @module sidepanel/hooks/useGroupPicker
- * @description Open/close state and a debounced group type-ahead for a modal
- * that picks one group and hands it back — the search half of
- * {@link useAddToGroup}, with no mutation.
+ * @description Open/close state and a debounced group type-ahead for a modal that picks one group
+ * and hands it back. It is the search half of {@link useAddToGroup}, with no mutation.
  *
- * Nothing is filtered out of the results: a group the user already holds is a
- * real answer to "why isn't this user a member?", not a row to hide.
+ * @remarks
+ * - Nothing is filtered out of the results: a group the user already holds is a real answer to
+ *   "why isn't this user a member?", not a row to hide.
  */
 
 import { useCallback, useEffect, useState } from 'react';

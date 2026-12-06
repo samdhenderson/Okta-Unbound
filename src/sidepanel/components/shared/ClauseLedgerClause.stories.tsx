@@ -165,7 +165,7 @@ export const CompactPanel: Story = {
 };
 
 /**
- * An attribute the user holds no value for reads "not set" (ADR-0004); the blank
+ * An attribute the user holds no value for reads "not set"; the blank
  * string beside it is a different fact and prints as `""`.
  */
 export const AttributeWithNoValue: Story = {

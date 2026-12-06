@@ -1,13 +1,13 @@
 /**
  * @module sidepanel/components/home/spine/SubjectChip
- * @description The Okta tab's entity, in Spine's foot: a quiet dashed chip —
- * the kind's glyph over "Okta tab" — that opens a small panel offering
- * **Use here**. In use it fills and shows the subject's first word; a dot says
- * the Okta tab has since moved to another user or group.
+ * @description The Okta tab's entity, in Spine's foot: a quiet dashed chip (the kind's glyph
+ * over "Okta tab") that opens a small panel offering **Use here**. In use it fills and shows the
+ * subject's first word, and a dot says the Okta tab has since moved to another user or group.
  *
- * It sits absolutely inside the foot's first unit, which Spine always draws, so
- * it takes no layout space and nothing shifts when it appears or goes. It sits
- * outside the tablist: it is not a kind, it changes what the kinds list.
+ * @remarks
+ * - It sits absolutely inside the foot's first unit, which Spine always draws, so it takes no
+ *   layout space and nothing shifts when it appears or goes.
+ * - It sits outside the tablist: it is not a kind, it changes what the kinds list.
  */
 import React from 'react';
 import IconButton from '../../shared/IconButton';
@@ -35,7 +35,7 @@ export interface SubjectChipProps {
   buttonRef: React.Ref<HTMLButtonElement>;
 }
 
-/** The glyph each subject kind wears — the spine's own. */
+/** The glyph each subject kind wears: the spine's own. */
 const KIND_GLYPH = { user: 'user', group: 'users' } as const;
 
 /**

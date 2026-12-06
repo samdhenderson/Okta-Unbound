@@ -1,12 +1,13 @@
 /**
  * @module sidepanel/activity/activityBuckets
- * @description The Activity timeline's arithmetic: a bucket size from a fixed
- * ladder, events counted per bucket and lane, and where the unread part of the
- * window begins.
+ * @description The Activity timeline's arithmetic: a bucket size from a fixed ladder, and
+ * events counted per bucket and lane. It is pure.
  *
- * Pure. Buckets are counted from what was read; the part of the window older
- * than the oldest event read, while another page exists, is *not read* — drawn
- * as such, never as zero.
+ * @remarks
+ * - Buckets are counted from what was read. The part of the window older than the oldest event
+ *   read, while another page exists, is not read: it is drawn as such, never as zero.
+ *
+ * @see docs/activity.md
  */
 import type { ActivityItem } from './activityItems';
 import type { ActivityWindow } from './activityWindow';

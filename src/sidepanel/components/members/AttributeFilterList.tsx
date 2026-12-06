@@ -1,15 +1,14 @@
 /**
  * @module sidepanel/components/members/AttributeFilterList
- * @description The discovered profile attributes, as a list of ways in — not as a report.
+ * @description The discovered profile attributes, as a list of ways in.
  *
- * In the filter drawer an attribute is a *route to a value*, so each needs one
- * row carrying its name, its distinct-value count, and whether it is currently
- * filtering — not a card with a spread bar and a legend. The distributions
- * themselves are analysis and live on the Insights tab.
- *
- * Activating a row opens `BreakdownDetailsModal`, the same value picker Insights
- * uses, rather than a second one here: the sentinel handling and active-value
- * highlighting have exactly one home.
+ * @remarks
+ * - In the filter drawer an attribute is a route to a value. Each needs one row carrying its
+ *   name, its distinct-value count, and whether it is filtering. It is not a card with a spread
+ *   bar and a legend.
+ * - The distributions are analysis, and they live on the Insights tab.
+ * - Activating a row opens `BreakdownDetailsModal`, the same value picker Insights uses. The
+ *   sentinel handling and active-value highlighting have one home.
  */
 import React from 'react';
 import { ListRow } from '../shared';

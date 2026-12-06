@@ -113,7 +113,7 @@ describe('GROUP_RULE_DIALECT operatorsByType', () => {
     expectTypeOf(used).toEqualTypeOf<OperatorId[]>();
   });
 
-  it('offers no relational operator on strings (I-054)', () => {
+  it('offers no relational operator on strings', () => {
     const relational: readonly OperatorId[] = ['lt', 'lte', 'gt', 'gte'];
     const string: readonly OperatorId[] = GROUP_RULE_DIALECT.operatorsByType.string;
     expect(string.filter((id) => relational.includes(id))).toEqual([]);

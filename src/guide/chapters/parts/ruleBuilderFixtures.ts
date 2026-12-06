@@ -5,15 +5,15 @@
  * drafts each scene starts from, the lint context, a group search over the
  * demo org, and the preview's answer worked out from the demo org's users.
  *
- * Nothing here is a written-down answer. The preview is the panel's own
- * `evaluatePopulation` and `outcomeFromScope` run over the members of one demo
- * group, the
- * impact is read off the demo org's app assignments and rules, and the pinned verdict is
- * `assessRuleForUser` with the person's complete group list. Every id is the
- * demo org's, so the guide and the stories show the same rows.
+ * @remarks
+ * - Nothing here is a written-down answer. The preview is the panel's own `evaluatePopulation`
+ *   and `outcomeFromScope` run over the members of one demo group, the impact is read off the
+ *   demo org's app assignments and rules, and the pinned verdict is `assessRuleForUser` with the
+ *   person's complete group list.
+ * - Every id is the demo org's, so the guide and the stories show the same rows.
+ * - Under the frame rule (`docs/guide.md`): nothing here reaches the API, storage, or `chrome`.
  *
- * Under the frame rule (`docs/guide.md`): nothing here reaches the API,
- * storage, or `chrome`.
+ * @see docs/guide.md
  */
 import type { FormattedRule, MembershipRule, OktaGroupRule, OktaUser } from '../../../shared/types';
 import { formatRuleForDisplay } from '../../../shared/ruleUtils';

@@ -561,7 +561,7 @@ describe('getGroupRulesForGroup pagination + one shared walk', () => {
  * row that fails is dropped, the rest of the page survives, and the drop is
  * warned about with counts only.
  */
-describe('org rules walk boundary validation (D-065)', () => {
+describe('org rules walk boundary validation', () => {
   /**
    * A rule whose `actions.assignUserToGroups.groupIds` is not an array of
    * strings — an end-user-controllable field. It still lists the requested
@@ -616,7 +616,7 @@ describe('org rules walk boundary validation (D-065)', () => {
   // `INVALID` is the third value of Okta's `GroupRuleStatus` — the state a rule
   // takes when it stops being evaluable, and exactly the row a broken-rule
   // surface exists to show.
-  it('holds an INVALID rule rather than dropping it (D-085)', async () => {
+  it('holds an INVALID rule rather than dropping it', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
       const makeApiRequest = vi.fn().mockResolvedValue({
@@ -898,10 +898,10 @@ describe('getGroupById', () => {
 });
 
 /**
- * An id is untrusted input (D-167): one holding `/` must stay a single encoded
+ * An id is untrusted input: one holding `/` must stay a single encoded
  * segment, or it addresses a different endpoint than the operation names.
  */
-describe('hostile ids reach the transport as one encoded segment (D-167)', () => {
+describe('hostile ids reach the transport as one encoded segment', () => {
   it('encodes the group id on the member-count and by-id reads', async () => {
     const hostile = 'x/lifecycle/deactivate';
     const makeApiRequest = vi.fn().mockResolvedValue({ success: true, data: [], headers: {} });

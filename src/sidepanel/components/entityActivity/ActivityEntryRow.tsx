@@ -2,19 +2,21 @@
  * @module sidepanel/components/entityActivity/ActivityEntryRow
  * @description One row of an Activity list: a single event, or a story folding
  * several (one request or job, one rule's run, Okta's syncs, or one actor's
- * repeats on a day). The row opens in place — an
- * event to its facts and pivots, a story to its events.
+ * repeats on a day). The row opens in place: an event to its facts and pivots, a story to its
+ * events.
  *
- * Built on `ListRow`'s `body` slot with an `IconButton` disclosure, the History
- * rows' shape. Line one is the sentence, written from the page's point of view;
- * line two is who did it. A non-success outcome says so in words before the
- * sentence. Names are tenant data — escaped React text.
+ * @remarks
+ * - Built on `ListRow`'s `body` slot with an `IconButton` disclosure, the History rows' shape.
+ * - Line one is the sentence, written from the page's point of view; line two is who did it.
+ *   A non-success outcome says so in words before the sentence.
+ * - Names are tenant data, rendered as escaped React text.
+ * - The same row draws in the list and under the Activity picture, so the two cannot
+ *   disagree.
+ * - A press anywhere on the header that is not a link opens the row and, in the list,
+ *   selects its events on the picture; the chevron is the keyboard's way to do both. The row
+ *   the picture has selected is current (`aria-current`, highlighted).
  *
- * The same row draws in the list and under the Activity picture, so the two
- * cannot disagree. A press anywhere on the header that is not a link opens it
- * and, in the list, selects its events on the picture; the chevron is the
- * keyboard's way to do both. The row the picture has selected is current
- * (`aria-current`, highlighted).
+ * @see docs/activity.md
  */
 import React, { useId, useState } from 'react';
 import { Badge, Button, IconButton, ListRow } from '../shared';
@@ -68,15 +70,15 @@ const STORY_PREVIEW = 5;
 export interface ActivityEntryRowProps {
   entry: ActivityEntry;
   viewpoint: ActivityViewpoint;
-  /** The page is about the actor — leave the actor out of every chip. */
+  /** The page is about the actor: leave the actor out of every chip. */
   hideActor?: boolean;
   isExpanded: boolean;
   onToggle: (id: string) => void;
   onPivot?: (pivot: ActivityPivot) => void;
   currentPivot?: Pick<ActivityPivot, 'by' | 'id'>;
-  /** Pointer or focus on the row — the timeline marks its time. */
+  /** Pointer or focus on the row; the timeline marks its time. */
   onHover?: (published: string | null) => void;
-  /** Pointer or focus on the row, as the events it holds — the picture rings their stop. */
+  /** Pointer or focus on the row, as the events it holds; the picture rings their stop. */
   onPoint?: (itemIds: readonly string[] | null) => void;
   /** A press on the header or the chevron: select these events on the picture. */
   onSelect?: (itemIds: readonly string[]) => void;

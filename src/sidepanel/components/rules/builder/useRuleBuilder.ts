@@ -1,14 +1,18 @@
 /**
  * @module sidepanel/components/rules/builder/useRuleBuilder
- * @description The builder rung's logic: the draft text, its parse, and the group
- * names its read-back needs.
+ * @description The builder rung's logic: the draft text, its parse, and the group names its
+ * read-back needs.
  *
- * The text shown is the held draft when there is one, else the starting text — the
- * rule's live condition, or nothing for a new rule — a new rule seeded from another
- * tab holds its seed as a draft (`useRuleSeedRequest`). Every edit goes through
- * {@link RuleDrafts.write}, which drops the draft again once the text is back where it
- * started. The parse is `parseRuleSource`'s, re-run per edit; nothing here writes to
- * Okta or persists anything.
+ * @remarks
+ * - The text shown is the held draft when there is one, else the starting text: the rule's
+ *   live condition, or nothing for a new rule. A new rule seeded from another tab holds its
+ *   seed as a draft (`useRuleSeedRequest`).
+ * - Every edit goes through {@link RuleDrafts.write}, which drops the draft again once the
+ *   text is back where it started.
+ * - The parse is `parseRuleSource`'s, re-run per edit.
+ * - Nothing here writes to Okta or persists anything.
+ *
+ * @see docs/rule-builder.md
  */
 import { useCallback, useEffect, useMemo } from 'react';
 import type { FormattedRule, OktaGroupRule } from '../../../../shared/types';
@@ -45,7 +49,7 @@ export interface UseRuleBuilderOptions {
   savedBaseline?: string | null;
   /**
    * Read the rule as Okta holds it ({@link useLoadedRawRule}), once per rule version.
-   * Its condition — `''` for a rule with none — is the baseline once read; absent, or
+   * Its condition (`''` for a rule with none) is the baseline once read; absent, or
    * until the read lands, the baseline is the listed rule's condition.
    */
   getRawGroupRule?: (ruleId: string) => Promise<OktaGroupRule | null>;

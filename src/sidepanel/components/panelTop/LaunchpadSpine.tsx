@@ -1,24 +1,25 @@
 /**
  * @module sidepanel/components/panelTop/LaunchpadSpine
- * @description The Menu button and the launchpad's section list as one shape:
- * closed it is the button; open, it grows straight down into a column of every
- * section, glyph over label, in `TAB_DEFS` order — never wider than the button.
+ * @description The Menu button and the launchpad's section list as one shape: closed it is the
+ * button, and open it grows straight down into a column of every section.
  *
- * Opening springs the spine's height (`--ease-spine-open`) and each section pops
- * in once the growing edge passes its slot
- * ({@link module:sidepanel/components/panelTop/useSpineReveal}); closing runs it
- * back, lowest section first. One highlight rests on the section on screen and
- * springs to whichever the pointer or focus is on.
+ * @remarks
+ * - Open, the column shows every section, glyph over label, in `TAB_DEFS` order, never wider
+ *   than the button.
+ * - Opening springs the spine's height (`--ease-spine-open`) and each section pops in once the
+ *   growing edge passes its slot (`useSpineReveal`). Closing runs it back, lowest section
+ *   first. One highlight rests on the section on screen and springs to whichever the pointer or
+ *   focus is on.
+ * - The sections are a `role="menu"` named "Go to", its items `menuitem`s out of the tab order,
+ *   with the section on screen marked `aria-current="page"`.
+ * - Up and Down move through the sections and wrap, Home and End jump to the ends, Left crosses
+ *   to the search field (`onCrossToSearch`), and Escape and Tab close. Choosing a section goes
+ *   there and closes.
+ * - While closed the list is `inert`, so nothing hidden in the folded spine can take focus.
+ * - A section is a raw `<button>` by decision (`docs/components.md`, menu rows): `Button` is a
+ *   centred row CTA, and a section stacks its glyph over its label.
  *
- * The sections are a `role="menu"` named "Go to", its items `menuitem`s out of the
- * tab order, the section on screen marked `aria-current="page"`. Up and Down
- * move through them and wrap, Home and End jump to the ends, Left crosses to the
- * search field (`onCrossToSearch`), Escape and Tab close. Choosing a section goes
- * there and closes. While closed the list is `inert`, so nothing hidden in the
- * folded spine can take focus.
- *
- * A section is a raw `<button>` by decision (`docs/components.md`, menu rows):
- * `Button` is a centred row CTA, and a section stacks its glyph over its label.
+ * @see docs/page-shell.md
  */
 import React, { useId, useLayoutEffect, useRef, useState } from 'react';
 import Icon from '../shared/Icon';
@@ -27,12 +28,12 @@ import type { LaunchpadSection } from './launchpadModel';
 import { useSpineReveal } from './useSpineReveal';
 import type { TabType } from '../../tabs';
 
-/** Props for {@link LaunchpadSpine}. */
+/** Props for the launchpad spine. */
 export interface LaunchpadSpineProps extends Pick<
   MenuTriggerProps,
   'mark' | 'triggerRef' | 'handlers'
 > {
-  /** Whether the menu is open — the spine grows and its sections show. */
+  /** Whether the menu is open: the spine grows and its sections show. */
   open: boolean;
   /** Every section, in display order. */
   sections: ReadonlyArray<LaunchpadSection>;
@@ -40,9 +41,9 @@ export interface LaunchpadSpineProps extends Pick<
   currentSection: TabType;
   /** Go to a section. The spine closes the menu afterwards. */
   onSelectSection: (id: TabType) => void;
-  /** Close the menu — Escape, Tab, and after a choice. */
+  /** Close the menu: Escape, Tab, and after a choice. */
   onClose: () => void;
-  /** Move focus to the search field — Left from a section. */
+  /** Move focus to the search field, on Left from a section. */
   onCrossToSearch?: () => void;
   /** Ref to the section list, so the menu can focus into it and tell when focus is inside. */
   spineRef?: (element: HTMLElement | null) => void;
@@ -57,7 +58,7 @@ function nextIndex(key: string, index: number, count: number): number | null {
   return null;
 }
 
-/** The launchpad's spine — see the module description. */
+/** The launchpad's spine. */
 const LaunchpadSpine: React.FC<LaunchpadSpineProps> = ({
   open,
   mark,

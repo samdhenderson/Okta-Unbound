@@ -1,19 +1,17 @@
 /**
  * @module sidepanel/hooks/useProfileDisplayConfig
- * @description React binding over {@link module:shared/storage/profileDisplayStore}
- * for the "Configure profile display" modal and the profile view it drives.
+ * @description React binding over {@link module:shared/storage/profileDisplayStore} for the
+ * "Configure profile display" modal and the profile view it drives.
  *
- * Two configs live here:
- *
- * - the **stored** config, written verbatim to IndexedDB, which retains placements
- *   for attributes not currently in the schema (a failed schema fetch must not
- *   erase where the admin filed an attribute);
- * - the **reconciled** config, returned as {@link UseProfileDisplayConfig.config} —
- *   the stored config projected onto the attributes that exist right now, with
- *   unknown names dropped, new names appended as uncategorized, and assignments to
- *   deleted categories falling back to uncategorized.
- *
- * Writes are coalesced behind a short timer; a pending write is flushed on unmount.
+ * @remarks
+ * - Two configs live here. The **stored** config is written verbatim to IndexedDB and keeps
+ *   placements for attributes not currently in the schema, so a failed schema fetch does not
+ *   erase where the admin filed an attribute.
+ * - The **reconciled** config, returned as {@link UseProfileDisplayConfig.config}, is the
+ *   stored config projected onto the attributes that exist right now: unknown names are
+ *   dropped, new names are appended as uncategorized, and assignments to deleted categories
+ *   fall back to uncategorized.
+ * - Writes are coalesced behind a 400 ms timer. A pending write is flushed on unmount.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -29,7 +27,7 @@ const PERSIST_DEBOUNCE_MS = 400;
 /** What {@link useProfileDisplayConfig} returns. */
 export interface UseProfileDisplayConfig {
   /**
-   * The reconciled config — never `null`, and never containing an attribute that
+   * The reconciled config. Never `null`, and never containing an attribute that
    * is not in `knownAttributeNames`. Defaults until a saved config loads.
    */
   config: ProfileDisplayConfig;
@@ -46,7 +44,7 @@ export interface UseProfileDisplayConfig {
 
 /**
  * Merge a patch record over the stored one, keeping only the stored entries whose
- * attribute is currently *unknown* — the patch was computed from the reconciled
+ * attribute is currently *unknown*. The patch was computed from the reconciled
  * config, so it could not have mentioned them.
  */
 function mergeRecord<T>(
@@ -111,8 +109,8 @@ function mergeStoredConfig(
  * Project the stored config onto the attributes that exist right now.
  *
  * Every known attribute appears exactly once in `attrOrder` and has an `assign`
- * entry — `''` for uncategorized, which is also where an attribute filed under a
- * since-deleted category lands. Attributes the stored config knows about but the
+ * entry (`''` for uncategorized, which is also where an attribute filed under a
+ * since-deleted category lands). Attributes the stored config knows about but the
  * schema does not are omitted (they survive in storage, not on screen).
  */
 function reconcileConfig(

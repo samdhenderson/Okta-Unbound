@@ -1,43 +1,34 @@
 /**
  * @module sidepanel/selection/verbs/ruleCondition
- * @description The two basket verbs behind the rule builder's Save: write an
- * edited definition (name, target groups, condition) onto an existing rule, and
- * create a new rule. Plus {@link conditionSaveAvailability}, the gate the
- * builder reads to decide whether Save is offered at all.
+ * @description The two basket verbs behind the rule builder's Save: write an edited definition
+ * (name, target groups, condition) onto an existing rule, and create a new rule. Also
+ * {@link conditionSaveAvailability}, the gate the builder reads to decide whether Save is offered
+ * at all.
  *
- * ## Built per run, not registered
+ * @remarks
+ * - Like `ruleTargets`, each verb is a factory: the builder rung builds it from its draft, hands
+ *   it a basket of the one rule (or `EMPTY_BASKET` for a create), and runs it through
+ *   `useVerbRun` / `VerbRunner`. Neither appears in the Selection tab's Actions pane, which is why
+ *   this module sits beside `types.ts` rather than under `definitions/`.
+ * - The edit's preflight re-reads the rule and plans the write
+ *   (`shared/rules/ruleEdit.planRuleEdit`) so the confirm quotes the real cost: four requests for
+ *   an active rule (the run's own re-read, then pause, save, resume), two for an inactive one,
+ *   three when an inactive one is also turned on. A rule whose name, groups or condition moved
+ *   since the builder loaded it refuses as `changed-since`. The create's preflight plans without
+ *   a read and quotes one or two requests.
+ * - Both preflights also read the admin roles of every target the save adds
+ *   (`ruleAdminTargets.adminPreflight`, through the draft's `checkAdminTargets`). A group holding
+ *   admin roles refuses the run, and a read Okta refused is stated as not checked.
+ * - The confirm states the predicted impact only from a preview run on the exact text being
+ *   saved, and otherwise says no preview was run. Who leaves rests on
+ *   `conditionEditRemovesNonMatching`, withheld while it is pending.
+ * - An edit records an undo-history entry and its results offer **Undo**, which the host runs
+ *   through `executeRuleEdit` too. A create is audit-only, and the confirm's reversal line says
+ *   so.
+ * - Nothing here logs. The executors log ids and step outcomes only, never a name, a group id or
+ *   an expression.
  *
- * Like `ruleTargets`, each is a **factory**: the builder rung builds the verb
- * from its draft, hands it a basket of the one rule (or `EMPTY_BASKET` for a
- * create), and runs it through `useVerbRun` / `VerbRunner`. Neither appears in
- * the Selection tab's Actions pane, which is why this module sits beside
- * `types.ts` rather than under `definitions/`.
- *
- * ## Measure, then write
- *
- * The edit's preflight re-reads the rule and plans the write
- * (`shared/rules/ruleEdit.planRuleEdit`) so the confirm quotes the real cost
- * (ADR-0007): four requests for an active rule (the run's own re-read, then
- * pause, save, resume), two for an inactive one, three when an inactive one is
- * also turned on. A rule whose name, groups or condition moved since the
- * builder loaded it refuses as `changed-since`. The create's preflight plans
- * without a read — nothing exists yet — and quotes one or two requests.
- *
- * Both preflights also read the admin roles of every target the save **adds**
- * (`ruleAdminTargets.adminPreflight`, through the draft's `checkAdminTargets`): a
- * group holding admin roles refuses the run, and a read Okta refused is stated
- * as not checked.
- *
- * The confirm states the predicted impact only from a preview run on the exact
- * text being saved (O2), and otherwise says no preview was run. Who leaves rests
- * on `conditionEditRemovesNonMatching`, withheld while it is pending.
- *
- * ## Reversible edit, audited create
- *
- * An edit records an undo-history entry and its results offer **Undo**, which
- * the host runs through `executeRuleEdit` too. A create is audit-only — the
- * confirm's reversal line says so. Nothing here logs; the executors log ids and
- * step outcomes only, never a name, a group id or an expression.
+ * @see docs/rule-builder.md
  */
 import { planRuleCreate, planRuleEdit, ruleGroupIds, sameGroupSet } from '@/shared/rules/ruleEdit';
 import type { BlockReason, RuleCreateStep, RuleEditStep } from '@/shared/rules/ruleEdit';
@@ -86,9 +77,9 @@ import {
  * Why Save is withheld for a changed condition on an existing rule. A code; the
  * sentence is `conditionSaveNotice`.
  *
- * - `put-unverified` — whether Okta accepts an in-place condition change has not
+ * - `put-unverified`: whether Okta accepts an in-place condition change has not
  *   been verified (`putAcceptsExpressionChange` is pending).
- * - `put-refused` — verified: Okta does not accept it.
+ * - `put-refused`: verified, Okta does not accept it.
  */
 export type ConditionSaveBlock = 'put-unverified' | 'put-refused';
 
@@ -98,7 +89,7 @@ export type ConditionSaveAvailability =
 
 /**
  * Whether the builder may offer Save for a changed condition on an **existing**
- * rule. A create does not depend on it — `POST` already ships — and neither does
+ * rule. A create does not depend on it, because `POST` already ships, and neither does
  * a save that leaves the condition alone. While withheld, Save is omitted, never
  * shipped disabled; the builder offers Copy and states `conditionSaveNotice`.
  *
@@ -171,7 +162,7 @@ export interface RuleConditionSettlement {
    * Okta rejected, or one it did not confirm.
    */
   leftPaused: boolean;
-  /** The rule's id — the edited rule, the created one, or `null` when none exists. */
+  /** The rule's id: the edited rule, the created one, or `null` when none exists. */
   ruleId: string | null;
 }
 
@@ -290,10 +281,6 @@ function stepReporter<S extends string>(
 
 /**
  * The verb that saves an edited definition onto an existing rule.
- *
- * @param draft - See {@link RuleConditionEditDraft}.
- * @param host - See {@link RuleConditionVerbHost}.
- * @param options - See {@link RuleConditionVerbOptions}.
  *
  * @example
  * ```ts
@@ -439,11 +426,8 @@ export function editRuleConditionVerb(
 
 /**
  * The verb that creates a new group rule. Whether it is offered rests on no pending
- * fact — `POST` already ships; the facts override words only the admin-target line.
+ * fact, because `POST` already ships. The facts override words only the admin-target line.
  *
- * @param draft - See {@link RuleCreateDraft}.
- * @param host - See {@link RuleConditionVerbHost}.
- * @param options - See {@link RuleConditionVerbOptions}.
  */
 export function createRuleVerb(
   draft: RuleCreateDraft,

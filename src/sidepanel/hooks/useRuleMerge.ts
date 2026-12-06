@@ -1,24 +1,21 @@
 /**
  * @module sidepanel/hooks/useRuleMerge
- * @description The Duplicates rung's merge, run through the house `VerbRunner`:
- * measure → confirm (`danger`) → run → results, with **Retry retiring** when a
- * retirement did not land.
+ * @description The Duplicates rung's merge, run through the house `VerbRunner`: measure,
+ * confirm (`danger`), run, results, with **Retry retiring** when a retirement did not land.
  *
- * A merge is one rule's in-place edit plus the retirement of the others
- * (`hooks/ruleMergeRun`). It is offered from a set, not from the selection
- * basket, so this hook builds a one-off {@link BasketVerb} per merge and drives
- * it with its own `useVerbRun`, the shape `useGroupCohortVerb` set: the verb is
- * data, and `VerbRunner` renders it without knowing it is a merge.
- *
- * - **Preflight** re-reads every rule in the set and plans from that read, so
- *   the confirm quotes the groups, the rename and the cost Okta holds now.
- * - **Run** re-reads again and refuses if anything moved since the confirm.
- * - **Results** name each rule whose retirement Okta refused or did not
- *   confirm, and offer one **Retry retiring** follow-up that touches only those
- *   rules — through its own confirm.
- *
- * Every settled run calls `onSettled`, so the rung reloads the rules and the
- * merged set drops out of detection.
+ * @remarks
+ * - A merge is one rule's in-place edit plus the retirement of the others
+ *   (`hooks/ruleMergeRun`). It is offered from a set, not from the selection basket, so the
+ *   hook builds a one-off {@link BasketVerb} per merge and drives it with its own
+ *   `useVerbRun`, the shape `useGroupCohortVerb` set. The verb is data, and `VerbRunner`
+ *   renders it without knowing it is a merge.
+ * - Preflight re-reads every rule in the set and plans from that read, so the confirm quotes
+ *   the groups, the rename and the cost Okta holds now.
+ * - Run re-reads again and refuses if anything moved since the confirm.
+ * - Results name each rule whose retirement Okta refused or did not confirm, and offer one
+ *   **Retry retiring** follow-up that touches only those rules, through its own confirm.
+ * - Every run calls `onSettled` except one whose rules could not be re-read, so the rung
+ *   reloads the rules and the merged set drops out of detection.
  */
 import type React from 'react';
 import { useCallback, useMemo, useState } from 'react';
@@ -82,7 +79,7 @@ export interface MergedSummary {
 
 /** Options for {@link useRuleMerge}. */
 export interface UseRuleMergeOptions {
-  /** The rung's one Okta client — shared, never a second instance. */
+  /** The rung's one Okta client: shared, never a second instance. */
   api: VerbApi;
   /** The connected org's origin, or `null` when no tab is connected. */
   oktaOrigin?: string | null;
@@ -103,8 +100,8 @@ export interface RuleMerge {
   /** Sets merged in this visit, newest last. */
   merged: readonly MergedSummary[];
   /**
-   * Non-blocking notice when the last run could not name the acting admin
-   * (`D-013c`). The merge ran either way; the audit entry carries no actor.
+   * Non-blocking notice when the last run could not name the acting admin. The merge ran
+   * either way; the audit entry carries no actor.
    */
   actorNotice: AlertMessageData | null;
   /** Dismiss {@link RuleMerge.actorNotice}. */
@@ -229,8 +226,8 @@ function recordMerged(
 }
 
 /**
- * The one-off verb for one merge, or for its retry — the retire half alone,
- * over the rules whose retirement did not land.
+ * The one-off verb for one merge, or for its retry, which is the retire half
+ * alone over the rules whose retirement did not land.
  *
  * @param request - What to merge.
  * @param retry - Whether this is the retry of an earlier partial merge.
@@ -322,7 +319,6 @@ function buildMergeVerb(request: MergeSetRequest, retry: boolean, deps: MergeVer
 /**
  * Drive merges of duplicate rules through one `VerbRunner`.
  *
- * @param options - See {@link UseRuleMergeOptions}.
  * @returns The run machine, its basket, the opener, and the merged sets.
  */
 export function useRuleMerge({

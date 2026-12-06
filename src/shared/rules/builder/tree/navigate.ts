@@ -1,8 +1,10 @@
 /**
  * @module shared/rules/builder/tree/navigate
- * @description Addressing nodes in the expression tree: each node's children
- * in a fixed order, and lookup by {@link NodePath} — the child-index chain the
- * UI keys blocks by and the edits take.
+ * @description Addresses nodes in the expression tree: each node's children in a fixed order,
+ * and lookup by {@link NodePath}, the child-index chain the UI keys blocks by and the edits
+ * take.
+ *
+ * @see docs/rule-expression.md
  */
 
 import type { NodePath, TreeNode } from './types';
@@ -10,12 +12,11 @@ import type { NodePath, TreeNode } from './types';
 /**
  * A node's children, in path order:
  *
- * - `group` — its children; `list` — its items; `call` — its arguments;
- *   `concat` — its parts;
- * - `not` — `[operand]`; `compare` — `[left, right]`;
- * - `conditional` — `[test, consequent, alternate]`; `index` — `[target, position]`;
- * - `elvis` — `[value, fallback]`;
- * - `attribute`, `literal`, `island` — none.
+ * - `group`: its children; `list`: its items; `call`: its arguments; `concat`: its parts;
+ * - `not`: `[operand]`; `compare`: `[left, right]`;
+ * - `conditional`: `[test, consequent, alternate]`; `index`: `[target, position]`;
+ * - `elvis`: `[value, fallback]`;
+ * - `attribute`, `literal`, `island`: none.
  *
  * @param node - Any tree node.
  * @returns Its children.

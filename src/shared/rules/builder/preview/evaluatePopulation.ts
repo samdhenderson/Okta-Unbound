@@ -1,29 +1,26 @@
 /**
  * @module shared/rules/builder/preview/evaluatePopulation
- * @description Decide every user in a population against a parsed condition, as
- * the {@link PreviewRow}s `stepDown` reads.
+ * @description Decide every user in a population against a parsed condition, as the
+ * {@link PreviewRow}s `stepDown` reads. A population is either the candidate search's result
+ * or the members of a group the reader chose (`useGroupScopedPreview`).
  *
- * A population is either the candidate search's result or the members of a
- * group the reader chose (`useGroupScopedPreview`). Each user is decided by `evaluateParsedRule`, the
- * evaluator's own verdict; nothing here interprets the condition.
- *
- * **Group context is supplied only when it is complete for what is asked.** The
- * evaluator's membership functions answer in both directions, so a partial group
- * list turns "unknown" into a confident `false`. The caller may hand over the
- * rosters of the groups the condition references (`groupRosters`, each roster
- * whole). They become each user's group list only when every group function in
- * the condition is id-based (`isMemberOfGroup`, `isMemberOfAnyGroup`) with
- * literal ids, and every id has a roster. A list built that way is complete for
- * every question the condition can ask. Any other shape (a name-based group
- * function, a computed id, an id with no roster) gets no group list at all, and
- * the evaluator calls those users `unevaluable`, which the step-down withholds
- * on.
- *
- * Each row carries the user's `type.id` when the read kept one
- * (`userTypeIdOf`); a user without it leaves the step-down's custom-type row
- * withheld as `member-user-type-not-read` rather than guessing.
- *
- * Pure: no I/O, no logging. Users are tenant PII.
+ * @remarks
+ * - Each user is decided by `evaluateParsedRule`, the evaluator's own verdict. Nothing here
+ *   interprets the condition.
+ * - Group context is supplied only when it is complete for what is asked. The evaluator's
+ *   membership functions answer in both directions, so a partial group list turns "unknown"
+ *   into a confident `false`.
+ * - The caller may hand over the rosters of the groups the condition references
+ *   (`groupRosters`, each roster whole). They become each user's group list only when every
+ *   group function in the condition is id-based (`isMemberOfGroup`, `isMemberOfAnyGroup`)
+ *   with literal ids, and every id has a roster.
+ * - Any other shape (a name-based group function, a computed id, an id with no roster) gets
+ *   no group list at all, and the evaluator calls those users `unevaluable`, which the
+ *   step-down withholds on.
+ * - Each row carries the user's `type.id` when the read kept one (`userTypeIdOf`). A user
+ *   without it leaves the step-down's custom-type row withheld as
+ *   `member-user-type-not-read` rather than guessing.
+ * - Pure: no I/O, no logging. Users are tenant PII.
  */
 
 import type jsep from 'jsep';
@@ -116,7 +113,7 @@ function groupListFor(
  * @param ast - The parsed condition (`parseRuleExpression`). Treated as read-only.
  * @param users - The population, validated at the boundary with profiles intact.
  * @param groupRosters - Whole rosters of the groups the condition references,
- *   when the caller read them. See the module note for when they are used.
+ *   when the caller read them. See the module remarks for when they are used.
  * @returns One {@link PreviewRow} per user, in input order.
  */
 export function evaluatePopulation(

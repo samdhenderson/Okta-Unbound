@@ -2,17 +2,19 @@
  * @module sidepanel/components/panelTop/usePanelTopChrome
  * @description Everything the panel top shows, derived from what the panel knows.
  *
- * Two subjects, on two lines. The **path** is what the panel is browsing — the
- * active tab's published {@link PanelAddress}. The **Okta context** reports the live
- * Okta tab — the connection, Okta pushing back, snapshot sync, and the entity the
- * Okta tab moved to (the offer). Neither describes the other's entity. The Menu
- * button's glyph reports neither: it rests, opens and plays the intro.
+ * @remarks
+ * - Two subjects, on two lines. The path is what the panel is browsing: the active tab's
+ *   published {@link PanelAddress}. The Okta context reports the live Okta tab: the
+ *   connection, Okta pushing back, snapshot sync, and the entity the Okta tab moved to (the
+ *   offer). Neither describes the other's entity.
+ * - The Menu button's glyph reports neither: it rests, opens and plays the intro.
+ * - Every input has a real source. The Okta tab comes from the page context's connection
+ *   state, a 401 from `useSessionExpiry`, traffic from the scheduler, and sync and sync
+ *   failure from the org snapshot's own flags. The offer comes from {@link useHandoffOffer},
+ *   the intro phase from the shell's `usePanelTopIntro`, and the pointing-at-Okta flag from
+ *   `OktaIntentContext`.
  *
- * Every input has a real source: the Okta tab from the page context's connection
- * state, a 401 from `useSessionExpiry`, traffic from the scheduler, sync and sync
- * failure from the org snapshot's own flags, the offer from {@link useHandoffOffer},
- * the intro phase from the shell's `usePanelTopIntro`, and the pointing-at-Okta flag
- * from `OktaIntentContext`.
+ * @see docs/page-shell.md
  */
 import { useEffect, useState } from 'react';
 import type { OktaPageContext } from '../../hooks/useOktaPageContext';
@@ -64,7 +66,7 @@ export interface PanelTopChrome {
   address: PanelTopAddress;
   /** Identity of the place shown. */
   addressKey: string;
-  /** The panel's link to the Okta tab — the launchpad's session line reads it too. */
+  /** The panel's link to the Okta tab. The launchpad's session line reads it too. */
   session: OktaSession;
   /** The Menu button's glyph. */
   mark: PanelTopMarkState;
@@ -88,10 +90,9 @@ function sessionOf(
 }
 
 /**
- * How long a burst of Okta traffic keeps the ring rolling, at least, ms: a whole
- * tween's length plus a third of a second of roll. A request that settles in 80ms
- * would otherwise start the roll and stop it mid-move — a twitch rather than a
- * report.
+ * How long a burst of Okta traffic keeps the ring rolling, at least, ms: a whole tween's
+ * length plus a third of a second of roll. A request that settles in 80ms would otherwise
+ * start the roll and stop it mid-move, a twitch rather than a report.
  */
 export const TRAFFIC_HOLD_MS = Math.round(TWEEN_DURATION.toRing * 1000) + 350;
 
@@ -119,11 +120,7 @@ function useHeldTraffic(value: OktaTraffic): OktaTraffic {
   return held;
 }
 
-/**
- * Derive the panel top's state.
- *
- * @param options - See {@link UsePanelTopChromeOptions}.
- */
+/** Derive the panel top's state. */
 export function usePanelTopChrome({
   page,
   activeTab,

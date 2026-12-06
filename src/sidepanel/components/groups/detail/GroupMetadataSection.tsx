@@ -2,14 +2,14 @@
  * @module sidepanel/components/groups/detail/GroupMetadataSection
  * @description The group's own reference facts: description, id, and Okta's timestamps.
  *
- * Renders only fields Okta actually returns — description, group id (copyable,
- * since every API call and rule condition keys off it), `created`, `lastUpdated`,
- * and `lastMembershipUpdated`. A missing timestamp renders as "Not reported by
- * Okta" rather than a placeholder date.
- *
- * Body-only: it carries no section chrome, because its one caller
- * {@link module:sidepanel/components/groups/detail/GroupInsightsPane} folds the
- * content into a `CollapsibleSection` titled "About this group".
+ * @remarks
+ * - Renders only fields Okta actually returns: description, group id (copyable, since every
+ *   API call and rule condition keys off it), `created`, `lastUpdated`, and
+ *   `lastMembershipUpdated`.
+ * - A missing timestamp renders as "Not reported by Okta" rather than a placeholder date.
+ * - Body-only: it carries no section chrome, because its one caller
+ *   {@link module:sidepanel/components/groups/detail/GroupInsightsPane} folds the content
+ *   into a `CollapsibleSection` titled "About this group".
  */
 import React from 'react';
 import { CopyButton } from '../../shared';

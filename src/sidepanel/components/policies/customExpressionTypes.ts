@@ -1,8 +1,10 @@
 /**
  * @module sidepanel/components/policies/customExpressionTypes
- * @description The schema shape the Policies tab's custom-expression view and
- * draft take. Type-only, so the presentational components that take it — and
- * the user guide that renders them — reach no cache or API.
+ * @description The schema shape the Policies tab's custom-expression view and draft take.
+ *
+ * @remarks
+ * - Type-only, so the presentational components that take it, and the user guide that
+ *   renders them, reach no cache or API.
  */
 
 import type { SuggestAttribute } from '../../../shared/rules/builder/suggest';

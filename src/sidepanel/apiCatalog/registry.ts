@@ -3,15 +3,16 @@
  * @description Assembles the endpoint and parameter catalog from the files under
  * `./endpoints/` and `./params/`.
  *
- * Follows `sidepanel/export/registry.ts`: every module is picked up by
- * `import.meta.glob` with its co-located test excluded, so adding a family is
- * adding one file. Both lists are sorted deterministically, because glob order is
- * a filesystem detail and a suggestion list that reorders between machines is a
- * bug nobody can reproduce.
+ * @remarks
+ * - Follows `sidepanel/export/registry.ts`. Every module is picked up by
+ *   `import.meta.glob`, with its co-located test excluded, so adding a family means
+ *   adding one file.
+ * - Both lists are sorted deterministically. Glob order is a filesystem detail, and a
+ *   suggestion list that reorders between machines is a bug nobody can reproduce.
+ * - Duplicate endpoint ids throw at module load. A silently dropped duplicate would show
+ *   up as a missing suggestion months later, in whichever file the glob visited second.
  *
- * Duplicate endpoint ids throw at module load. A silently-dropped duplicate would
- * show up as a missing suggestion months later, in whichever file the glob
- * happened to visit second.
+ * @see docs/api-explorer.md
  */
 import type { CatalogEndpoint, CatalogParam } from './types';
 

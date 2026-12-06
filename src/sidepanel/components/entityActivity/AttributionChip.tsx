@@ -1,12 +1,14 @@
 /**
  * @module sidepanel/components/entityActivity/AttributionChip
- * @description Who or what performed an event: a chip naming the class of
- * actor (Person, Workflows, Group rule…) and, beside it, the actor the System
- * Log names.
+ * @description Who or what performed an event: a chip naming the class of actor (Person,
+ * Workflows, Group rule…) and, beside it, the actor the System Log names.
  *
- * The class comes from {@link module:sidepanel/activity/actorAttribution}'s
- * typed evidence; the chip's tooltip states that evidence in plain words, so
- * every attribution can be checked. Names are tenant data — escaped React text.
+ * @remarks
+ * - The class comes from the typed evidence in `sidepanel/activity/actorAttribution`. The
+ *   chip's tooltip states that evidence in plain words, so every attribution can be checked.
+ * - Names are tenant data, rendered as escaped React text.
+ *
+ * @see docs/activity.md
  */
 import React from 'react';
 import Icon, { type IconType } from '../shared/Icon';
@@ -41,7 +43,7 @@ const CLASS_PAINT: Record<ActorClass, string> = {
 /** Props for {@link AttributionChip}. */
 export interface AttributionChipProps {
   attribution: ActorAttribution;
-  /** Leave the actor's name out — on a page that is about that actor. */
+  /** Leave the actor's name out, on a page that is about that actor. */
   hideActor?: boolean;
 }
 

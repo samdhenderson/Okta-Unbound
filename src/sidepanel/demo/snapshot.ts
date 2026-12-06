@@ -2,15 +2,15 @@
  * @module sidepanel/demo/snapshot
  * @description The demo org's groups, rules, apps and app-group assignments.
  *
- * Authored in the **raw Okta response shape**, not the app's view models, so
- * the Groups tab runs its real mappers (`groupSummary.toGroupSummary`,
- * `ruleUtils.formatRuleForDisplay`, `groupRuleIndex.annotateGroupsWithRuleCounts`)
- * over them.
+ * @remarks
+ * - Authored in the raw Okta response shape, not the app's view models, so the Groups tab
+ *   runs its real mappers (`groupSummary.toGroupSummary`, `ruleUtils.formatRuleForDisplay`,
+ *   `groupRuleIndex.annotateGroupsWithRuleCounts`) over them.
+ * - Member counts are computed from {@link module:sidepanel/demo/memberships} at read time,
+ *   because a profile write re-derives every rule-fed membership. Read groups through
+ *   {@link currentGroups}, never from a frozen list.
  *
- * Member counts are computed from {@link module:sidepanel/demo/memberships} at
- * *read* time, because a profile write re-derives every rule-fed membership and
- * a headcount frozen at import would go quietly wrong. Read groups through
- * {@link currentGroups}.
+ * @see docs/component-explorer.md
  */
 import type { OktaGroupRule } from '../../shared/types';
 import type { OktaAppGroupAssignment, OktaAppListItem } from '../../shared/schemas/okta';
@@ -43,7 +43,7 @@ function group(
     /**
      * Days since the roster last changed. Defaults near `lastUpdated`. Set it
      * explicitly to build a group whose profile was edited last week but whose
-     * membership has not moved in years — the case the two clocks tell apart.
+     * membership has not moved in years, the case the two clocks tell apart.
      */
     membershipDaysAgo?: number;
   } = {},
@@ -62,7 +62,7 @@ function group(
 }
 
 /**
- * The org's groups — a mix of shapes so the list has something to say at every
+ * The org's groups, in a mix of shapes so the list has something to say at every
  * row: rule-fed department groups, hand-managed privileged groups, app-sourced
  * groups with a `source`, a rule-fed Okta group pushed to an app, and a built-in.
  */
@@ -181,7 +181,7 @@ function rule(
 /**
  * The org's group rules, in real Okta Expression Language so the rule cards
  * render the structure they would against a live org. Rule 3 overlaps rule 2's
- * population — that overlap is what the rule-impact scene previews.
+ * population, and that overlap is what the rule-impact scene previews.
  *
  * **This list and `memberships.RULE_FED` are one list stated twice**, and
  * `demoRuleCoverage.test.ts` holds them to it: every rule-fed group declares
@@ -258,7 +258,7 @@ export const demoRules: OktaGroupRule[] = [
  * @param status - `ACTIVE` unless the scene wants a deactivated row.
  * @param features - The provisioning features Okta reports for this app
  * instance, e.g. `['GROUP_PUSH', 'IMPORT_NEW_USERS']`. Omitted by default; pass
- * it for the apps the scene needs {@link isGroupPushApp} to recognize.
+ * it for the apps the scene needs `isGroupPushApp` to recognize.
  */
 function app(
   n: number,
@@ -280,9 +280,10 @@ function app(
   };
 }
 
-/** The org's app inventory. */
+/** The provisioning features Okta reports for the demo's group-push apps. */
 const GROUP_PUSH_FEATURES = ['GROUP_PUSH', 'IMPORT_NEW_USERS'] as const;
 
+/** The org's app inventory. */
 export const demoApps: OktaAppListItem[] = [
   app(1, 'salesforce', 'Salesforce', 'SAML_2_0', 'ACTIVE', GROUP_PUSH_FEATURES),
   app(2, 'workday', 'Workday HR', 'SAML_2_0'),

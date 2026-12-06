@@ -1,13 +1,17 @@
 /**
  * @module sidepanel/components/home/spine/ContractLine
- * @description The one sentence under Spine: what every task row does. It is
- * exactly true — Home only navigates or asks, and every write happens behind a
- * confirm on its own page — and it is the tablist's description, so a screen
- * reader hears it on entering the kinds.
+ * @description The one sentence under Spine: what every task row does. It is the tablist's
+ * description, so a screen reader hears it on entering the kinds.
  *
- * It follows the same truth the rows do: while they are plain text it promises
- * nothing they cannot do. It does not say why — the panel top states the
- * connection once, for every section (`docs/scheduler.md`).
+ * @remarks
+ * - The sentence is exactly true: Home only navigates or asks, and every write happens behind a
+ *   confirm on its own page.
+ * - It follows the same truth the rows do. While they are plain text it promises nothing they
+ *   cannot do.
+ * - It does not say why the rows are plain text. The panel top states the connection once, for
+ *   every section.
+ *
+ * @see docs/scheduler.md
  */
 import React from 'react';
 

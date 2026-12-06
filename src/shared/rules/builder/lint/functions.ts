@@ -1,18 +1,18 @@
 /**
  * @module shared/rules/builder/lint/functions
- * @description Lints about what a condition calls: a function the surface
- * refuses outright (with a fix that removes its clause), and a clause the
- * panel's evaluator cannot answer.
+ * @description Lints about what a condition calls: a function the surface refuses outright (with
+ * a fix that removes its clause), and a clause the panel's evaluator cannot answer.
  *
- * Refusal is read from the typed tree (`CallNode.refused`, which the tree takes
- * from the surface's refusal table) and evaluability from the evaluator's own
- * grammar gate, so neither can drift from its owner. A call inside text the
- * tree keeps as an island is still a call Okta sees, so the parse beneath an
- * island is checked against the same refusal table.
+ * @remarks
+ * - Refusal is read from the typed tree (`CallNode.refused`, which the tree takes from the
+ *   surface's refusal table) and evaluability from the evaluator's own grammar gate, so neither
+ *   can drift from its owner.
+ * - A call inside text the tree keeps as an island is still a call Okta sees, so the parse
+ *   beneath an island is checked against the same refusal table.
+ * - The remove-clause fix uses a local operand removal over spans ({@link removeClausePatch})
+ *   rather than a tree edit. It deletes the operand and the connective beside it.
  *
- * The remove-clause fix uses a local operand removal over spans
- * ({@link removeClausePatch}) rather than a tree edit; it deletes the operand
- * and the connective beside it.
+ * @see docs/rule-builder.md
  */
 
 import { asCallExpression, calleeNameOf } from '../../clauseShape';
@@ -85,10 +85,10 @@ function refusedCalls(root: TreeNode, ast: SpannedExpression): RefusedCall[] {
  * `refused-function`: a call to a function the surface refuses (`Time.*`,
  * `Convert.*`, `Instant`, `DateTime`, `String.replaceFirst`, `Arrays.add`,
  * `Arrays.flatten`), with its refusal reason. This is the tree's
- * `CallNode.refused` — a call the surface does not allow — reported under its
+ * `CallNode.refused` (a call the surface does not allow), reported under its
  * established code rather than a second one. The fix removes the clause
  * holding the call; it is omitted when that clause is the whole condition, or
- * sits beneath a negation (see {@link removeClausePatch}) — the finding stays
+ * sits beneath a negation (see {@link removeClausePatch}). The finding stays
  * either way.
  *
  * @param doc - The document.
@@ -114,7 +114,7 @@ export function lintRefusedFunctions(doc: RuleDoc, ctx: LintContext = {}): Findi
 /**
  * `unevaluable-here`: a clause the panel's evaluator cannot answer, with the
  * evaluator's first reason code. Checked as if the user's complete group list
- * were supplied — the preview supplies it for membership calls — so an
+ * were supplied (the preview supplies it for membership calls), so an
  * `isMemberOf*` clause is reported only for a reason of its own. A clause that
  * holds a refused call is left to `refused-function`, and a clause whose first
  * reason is `fn-arity` and that holds an `arg-count` call is left to `arg-count`,

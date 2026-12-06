@@ -16,7 +16,7 @@ describe('missReasonOfResult', () => {
     expect(missReasonOfResult(failure(404))).toBe('not-found');
     expect(missReasonOfResult(failure(410))).toBe('not-found');
     expect(missReasonOfResult(failure(401))).toBe('session-expired');
-    // Held by the scheduler at a known-ended session: never sent (ADR-0028).
+    // Held by the scheduler at a known-ended session: never sent.
     expect(missReasonOfResult({ ...failure(401), notSent: true })).toBe('signed-out');
     expect(missReasonOfResult(failure(429))).toBe('rate-limited');
     expect(missReasonOfResult(failure(0))).toBe('no-answer');

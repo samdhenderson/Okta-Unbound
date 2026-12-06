@@ -1,26 +1,21 @@
 /**
  * @module sidepanel/hooks/useJumpResolver
- * @description The Home tab's jump bar: resolves an Okta id, or searches names
- * and emails.
+ * @description The Home tab's jump bar: resolves an Okta id, or searches names and emails.
  *
- * A well-formed id takes a different path from a name, and the two cost
- * differently:
- *
- * | Input | Before Enter | On Enter |
- * | --- | --- | --- |
- * | A well-formed id | nothing | one local lookup; a request only on a miss |
- * | 3+ characters of a name | one debounced search | re-runs it immediately |
- * | 0–2 characters | nothing | nothing |
- *
- * An id issues nothing while it is typed because every intermediate prefix of an
- * id matches nothing. Groups, rules and apps resolve from the local org snapshot
- * at zero requests; users are not stored there, so a user id always costs one, and
- * {@link JumpResolution.cost} reports what actually happened.
- *
- * A name search queries exactly the kinds this build can navigate to
- * (`NavigationContext.canNavigateTo`), so no result row can do nothing when
- * pressed. A pasted id is always resolved, reachable or not — an unreachable one
- * still gets an "Open in Okta" route.
+ * @remarks
+ * - A well-formed id takes a different path from a name. Before Enter an id issues nothing, and
+ *   on Enter it does one local lookup and makes a request only on a miss. Three or more
+ *   characters of a name issue one debounced search before Enter, and Enter re-runs it
+ *   immediately. Zero to two characters do nothing.
+ * - An id issues nothing while it is typed because every intermediate prefix of an id matches
+ *   nothing.
+ * - Groups, rules and apps resolve from the local org snapshot at zero requests. Users are not
+ *   stored there, so a user id always costs one request. {@link JumpResolution.cost} reports
+ *   what actually happened.
+ * - A name search queries exactly the kinds this build can navigate to
+ *   (`NavigationContext.canNavigateTo`), so no result row can do nothing when pressed.
+ * - A pasted id is always resolved, reachable or not. An unreachable one still gets an "Open in
+ *   Okta" route.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { oktaIdKind, type OktaIdKind } from '../../shared/utils/oktaId';
@@ -66,10 +61,10 @@ export interface JumpResult {
   id: string;
   /** Primary line. */
   name: string;
-  /** Secondary line — a status, a description, a login. */
+  /** Secondary line: a status, a description, a login. */
   secondary?: string;
   /**
-   * An app row's Okta `name` — the app type key, not the display {@link name}.
+   * An app row's Okta `name`: the app type key, not the display {@link name}.
    * Present only on `kind: 'app'` rows, and only when the source reported one. The
    * Admin Console route is `/admin/app/{appName}/instance/{id}`, so when this is
    * absent that link is withheld.
@@ -119,7 +114,7 @@ export interface UseJumpResolverResult {
 /** Options for {@link useJumpResolver}. */
 export interface UseJumpResolverOptions {
   /**
-   * Local org snapshot index — the zero-request half of resolution.
+   * Local org snapshot index, the zero-request half of resolution.
    *
    * Like `fetchers`, read only from `submit`, so it needs no memoization.
    */
@@ -134,7 +129,7 @@ export interface UseJumpResolverOptions {
   /**
    * Fetch one entity by id from Okta, for a local miss.
    *
-   * Needs no stability guarantee — it is only ever reached from `submit`, an
+   * Needs no stability guarantee: it is only ever reached from `submit`, an
    * event handler, so its identity churning between renders costs nothing.
    */
   fetchers: Partial<Record<OktaIdKind, (id: string) => Promise<JumpResult | null>>>;

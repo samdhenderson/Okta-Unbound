@@ -1,14 +1,16 @@
 /**
  * @module shared/rules/builder/lint/types
- * @description The rule builder's lint vocabulary: what a finding is, the codes
- * it can carry, the typed payload each code brings, and the context a lint may
- * read.
+ * @description The rule builder's lint vocabulary: what a finding is, the codes it can carry, the
+ * typed payload each code brings, and the context a lint may read.
  *
- * **Codes and data only — never a sentence** (`docs/claims.md`, "Evidence is
- * structural"). The list that renders findings owns every word, and branches on
- * {@link Finding.code} and its typed `data`, so copy can be rewritten without
- * moving a check. Every string in a payload (attribute names, group ids, rule
- * ids) is tenant data: render escaped, never log.
+ * @remarks
+ * - Codes and data only, never a sentence (`docs/claims.md`, "Evidence is structural"). The list
+ *   that renders findings owns every word, and branches on {@link Finding.code} and its typed
+ *   `data`, so copy can be rewritten without moving a check.
+ * - Every string in a payload (attribute names, group ids, rule ids) is tenant data: render
+ *   escaped, never log.
+ *
+ * @see docs/rule-builder.md
  */
 
 import type { FormattedRule, OktaUser } from '../../../types';
@@ -26,7 +28,7 @@ export type LintSeverity = 'danger' | 'warning' | 'info';
 /**
  * What the reader's draft is checked against. Every field is optional: a lint
  * whose field is absent emits nothing, so a missing input never reads as a
- * finding — nor is its silence an assertion that the draft is clean.
+ * finding, and its silence is not an assertion that the draft is clean.
  */
 export interface LintContext {
   /**
@@ -49,8 +51,8 @@ export interface LintContext {
   /** The draft's name and target groups. */
   readonly envelope?: { readonly name: string; readonly groupIds: readonly string[] };
   /**
-   * The users the builder's preview already holds — a pressed preview's
-   * candidates or a reader-picked group's members — for the data-backed lints.
+   * The users the builder's preview already holds (a pressed preview's
+   * candidates or a reader-picked group's members) for the data-backed lints.
    * Absent until one has finished; nothing is read to fill it.
    */
   readonly population?: HeldPopulation | null;
@@ -77,9 +79,9 @@ interface HeldPopulationBase {
  * Users the preview holds, and what they cover. **PII:** never logged, never
  * stored; findings carry counts and the attribute values they name, nothing else.
  *
- * - `group-scope` — the members of the group the reader picked
+ * - `group-scope`: the members of the group the reader picked
  *   (`useGroupScopedPreview`). Every count over them is a count of that group.
- * - `candidates` — a pressed preview's candidates (`useRulePreview`): the users
+ * - `candidates`: a pressed preview's candidates (`useRulePreview`): the users
  *   a search or the referenced rosters returned for the expression, a superset
  *   of every user that condition can match.
  */
@@ -94,10 +96,10 @@ export type HeldPopulation =
 /**
  * Who a data-backed finding's counts are over.
  *
- * - `group` — a finished walk of the picked group: every member of it.
- * - `group-partial` — a group walk that stopped before the end (capped,
+ * - `group`: a finished walk of the picked group: every member of it.
+ * - `group-partial`: a group walk that stopped before the end (capped,
  *   cancelled, failed, or a row dropped): the members it read.
- * - `candidates` — a pressed preview's candidates for this condition.
+ * - `candidates`: a pressed preview's candidates for this condition.
  */
 export type PopulationScope =
   | {
@@ -160,9 +162,9 @@ export type GroupNameMatch =
   | {
       readonly counted: false;
       /**
-       * - `no-group-list` — the context carried no group list.
-       * - `non-literal-argument` — an argument is not a string literal.
-       * - `regex-declined` — the bounded regex engine declined the pattern, or a group name.
+       * - `no-group-list`: the context carried no group list.
+       * - `non-literal-argument`: an argument is not a string literal.
+       * - `regex-declined`: the bounded regex engine declined the pattern, or a group name.
        */
       readonly reason: 'no-group-list' | 'non-literal-argument' | 'regex-declined';
     };
@@ -179,19 +181,19 @@ export interface FindingData {
   /** The source is longer than the panel will parse at all. */
   readonly 'too-long': {
     readonly length: number;
-    /** The panel's own parse cap — not Okta's limit, which is pending verification. */
+    /** The panel's own parse cap. It is not Okta's limit, which is pending verification. */
     readonly parseCap: number;
   };
   /**
    * A list written in square brackets (`["a", "b"]`). Okta's expression
    * language is a subset of SpEL, whose list literal is braced and where `[ ]`
-   * only reads an item by position — so this is not Okta list syntax.
+   * only reads an item by position, so this is not Okta list syntax.
    */
   readonly 'list-square-brackets': null;
   /** The whole condition, or a connective operand, can never be a boolean. */
   readonly 'not-a-boolean': { readonly shape: NonBooleanShape };
   /**
-   * A call to a function the surface refuses — read from the typed tree's
+   * A call to a function the surface refuses, read from the typed tree's
    * `CallNode.refused`, and from the surface's refusal table for a call inside
    * text the tree keeps as an island.
    */
@@ -287,9 +289,10 @@ export interface FindingData {
     readonly scope: PopulationScope;
   };
   /**
-   * A clause no held user matches, shown from a population complete for
-   * the question: a finished group walk (no member matches), or complete candidates the clause's matches
-   * are provably inside (it is reached from the root through `or` alone).
+   * A clause no held user matches, shown from a population complete for the
+   * question: a finished group walk (no member matches), or complete candidates
+   * the clause's matches are provably inside (it is reached from the root
+   * through `or` alone).
    */
   readonly 'zero-matches': {
     readonly scope: Exclude<PopulationScope, { kind: 'group-partial' }>;

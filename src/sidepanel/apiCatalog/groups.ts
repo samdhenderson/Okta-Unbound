@@ -2,14 +2,15 @@
  * @module sidepanel/apiCatalog/groups
  * @description The headings the endpoint list browses under, in display order.
  *
- * A closed ordered set, following `sidepanel/tabs.ts` rather than the endpoint
- * registry's glob: the endpoints grow file by file, but the headings are a fixed
- * vocabulary an endpoint must name, and the build should break when it names one
- * that does not exist.
+ * @remarks
+ * - A closed ordered set, following `sidepanel/tabs.ts` rather than the endpoint
+ *   registry's glob. The endpoints grow file by file, but the headings are a fixed
+ *   vocabulary an endpoint must name, and the build breaks when an endpoint names one
+ *   that does not exist.
+ * - Ordered by how often an admin reaches for the family, not alphabetically. The list
+ *   opens on Users because that is what the field is usually opened to ask about.
  *
- * Ordered by how often an admin reaches for the family, not alphabetically — the
- * list opens on Users because that is what the field is usually opened to ask
- * about.
+ * @see docs/api-explorer.md
  */
 import type { CatalogGroupId } from './types';
 

@@ -1,21 +1,19 @@
 /**
  * @module sidepanel/hooks/useComparisonProfileEdit
- * @description Two independent profile editors — one per column of the two-user
- * Compare view — plus the one confirmation the surface may show at a time.
+ * @description Two independent profile editors, one per column of the two-user Compare view,
+ * plus the one confirmation the surface may show at a time.
  *
- * Each column composes its own {@link module:sidepanel/hooks/useProfileEdit} and
- * its own {@link module:sidepanel/hooks/useBlastRadius}, so edit mode, draft,
- * in-flight save and report all belong to one user. The context user is a prop
- * owned by the Users tab, so without
- * {@link UseComparisonProfileEditOptions.onContextUserUpdated} that column
- * offers no edit affordance at all rather than saving a change no surface can
- * publish.
- *
- * The three save outcomes land in three places: `saved` closes the confirmation
- * silently, `failed` re-arms it with the message (the draft survived), and
- * `unknown` becomes a tab-level warning because edit mode is already gone.
- *
- * Attribute names, values and display names are PII: nothing here logs.
+ * @remarks
+ * - Each column composes its own {@link module:sidepanel/hooks/useProfileEdit} and its own
+ *   {@link module:sidepanel/hooks/useBlastRadius}, so edit mode, draft, in-flight save and
+ *   report all belong to one user.
+ * - The context user is a prop owned by the Users tab. Without
+ *   {@link UseComparisonProfileEditOptions.onContextUserUpdated} that column offers no edit
+ *   affordance at all, rather than saving a change no surface can publish.
+ * - The three save outcomes land in three places. `saved` closes the confirmation silently,
+ *   `failed` re-arms it with the message (the draft survived), and `unknown` becomes a
+ *   tab-level warning because edit mode is already gone.
+ * - Attribute names, values and display names are PII. Nothing here logs.
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -42,7 +40,7 @@ export type ComparisonEditSideKey = 'context' | 'compared';
 export interface ComparisonEditMessage {
   /** Severity, in the shared status vocabulary. */
   readonly type: 'danger' | 'warning';
-  /** A complete sentence, safe to render as-is. **May name the user — PII.** */
+  /** A complete sentence, safe to render as-is. **May name the user (PII).** */
   readonly text: string;
 }
 
@@ -69,7 +67,7 @@ export interface ComparisonEditSide {
   /** Whether any drafted value on this column fails validation; blocks save. */
   readonly hasInvalid: boolean;
   /**
-   * Whether this column may be edited here at all — a user is loaded, the
+   * Whether this column may be edited here at all: a user is loaded, the
    * surface is visible, and (context side only) the host can publish the
    * result. `false` renders no affordance rather than a disabled one.
    */
@@ -131,7 +129,7 @@ export interface ComparisonPendingSave {
 
 /** Options for {@link useComparisonProfileEdit}. */
 export interface UseComparisonProfileEditOptions {
-  /** The anchor user — the LEFT column. */
+  /** The anchor user, shown in the left column. */
   readonly contextUser: OktaUser;
   /** The anchor user's display name. */
   readonly contextName: string;
@@ -152,10 +150,10 @@ export interface UseComparisonProfileEditOptions {
   readonly contextMemberships: readonly GroupMembership[] | undefined;
   /**
    * Lifts a saved context user to whoever owns it. **Absent means the left
-   * column is read-only** — see the module header.
+   * column is read-only**: no surface could publish a saved change.
    */
   readonly onContextUserUpdated?: (user: OktaUser) => void;
-  /** The compared user — the RIGHT column. `null` in the search phase. */
+  /** The compared user, shown in the right column. `null` in the search phase. */
   readonly comparedUser: OktaUser | null;
   /** The compared user's display name; `''` when none is picked. */
   readonly comparedName: string;
@@ -163,10 +161,9 @@ export interface UseComparisonProfileEditOptions {
   readonly comparedAttributes: readonly AttributeDescriptor[];
   /** The same, for the compared user. See {@link UseComparisonProfileEditOptions.contextMastering}. */
   readonly comparedMastering: ProfileMastering;
-  /** The compared user's complete membership list. */
   /** The compared user's membership list, or `undefined` when it has not been read. */
   readonly comparedMemberships: readonly GroupMembership[] | undefined;
-  /** Lifts a saved compared user — `setComparedUser` in `useUserComparison`. */
+  /** Lifts a saved compared user: `setComparedUser` in `useUserComparison`. */
   readonly onComparedUserUpdated: (user: OktaUser) => void;
   /** The org rule inventory, three-state, shared by both columns' predictions. */
   readonly rules: RuleInventoryState;
@@ -395,8 +392,8 @@ function useComparisonEditSide({
 /**
  * Editing state for both columns of the two-user comparison.
  *
- * @remarks Only one confirmation is reachable at a time — arming one puts a
- * modal over the controls that would arm the other — but the context column wins
+ * @remarks Only one confirmation is reachable at a time, because arming one puts a
+ * modal over the controls that would arm the other. The context column wins
  * if both are ever armed, so the surface can never be asked to show two.
  *
  * @example

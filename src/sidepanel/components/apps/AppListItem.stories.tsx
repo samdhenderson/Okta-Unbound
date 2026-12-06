@@ -26,7 +26,7 @@ const meta = {
         component:
           'The display label, its status and sign-on mode in the words the rung header uses, ' +
           'the app key and the created date. The row has one action — it opens the app — and ' +
-          'nothing expands in place (ADR-0024). In Select mode a tap ticks it instead.',
+          'nothing expands in place. In Select mode a tap ticks it instead.',
       },
     },
   },

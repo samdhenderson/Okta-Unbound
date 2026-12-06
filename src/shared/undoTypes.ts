@@ -1,18 +1,19 @@
 /**
  * @module shared/undoTypes
- * @description Type definitions for the undo/audit action history.
+ * @description The types of the undo and audit action history: the recorded
+ * {@link ActionType}s, the {@link UndoActionMetadata} union keyed on `type`, and the
+ * {@link UndoHistory} container. `shared/undoManager` consumes them.
  *
- * Declares the recorded {@link ActionType}s, the discriminated
- * {@link UndoActionMetadata} union (keyed on `type`) carrying per-action detail,
- * and the {@link UndoHistory} container. Consumed by
- * `shared/undoManager`.
+ * @remarks
+ * - Every stored entry passes {@link parseUndoAction} on read-back. `chrome.storage.local` is
+ *   plaintext, long-lived and editable from devtools, and an entry can predate the current
+ *   shape, so the metadata an undo writes back to Okta is validated rather than cast.
+ * - The zod schemas are checked against the unions at compile time, so adding a type here
+ *   without a schema is a type error.
+ * - Storage is plaintext, so password entries never carry a value and bulk profile entries
+ *   keep no login or display name.
  *
- * Also owns {@link parseUndoAction}, the zod gate every stored entry passes on
- * read-back. `chrome.storage.local` is plaintext, long-lived and editable from
- * devtools, and an entry can predate the current shape, so the metadata an undo
- * writes back to Okta is validated rather than cast. The schemas are checked
- * against the unions below at compile time, so adding a type here without a
- * schema is a type error.
+ * @see docs/security.md
  */
 
 import { z } from 'zod';
@@ -56,8 +57,8 @@ export interface UndoAction {
   /**
    * The run this entry belongs to: one verb pressed once, writing to several
    * groups, shares one `runId` across the entries it records. Absent on an entry
-   * that is a run of its own — every entry written before runs existed, and every
-   * single write — so an absent id is read as "this entry is its own run", never
+   * that is a run of its own: every entry written before runs existed, and every
+   * single write. An absent id is read as "this entry is its own run", never
    * migrated. The history cap counts runs, not entries (`shared/undoManager`).
    *
    * Only the membership types carry one ({@link RUN_GROUPABLE_TYPES}); a writer
@@ -66,9 +67,9 @@ export interface UndoAction {
    */
   runId?: string;
   /**
-   * What the run this entry belongs to did, kept for History to reopen
-   * (`docs/adr/0026-one-write-flow.md`). Set on the run's newest entry only.
-   * **Ids and typed reason codes only** — no names, no emails, no Okta text — so
+   * What the run this entry belongs to did, kept for History to reopen. Set on the
+   * run's newest entry only.
+   * **Ids and typed reason codes only**: no names, no emails, no Okta text, so
    * a kept outcome holds nothing a History entry does not already hold. Bounded
    * by {@link MAX_KEPT_MISSES}, and evicted with its run by the run cap.
    */
@@ -76,7 +77,7 @@ export interface UndoAction {
 }
 
 /**
- * Why an item a run set out to change was not changed — the stored half of the
+ * Why an item a run set out to change was not changed: the stored half of the
  * run surface's `MissReason` (`selection/verbs/types`), which is this type.
  */
 export const MISS_REASONS = [
@@ -99,9 +100,9 @@ export const MAX_KEPT_MISSES = 100;
 
 /** One item a kept run did not change: two ids and a code. */
 export interface KeptMiss {
-  /** The entity that was to change — a user id. */
+  /** The entity that was to change: a user id. */
   subject: string;
-  /** Where — a group id — when the item was a pair. */
+  /** Where (a group id) when the item was a pair. */
   target?: string;
   /** Why it did not change. */
   reason: MissReasonCode;
@@ -225,10 +226,9 @@ export interface RetiredRuleSnapshot {
 }
 
 /**
- * A consolidation recorded by the retired create-and-retire flow: a new rule
- * carrying the union of target groups was created, then the sources deleted.
- * Kept so history written before the in-place merge stays readable; nothing
- * writes this shape any more.
+ * A consolidation recorded by the create-and-retire flow: a new rule carrying the
+ * union of target groups was created, then the sources deleted. Kept so stored
+ * history stays readable; nothing writes this shape any more.
  */
 export interface LegacyConsolidateRuleMetadata {
   type: 'CONSOLIDATE_RULE';
@@ -267,8 +267,8 @@ export interface MergeRulesMetadata {
 }
 
 /**
- * Metadata for `CONSOLIDATE_RULE`: an in-place merge, or a record left by the
- * retired create-and-retire flow. Tell them apart with {@link isMergeRulesMetadata}.
+ * Metadata for `CONSOLIDATE_RULE`: an in-place merge, or a legacy create-and-retire
+ * record. Tell them apart with {@link isMergeRulesMetadata}.
  */
 export type ConsolidateRuleMetadata = LegacyConsolidateRuleMetadata | MergeRulesMetadata;
 
@@ -283,7 +283,7 @@ export function isMergeRulesMetadata(
   return 'keptRuleId' in metadata;
 }
 
-/** A rule's target groups and name at one moment — one side of an edit. */
+/** A rule's target groups and name at one moment: one side of an edit. */
 export interface RuleTargetsState {
   /** The rule's target group ids. */
   groupIds: string[];
@@ -293,7 +293,7 @@ export interface RuleTargetsState {
 
 /**
  * Metadata for an in-place edit of a rule's target groups (and, for a merge's
- * kept rule, its name). Ids and names only — no expression, no member.
+ * kept rule, its name). Ids and names only: no expression, no member.
  *
  * Both sides are recorded because the undo needs both: `after` is what the
  * drift check compares the live rule against, `before` is what it writes back.
@@ -314,27 +314,26 @@ export interface UpdateRuleTargetsMetadata {
 }
 
 /**
- * A rule's whole editable definition at one moment — one side of a condition
+ * A rule's whole editable definition at one moment, one side of a condition
  * edit: its name, target groups, and match expression.
  */
 export interface RuleDefinitionState extends RuleTargetsState {
   /**
    * The rule's match expression, verbatim as Okta returned it. Tenant
-   * configuration that can embed attribute values and group ids: rendered
-   * escaped, never logged.
+   * configuration that can embed attribute values and group ids: render it
+   * escaped, never log it.
    */
   expression: string;
 }
 
 /**
- * Metadata for an edit of a rule's condition — its match expression, and with
+ * Metadata for an edit of a rule's condition: its match expression, and with
  * it optionally its name and target groups.
  *
  * Both sides are recorded whole, like {@link UpdateRuleTargetsMetadata}: `after`
  * is what a drift check compares the live rule against, `before` is what a
- * restore writes back. The expression is kept the way
- * {@link RetiredRuleSnapshot.expression} keeps it — the full text, so the record
- * says what the rule matched rather than only that it changed.
+ * restore writes back. The expression is kept as full text, as
+ * {@link RetiredRuleSnapshot.expression} keeps it.
  */
 export interface UpdateRuleConditionMetadata {
   type: 'UPDATE_RULE_CONDITION';
@@ -356,11 +355,10 @@ export interface UpdateRuleConditionMetadata {
 /**
  * Why a captured attribute cannot be restored.
  *
- * - `too-large` — the previous value exceeded `MAX_CAPTURED_VALUE_CHARS`
+ * - `too-large`: the previous value exceeded `MAX_CAPTURED_VALUE_CHARS`
  *   (`shared/undoManager`).
- * - `too-many` — the edit changed more than `MAX_CAPTURED_ATTRIBUTES`
- *   (`shared/undoManager`)
- *   attributes, and this one fell outside the cap.
+ * - `too-many`: the edit changed more than `MAX_CAPTURED_ATTRIBUTES`
+ *   (`shared/undoManager`) attributes, and this one fell outside the cap.
  */
 export type CaptureOmission = 'too-large' | 'too-many';
 
@@ -380,7 +378,7 @@ export interface CapturedAttribute {
   label: string;
   /**
    * The value before the write, stringified by `toDisplay`. Absent whenever
-   * `omitted` is set — not an empty string, which would be indistinguishable
+   * `omitted` is set, never an empty string, which would be indistinguishable
    * from a genuinely empty prior value.
    */
   beforeDisplay?: string;
@@ -402,10 +400,10 @@ export interface CapturedAttribute {
  * and can be reworded without moving anything that branches
  * (`docs/claims.md` § Evidence is structural).
  *
- * - `'email-reset'`    — Okta mailed the user a recovery link.
- * - `'set'`            — an admin set a value directly; it is in force now.
- * - `'set-and-expire'` — set, then expired, so the value is a one-time handoff.
- * - `'temp'`           — Okta generated a temporary value and expired the password.
+ * - `'email-reset'`: Okta mailed the user a recovery link.
+ * - `'set'`: an admin set a value directly; it is in force now.
+ * - `'set-and-expire'`: set, then expired, so the value is a one-time handoff.
+ * - `'temp'`: Okta generated a temporary value and expired the password.
  */
 export type PasswordChangeMode = 'email-reset' | 'set' | 'set-and-expire' | 'temp';
 
@@ -414,9 +412,8 @@ export type PasswordChangeMode = 'email-reset' | 'set' | 'set-and-expire' | 'tem
  *
  * **It carries no prior state, and cannot.** Okta never returns a password, so
  * unlike {@link UpdateUserProfileMetadata} there is nothing to capture and
- * nothing to restore — this entry records that the change happened, who it
- * happened to, and which operation was used. See
- * `docs/adr/0009-a-write-with-no-prior-state.md`.
+ * nothing to restore. This entry records that the change happened, who it
+ * happened to, and which operation was used.
  *
  * **It never carries a value.** Not the password typed, not the temporary one
  * Okta generated, not a length or a prefix of either. `chrome.storage.local` is
@@ -433,7 +430,7 @@ export interface ChangeUserPasswordMetadata {
   mode: PasswordChangeMode;
   /**
    * For `'set-and-expire'`, whether the expiry leg also landed. `false` means
-   * the password was set but the forced change was not applied — two different
+   * the password was set but the forced change was not applied: two different
    * end states that a single "done" would collapse.
    */
   expired?: boolean;
@@ -464,7 +461,7 @@ export interface UpdateUserProfileMetadata {
  * One user's share of a bulk profile write: the identifier and the prior value,
  * and nothing else.
  *
- * Deliberately narrower than {@link CapturedAttribute}. A bulk run sets **one**
+ * Narrower than {@link CapturedAttribute}. A bulk run sets **one**
  * attribute, so the attribute's name, label and new value are facts about the
  * run and live once on {@link BulkUpdateUserProfileMetadata} rather than once per
  * user. Neither the login nor the display name is kept: the cohort can reach a
@@ -480,7 +477,7 @@ export interface BulkProfileUserCapture {
   userId: string;
   /**
    * The value the attribute held before the run. Absent whenever `omitted` is
-   * set — not an empty string, which would be indistinguishable from a genuinely
+   * set, never an empty string, which would be indistinguishable from a genuinely
    * empty prior value.
    */
   beforeRaw?: unknown;
@@ -491,7 +488,7 @@ export interface BulkProfileUserCapture {
 }
 
 /**
- * Metadata for one **run** of the bulk profile-set verb — one entry per run, not
+ * Metadata for one **run** of the bulk profile-set verb: one entry per run, not
  * one per user.
  *
  * A run sets a single attribute to a single value across a cohort, so the entry
@@ -502,12 +499,12 @@ export interface BulkProfileUserCapture {
  *
  * `users` holds only the writes Okta **confirmed**. A write whose outcome came
  * back `'unknown'` may or may not have applied, so its user is named in
- * {@link unconfirmedUserIds} and no restore is offered for it — undoing a write
+ * {@link unconfirmedUserIds} and no restore is offered for it, because undoing a write
  * that never landed would change a value nobody chose to change.
  */
 export interface BulkUpdateUserProfileMetadata {
   type: 'BULK_UPDATE_USER_PROFILE';
-  /** The attribute's bare Okta name — what the restoring write patches. */
+  /** The attribute's bare Okta name, which the restoring write patches. */
   attributeName: string;
   /** Its human label at run time, for the history row. */
   attributeLabel: string;
@@ -516,7 +513,7 @@ export interface BulkUpdateUserProfileMetadata {
    * against.
    *
    * **Absent on an undo entry.** A restoring run puts each user's own prior
-   * value back, so there is no single value it set — and with nothing for a
+   * value back, so there is no single value it set. With nothing for a
    * drift check to compare against, such an entry records what happened and
    * offers no undo of its own.
    */
@@ -694,8 +691,8 @@ const metadataSchemas: {
 };
 
 /**
- * An Okta id as a kept outcome may hold it. Letters, digits, `_` and `-` only —
- * which is also what keeps a name or an email (with its spaces, `@` and `.`) out.
+ * An Okta id as a kept outcome may hold it. Letters, digits, `_` and `-` only,
+ * which also keeps a name or an email (with its spaces, `@` and `.`) out.
  */
 const keptIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
 

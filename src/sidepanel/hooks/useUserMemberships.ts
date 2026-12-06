@@ -2,32 +2,22 @@
  * @module sidepanel/hooks/useUserMemberships
  * @description Loads a user's groups and classifies each membership as DIRECT or RULE_BASED.
  *
- * Okta's API does not report how a user landed in a group, so this module infers
- * it heuristically via `shared/utils/membershipAnalysis` (APP_GROUP → rule,
- * rule-exclusion → direct, matching active rules → rule, otherwise direct).
- * Group rules come from the panel's one org-rules source
- * (`fetchGroupRulesRequest.loadOrgRules`): the background-owned org snapshot's
- * `rules` collection when it can answer, otherwise one shared walk.
- *
- * This is the heuristic-only attribution path. `GET /api/v1/users/{id}/groups`
- * carries no attribution embed, so every answer here is client-evaluated and is
- * labelled as such by the `attribution` each membership carries. The group view
- * answers the same question authoritatively from Okta's own
- * `_embedded['group-rules']`; where the two differ, the difference is provenance.
- *
- * The rule inventory is load-bearing: classifying against an empty or partial rule
- * list makes every group look untargeted, which the heuristic reports as `DIRECT` /
- * `attribution: 'exact'` — a confident "added by hand" invented out of a failed
- * fetch. So a failed inventory is not degraded into an analysis; the load reports
- * `unclassifiedMemberships` and the degraded result is dropped from the cache.
- * Callers get the same inventory as {@link UseUserMembershipsReturn.rules}, a
- * {@link RuleInventoryState} keeping obtained, could-not-obtain and
- * not-resolved-yet apart.
- *
- * The inventory is joined at read time from the snapshot's raw rows through
- * `formatSnapshotRules` — `detectConflicts` once, then `formatRuleForDisplay` per
- * row — rather than cached, because a cached join is one more thing to invalidate
- * (D-029b).
+ * @remarks
+ * - Okta does not report how a user landed in a group, so the class is inferred through
+ *   `shared/utils/membershipAnalysis`: APP_GROUP means rule, a rule exclusion means direct,
+ *   matching active rules mean rule, anything else is direct. `GET /api/v1/users/{id}/groups`
+ *   carries no attribution embed, so every answer is client-evaluated and labelled as such by
+ *   the `attribution` each membership carries. The group view answers the same question from
+ *   Okta's own `_embedded['group-rules']`; where the two differ, the difference is provenance.
+ * - Group rules come from the panel's one org-rules source (`fetchGroupRulesRequest.loadOrgRules`):
+ *   the background-owned org snapshot's `rules` collection when it can answer, otherwise one
+ *   shared walk.
+ * - The rule inventory is load-bearing. Classifying against an empty or partial rule list makes
+ *   every group look untargeted, which the heuristic reports as `DIRECT` with
+ *   `attribution: 'exact'`. A failed inventory is therefore not degraded into an analysis: the
+ *   load reports `unclassifiedMemberships` and drops the degraded result from the cache.
+ * - Callers get the same inventory as {@link UseUserMembershipsReturn.rules}, a
+ *   {@link RuleInventoryState} that keeps obtained, could-not-obtain and not-resolved-yet apart.
  */
 
 import { useState, useCallback, useRef } from 'react';
@@ -57,11 +47,11 @@ const log = createLogger('useUserMemberships');
  * What is known about the org's group-rule inventory. Three answers that must never
  * collapse into two:
  *
- * - `unresolved` — no attempt has completed yet. Nothing may be concluded and
+ * - `unresolved`: no attempt has completed yet. Nothing may be concluded and
  *   nothing reported; a consumer renders it as "not computed", never as a finding.
- * - `available` — the inventory was obtained. `rules` may legitimately be empty,
+ * - `available`: the inventory was obtained. `rules` may legitimately be empty,
  *   meaning the org genuinely has no rules.
- * - `unavailable` — an attempt completed and failed. A real, reportable answer.
+ * - `unavailable`: an attempt completed and failed. A real, reportable answer.
  */
 export type RuleInventoryState =
   | { readonly status: 'unresolved' }
@@ -73,35 +63,33 @@ interface UseUserMembershipsOptions {
   /** Tab whose content script fetches groups/rules; loading errors when undefined. */
   targetTabId: number | undefined;
   /**
-   * Connected org origin — what the org snapshot's `rules` collection and the
+   * Connected org origin, which the org snapshot's `rules` collection and the
    * shared org-rules walk are scoped by. `null`/`undefined` reads nothing rather
    * than another org's rules, and the inventory falls back to an unshared walk.
    */
   oktaOrigin?: string | null;
   /**
-   * Notified whenever the load error changes — `null` on start/success, the
+   * Notified whenever the load error changes: `null` on start/success, the
    * message on failure. Lets an orchestrator mirror this into a single merged
-   * error channel it owns (last-write-wins). Optional; consumers that read the
+   * error channel it owns (last-write-wins). Consumers that read the
    * returned `error` directly can omit it.
    */
   onError?: (message: string | null) => void;
-  /** Notified when a load starts (`true`) and settles (`false`). Optional. */
+  /** Notified when a load starts (`true`) and settles (`false`). */
   onLoadingChange?: (loading: boolean) => void;
 }
 
 /** Return shape of {@link useUserMemberships}. */
 interface UseUserMembershipsReturn {
   /**
-   * The user's analyzed memberships, or `undefined` when nobody has read them —
+   * The user's analyzed memberships, or `undefined` when nobody has read them:
    * before the first load, after `clearMemberships`, and after a load that
    * failed.
    *
-   * The distinction is the same one {@link UseUserMembershipsReturn.rules} makes
-   * one field down, and for the same reason: `[]` is the claim *this user is in
-   * no groups*, which a failed read cannot support. Every `isMemberOf*` clause in
-   * the rule evaluator resolves confidently `false` against an empty list, so a
-   * consumer handed `[]` for a list that was never fetched asserts remedies
-   * ("add them to Engineering") from evidence it does not have.
+   * `[]` is the claim *this user is in no groups*, which a failed read cannot
+   * support. Every `isMemberOf*` clause in the rule evaluator resolves confidently
+   * `false` against an empty list, so a consumer handed `[]` for a list that was
+   * never fetched would assert remedies from evidence it does not have.
    */
   memberships: GroupMembership[] | undefined;
   isLoading: boolean;
@@ -118,13 +106,13 @@ interface UseUserMembershipsReturn {
    *
    * Resolved on every load path and shared through {@link cacheKeys.ruleInventory}, so
    * it costs at most one fetch per cache TTL across all users. It resolves after
-   * the memberships land, so it can legitimately read `unresolved` on the render
-   * that first shows them.
+   * the memberships land, so it can read `unresolved` on the render that first
+   * shows them.
    *
-   * Consumers must keep `available`-with-`[]` distinct from `unavailable`: reading
-   * an empty inventory as "we could not tell" (or `?? []` for the reverse) is the
-   * confident wrong answer this hook exists to avoid. It survives
-   * `clearMemberships` and a change of user, because it is org-wide.
+   * `available` with `[]` is distinct from `unavailable`: reading an empty inventory
+   * as "we could not tell" (or `?? []` for the reverse) is the confident wrong answer
+   * this hook exists to avoid. It survives `clearMemberships` and a change of user,
+   * because it is org-wide.
    */
   rules: RuleInventoryState;
   /**
@@ -141,13 +129,10 @@ interface UseUserMembershipsReturn {
  * deriving the org rule inventory from the snapshot and listing rules only when the
  * snapshot has no completed walk for the connected org.
  *
- * @param options - See `UseUserMembershipsOptions`.
  * @returns `memberships` (each annotated with its inferred type, or `undefined`
- *   when they have not been read), `isLoading`,
- *   `error`, `rules` (the org rule inventory as a three-state
- *   {@link RuleInventoryState} — not yet resolved, obtained, or could-not-obtain),
- *   `loadMemberships(user)` to (re)load for a user, and `clearMemberships` to
- *   reset.
+ *   when they have not been read), `isLoading`, `error`, `rules` (the org rule
+ *   inventory as a three-state {@link RuleInventoryState}), `loadMemberships(user)`
+ *   to (re)load for a user, and `clearMemberships` to reset.
  */
 export function useUserMemberships({
   targetTabId,
@@ -201,10 +186,10 @@ export function useUserMemberships({
    * cannot answer for this org yet.
    *
    * The join is computed here rather than stored, through `formatSnapshotRules`
-   * with no group index and no `currentGroupId` — the inventory is org-wide and
+   * with no group index and no `currentGroupId`, because the inventory is org-wide and
    * analysis never reads a resolved name.
    *
-   * The gate is `snapshotRulesCurrent`, not "the snapshot returned rows" (D-038):
+   * The gate is `snapshotRulesCurrent`, not "the snapshot returned rows":
    * a partial walk is a prefix of the org, a rule missing from it makes its target
    * group look untargeted, and a walk that started before a rule write this
    * session is not evidence of it. An org with genuinely zero rules is a real
@@ -227,7 +212,7 @@ export function useUserMemberships({
   /**
    * Adopt the rule inventory only if it is already in hand, issuing no request.
    * Both reads are local. Finding nothing leaves the state alone rather than
-   * writing `unavailable` — only a real attempt may claim a failure.
+   * writing `unavailable`, because only a real attempt may claim a failure.
    *
    * @returns Whether the inventory was adopted. `false` is
    *   {@link ensureRuleInventory}'s cue to go and ask.
@@ -255,7 +240,7 @@ export function useUserMemberships({
    * memberships-cache-hit path and the fetcher path coalesce onto one request,
    * and so a second user's comparison reuses the first's answer.
    *
-   * `null` is returned — and published as `unavailable` — only when an attempt
+   * `null` is returned, and published as `unavailable`, only when an attempt
    * genuinely failed. It is never cached: banking a failure would keep every
    * later load reporting "could not be obtained" for the whole TTL, long after
    * the rules became reachable again.
@@ -277,7 +262,7 @@ export function useUserMemberships({
         return (await loadOrgRules(makeApiRequest, oktaOriginRef.current)).rules;
       } catch {
         // The try can throw the org-rules read's errors, which may carry Okta's
-        // errorSummary (D-106): log a fixed string, never the caught message.
+        // errorSummary: log a fixed string, never the caught message.
         log.warn('Could not fetch rules for analysis');
         return null;
       }
@@ -291,9 +276,9 @@ export function useUserMemberships({
 
   /**
    * Get the rule inventory from wherever it is, asking Okta only if nowhere local
-   * has it. Adoption can legitimately find nothing — the entity cache is
-   * per-session and the snapshot walk may not have run for this org — and without
-   * the fall-through the state would stay `unresolved` for the life of the hook.
+   * has it. Adoption can find nothing, because the entity cache is per-session and
+   * the snapshot walk may not have run for this org. Without the fall-through the
+   * state would stay `unresolved` for the life of the hook.
    *
    * The fall-through costs one paginated `GET /api/v1/groups/rules`, shared
    * org-wide under {@link cacheKeys.ruleInventory} and coalesced through the entity
@@ -418,7 +403,7 @@ export function useUserMemberships({
         // rendered — and reasoned from — as "this user is in no groups".
         setMemberships(undefined);
         // `message` may be Okta's errorSummary and stays UI-only; the log gets a
-        // fixed string (D-106).
+        // fixed string.
         log.error('Membership loading failed');
       } finally {
         reportLoading(false);

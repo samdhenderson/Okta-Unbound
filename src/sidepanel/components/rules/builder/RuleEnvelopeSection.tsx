@@ -1,22 +1,20 @@
 /**
  * @module sidepanel/components/rules/builder/RuleEnvelopeSection
- * @description The builder rung's envelope (handoff "Envelope (3a)"): the rule's
- * name, the groups it assigns to, and who it excludes —
- * the `DetailSection` above **Condition**.
+ * @description The builder rung's envelope: the rule's name, the groups it assigns to, and who it
+ * excludes, in the `DetailSection` above **Condition**.
  *
- * One white card (`DetailSection`) and no card inside it. Regions are `Eyebrow`s and
- * the name is an `Input` with its own label and hint.
- *
- * - **Name** — the shared `Input`; its hint is the live `n/50` count (trimmed, as Okta
- *   and the planner count it). Its lint findings (`name-too-long`, `name-taken`, and
- *   `name-empty` on an existing rule) are the field's error. A new rule's missing
- *   name is the save notice's to say, once.
- * - **Assign to** — {@link EnvelopeTargets}.
- * - **Except** — {@link EnvelopeExclusions}. Its count ({@link EnvelopeTargets} too) is the
- *   rung's to say without a tab: the one disconnected alert, not a line per field.
- *
- * Presentational: the draft is `useRuleEnvelope`'s and the preflight
- * `useAdminTargetCheck`'s, wired by `useBuilderEnvelope`.
+ * @remarks
+ * - It is one white card (`DetailSection`) and no card inside it. Regions are `Eyebrow`s and the
+ *   name is an `Input` with its own label and hint.
+ * - **Name** is the shared `Input`. Its hint is the live `n/50` count (trimmed, as Okta and the
+ *   planner count it). Its lint findings (`name-too-long`, `name-taken`, and `name-empty` on an
+ *   existing rule) are the field's error. A new rule's missing name is the save notice's to say,
+ *   once.
+ * - **Assign to** is {@link EnvelopeTargets}. **Except** is {@link EnvelopeExclusions}. Its count
+ *   ({@link EnvelopeTargets} too) is the rung's to say without a tab: the one disconnected alert,
+ *   not a line per field.
+ * - It is presentational: the draft is `useRuleEnvelope`'s and the preflight
+ *   `useAdminTargetCheck`'s, wired by `useBuilderEnvelope`.
  */
 import React from 'react';
 import { DetailSection, Input } from '../../shared';
@@ -66,11 +64,7 @@ export interface RuleEnvelopeSectionProps {
 /** Codes a new rule leaves to the save notice. */
 const NEW_RULE_SILENT: ReadonlySet<Finding['code']> = new Set(['name-empty', 'targets-none']);
 
-/**
- * The envelope section.
- *
- * @param props - See {@link RuleEnvelopeSectionProps}.
- */
+/** The envelope section. */
 const RuleEnvelopeSection: React.FC<RuleEnvelopeSectionProps> = ({
   isNew,
   name,

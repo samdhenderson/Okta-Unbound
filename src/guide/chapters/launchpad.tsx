@@ -2,30 +2,28 @@
  * @module guide/chapters/launchpad
  * @description The Launchpad chapter: get anywhere in two keystrokes.
  *
- * The show opens on the panel as a reader leaves it, Home under the panel top
- * with its tasks on screen and Engineering in use as Home's subject. The real `Launchpad` then
- * opens over it, three letters go into its field and the "searching" line
- * holds while the org is searched, then the rows land under their headings.
- * The panel top stays mounted across the beats; only its props change.
+ * @remarks
+ * - The show opens on the panel as a reader leaves it, Home under the panel top with its tasks
+ *   on screen and Engineering in use as Home's subject. The real `Launchpad` then opens over it,
+ *   three letters go into its field and the "searching" line holds while the org is searched,
+ *   then the rows land under their headings. The panel top stays mounted across the beats; only
+ *   its props change.
+ * - Two reader scenes follow, both the real panel top with its launchpad open (`parts/panelTop`):
+ *   once as it opens on a group, every group of the launch view in place, and once mid search,
+ *   with rows from the org grouped by kind. Each frame is a real leaf component fed fixtures,
+ *   under the frame rule (`docs/guide.md`): nothing here, or anything it imports, reaches the
+ *   API, storage, or `chrome`.
+ * - The things each legend row describes live inside the launchpad, where a chapter cannot wrap
+ *   them in a `Marker`. So this chapter paints its own numbered dots, from a stylesheet scoped to
+ *   it: each legend row names a spot on the frame by selector, and the dot lands in the
+ *   launchpad's left padding beside that spot, the way `Marker` lands in the stage gutter.
+ * - The ties light both ways: rest on a legend row, or hover or Tab to the thing it describes,
+ *   and both ends light. The tie is pure CSS (`:has()`), and it only ever paints an outline or a
+ *   tint. Nothing moves.
+ * - Both frames are poke-able: the launchpad is the panel's own, driven by the panel's own
+ *   `useLaunchpad`, and typing drives a stand-in for the org search.
  *
- * Two reader scenes follow, both the real panel top with its launchpad open
- * (`parts/panelTop`): once as it opens on a group, every group of the launch
- * view in place, and once mid search, with rows from the org grouped by kind.
- * Each frame is a real leaf component fed fixtures, under the frame rule
- * (`docs/guide.md`): nothing here, or anything it imports, reaches the API,
- * storage, or `chrome`.
- *
- * The things each legend row describes live inside the launchpad, where a
- * chapter cannot wrap them in a `Marker`. So this chapter paints its own
- * numbered dots, from a stylesheet scoped to it: each legend row names a spot
- * on the frame by selector, and the dot lands in the launchpad's left padding
- * beside that spot, the way `Marker` lands in the stage gutter. The same ties
- * light both ways: rest on a legend row, or hover or Tab to the thing it
- * describes, and both ends light. The tie is pure CSS (`:has()`), and it only
- * ever paints an outline or a tint. Nothing moves.
- *
- * Both frames are poke-able: the launchpad is the panel's own, driven by the
- * panel's own `useLaunchpad`, and typing drives a stand-in for the org search.
+ * @see docs/guide.md
  */
 import React from 'react';
 import ChapterPage, { type ShowSpec } from '../shell/ChapterPage';

@@ -140,7 +140,7 @@ describe('useUserMemberships rule inventory on a memberships cache hit', () => {
     expect(tabsSendMessage).not.toHaveBeenCalled();
   });
 
-  it('never adopts another org’s inventory (D-162)', async () => {
+  it('never adopts another org’s inventory', async () => {
     setEntry(['userMemberships', user.id], []);
     setEntry(cacheKeys.ruleInventory(ORIGIN), [rule]);
 

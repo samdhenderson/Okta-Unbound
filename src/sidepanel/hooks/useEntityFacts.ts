@@ -1,13 +1,15 @@
 /**
  * @module sidepanel/hooks/useEntityFacts
- * @description One entity's facts for Home — the group pulled in as Home's
- * subject — read the moment it is asked about: cache-first, one request, and
- * only while Home is on screen with a connected tab.
+ * @description One entity's facts for Home, the group pulled in as Home's subject,
+ * read when asked for.
  *
- * One entity at a time, never every pin at once. A fresh entry under
- * `cacheKeys.entityFacts` is served with no request; Refresh forces a re-read.
- * The read time is the cache entry's own, so "Read at" states when Okta
- * answered, not when the card last rendered.
+ * @remarks
+ * - One entity at a time, never every pin at once. A read is cache-first and makes one
+ *   request, and only while Home is on screen with a connected tab.
+ * - A fresh entry under `cacheKeys.entityFacts` is served with no request. Refresh forces
+ *   a re-read.
+ * - The read time is the cache entry's own, so "Read at" states when Okta answered, not
+ *   when the card last rendered.
  */
 import { useCallback } from 'react';
 import { peekFetchedAt } from '../cache/entityCache';

@@ -32,7 +32,7 @@ const meta = {
           '`DEPROVISIONED`.\n\n' +
           '*Check rule* and *Check group* are zero-request checks over the user the rung ' +
           'already holds; each is offered only when wired (the inventory, a tab) and omitted ' +
-          'otherwise (ADR-0010).',
+          'otherwise.',
       },
     },
   },

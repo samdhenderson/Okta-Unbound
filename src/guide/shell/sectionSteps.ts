@@ -2,22 +2,18 @@
  * @module guide/shell/sectionSteps
  * @description Which section a gesture should move to, as arithmetic.
  *
- * Wide, the guide is a stack of one screen sections and the browser snaps
- * between them. Its rule for that is to snap to the *nearest* point when a
- * gesture ends, which measures out badly on a page whose points are a whole
- * viewport apart: at 1920x1080 a gesture had to cross 540px in one go to move
- * on, and a slow trackpad scroll never moved on at all, because every tick was
- * inside the half screen that belongs to the section it started in and was
- * pulled back to it.
+ * @remarks
+ * - Wide, the guide is a stack of one-screen sections and the browser snaps between them. Its
+ *   own rule snaps to the nearest point when a gesture ends, which measures out badly when the
+ *   points are a whole viewport apart: a gesture would have to cross half a screen to move on.
+ * - So the direction of the gesture decides, not its size. A gesture with nowhere left to
+ *   scroll inside its own section moves to the next one, however small it was.
+ * - A section taller than the screen keeps its own scrolling until its far edge is reached.
+ * - Everything here is pure and takes measurements rather than reading the DOM, so it is
+ *   testable without layout, which jsdom has none of. The hook that calls it
+ *   (`useSectionStepping`) is the part that touches the page.
  *
- * So the direction of the gesture decides, not its size. A gesture that has
- * nowhere left to scroll inside its own section moves to the next one, however
- * small it was, and a section taller than the screen keeps its own scrolling
- * until its far edge is reached.
- *
- * Everything here is pure and takes measurements rather than reading the DOM, so
- * it is testable without layout, which jsdom has none of. The hook that calls it
- * (`useSectionStepping`) is the part that touches the page.
+ * @see docs/guide.md
  */
 
 /** Which way the reader is going. */

@@ -1,11 +1,13 @@
 /**
- * @module hooks/useOktaApi
+ * @module sidepanel/hooks/useOktaApi/index
  * @description Public barrel for the module-per-concern Okta API client.
  *
- * @remarks The consuming `useOktaApi` hook wires a single `CoreApi` (see
- * {@link createCoreApi}) through these factories to assemble the flat operations
- * object the UI calls. Each factory owns one concern — members, cleanup,
- * discovery, users, export, and so on.
+ * @remarks
+ * - The consuming `useOktaApi` hook wires a single `CoreApi` (see {@link createCoreApi})
+ *   through these factories to assemble the flat operations object the UI calls.
+ * - Each factory owns one concern: members, cleanup, discovery, users, export, and so on.
+ *
+ * @see docs/architecture.md
  */
 
 export * from './types';

@@ -1,23 +1,20 @@
 /**
  * @module sidepanel/entityFacts/entityFacts
- * @description What Home can state about one entity — the group pulled in as
- * Home's subject — and the single read that establishes it.
+ * @description What Home can state about one entity (the group pulled in as Home's
+ * subject), and the single read that establishes it.
  *
- * **One request, of the entity itself.** A group is read with `expand=stats`
- * for its exact member count; a user, an app and a rule are read by id.
- * Nothing here walks a collection, so a read never costs more than one
- * scheduled request, and a fact that would need a walk (a user's groups, an
- * app's assigned users) is not stated from here at all.
- *
- * **Four outcomes, not a nullable record** — the same split as `getAppById`.
- * "Okta says this entity is gone" is a fact worth stating on the card; "Okta
- * could not be asked" is not a fact about the entity, so it is thrown and never
- * cached. An id that is not an id of its kind is refused before any request
- * path is built from it: a pin's id comes back from plaintext storage, and is
- * read back as untrusted.
- *
- * A field Okta did not report is `null` and the card omits it — absent is not
- * zero, and not "none".
+ * @remarks
+ * - One request, of the entity itself. A group is read with `expand=stats` for its exact
+ *   member count; a user, an app and a rule are read by id. Nothing here walks a
+ *   collection, so a read never costs more than one scheduled request, and a fact that
+ *   would need a walk (a user's groups, an app's assigned users) is not stated from here.
+ * - A read settles on `found`, on `missing` ("Okta says this entity is gone", a fact worth
+ *   stating on the card), or throws {@link EntityReadError}. "Okta could not be asked" is
+ *   not a fact about the entity, so it is thrown and never cached.
+ * - An id that is not an id of its kind is refused before any request path is built from
+ *   it. A pin's id comes back from plaintext storage and is read back as untrusted.
+ * - A field Okta did not report is `null` and the card omits it: absent is not zero, and
+ *   not "none".
  */
 import { z } from 'zod';
 import {
@@ -62,9 +59,9 @@ export type EntityFacts =
       department: string | null;
       lastSignIn: LastSignIn;
       /**
-       * Every profile attribute that holds text, by key — what "find users who
-       * share this user's…" reads its value from. Never a field the panel
-       * withholds as sensitive. Held in the in-memory cache only.
+       * Every profile attribute that holds text, by key. "Find users who share this
+       * user's…" reads its value from here. Never a field the panel withholds as
+       * sensitive. Held in the in-memory cache only.
        */
       textAttributes: Readonly<Record<string, string>>;
     }
@@ -190,10 +187,10 @@ function factsOf(kind: WorkingSetKind, data: unknown): EntityFacts {
  * Read one entity.
  *
  * @param api - The scheduler-routed transport.
- * @param ref - Its kind and id — a pin as stored, or the page's entity.
+ * @param ref - Its kind and id: a pin as stored, or the page's entity.
  * @returns The facts, or `missing` when Okta says the entity is gone.
- * @throws {EntityReadError} When nothing about the entity could be established —
- * so a failure is never cached as an answer.
+ * @throws {EntityReadError} When nothing about the entity could be established, so a
+ * failure is never cached as an answer.
  */
 export async function readEntityFacts(
   api: EntityFactsApi,

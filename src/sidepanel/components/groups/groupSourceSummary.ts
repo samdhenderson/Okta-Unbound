@@ -2,16 +2,15 @@
  * @module sidepanel/components/groups/groupSourceSummary
  * @description Pure derivation of everything a compact group row renders.
  *
- * {@link GroupListItem} is a dense row rendered a few hundred times, so every
- * decision it makes is computed here rather than inline in JSX. Pure and
- * I/O-free — it never fetches, and cannot, which is the structural guarantee
- * that the list does not trigger a paginated member read per row.
- *
- * Three honesty rules are encoded here rather than left to the caller: "Fed by N
- * rules" (rules that assign *into* the group) and "Used in N rules" (rules that
- * reference it in a condition) stay distinct facts; an `undefined`
- * `usedInRuleCount` is *unknown*, so the fact is omitted rather than shown as 0;
- * and the meter claims only what is already in the session cache.
+ * @remarks
+ * - {@link GroupListItem} is a dense row rendered a few hundred times, so every decision it
+ *   makes is computed here rather than inline in JSX. This file is pure and I/O-free: it never
+ *   fetches, and cannot, so the list does not trigger a paginated member read per row.
+ * - "Fed by N rules" (rules that assign *into* the group) and "Used in N rules" (rules that
+ *   reference it in a condition) stay distinct facts.
+ * - An `undefined` `usedInRuleCount` is *unknown*, so the fact is omitted rather than shown
+ *   as 0.
+ * - The meter claims only what is already in the session cache.
  */
 
 import type { GroupSummary, GroupType } from '../../../shared/types';
@@ -85,14 +84,14 @@ export type MemberSourceState =
   | { kind: 'no-members'; summary: string; title: string }
   /**
    * No breakdown has been computed for this group in this session. The row shows
-   * this — it never fetches one, because computing it costs `ceil(N/200)`
+   * this and never fetches one, because computing it costs `ceil(N/200)`
    * paginated member requests per group.
    */
   | { kind: 'unknown'; summary: string; title: string }
   /**
    * A breakdown is available. `segments` are the non-empty, mutually exclusive
-   * display buckets for the bar — up to {@link COMPACT_RULE_SEGMENTS} per-rule
-   * segments, then the aggregated tail and the coarse buckets — while `summary`
+   * display buckets for the bar (up to {@link COMPACT_RULE_SEGMENTS} per-rule
+   * segments, then the aggregated tail and the coarse buckets), while `summary`
    * is the coarser text that fits on the row's one line.
    */
   | { kind: 'computed'; segments: MemberSourceBucket[]; summary: string; title: string };
@@ -106,7 +105,7 @@ export interface GroupRowModel {
   /** The line under the name: description, or the id when there is none. */
   identity: GroupIdentityLine;
   /**
-   * Exact member count — free from Okta's `?expand=stats`, never a fetch. `null`
+   * Exact member count, free from Okta's `?expand=stats` and never a fetch. `null`
    * when the response carried no stats: the row then prints no count at all.
    */
   memberCount: number | null;

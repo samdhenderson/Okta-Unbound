@@ -1,30 +1,25 @@
 /**
  * @module sidepanel/selection/verbs/ruleTargetMove
- * @description The basket verbs behind a target group's **Move to another
- * rule…**: move the group (add to the destination, then remove from the
- * source), and retry a removal Okta did not confirm.
+ * @description The basket verbs behind a target group's **Move to another rule…**: move the
+ * group (add to the destination, then remove from the source), and retry a removal Okta did not
+ * confirm.
  *
- * Built per run, like the edit verbs beside them (`./ruleTargets`): what moves
- * where is the reader's choice in the rule card, not something a basket holds.
- * The rule rung builds the verb, hands it its one-rule basket, and runs it
- * through the same `useVerbRun` / `VerbRunner`.
+ * @remarks
+ * - Built per run, like the edit verbs beside them (`./ruleTargets`). What moves where is the
+ *   reader's choice in the rule card, not something a basket holds. The rule rung builds the
+ *   verb, hands it its one-rule basket, and runs it through the same `useVerbRun` /
+ *   `VerbRunner`.
+ * - The move is two in-place edits, one after the other, each planned by
+ *   `shared/rules/ruleTargets.planTargetEdit` and run by `hooks/useRuleTargetWrite`, which owns
+ *   the re-read, the pause, save and resume steps, and their `coreApi.runOperation`.
+ * - The second edit depends on the first. The source loses the group only once Okta has
+ *   confirmed the destination holds it, so at every point the group is on at least one rule and
+ *   nobody those rules add is left out of both.
+ * - The preflight re-reads both rules (through `runOperation`) and plans both edits, so the
+ *   confirm quotes the real cost and both diffs stacked, destination first because it is written
+ *   first. A rule whose groups moved since the view loaded them refuses as `changed-since`.
  *
- * ## Two edits, in order
- *
- * The move is two in-place edits, each planned by
- * `shared/rules/ruleTargets.planTargetEdit` and run by `hooks/useRuleTargetWrite`
- * — which owns the re-read, the pause → save → resume and their
- * `coreApi.runOperation` — one after the other. The second depends on the
- * first: the source loses the group only once Okta has confirmed the
- * destination holds it, so at every point the group is on at least one rule
- * and nobody those rules add is left out of both.
- *
- * ## Measure, then write
- *
- * The preflight re-reads both rules (through `runOperation`) and plans both
- * edits, so the confirm quotes the real cost and both diffs stacked —
- * destination first, because it is written first. A rule whose groups moved
- * since the view loaded them refuses as `changed-since`.
+ * @see docs/rule-builder.md
  */
 import { planTargetEdit, ruleGroupIds, sameGroupSet } from '@/shared/rules/ruleTargets';
 import type { TargetEditStep } from '@/shared/rules/ruleTargets';
@@ -58,7 +53,7 @@ export interface MoveRule {
   id: string;
   /** The rule's name. */
   name: string;
-  /** Its target groups as loaded — the run refuses if Okta no longer has them. */
+  /** Its target groups as loaded. The run refuses if Okta no longer has them. */
   groupIds: readonly string[];
 }
 
@@ -78,8 +73,8 @@ export interface RuleMoveHost {
   writeTargets: (input: RuleTargetWriteInput) => Promise<RuleTargetWriteResult>;
   /**
    * Called once a run, or a preflight that found a rule changed, settles.
-   * `stale` — a write was sent or a rule was found changed, so the loaded rules
-   * are out of date. `pausedRuleIds` — the rules a run left paused or
+   * `stale`: a write was sent or a rule was found changed, so the loaded rules
+   * are out of date. `pausedRuleIds`: the rules a run left paused or
    * unconfirmed, so the host can raise its banner for the one on screen.
    */
   settled: (settlement: { stale: boolean; pausedRuleIds: readonly string[] }) => void;
@@ -91,7 +86,7 @@ export interface RuleMoveHost {
 interface LegPayload {
   steps: readonly TargetEditStep[];
   groupCount: number;
-  /** The groups the preflight read — what the run expects to find. */
+  /** The groups the preflight read: what the run expects to find. */
   groupIds: readonly string[];
   nextGroupIds: readonly string[];
 }
@@ -278,9 +273,6 @@ function leftPaused(result: RuleTargetWriteResult | null): boolean {
 /**
  * The verb that moves one target group from one rule to another.
  *
- * @param draft - See {@link TargetMoveDraft}.
- * @param host - See {@link RuleMoveHost}.
- *
  * @example
  * ```ts
  * run.start(moveRuleTargetVerb({ group, source, destination }, host));
@@ -407,7 +399,6 @@ export function moveRuleTargetVerb(draft: TargetMoveDraft, host: RuleMoveHost): 
  * if it is still there. Touches only the source rule.
  *
  * @param draft - The move whose removal did not land.
- * @param host - See {@link RuleMoveHost}.
  */
 export function retryMoveRemovalVerb(draft: TargetMoveDraft, host: RuleMoveHost): BasketVerb {
   const names = namesOf(draft);

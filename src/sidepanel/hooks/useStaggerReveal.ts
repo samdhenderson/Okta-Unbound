@@ -2,11 +2,12 @@
  * @module sidepanel/hooks/useStaggerReveal
  * @description Reveals `.rise-in-stagger` rows as they scroll into view.
  *
- * The plain CSS stagger animates every child on mount, so rows below the fold
- * finish their entrance off-screen and are static by the time you scroll to them.
- * This hook holds rows until they first intersect the viewport, then cascades them
- * in the order they appear. It engages only once the observer is constructed — see
- * {@link useStaggerReveal}.
+ * @remarks
+ * - The plain CSS stagger animates every child on mount, so rows below the fold finish
+ *   their entrance off-screen and are static by the time you scroll to them. This hook
+ *   holds rows until they first intersect the viewport, then cascades them in the order
+ *   they appear.
+ * - It engages only once the observer is constructed. See {@link useStaggerReveal}.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { useReducedMotion } from './useReducedMotion';
@@ -27,19 +28,18 @@ const CASCADE_BUDGET_MS = 320;
 /**
  * Hold `.rise-in-stagger` children until they scroll into view, then cascade them.
  *
- * Attach the returned **callback ref** to the element carrying `.rise-in-stagger`.
- * Children are revealed once and never re-animated, so scrolling back up doesn't
- * replay the list.
- *
- * A callback ref, not a `RefObject`: a stagger container is rendered conditionally,
- * so on the commit where the consumer mounts a ref object's `.current` is still
- * `null` and the effect bails — and its stable identity means the effect never
- * re-runs. A callback ref puts the element in state, which is a real dependency.
- *
- * Failure is safe: the container is marked `data-stagger-reveal="on"` — the
- * attribute the CSS keys its hold on — only after the `IntersectionObserver`
- * exists. Missing API, unrun effect or reduced motion all leave the attribute
- * absent and fall back to the plain CSS stagger. No path leaves a row invisible.
+ * @remarks
+ * - Attach the returned **callback ref** to the element carrying `.rise-in-stagger`.
+ *   Children are revealed once and never re-animated, so scrolling back up does not replay
+ *   the list.
+ * - A callback ref, not a `RefObject`: a stagger container is rendered conditionally, so
+ *   on the commit where the consumer mounts a ref object's `.current` is still `null` and
+ *   the effect bails. Its stable identity means the effect never re-runs. A callback ref
+ *   puts the element in state, which is a real dependency.
+ * - Failure is safe: the container is marked `data-stagger-reveal="on"`, the attribute the
+ *   CSS keys its hold on, only after the `IntersectionObserver` exists. A missing API, an
+ *   unrun effect or reduced motion all leave the attribute absent and fall back to the
+ *   plain CSS stagger. No path leaves a row invisible.
  *
  * @param enabled - Set false to leave the CSS stagger in charge. Defaults to true.
  * @returns A ref callback to place on the `.rise-in-stagger` element.

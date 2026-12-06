@@ -3,11 +3,16 @@
  * @description What a key does on the Activity instrument's plot, as data, so
  * the keyboard model is tested without a browser.
  *
- * The plot is one slider and one tab stop. ←/→ (and ↓/↑) select the previous or
- * next stop, passing a cluster in one press; Shift moves the playhead an hour,
- * Page Up/Down a day and Home/End to the window's ends, all in free time unless
- * the move lands exactly on a stop. Enter goes into the selected stop's
- * readout; Escape clears the selection and keeps the playhead.
+ * @remarks
+ * - The plot is one slider and one tab stop. ←/→ (and ↓/↑) select the previous or
+ *   next stop, passing a cluster in one press.
+ * - Shift with an arrow moves the playhead an hour, and Page Up/Down a day. A move
+ *   that lands exactly on a stop selects it. Otherwise the playhead stays in free time.
+ * - Home and End go to the window's ends, in free time.
+ * - Enter goes into the selected stop's readout. Escape clears the selection and keeps
+ *   the playhead.
+ *
+ * @see docs/activity.md
  */
 import { INSTRUMENT_KEY_STEPS } from './instrument';
 import { stepStop, type InstrumentStop } from './instrumentStops';
@@ -41,7 +46,6 @@ const landsOn = (stops: readonly InstrumentStop[], at: number) =>
  *
  * @param key - `KeyboardEvent.key`.
  * @param modifiers - Which modifiers are held.
- * @param context - See {@link InstrumentKeyContext}.
  */
 export function instrumentKeyAction(
   key: string,

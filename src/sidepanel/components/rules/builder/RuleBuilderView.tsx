@@ -1,43 +1,37 @@
 /**
  * @module sidepanel/components/rules/builder/RuleBuilderView
- * @description The builder rung: a group-rule condition as editable text, read back
- * with its groups named, and copied out. Writes nothing to Okta.
+ * @description The builder rung: a group-rule condition as editable text, with the rule's
+ * envelope (name, target groups, exclusions), the draft's lint findings, and the **Save** or
+ * **Create** that writes it through the house `VerbRunner`.
  *
- * The header is not here — `RulesTab` feeds its one `PageHeader`
- * `ruleBuilderIdentity`, which names the rule (or says it is new). The body opens on
- * the envelope ({@link RuleEnvelopeSection}): the name the draft would save, who the
- * rule applies to, the groups it assigns to, and who it excludes — staged in the same
- * draft as the text ({@link useBuilderEnvelope}). Then **Condition**. The text lives in
- * the tab's draft store (`useRuleDrafts`), so this rung can unmount and come back
- * with the admin's text intact. Logic lives in {@link useRuleBuilder}. On an existing
- * rule the starting text is the rule as Okta holds it, read once when the rung opens
- * (`useLoadedRawRule`), so a rule the list formats without its raw condition is
- * still edited against what Okta holds.
- *
- * The editor completes as you type — profile attributes after `user.`, dialect
- * functions on a bare identifier — through {@link useExpressionSuggestions}, with the
- * list in flow beneath the field ({@link SuggestionList}). Beneath that, the draft's
- * lint findings ({@link RuleLintList}, driven by {@link useRuleLint}) about the
- * condition, each with its location and, where one exists, its fix; the envelope's
- * findings show beside the envelope's fields instead. One schema
- * query ({@link useBuilderSchema}) feeds both.
- *
- * The Condition section is {@link ConditionEditor}: the same text shown as text or
- * as expression blocks, switched by its Visual | Text toggle ({@link useConditionMode}).
- *
- * Every edit, from either editor or a lint fix, records an undo entry in the draft's
- * history ({@link useDraftHistoryControls}), which a discard or a save clears.
- *
- * The strip ({@link RuleBuilderActionBar}) holds **Save** (or **Create**), **Copy
- * expression**, **Undo edit** and **Redo edit**, and **Discard draft** behind More. Save
- * runs through {@link useBuilderSave} and the house `VerbRunner`; it is offered
- * only when `ruleBuilderSave.builderSaveGate` says so, and while it is not, the
- * Condition section states why — once, in its description. With no Okta tab connected
- * that reason is not in the description: a single warning at the top of the rung says
- * it, and no field repeats it. Copy works whatever the text, unparseable included.
- *
- * **Who this catches** follows the Condition section directly: the condition's lint
- * list belongs to the condition above it, so nothing sits between the two.
+ * @remarks
+ * - The header is not here: `RulesTab` feeds its one `PageHeader` `ruleBuilderIdentity`, which
+ *   names the rule (or says it is new). The body opens on the envelope
+ *   ({@link RuleEnvelopeSection}): the name the draft would save, the groups it assigns to, and
+ *   who it excludes, staged in the same draft as the text ({@link useBuilderEnvelope}). Then
+ *   **Condition**, which is {@link ConditionEditor}.
+ * - The text lives in the tab's draft store (`useRuleDrafts`), so this rung can unmount and come
+ *   back with the admin's text intact. Logic lives in {@link useRuleBuilder}. On an existing rule
+ *   the starting text is the rule as Okta holds it, read once when the rung opens
+ *   (`useLoadedRawRule`), so a rule the list formats without its raw condition is still edited
+ *   against what Okta holds.
+ * - The editor completes as you type (profile attributes after `user.`, dialect functions on a
+ *   bare identifier) through {@link useExpressionSuggestions}, with the list in flow beneath the
+ *   field ({@link SuggestionList}). Beneath that sit the condition's lint findings
+ *   ({@link RuleLintList}, driven by {@link useRuleLint}), each with its location and, where one
+ *   exists, its fix. The envelope's findings show beside the envelope's fields instead. One schema
+ *   query ({@link useBuilderSchema}) feeds both.
+ * - Every edit, from either editor or a lint fix, records an undo entry in the draft's history
+ *   ({@link useDraftHistoryControls}), which a discard or a save clears.
+ * - The strip ({@link RuleBuilderActionBar}) holds **Save** (or **Create**), **Copy expression**,
+ *   **Undo edit** and **Redo edit**, and **Discard draft** behind More. Save runs through
+ *   {@link useBuilderSave} and the house `VerbRunner`, and is offered only when
+ *   `ruleBuilderSave.builderSaveGate` says so. While it is not, the Condition section states why,
+ *   once, in its description. With no Okta tab connected that reason is not in the description: a
+ *   single warning at the top of the rung says it, and no field repeats it. Copy works whatever the
+ *   text, unparseable included.
+ * - **Who this catches** follows the Condition section directly: the condition's lint list belongs
+ *   to the condition above it, so nothing sits between the two.
  */
 import React, { useMemo, useState } from 'react';
 import { AlertMessage, type GroupNameResolver } from '../../shared';
@@ -102,11 +96,7 @@ export interface RuleBuilderViewProps {
   history?: DraftHistory;
 }
 
-/**
- * The builder rung.
- *
- * @param props - See {@link RuleBuilderViewProps}.
- */
+/** The builder rung. */
 const RuleBuilderView: React.FC<RuleBuilderViewProps> = ({
   draftKey,
   rule,

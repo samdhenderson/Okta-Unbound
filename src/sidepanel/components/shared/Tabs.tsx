@@ -1,24 +1,24 @@
 /**
  * @module sidepanel/components/shared/Tabs
- * @description Accessible tab bar: `underline`, `icons` and `spine` variants.
+ * @description The accessible tab bar, in `underline`, `icons` and `spine` variants.
  *
- * Renders the tab strip only — callers own the panels and toggle them on the active
- * key. Implements the ARIA tablist pattern (`role="tablist"`/`role="tab"`,
- * `aria-selected`, roving `tabindex`) with Left/Right/Up/Down/Home/End keyboard
- * navigation and automatic activation.
+ * @remarks
+ * - It renders the tab strip only; callers own the panels and toggle them on the active key.
+ *   It implements the ARIA tablist pattern (`role="tablist"`/`role="tab"`, `aria-selected`,
+ *   roving `tabindex`) with Left/Right/Up/Down/Home/End keyboard navigation and automatic
+ *   activation.
+ * - `spine` is a vertical tablist down the left edge of one container (Home's kinds): glyph over
+ *   label, every tab one 56px unit, the selected tab a gap in the track whose neighbours draw
+ *   the join to the body, and a `foot` slot below the tablist, outside `role="tablist"`, that
+ *   fills the rest of the column.
+ * - With `panelId` each tab carries a stable id (`tabIdFor` in `./tabIds`) and `aria-controls`,
+ *   so the caller's body can be the `tabpanel` labelled by the selected tab.
+ * - A tab may carry an `icon` and a `count` badge, whose zero can be suppressed for a count
+ *   reporting a finding rather than a size (`countDisplay`).
+ * - A tab that cannot be shown right now says why (`unavailableReason`) and stays in the tab
+ *   order, so the reason is reachable by keyboard. Selecting it does nothing.
  *
- * `spine` is a vertical tablist down the left edge of one container (Home's kinds):
- * glyph over label, every tab one 56px unit, the selected tab a gap in the track
- * whose neighbours draw the join to the body, and a `foot` slot below the tablist —
- * outside `role="tablist"` — that fills the rest of the column. With `panelId` each
- * tab carries a stable id (`tabIdFor` in `./tabIds`) and `aria-controls`, so the caller's
- * body can be the `tabpanel` labelled by the selected tab.
- *
- * A tab may carry an `icon` and a `count` badge, whose zero can be suppressed for a
- * count reporting a finding rather than a size (`countDisplay`).
- *
- * A tab that cannot be shown right now says why (`unavailableReason`) and stays in
- * the tab order, so the reason is reachable by keyboard; selecting it does nothing.
+ * @see docs/components.md
  */
 import React, { useId, useRef } from 'react';
 import Icon, { type IconType } from './Icon';
@@ -37,11 +37,11 @@ export interface TabItem {
   /**
    * How a `count` of `0` is presented. `always` (the default) badges it, right for a
    * count stating a size. `nonzero` suppresses the badge, for a count stating a
-   * finding — "0 differences" is nothing to report.
+   * finding, where "0 differences" is nothing to report.
    *
    * Under `nonzero` the badge's slot is held open at two digits from first render
    * ({@link StableWidth}); such a count arrives with a fetch, and without the
-   * reservation three badges landing at once shove three labels sideways (`D-053e`).
+   * reservation three badges landing at once shove three labels sideways.
    */
   countDisplay?: TabCountDisplay;
   /**
@@ -140,8 +140,8 @@ const SPINE_TAB_BASE =
   'focus-visible:outline-primary';
 
 /**
- * Classes for one spine tab. The selected tab is a gap in the track — no fill and
- * no divider of its own — and its neighbours draw the join: the tab above closes
+ * Classes for one spine tab. The selected tab is a gap in the track, with no fill and
+ * no divider of its own, and its neighbours draw the join: the tab above closes
  * with a bottom line, the tab below opens with a top line, each turning into the
  * divider on a `rounded-md` shoulder.
  */
@@ -164,7 +164,7 @@ function spineTabClasses(index: number, activeIndex: number, unavailable: boolea
 
 /**
  * The count pill; only its colours vary with selection. `tabular-nums` so
- * a ticking count does not twitch inside its own box — the half {@link StableWidth}
+ * a ticking count does not twitch inside its own box, the half {@link StableWidth}
  * cannot do for it.
  */
 const BADGE_BASE =
@@ -282,7 +282,7 @@ const Tabs: React.FC<TabsProps> = ({
 
         // A `nonzero` count with nothing to report renders no pill, but the slot
         // stays: such a count lands with a fetch, and three badges arriving at once
-        // would shove three labels sideways in one frame (`D-053e`). Two digits are
+        // would shove three labels sideways in one frame. Two digits are
         // reserved, so a badge landing as `12` does not widen a slot measured at `0`.
         const pillClasses = `${BADGE_BASE} ${badgeClasses}`;
         const badge =

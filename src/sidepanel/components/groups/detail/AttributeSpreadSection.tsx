@@ -3,13 +3,12 @@
  * @description The Insights tab's ranked stack of attribute cards, and the gate
  * in front of the roster it needs.
  *
- * Rule coupling ranks but never partitions: {@link rankAttributes} weights
- * near-duplicate spellings 4, a hidden tail carrying a fifth of the group 2, and
- * rule coupling 1, so an attribute spelled two ways outranks an immaculate one
- * that merely feeds a rule.
- *
- * Attributes with no signal render in the identical card under a **Nothing
- * flagged** rule — a label on the *order*, not a second card shape.
+ * @remarks
+ * - Rule coupling ranks but never partitions: {@link rankAttributes} weights near-duplicate
+ *   spellings 4, a hidden tail carrying a fifth of the group 2, and rule coupling 1, so an
+ *   attribute spelled two ways outranks an immaculate one that merely feeds a rule.
+ * - Attributes with no signal render in the identical card under a **Nothing flagged** rule,
+ *   a label on the order and not a second card shape.
  */
 import React, { useId, useMemo } from 'react';
 import { Button, DetailSection, Eyebrow, LoadingSpinner, ReadFailureAlert } from '../../shared';
@@ -42,7 +41,7 @@ export interface AttributeSpreadSectionProps {
   memberStatus: SourceStatus;
   /** Why the member analysis failed, or `null`. */
   failure: ReadFailure | null;
-  /** Runs the gated member-source analysis — the exact function the Members tab calls. */
+  /** Runs the gated member-source analysis, the exact function the Members tab calls. */
   onAnalyzeMembers: () => void;
   /** `false` when no Okta tab is connected, which disables the gate button. */
   canAnalyze?: boolean;
@@ -58,7 +57,7 @@ export interface AttributeSpreadSectionProps {
   /**
    * Applies one attribute value as a member filter and moves to the Members tab.
    *
-   * Omit and every card's value rows stay plain text — see
+   * Omit and every card's value rows stay plain text; see
    * {@link AttributeHealthCardProps.onSelectValue}.
    */
   onSelectValue?: (attributeKey: string, row: BreakdownRow) => void;
@@ -71,8 +70,6 @@ export interface AttributeSpreadSectionProps {
 /**
  * Ranks every discovered profile attribute and renders one card each, behind the
  * same roster gate the Members tab uses.
- *
- * @param props - See {@link AttributeSpreadSectionProps}.
  */
 const AttributeSpreadSection: React.FC<AttributeSpreadSectionProps> = ({
   memberCount,

@@ -83,7 +83,7 @@ describe('resetWelcomeSeen', () => {
   });
 });
 
-describe('failure logging (D-187)', () => {
+describe('failure logging', () => {
   it('logs a fixed string, never the caught error or its message', async () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const failure = new Error('Group "Secret Name" is invalid');

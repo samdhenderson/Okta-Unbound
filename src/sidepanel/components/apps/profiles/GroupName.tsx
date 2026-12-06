@@ -1,7 +1,7 @@
 /**
  * @module sidepanel/components/apps/profiles/GroupName
- * @description A group named as the org snapshot names it, or its id in mono
- * when the snapshot holds no name — never the id dressed up as a name.
+ * @description A group named as the org snapshot names it, or its id in mono when the
+ * snapshot holds no name. The id is never dressed up as a name.
  */
 import React from 'react';
 
@@ -13,11 +13,7 @@ export interface GroupNameProps {
   resolveGroupName: (groupId: string) => string | undefined;
 }
 
-/**
- * One group's name, or its id.
- *
- * @param props - See {@link GroupNameProps}.
- */
+/** One group's name, or its id. */
 const GroupName: React.FC<GroupNameProps> = ({ groupId, resolveGroupName }) => {
   const name = resolveGroupName(groupId);
   return name ? <>{name}</> : <span className="font-mono text-xs font-normal">{groupId}</span>;

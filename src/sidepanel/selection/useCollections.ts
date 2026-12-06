@@ -3,15 +3,15 @@
  * @description Read side of one org's saved collections, and the three writes a
  * reader can make: save, rename, forget.
  *
- * Arranged like {@link module:sidepanel/hooks/useWorkingSet} — one read on
- * mount, one `chrome.storage.onChanged` subscription so a write from any surface
- * repaints, and optimistic application of this panel's own writes, because the
- * storage broadcast does not fire in the page that wrote it.
- *
- * Unlike the basket's {@link module:sidepanel/selection/useSelection}, this hook
- * takes an `origin` rather than reading a module-level one. Collections are
- * filed per org on disk, and a hook that guessed the org would be the exact leak
- * the store's scoping exists to prevent.
+ * @remarks
+ * - Arranged like {@link module:sidepanel/hooks/useWorkingSet}: one read on mount, one
+ *   `chrome.storage.onChanged` subscription so a write from any surface repaints, and
+ *   optimistic application of this panel's own writes, because the storage broadcast does
+ *   not fire in the page that wrote it.
+ * - Unlike the basket's {@link module:sidepanel/selection/useSelection}, this hook takes an
+ *   `origin` rather than reading a module-level one. Collections are filed per org on disk,
+ *   and a hook that guessed the org would be the exact leak the store's scoping exists to
+ *   prevent.
  */
 import { useCallback, useEffect, useState } from 'react';
 import {

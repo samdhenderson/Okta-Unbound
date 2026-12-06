@@ -29,7 +29,7 @@ const meta = {
         component:
           'The policy name, its status (Active or Inactive), evaluation priority, a `System` ' +
           'badge for Okta-managed policies and the description. The row has one action: a ' +
-          "click opens the policy's rung, where its rules are read (ADR-0024). Nothing expands " +
+          "click opens the policy's rung, where its rules are read. Nothing expands " +
           'in place, and the card renders no mutation affordance at all.',
       },
     },

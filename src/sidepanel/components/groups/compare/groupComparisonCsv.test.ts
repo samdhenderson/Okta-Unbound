@@ -2,8 +2,8 @@
  * @module sidepanel/components/groups/compare/groupComparisonCsv.test
  * @description The comparison's Download CSV.
  *
- * Retargeted from `GroupComparisonModal.test.tsx` when the modal became a pushed rung
- * (ADR-0024). Its one case — a formula-injection group name is neutralised — now
+ * Retargeted from `GroupComparisonModal.test.tsx` when the modal became a pushed rung.
+ * Its one case — a formula-injection group name is neutralised — now
  * runs against the pure builder the rung's Download CSV calls, which is where the
  * escaping happens; the rung's button wiring is asserted by the
  * `GroupComparisonResults` story.

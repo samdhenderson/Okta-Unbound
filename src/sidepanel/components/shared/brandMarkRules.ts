@@ -1,15 +1,16 @@
 /**
  * @module sidepanel/components/shared/brandMarkRules
- * @description The role × state rule table that picks `BrandMark`'s
- * formation, colour and fill.
+ * @description The role × state rule table that picks `BrandMark`'s formation, colour and
+ * fill. Pure: no React, no DOM.
  *
- * The mark rests as the U. Anything in motion — syncing, loading, processing,
- * detecting, throttled — is the ring, rolling or rippling; no Okta tab is the
- * dot, pulled in from the ring; determinate progress is the ring with lit keys.
- * A mark whose rest shape is the ring (the still icon on an action that opens
- * an Okta tab) rests on the static ring instead.
+ * @remarks
+ * - The mark rests as the U. Anything in motion (syncing, loading, processing, detecting,
+ *   throttled) is the ring, rolling or rippling. No Okta tab is the dot, pulled in from the
+ *   ring. Determinate progress is the ring with lit keys.
+ * - A mark whose rest shape is the ring (the still icon on an action that opens an Okta tab)
+ *   rests on the static ring instead.
  *
- * Pure: no React, no DOM.
+ * @see docs/components.md
  */
 import type { StatusType } from './status';
 import {

@@ -2,36 +2,30 @@
  * @module sidepanel/components/members/MemberExplorer
  * @description Orchestrator for in-group member search, faceting, MFA, and listing.
  *
- * Owns the explorer's view state — the paged visible window, the drawer, the
- * attribute reveal — and renders the cohort that `useMemberCohort` derives.
- *
- * **Which members survive is no longer this component's to keep.** Search, the
- * facet set and the sort live in `useMemberCohort`, and a caller may own that
- * hook instead: the group detail rung does, because its action strip offers a
- * verb scoped to exactly the filtered set and a strip cannot read state held
- * inside the pane below it. With no `cohort` prop the explorer instantiates its
- * own and is fully uncontrolled, which is a correct rendering and not a
- * degraded one. MFA scan results are owned by the caller and passed in.
- *
- * Exactly one band sits above the roster: search plus the drawer trigger, the
- * active filters as chips, and how much of the roster survived them beside the
- * verb that acts on that set. Every other control is in `MemberFilterDrawer`;
- * the composition reports live on the Insights tab.
- *
- * Rows are ticked in Select mode, backed by the panel-wide basket through
- * {@link module:sidepanel/selection/useRungSelection}. Two lists are in play and they
- * are not interchangeable: **resolution** happens against `members`, the full roster, so
- * a pick survives every filter change; *Select all shown* and *Deselect shown* act on
- * `sorted`, the filtered cohort, because narrowing the list is how the reader says who
- * they mean. The basket is keyed by `{kind, id}`, so a tick here is the same entry as the
- * same person ticked on the Users rung — and both controls leave that person alone unless
- * they are shown here: Select all shown adds, Deselect shown removes only the shown.
- *
- * Every prop beyond the minimum is optional and its absence is a correct rendering, never
- * a degraded one: no `memberSource` ⇒ no meter and no source pills, because labelling an
- * unclassified roster "Manual" would manufacture a fact; no `onRemoveMember` ⇒ no remove
- * control, never a disabled one; no `onOpenInsights` ⇒ no pointer to Insights; no
- * `pendingFilter` ⇒ the explorer is fully uncontrolled.
+ * @remarks
+ * - Owns the view state (the paged visible window, the drawer, the attribute reveal) and
+ *   renders the cohort that `useMemberCohort` derives. MFA scan results are owned by the
+ *   caller and passed in.
+ * - Search, the facet set and the sort live in `useMemberCohort`, and a caller may own that
+ *   hook instead through the `cohort` prop. The group detail rung does, because its action
+ *   strip offers a verb scoped to exactly the filtered set and a strip cannot read state
+ *   held inside the pane below it. With no `cohort` prop the explorer instantiates its own.
+ * - Exactly one band sits above the roster: search plus the drawer trigger, the active
+ *   filters as chips, and how much of the roster survived them beside the verb that acts on
+ *   that set. Every other control is in `MemberFilterDrawer`. The composition reports live on
+ *   the Insights tab.
+ * - Rows are ticked in Select mode, backed by the panel-wide basket through
+ *   `useRungSelection`. Resolution happens against `members`, the full roster, so a pick
+ *   survives every filter change. Select all shown and Deselect shown act on `sorted`, the
+ *   filtered cohort, because narrowing the list is how the reader says who they mean.
+ * - The basket is keyed by `{kind, id}`, so a tick here is the same entry as the same person
+ *   ticked on the Users rung. Select all shown adds, and Deselect shown removes only the
+ *   people shown.
+ * - Every prop beyond the minimum is optional and its absence is a correct rendering. No
+ *   `memberSource` means no meter and no source pills, because labelling an unclassified
+ *   roster "Manual" would manufacture a fact. No `onRemoveMember` means no remove control,
+ *   never a disabled one. No `onOpenInsights` means no pointer to Insights. No
+ *   `pendingFilter` leaves the explorer uncontrolled.
  */
 import React, { useCallback, useId, useMemo, useState } from 'react';
 import type { OktaUser, MemberMfaResult, MfaScanStatus } from '../../../shared/types';
@@ -65,7 +59,7 @@ import {
   dimensionTitle,
 } from './memberAnalytics';
 
-/** Props for {@link MemberExplorer}. */
+/** Props for the member explorer. */
 interface MemberExplorerProps {
   /** The group's full member set (the explorer filters/sorts locally). */
   members: OktaUser[];
@@ -101,9 +95,9 @@ interface MemberExplorerProps {
    * Asks Okta which rules manage one member's membership. Absent ⇒ no row offers
    * the action.
    *
-   * **One API call per member**, so it is invoked from a click on an already-open
-   * row only — never for the list, and never on mount. Rows whose roster embed
-   * already carried Okta's answer never offer it.
+   * One API call per member, so it is invoked from a click on an already-open row only,
+   * never for the list and never on mount. Rows whose roster embed already carried Okta's
+   * answer never offer it.
    */
   onProveMemberSource?: (
     membership: GroupMembership,
@@ -115,12 +109,12 @@ interface MemberExplorerProps {
    */
   onOpenInsights?: () => void;
   /**
-   * A filter a neighbouring surface is asking to have applied — the Insights
-   * tab's attribute reveal handing a value over.
+   * A filter a neighbouring surface is asking to have applied, such as the Insights tab's
+   * attribute reveal handing a value over.
    *
-   * A **request**, not a controlled value: applied once, when the object
-   * reference changes, after which the reader may remove the chip it produced.
-   * Omit it and the explorer stays fully uncontrolled.
+   * A request, not a controlled value: applied once, when the object reference changes,
+   * after which the reader may remove the chip it produced. Omit it and the explorer stays
+   * uncontrolled.
    */
   pendingFilter?: MemberFilter | null;
   /**
@@ -128,9 +122,9 @@ interface MemberExplorerProps {
    *
    * The group detail rung passes one because its action strip offers a verb
    * scoped to exactly this set. Absent ⇒ the explorer derives its own and is
-   * fully uncontrolled. When present, `pendingFilter` belongs to the caller's
-   * hook instead — routing it into both would give the roster two contradictory
-   * sources for the same request.
+   * fully uncontrolled. When present, `pendingFilter` belongs to the caller's hook instead,
+   * because routing it into both would give the roster two contradictory sources for the
+   * same request.
    */
   cohort?: MemberCohort;
 }
@@ -139,13 +133,11 @@ interface MemberExplorerProps {
 const PAGE = 50;
 
 /**
- * How a member reads once they are in the basket — the same string the row's
- * header shows, because a picked entry has to stay recognisable after the reader
- * has navigated away from the list that produced it.
+ * How a member reads once they are in the basket: the same string the row's header shows.
  *
- * Module-level so it is referentially stable: {@link useRungSelection} memoises
- * against it, and a fresh closure per render would rebuild the selection on every
- * keystroke in the search field.
+ * @remarks
+ * Module-level so it is referentially stable. `useRungSelection` memoises against it, and a
+ * fresh closure per render would rebuild the selection on every keystroke in the search field.
  */
 const memberName = (user: OktaUser) => userDisplayName(user);
 

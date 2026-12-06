@@ -1,24 +1,20 @@
 /**
  * @module sidepanel/components/rules/CurrentGroupRuleRelations
- * @description The two ways a loaded rule can relate to the current group,
- * listed apart.
+ * @description The two ways a loaded rule can relate to the current group, listed apart.
  *
- * - **Assigns members into it** — the group id is in the rule's
- *   `assignUserToGroups` target set, so the rule *feeds* the group.
- * - **References it by id in a condition** — the group id appears inside an
- *   id-taking membership call, so the group is an *input* and nobody is added.
- *
- * Opposite edges of the same graph, so two headed lists with two counts and two
- * empty states, never one merged tally. The reference list is subordinate.
- *
- * **Detection is partial by design, and the copy says so.** Reference detection
- * runs through {@link shared/rules/groupRuleIndex.extractReferencedGroupIds},
- * which matches the 2 of Okta's 7 membership functions that take group **ids**.
- * The five name-based variants resolve to groups this extension never sees, so a
- * rule matching on name reads the group and still will not appear here. Any copy
- * change must keep that caveat visible.
- *
- * Presentational: the caller owns the loaded rule list and the focus callback.
+ * @remarks
+ * - **Assigns members into it**: the group id is in the rule's `assignUserToGroups` target
+ *   set, so the rule feeds the group.
+ * - **References it by id in a condition**: the group id appears inside an id-taking
+ *   membership call, so the group is an input and nobody is added.
+ * - These are opposite edges of the same graph, so there are two headed lists with two counts
+ *   and two empty states, never one merged tally. The reference list is subordinate.
+ * - Detection is partial by design, and the copy says so. Reference detection runs through
+ *   {@link shared/rules/groupRuleIndex.extractReferencedGroupIds}, which matches the 2 of
+ *   Okta's 7 membership functions that take group ids. The five name-based variants resolve to
+ *   groups this extension never sees, so a rule matching on name reads the group and still
+ *   will not appear here. Any copy change must keep that caveat visible.
+ * - Presentational: the caller owns the loaded rule list and the focus callback.
  */
 import React from 'react';
 import { Badge, Button } from '../shared';
@@ -30,7 +26,7 @@ import type { FormattedRule, GroupRuleStatus } from '../../../shared/types';
 interface CurrentGroupRuleRelationsProps {
   /** Every rule currently loaded in the tab (unfiltered by search or chip). */
   rules: FormattedRule[];
-  /** Id of the group detected on the Okta page. Absent → the panel renders nothing. */
+  /** Id of the group detected on the Okta page. When absent, the panel renders nothing. */
   currentGroupId?: string;
   /** Scroll to and highlight a rule's card in the list below. */
   onFocusRule?: (ruleId: string) => void;
@@ -39,7 +35,7 @@ interface CurrentGroupRuleRelationsProps {
 /**
  * A rule's lifecycle status mark, from the shared exhaustive mapping, so
  * `INVALID` takes the same `danger` **Broken** mark every other rule surface
- * uses rather than reading as a pause nobody chose (D-085).
+ * uses rather than reading as a pause nobody chose.
  */
 const RuleStatusPill: React.FC<{ status: GroupRuleStatus }> = ({ status }) => {
   const { text, variant, title } = ruleStatusBadge(status);
@@ -129,9 +125,9 @@ const RelationList: React.FC<{
 );
 
 /**
- * Renders the current group's two rule relationships as separate labelled lists:
- * the rules that assign members into it, and — visually subordinate — the rules
- * that reference it by id in a condition. Nothing when no group is detected.
+ * Renders the current group's two rule relationships as separate labelled lists: the rules
+ * that assign members into it, and, visually subordinate, the rules that reference it by id in
+ * a condition. Nothing when no group is detected.
  */
 const CurrentGroupRuleRelations: React.FC<CurrentGroupRuleRelationsProps> = ({
   rules,

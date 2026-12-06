@@ -1,11 +1,13 @@
 /**
  * @module shared/tabState/tabStateManager
- * @description Persists and restores per-tab UI state across side-panel navigation.
+ * @description Persists and restores per-tab UI state across side-panel navigation. Reach for
+ * {@link TabStateManager} to save or load one tab's state.
  *
- * Each tab's state lives in `chrome.storage.local` under a per-tab key with an
- * embedded `_metadata` envelope (version, last-updated, expiry). A version
- * mismatch or a passed expiry clears the record on read — that is the whole
- * migration story.
+ * @remarks
+ * - Each tab's state lives in `chrome.storage.local` under a per-tab key with an embedded
+ *   `_metadata` envelope (version, last-updated, expiry).
+ * - A version mismatch or a passed expiry clears the record on read. That is the whole
+ *   migration story.
  */
 
 import { createLogger } from '../utils/logger';
@@ -59,7 +61,7 @@ export class TabStateManager {
         expiresAt: metadata.expiresAt ? new Date(metadata.expiresAt).toISOString() : 'never',
       });
     } catch {
-      // Throws: chrome.storage.local failures only. Fixed string only (D-187).
+      // Throws: chrome.storage.local failures only. Fixed string only.
       log.error(`Failed to save state for tab: ${tabName}`);
     }
   }
@@ -106,7 +108,7 @@ export class TabStateManager {
 
       return state as unknown as T;
     } catch {
-      // Throws: chrome.storage.local failures only. Fixed string only (D-187).
+      // Throws: chrome.storage.local failures only. Fixed string only.
       log.error(`Failed to load state for tab: ${tabName}`);
       return null;
     }
@@ -122,7 +124,7 @@ export class TabStateManager {
       await chrome.storage.local.remove([storageKey]);
       log.debug(`Cleared state for tab: ${tabName}`);
     } catch {
-      // Throws: chrome.storage.local failures only. Fixed string only (D-187).
+      // Throws: chrome.storage.local failures only. Fixed string only.
       log.error(`Failed to clear state for tab: ${tabName}`);
     }
   }
@@ -140,7 +142,7 @@ export class TabStateManager {
         log.debug(`Cleared ${tabStateKeys.length} tab states`);
       }
     } catch {
-      // Throws: chrome.storage.local failures only. Fixed string only (D-187).
+      // Throws: chrome.storage.local failures only. Fixed string only.
       log.error('Failed to clear all tab states');
     }
   }
@@ -198,7 +200,7 @@ export class TabStateManager {
         log.debug(`Cleaned up ${keysToRemove.length} expired states`);
       }
     } catch {
-      // Throws: chrome.storage.local failures only. Fixed string only (D-187).
+      // Throws: chrome.storage.local failures only. Fixed string only.
       log.error('Failed to cleanup expired states');
     }
   }
@@ -219,7 +221,7 @@ export class TabStateManager {
 
       return Date.now() - stored._metadata.lastUpdated;
     } catch {
-      // Throws: chrome.storage.local failures only. Fixed string only (D-187).
+      // Throws: chrome.storage.local failures only. Fixed string only.
       log.error(`Failed to get state age for tab: ${tabName}`);
       return null;
     }
@@ -264,7 +266,7 @@ export class TabStateManager {
         states,
       };
     } catch {
-      // Throws: chrome.storage.local failures only. Fixed string only (D-187).
+      // Throws: chrome.storage.local failures only. Fixed string only.
       log.error('Failed to get storage info');
       return { totalStates: 0, totalBytes: 0, states: [] };
     }

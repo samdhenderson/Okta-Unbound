@@ -1,31 +1,30 @@
 /**
  * @module sidepanel/components/shared/Textarea
- * @description Controlled multi-line text field with label, hint, and error state; vertically resizable, with a monospace code mode and combobox wiring.
+ * @description A controlled multi-line text field with label, hint and error state;
+ * vertically resizable, with a monospace code mode and combobox wiring. It is the multi-line
+ * sibling of `Input`.
  *
- * The multi-line sibling of `Input`. `onChange` receives the string value
- * (not the event); when `error` is set the field turns danger-coloured and the
- * message replaces the hint.
+ * @remarks
+ * - `onChange` receives the string value, not the event. When `error` is set the field turns
+ *   danger-coloured and the message replaces the hint.
+ * - The field owns an `id` from `useId`, so the visible `label` names it, and the hint or error
+ *   is pointed at with `aria-describedby`. Without that wiring a screen reader meets an unnamed
+ *   textarea next to some unrelated text, and a `getByLabelText` query finds a label attached
+ *   to nothing.
+ * - Code mode: `mono` sets the field in `--font-mono` and turns off the browser's prose helpers
+ *   (spell-check, autocomplete, autocapitalise, autocorrect), which otherwise underline
+ *   identifiers and rewrite `user.Email` as you type it. `spellCheck` overrides the mono
+ *   default either way.
+ * - Combobox mode: passing `combobox` makes the field own a listbox the consumer renders, with
+ *   the same one-object contract as `Input` ({@link InputComboboxProps}). The active option is
+ *   pointed at by `aria-activedescendant`, so focus and the caret never leave the field.
+ *   Omitted, the rendered `<textarea>` carries none of these attributes.
+ * - Unlike `Input`, the field keeps its implicit `textbox` role, because HTML allows no role on
+ *   a `<textarea>`. It emits the textbox autocomplete pattern: `aria-autocomplete` always, and
+ *   `aria-controls` and `aria-activedescendant` only while `expanded`. `onSelect` reports every
+ *   caret move and `onKeyDown` lets the consumer drive the list.
  *
- * The field owns an `id` from `useId`, so the visible `label` names it, and the
- * hint or error is pointed at with `aria-describedby`. Without that wiring a
- * screen reader meets an unnamed textarea next to some unrelated text, and a
- * `getByLabelText` query finds a label attached to nothing.
- *
- * **Code mode.** `mono` sets the field in `--font-mono` and turns off the
- * browser's prose helpers — spell-check, autocomplete, autocapitalise and
- * autocorrect — which otherwise underline identifiers and rewrite `user.Email`
- * as you type it. `spellCheck` overrides the mono default either way.
- *
- * **Combobox mode.** Passing {@link TextareaProps.combobox} makes the field own
- * a listbox the consumer renders, with the same one-object contract as `Input`
- * ({@link InputComboboxProps}) and for the same reason: the active option is
- * pointed at by `aria-activedescendant`, so focus and the caret never leave the
- * field. Unlike `Input` the field keeps its implicit `textbox` role — HTML
- * allows no role on a `<textarea>` — so it emits the textbox autocomplete
- * pattern: `aria-autocomplete` always, `aria-controls` and
- * `aria-activedescendant` only while `expanded`. `onSelect` reports every caret
- * move and `onKeyDown` lets the consumer drive the list. Omitted, the rendered
- * `<textarea>` carries none of these attributes.
+ * @see docs/components.md
  */
 import React, { useId } from 'react';
 import Icon from './Icon';
@@ -47,8 +46,8 @@ interface TextareaProps {
   /** Accessible name when no visible `label` is rendered. */
   ariaLabel?: string;
   /**
-   * `id`s of further elements that describe the field — a live validation
-   * summary, a key-contract paragraph. Appended after the field's own hint or
+   * `id`s of further elements that describe the field, such as a live validation
+   * summary or a key-contract paragraph. Appended after the field's own hint or
    * error id, never replacing it.
    */
   ariaDescribedBy?: string;
@@ -60,7 +59,7 @@ interface TextareaProps {
   fullWidth?: boolean;
   /**
    * Set the field in the monospace token and switch off spell-check,
-   * autocomplete, autocapitalise and autocorrect — for code, expressions and
+   * autocomplete, autocapitalise and autocorrect, for code, expressions and
    * identifiers. Defaults to `false`.
    */
   mono?: boolean;
@@ -68,21 +67,21 @@ interface TextareaProps {
   spellCheck?: boolean;
   /**
    * Turn the field into a combobox owning a listbox the consumer renders.
-   * Same contract as `Input`'s; see the module header.
+   * Same contract as `Input`'s; see the module remarks.
    */
   combobox?: InputComboboxProps;
-  /** Key handler on the textarea — e.g. arrow keys and Enter driving a suggestion list. */
+  /** Key handler on the textarea, e.g. arrow keys and Enter driving a suggestion list. */
   onKeyDown?: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
   /**
-   * Native `select` handler. Fires on every caret move — typing, arrow keys,
-   * clicks, drags — so a consumer can track `selectionStart` without polling.
+   * Native `select` handler. Fires on every caret move (typing, arrow keys,
+   * clicks, drags), so a consumer can track `selectionStart` without polling.
    */
   onSelect?: (e: React.SyntheticEvent<HTMLTextAreaElement>) => void;
   /** Blur handler, e.g. to close a suggestion list when focus leaves. */
   onBlur?: (e: React.FocusEvent<HTMLTextAreaElement>) => void;
   /** Focus handler, e.g. to reopen a suggestion list when the field is re-entered. */
   onFocus?: (e: React.FocusEvent<HTMLTextAreaElement>) => void;
-  /** Ref to the underlying `<textarea>` — to read or set the caret, or to refocus. */
+  /** Ref to the underlying `<textarea>`, to read or set the caret, or to refocus. */
   textareaRef?: React.Ref<HTMLTextAreaElement>;
   /** Extra classes merged onto the outer container. */
   className?: string;

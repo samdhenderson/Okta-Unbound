@@ -1,9 +1,11 @@
 /**
  * @module sidepanel/components/shared/status
- * @description The single status/severity vocabulary shared by UI components.
+ * @description The single status and severity vocabulary shared by UI components.
  *
- * Canonical values are `success | warning | danger | info`. This project uses
- * `danger`, never `error`. Consumed by e.g. `AlertMessage`.
+ * @remarks
+ * - The canonical values are `success`, `warning`, `danger` and `info`. This project uses
+ *   `danger`, never `error`.
+ * - `AlertMessage` is one of the components that consumes it.
  */
 
 /** Canonical status/severity value used to drive component colour and iconography. */

@@ -1,12 +1,14 @@
 /**
  * @module shared/scheduler/cancellation
- * @description Shared cancellation primitive for long-running operations: one
- * typed error ({@link OperationCancelledError}) raised by both the background
- * scheduler and the side-panel operation loops, plus a mutable token
- * ({@link createCancellation}) those loops poll between iterations.
+ * @description The shared cancellation primitive for long-running operations: a typed error
+ * ({@link OperationCancelledError}) and a pollable token ({@link createCancellation}), used
+ * by both the background scheduler and the side-panel operation loops.
  *
- * The token is mutable rather than a value so a running loop cannot capture
- * `isCancelled === false` in a stale closure and never re-read it.
+ * @remarks
+ * - The token is mutable rather than a value, so a running loop cannot capture
+ *   `isCancelled === false` in a stale closure and never re-read it.
+ *
+ * @see docs/scheduler.md
  */
 
 /**
@@ -25,20 +27,18 @@ export class OperationCancelledError extends Error {
   }
 }
 
-/**
- * A mutable, pollable cancellation token.
- *
- * @property isCancelled - Whether {@link CancellationToken.cancel} has been called
- * since the last {@link CancellationToken.reset}.
- * @property cancel - Trip the token; subsequent `throwIfCancelled()` calls throw.
- * @property reset - Clear the flag so the token can drive the next operation.
- * @property throwIfCancelled - Throw {@link OperationCancelledError} if cancelled;
- * call this between iterations of a long loop.
- */
+/** A mutable, pollable cancellation token. */
 export interface CancellationToken {
+  /** Whether `cancel` has been called since the last `reset`. */
   readonly isCancelled: boolean;
+  /** Trip the token. Later `throwIfCancelled` calls throw. */
   cancel: () => void;
+  /** Clear the flag so the token can drive the next operation. */
   reset: () => void;
+  /**
+   * Throw {@link OperationCancelledError} if cancelled. Call it between iterations of a long
+   * loop.
+   */
   throwIfCancelled: () => void;
 }
 

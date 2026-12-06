@@ -1,21 +1,21 @@
 /**
  * @module sidepanel/components/rules/builder/ruleBuilderIdentity
- * @description Turns the builder rung's subject into the header's identity descriptor.
+ * @description Turns the builder rung's subject into the header's identity descriptor. The
+ * builder edits one rule's condition, or a new rule's.
  *
- * The builder edits one rule's condition, or a new rule's. For an existing rule the
- * header describes that rule exactly as {@link ruleIdentity} does — status, id,
- * counts — keyed apart from the detail rung so the header crossfades on the push,
- * plus one `Draft` fact saying where the draft lives. A new rule has no Okta facts to
- * state, so its header names it as new and says only that.
- *
- * Pure: no JSX, no `oktaOrigin`, no `link` (Okta has no per-rule route).
+ * @remarks
+ * - For an existing rule, the header describes that rule exactly as {@link ruleIdentity}
+ *   does: status, id and counts. The descriptor is keyed apart from the detail rung, so the
+ *   header crossfades on the push. It adds one `Draft` fact saying where the draft lives.
+ * - A new rule has no Okta facts to state, so its header names it as new and says only that.
+ * - Pure: no JSX, no `oktaOrigin`, and no `link`, because Okta has no per-rule route.
  */
 import type { FormattedRule } from '../../../../shared/types';
 import type { EntityIdentityDescriptor, IdentityFact } from '../../shared/identityDescriptor';
 import { ruleIdentity } from '../ruleIdentity';
 import type { RuleDraftKey } from './useRuleDrafts';
 
-/** Where a draft lives — the one fact the builder adds to a rule's identity. */
+/** Where a draft lives: the one fact the builder adds to a rule's identity. */
 const DRAFT_FACT: IdentityFact = {
   kind: 'text',
   label: 'Draft',

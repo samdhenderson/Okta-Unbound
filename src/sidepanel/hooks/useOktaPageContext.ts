@@ -1,20 +1,21 @@
 /**
  * @module sidepanel/hooks/useOktaPageContext
- * @description The side panel's **single** live page-context engine: detects whether
- * the active Okta tab is a group / user / app / policy / admin page.
+ * @description The side panel's single live page-context engine: detects whether the active
+ * Okta tab is a group, user, app, policy or admin page. It is a thin wrapper over
+ * `useOktaTabContext` that probes the content script for all four entity kinds at once and
+ * exposes whichever one matched.
  *
- * A thin wrapper over `useOktaTabContext` that probes the content script for all
- * four entity kinds at once and exposes whichever one matched.
+ * @remarks
+ * - This is the panel's one always-on `useOktaTabContext` instance. `App` calls it once and
+ *   {@link useGroupContext} is a pure selector over its result, so the masthead and the feature
+ *   tabs cannot disagree about which page the browser is on.
+ * - The two outcome fields stay separate. `connectionStatus` says whether the probe succeeded.
+ *   `pageType` says what the page is and is meaningful only while
+ *   `connectionStatus === 'connected'`.
+ * - A failed probe reports `'unknown'`, never `'admin'`, which is the successful answer "an
+ *   admin page with no entity".
  *
- * This is the panel's **one** always-on `useOktaTabContext` instance: `App`
- * calls it once and {@link useGroupContext} is a pure selector over its result,
- * so the masthead and the feature tabs cannot disagree about which page the
- * browser is on.
- *
- * The two outcome fields stay separate. `connectionStatus` says whether the
- * probe succeeded; `pageType` says what the page is and is meaningful only while
- * `connectionStatus === 'connected'`. A failed probe reports `'unknown'`, never
- * `'admin'` — that is the successful answer "an admin page with no entity".
+ * @see docs/architecture.md
  */
 
 import { useCallback } from 'react';
@@ -49,7 +50,7 @@ export interface OktaPageContext extends PageDetection {
   oktaOrigin: string | null;
 }
 
-/** No entity detected — the base every positive detection overrides one field of. */
+/** No entity detected: the base every positive detection overrides one field of. */
 const NO_ENTITY = { groupInfo: null, userInfo: null, appInfo: null, policyInfo: null } as const;
 
 // Stable references (used as effect deps inside the base hook).

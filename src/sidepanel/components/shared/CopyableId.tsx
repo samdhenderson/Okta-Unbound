@@ -1,10 +1,13 @@
 /**
  * @module sidepanel/components/shared/CopyableId
- * @description An Okta identifier shown inline, with a one-click copy — a
- * truncating `<code>` beside a ghost copy control.
+ * @description An Okta identifier shown inline, with a one-click copy: a truncating `<code>`
+ * beside a ghost copy control.
  *
- * Distinct from {@link CopyButton}, a labelled `Button` for copying a body of text
- * (a list of emails, a CSV). This is for a single identifier in a line of metadata.
+ * @remarks
+ * - This is for one identifier in a line of metadata. To copy a body of text, such as a
+ *   list of emails or a CSV, use `CopyButton`.
+ *
+ * @see docs/components.md
  */
 import React from 'react';
 import CopyIconButton from './CopyIconButton';
@@ -13,8 +16,10 @@ import CopyIconButton from './CopyIconButton';
 export interface CopyableIdProps {
   /** The identifier to render and copy, e.g. an Okta group id. */
   value: string;
-  /** Accessible name for the copy control, e.g. `"Copy group id"` — several of
-      these can share a screen. */
+  /**
+   * Accessible name for the copy control, e.g. `"Copy group id"`. Several of these can
+   * share a screen.
+   */
   label: string;
   /** Extra classes merged onto the wrapper. */
   className?: string;

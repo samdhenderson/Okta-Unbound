@@ -1,16 +1,15 @@
 /**
  * @module sidepanel/hooks/useGroupComparison
- * @description The Group Detail rung's "compare with another group" state machine.
+ * @description The Group Detail rung's "compare with another group" state machine. It names the
+ * second operand; the comparison rung and `api.compareGroups` do the overlap analysis.
  *
- * The comparison rung (`groups/compare/GroupComparisonView`) and
- * `api.compareGroups` do the overlap analysis; this hook names the second operand.
- * It owns the picker's open state, its type-ahead and the chosen group, and hands
- * the confirmed pick to `onConfirm`, which pushes the rung.
- *
- * The picker uses {@link useGroupLiveSearch}, not `searchGroups`: only the
- * `expand=stats` live search returns a `memberCount` for each hit. The search is
- * gated on the picker being open *and* the tab being visible, since this rung
- * stays mounted.
+ * @remarks
+ * - Owns the picker's open state, its type-ahead and the chosen group, and hands the confirmed
+ *   pick to `onConfirm`, which pushes the comparison rung (`groups/compare/GroupComparisonView`).
+ * - The picker uses {@link useGroupLiveSearch}, not `searchGroups`: only the `expand=stats` live
+ *   search returns a `memberCount` for each hit.
+ * - The search is gated on the picker being open and the tab being visible, since this rung
+ *   stays mounted.
  */
 import { useCallback, useState } from 'react';
 import { useGroupLiveSearch } from './useGroupLiveSearch';
@@ -19,7 +18,7 @@ import type { GroupSummary } from '../../shared/types';
 
 /** Options for {@link useGroupComparison}. */
 export interface UseGroupComparisonOptions {
-  /** The group on screen — the first operand, and never a search hit. */
+  /** The group on screen: the first operand, and never a search hit. */
   group: GroupSummary;
   /** Tab whose scheduler runs the group search and the comparison's member reads. */
   targetTabId: number | null;

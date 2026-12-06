@@ -1,36 +1,28 @@
 /**
  * @module guide/shell/useSectionStepping
- * @description Move between the guide's sections on the direction of a gesture
- * rather than its size.
+ * @description Move between the guide's sections on the direction of a gesture rather than its
+ * size.
  *
- * The browser's scroll snapping picks the *nearest* point when a gesture ends.
- * On a page whose points are a whole viewport apart that measures out badly:
- * at 1920x1080 a gesture had to cross 540px in one go to move on, and a slow
- * trackpad scroll never moved on at all, because every tick landed inside the
- * half screen belonging to the section it started in and was pulled back to it.
- * A reader scrolling on was thrown back to the section they were leaving.
+ * @remarks
+ * - The browser's scroll snapping picks the nearest point when a gesture ends, which measures
+ *   out badly when the points are a whole viewport apart: a slow trackpad scroll never moves
+ *   on, because every tick lands inside the half screen belonging to the section it started in.
+ *   So the gesture's direction decides. A gesture with nowhere left to scroll inside its own
+ *   section moves to the next one, however small, and a section taller than the screen keeps
+ *   its own scrolling until its far edge is reached (`sectionSteps.hasRoomToScroll`). The
+ *   arithmetic is all in `sectionSteps`, which is pure; this is the part that touches the page.
+ * - Native snapping stays on. Every gesture handled here is prevented, so the browser's own
+ *   choice never runs, and the positions scrolled to are the ones it would have chosen. It
+ *   still covers what this does not touch: a scrollbar drag, find in page, the dock's feature
+ *   links, and a resnap when the window changes.
+ * - The stylesheet decides where this applies. The hook reads `scroll-snap-type` off the root
+ *   and does nothing when it is `none`, so the `64rem`/`44rem` boundary is stated once, in
+ *   `guide.css`. Narrow and short windows are excluded by that, and so is Storybook, which
+ *   never loads `guide.css` and so has no snap rule to read.
+ * - This is the only non-passive listener in the app. Every other scroll listener here is
+ *   `{ passive: true }` and should stay that way; this one has to be able to `preventDefault`.
  *
- * So the gesture's direction decides. A gesture with nowhere left to scroll
- * inside its own section moves to the next one, however small; a section taller
- * than the screen keeps its own scrolling until its far edge is reached
- * (`sectionSteps.hasRoomToScroll`). The arithmetic is all in `sectionSteps`,
- * which is pure; this is the part that touches the page.
- *
- * **Native snapping stays on.** Every gesture handled here is prevented, so the
- * browser's own choice never runs, and the positions scrolled to are exactly the
- * ones it would have chosen. What it still covers is everything this does not
- * touch: a scrollbar drag, find in page, the dock's feature links, and a resnap
- * when the window changes.
- *
- * **The stylesheet decides where this applies.** The hook reads
- * `scroll-snap-type` off the root and does nothing when it is `none`, so the
- * `64rem`/`44rem` boundary stays stated once, in `guide.css`. Narrow and short
- * windows are excluded for free, and so is Storybook, which never loads
- * `guide.css` and therefore has no snap rule to read.
- *
- * This is the only non passive listener in the app. Every other scroll listener
- * here is `{ passive: true }` and should stay that way; this one has to be able
- * to `preventDefault`, which is the whole mechanism.
+ * @see docs/guide.md
  */
 import { useEffect } from 'react';
 import { useReducedMotion } from '../../sidepanel/hooks/useReducedMotion';

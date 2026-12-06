@@ -1,12 +1,15 @@
 /**
  * @module sidepanel/components/policies/CustomExpressionDraft
- * @description Draft a changed app sign-in custom expression, to copy.
+ * @description Drafts a changed app sign-in custom expression, to copy.
  *
- * The sentence editor (`surface="appSignIn"`) and the text field edit one local
- * copy of the expression; **Copy expression** puts the text on the clipboard.
- * Nothing here writes to Okta: a sign-in rule decides who reaches an app, and
- * a write needs its own ADR and review (`docs/features-plan.md`, item L). The
- * admin pastes the draft into the rule in the Admin Console.
+ * @remarks
+ * - The sentence editor (`surface="appSignIn"`) and the text field edit one local copy of the
+ *   expression. **Copy expression** puts the text on the clipboard.
+ * - Nothing here writes to Okta. A sign-in rule decides who reaches an app, and a write needs
+ *   its own ADR and review (`docs/features-plan.md`, item L).
+ * - The admin pastes the draft into the rule in the Admin Console.
+ *
+ * @see docs/features-plan.md
  */
 
 import React, { useCallback, useMemo, useRef, useState } from 'react';

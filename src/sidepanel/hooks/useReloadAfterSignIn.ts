@@ -3,15 +3,18 @@
  * @description A read that failed because the Okta session ended reloads once, on
  * its own, when the session comes back.
  *
- * A 401 suspends the session in the scheduler (`docs/scheduler.md`), and every read
- * queued behind it settles `session-expired`. Those panes show "Waits for sign-in."
- * and no button: the shell carries the sign-in. This hook is what makes the wait
- * true — when the scheduler stops listing an expired tab, a pane whose failure is
- * `session-expired` re-runs its own reload, **once per failure**, and only while
- * the pane is on screen (a hidden tab owes the reload and pays it when shown).
+ * @remarks
+ * - A 401 suspends the session in the scheduler, and every read queued behind it settles
+ *   `session-expired`. Those panes show "Waits for sign-in." and no button, because the
+ *   shell carries the sign-in.
+ * - This hook makes that wait true. When the scheduler stops listing an expired tab, a
+ *   pane whose failure is `session-expired` re-runs its own reload, **once per failure**,
+ *   and only while the pane is on screen. A hidden tab owes the reload and pays it when
+ *   shown.
+ * - Reads only. A write is never re-sent from here: an interrupted run offers an explicit
+ *   re-run of the requests it did not send, on its own surface.
  *
- * Reads only. A write is never re-sent from here: an interrupted run offers an
- * explicit re-run of the requests it did not send, on its own surface.
+ * @see docs/scheduler.md
  */
 
 import { useEffect, useRef } from 'react';

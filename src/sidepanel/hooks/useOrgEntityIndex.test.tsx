@@ -1,7 +1,7 @@
 /**
  * Tests for useOrgEntityIndexSource — the panel's one read of the org snapshot.
  * `OrgEntityIndexProvider` is its only caller and every surface reads the
- * published value (`I-033`).
+ * published value.
  *
  * The subject is the **negative** answer: an interrupted walk leaves real rows
  * behind, so an id that is merely not fetched yet looks exactly like one that
@@ -94,7 +94,7 @@ describe('useOrgEntityIndexSource', () => {
     });
 
     it('marks an INVALID rule broken, never active and never paused', () => {
-      // D-085: the label was `status === 'INACTIVE' ? 'Paused' : 'Active'`, which
+      // The label was `status === 'INACTIVE' ? 'Paused' : 'Active'`, which
       // told a reader looking up a rule Okta can no longer evaluate that it was
       // running. Neither word is available to this status: nobody paused it, and
       // it places nobody.

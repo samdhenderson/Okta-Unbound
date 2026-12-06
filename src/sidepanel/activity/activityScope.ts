@@ -1,16 +1,19 @@
 /**
  * @module sidepanel/activity/activityScope
- * @description What an Activity read asks the System Log for: the scope (whose
- * activity, seen how) and the SCIM `filter` that answers it.
+ * @description What an Activity read asks the System Log for: the scope (whose activity, seen
+ * how) and the SCIM `filter` that answers it. It is pure.
  *
- * Pure. Every id is checked before it is interpolated into a filter: ids arrive
- * from Okta responses or from a pivot, so they are untrusted text, and a quote
- * would end the filter's string literal. A scope whose id fails the check builds
- * no filter (`null`), and the read is refused before any request.
+ * @remarks
+ * - Every id is checked before it is interpolated into a filter. Ids arrive from Okta
+ *   responses or from a pivot, so they are untrusted text, and a quote would end the filter's
+ *   string literal.
+ * - A scope whose id fails the check builds no filter (`null`), and the read is refused
+ *   before any request.
+ * - Every filter here is a positive allowlist of event families: the plain read, which every
+ *   Okta org answers. `activityReadPlan` builds the refined read on top of it, which also
+ *   leaves known noise out at the source.
  *
- * Every filter here is a positive allowlist of event families: the plain read,
- * which every Okta org answers. `activityReadPlan` builds the refined read on top
- * of it, which also leaves known noise out at the source.
+ * @see docs/activity.md
  */
 
 /**
@@ -133,7 +136,7 @@ export const ACTIVITY_READ_REASON: Record<ActivityScopeBy, string> = {
 };
 
 /**
- * A stable string for a scope — the identity an owed load latches on.
+ * A stable string for a scope: the identity an owed load latches on.
  *
  * @param scope - The scope.
  */

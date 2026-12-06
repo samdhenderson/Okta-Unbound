@@ -2,19 +2,19 @@
  * @module sidepanel/components/apps/AppListItem
  * @description One application as a list row: a click opens the app's detail rung.
  *
- * The row shows the app's display label, its status and sign-on mode in the
- * words the rung's header uses, the app key and the created date. It has one
- * action — opening the app — and nothing expands in place (`docs/component-primitives.md`,
- * ADR-0024): the id, timestamps and assignment counts the old in-place preview
- * showed are the rung's header facts and Access pane. Memoised so unaffected rows
- * skip re-render.
+ * @remarks
+ * - The row shows the app's display label, its status and sign-on mode in the words the rung's
+ *   header uses, the app key and the created date. Its one action is opening the app, and
+ *   nothing expands in place. The id, timestamps and assignment counts are the rung's header
+ *   facts and Access pane.
+ * - Memoised, so unaffected rows skip re-render.
+ * - The card is a {@link sidepanel/components/shared/ListRow} at `comfortable` density. This
+ *   row owns its interior only, never its chrome. The header is covered by a shared
+ *   `StretchedButton` overlay whose short label reads the app label from `aria-describedby`.
+ * - Ticking is the row's `selection`: the shared row draws the mark, and in the list's Select
+ *   mode a tap anywhere ticks instead of opening. No `onToggleSelect` means no mark at all.
  *
- * The card is a {@link sidepanel/components/shared/ListRow} at `comfortable`
- * density — this row owns its interior only, never its chrome. The header is
- * covered by a shared `StretchedButton` overlay whose short label reads the app
- * label from `aria-describedby`. Ticking is the row's `selection`: the shared row
- * draws the mark, and in the list's Select mode a tap anywhere ticks instead of
- * opening. No `onToggleSelect` means no mark at all.
+ * @see docs/component-primitives.md
  */
 import React, { memo, useCallback, useId } from 'react';
 import { ListRow, StretchedButton } from '../shared';
@@ -38,7 +38,7 @@ export interface AppListItemProps {
   selected?: boolean;
   /** Tick or untick this app, called with its id. Omitted means no mark. */
   onToggleSelect?: (appId: string) => void;
-  /** Open this app's detail rung — the row's one action. */
+  /** Open this app's detail rung: the row's one action. */
   onOpenDetail: (app: OktaAppListItem) => void;
 }
 

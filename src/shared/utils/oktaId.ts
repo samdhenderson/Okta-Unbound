@@ -1,19 +1,18 @@
 /**
  * @module shared/utils/oktaId
- * @description Classifies an Okta entity id by its prefix, for surfaces that
- * resolve a pasted id rather than searching for a name.
+ * @description Classifies an Okta entity id by its prefix. Reach for it when a surface
+ * resolves a pasted id rather than searching for a name.
  *
- * Deciding what kind of thing an id refers to happens locally, with no request,
- * so a pasted id goes straight to its entity instead of running a name search
- * that cannot match it. Mapping a kind to a *destination tab* is side-panel
- * knowledge and lives in `sidepanel/components/home/jumpDestinations.ts`;
- * `src/shared/` must not import `src/sidepanel/`.
- *
- * **Policies and authorization servers are not recognised.** Okta issues policy
- * ids under several prefixes and `OktaAdminTarget` has no `policy` member, so
- * there is nowhere correct to send the reader. An unrecognised candidate is
- * `null`, never a guess: the caller searches by name instead, which costs one
- * request and is always safe.
+ * @remarks
+ * - Classification is local, with no request, so a pasted id goes straight to its entity
+ *   instead of running a name search that cannot match it.
+ * - Mapping a kind to a destination tab is side-panel knowledge and lives in
+ *   `sidepanel/components/home/jumpDestinations.ts`, because `src/shared/` must not import
+ *   `src/sidepanel/`.
+ * - Policies and authorization servers are not recognised. Okta issues policy ids under
+ *   several prefixes and `OktaAdminTarget` has no `policy` member, so there is nowhere
+ *   correct to send the reader. An unrecognised candidate is `null`, never a guess, and the
+ *   caller searches by name instead.
  */
 
 /** The entity kinds this app can identify from an id prefix alone. */
@@ -65,7 +64,7 @@ const OKTA_ID_RE = new RegExp(
  * ```ts
  * oktaIdKind('00gFAKE0000000000001');   // 'group'
  * oktaIdKind('  0prFAKE0000000000001'); // 'rule'   (pasted with whitespace)
- * oktaIdKind('00pFAKE0000000000001');   // null     (policy — no destination)
+ * oktaIdKind('00pFAKE0000000000001');   // null     (policy, no destination)
  * oktaIdKind('00gTOOSHORT');            // null     (right prefix, wrong shape)
  * oktaIdKind('ada@example.com');        // null     (search this instead)
  * ```

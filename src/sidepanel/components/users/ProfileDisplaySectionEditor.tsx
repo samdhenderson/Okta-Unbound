@@ -1,19 +1,16 @@
 /**
  * @module sidepanel/components/users/ProfileDisplaySectionEditor
- * @description One section of the profile while it is being customized: its
- * grip, its name, how many attributes it holds, its delete control, and the rows
- * filed under it.
+ * @description One section of the profile while it is being customized: its grip, its name, how
+ * many attributes it holds, its delete control, and the rows filed under it.
  *
- * **The name is a button until it is clicked.** Enter and blur both commit,
- * Escape reverts; the editor's Cancel undoes a rename either way.
- *
- * **Deleting confirms inline and states the consequence** ("Its 4 attributes
- * return to Uncategorized") — a delete never takes attributes off the profile.
- *
- * Uncategorized has no grip and no delete, and the editor pins it last: it is what
- * guarantees no attribute can drop out of sight.
- *
- * Security: category names are admin-authored tenant data. Nothing here logs.
+ * @remarks
+ * - The name is a button until it is clicked. Enter and blur both commit, Escape reverts, and the
+ *   editor's Cancel undoes a rename either way.
+ * - Deleting confirms inline and states the consequence ("Its 4 attributes return to
+ *   Uncategorized"). A delete never takes attributes off the profile.
+ * - Uncategorized has no grip and no delete, and the editor pins it last. It guarantees no
+ *   attribute can drop out of sight.
+ * - Category names are admin-authored tenant data. Nothing here logs.
  */
 import React, { useState } from 'react';
 import { Badge, Button, Eyebrow, IconButton, Input } from '../shared';

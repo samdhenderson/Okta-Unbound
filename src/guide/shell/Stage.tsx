@@ -2,31 +2,26 @@
  * @module guide/shell/Stage
  * @description The 440px column a chapter puts the real UI in, framed or bare.
  *
- * A column the width the reader will actually run the panel at. What goes
- * inside is a real leaf component fed static fixtures (`docs/guide.md`, the
- * frame rule); the stage supplies only the column.
+ * @remarks
+ * - The column is the width the reader will actually run the panel at. What goes inside is a
+ *   real leaf component fed static fixtures (`docs/guide.md`, the frame rule); the stage
+ *   supplies only the column.
+ * - The box around it is off by default, because a border and a title strip drawn around a
+ *   piece of the panel is chrome the panel does not have. A `label` turns the box on, and is
+ *   warranted in two places: a show's lit stage, and a scene whose frame does work a bare
+ *   column cannot (a `Modal` needs a containing block to open in, and the palette is an overlay
+ *   that needs something to overlay).
+ * - The content area keeps a left gutter for `Marker` dots, so a marked element can have its
+ *   own corners and clipping without losing its number.
+ * - `guide.css` gives the stage `contain: layout`, which makes it the containing block for a
+ *   `Modal` opened inside it: the dialog floats over the frame, not the page, and is never
+ *   clipped by it. The guide mounts no modal layer and drops the backdrop, so a modal reads as
+ *   a box with a shadow. The stage's entrance is in `guide.css` too: the frame settles a beat
+ *   after the scene's heading.
+ * - A `lit` stage is a show's: it arrives tilted and settles flat under a longer shadow, and
+ *   its content is `inert`, because a show is watched, not operated.
  *
- * The box around it is optional, and off by default, because a border and a
- * title strip drawn around a piece of the panel is chrome the panel does not
- * have: it says "screenshot" where the page means "this is the thing". A
- * `label` turns the box on, and is worth it in exactly two places: a show's
- * lit stage, which is the product held up to be looked at, and a scene whose
- * frame does work a bare column cannot (a `Modal` needs a containing block to
- * open in, and the palette is an overlay that needs something to overlay).
- *
- * The content area keeps a left gutter for `Marker` dots, so a marked element
- * can have its own corners and clipping without losing its number.
- *
- * `guide.css` gives the stage `contain: layout`, which makes it the containing
- * block for a `Modal` opened inside it: the dialog floats over the frame, not
- * the page, and is never clipped by it. The guide mounts no modal layer on
- * purpose, and drops the backdrop, so a modal reads as a box with a shadow.
- * The stage's entrance is there too: the frame settles in a beat after the
- * scene's heading, so the reader's eye lands on the words first.
- *
- * A `lit` stage is a show's: it arrives tilted and settles flat under a
- * longer shadow, and its content is `inert`, because a show is watched, not
- * operated. The poke-able frames are the reader scenes below it.
+ * @see docs/guide.md
  */
 import React from 'react';
 

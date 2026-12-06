@@ -1,15 +1,16 @@
 /**
  * @module sidepanel/components/shared/GroupReferenceChip
- * @description One group an `isMemberOf*` clause named, rendered as a small
- * primary-tinted chip beneath a leaf clause in {@link ClauseLedgerClause}.
+ * @description One group an `isMemberOf*` clause named, rendered as a small primary-tinted
+ * chip beneath a leaf clause in `ClauseLedgerClause`.
  *
- * The satisfied/unsatisfied glyph appears only when the caller says a
- * {@link module:shared/ruleEvaluator.RuleGroupContext} was supplied
- * ({@link GroupReferenceChipProps.hasContext}); without one, `reference.satisfied`
- * would read as a verdict on membership nobody checked, so no glyph renders.
+ * @remarks
+ * - The satisfied or unsatisfied glyph shows only when the caller passes `hasContext`,
+ *   which means a `RuleGroupContext` was supplied. Without one, `reference.satisfied`
+ *   would be a verdict on membership that nobody checked, so no glyph renders.
+ * - `reference.value` and `matchedGroupName` are untrusted tenant data. They render
+ *   through React's escaping only, and are never logged.
  *
- * `reference.value` and `matchedGroupName` are untrusted tenant data: rendered
- * through React's escaping only, and never logged.
+ * @see docs/rule-expression.md
  */
 import React from 'react';
 import Icon from './Icon';
@@ -19,11 +20,11 @@ import type { ClauseGroupReference } from '../../../shared/rules/explainExpressi
 
 /** Props for {@link GroupReferenceChip}. */
 export interface GroupReferenceChipProps {
-  /** The group reference to render — one argument of an `isMemberOf*` call. */
+  /** The group reference to render: one argument of an `isMemberOf*` call. */
   reference: ClauseGroupReference;
   /**
-   * Whether a {@link module:shared/ruleEvaluator.RuleGroupContext} was supplied for
-   * this explanation. Gates the satisfied/unsatisfied glyph.
+   * Whether a `RuleGroupContext` was supplied for this explanation. Gates the
+   * satisfied/unsatisfied glyph.
    */
   hasContext: boolean;
   /**

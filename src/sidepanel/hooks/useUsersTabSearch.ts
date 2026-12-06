@@ -1,14 +1,13 @@
 /**
  * @module sidepanel/hooks/useUsersTabSearch
- * @description Debounced Okta user search for the Users tab's search box.
+ * @description Debounced Okta user search for the Users tab's search box. A thin wrapper over
+ * the shared {@link useDebouncedUserSearch} engine, searching through the rate-limited
+ * scheduler.
  *
- * A thin wrapper over the shared {@link useDebouncedUserSearch} engine, searching through
- * the rate-limited scheduler. Unlike the generic {@link useUserSearch}, it reports
- * failures through the tab's single merged error channel and clears the selected user and
- * memberships when a fresh search begins.
- *
- * Characterized behaviour: backspacing to a single character early-returns WITHOUT
- * clearing the on-screen results; only reaching zero characters clears them.
+ * @remarks
+ * - Unlike the generic {@link useUserSearch}, it reports failures through the tab's single
+ *   merged error channel and clears the selected user and memberships when a fresh search
+ *   begins.
  */
 
 import type { OktaUser } from '../../shared/types';
@@ -23,7 +22,7 @@ interface UseUsersTabSearchOptions {
   /** Tab whose content script performs the search; searches error out when undefined. */
   targetTabId: number | undefined;
   /**
-   * Reports the search error into the orchestrator's single merged error channel —
+   * Reports the search error into the orchestrator's single merged error channel:
    * `null` on start/success, the message on failure. Must be stable (a `useState`
    * setter or `useCallback`) so the debounce effect keeps a fixed identity.
    */
@@ -70,6 +69,10 @@ interface UseUsersTabSearchReturn {
 /**
  * Hook backing the Users tab search box: debounced, tab-scoped user search wired into the
  * orchestrator's merged error channel and selection reset.
+ *
+ * @remarks
+ * CHARACTERIZED: backspacing to a single character early-returns WITHOUT clearing the
+ * on-screen results; only reaching zero characters clears them.
  */
 export function useUsersTabSearch({
   targetTabId,

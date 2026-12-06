@@ -1,17 +1,14 @@
 /**
  * @module sidepanel/hooks/useGroupsLoader
- * @description Supplies the Groups tab's list from the background-owned org
- * snapshot.
+ * @description Supplies the Groups tab's list from the background-owned org snapshot.
  *
- * This hook **reads**. The background walks groups and rules concurrently and
- * streams them into IndexedDB; this hook maps what is there into
- * `GroupSummary`s and repaints as more arrives, so a returning visit paints with
- * no request at all.
- *
- * Rule attribution (`usedInRuleCount`, `hasRules`), push-group mappings from the
- * `appGroups` collection, and source-app names from the `expand=app` embed are
- * all joined here and cached nowhere: each is a function of collections that
- * change on their own schedules.
+ * @remarks
+ * - This hook reads. The background walks groups and rules concurrently and streams them into
+ *   IndexedDB; this hook maps what is there into `GroupSummary`s and repaints as more arrives,
+ *   so a returning visit paints with no request at all.
+ * - Rule attribution (`usedInRuleCount`, `hasRules`), push-group mappings from the `appGroups`
+ *   collection, and source-app names from the `expand=app` embed are all joined here and cached
+ *   nowhere: each is a function of collections that change on their own schedules.
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -32,7 +29,7 @@ const log = createLogger('useGroupsLoader');
 interface UseGroupsLoaderOptions {
   /** Connected Okta tab id; syncing is disabled while it is `null`. */
   targetTabId: number | null;
-  /** Connected org origin — what the snapshot is scoped by. */
+  /** Connected org origin, what the snapshot is scoped by. */
   oktaOrigin?: string | null;
   /** The shell's shared error setter (shows the banner on a load failure). */
   setError: Dispatch<SetStateAction<string | null>>;

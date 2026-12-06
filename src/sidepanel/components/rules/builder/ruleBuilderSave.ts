@@ -3,15 +3,17 @@
  * @description Whether the builder rung offers **Save** (an existing rule) or **Create**
  * (a new one), why not when it does not, and the entry labels that follow from it.
  *
- * Pure. Every gate here reads a code — the parse state, the rule's status, the
- * `putAcceptsExpressionChange` fact — and never a sentence, so the copy beside each
- * code can be rewritten without moving a decision (`docs/claims.md`). A withheld save
- * is **omitted**, never shipped disabled; the rung states {@link saveWithheldText} once
- * instead, so the reader knows why the verb is not there.
+ * @remarks
+ * - Pure. Every gate here reads a code (the parse state, the rule's status, the
+ *   `putAcceptsExpressionChange` fact) and never a sentence, so the copy beside each code can
+ *   be rewritten without moving a decision.
+ * - A withheld save is omitted, never shipped disabled. The rung states
+ *   {@link saveWithheldText} once instead, so the reader knows why the verb is not there.
+ * - The entry labels ride the same gate. **Edit condition** and **New rule** promise a save,
+ *   so they are used only where one can be offered. Otherwise the entry reads **Draft
+ *   condition** / **Draft new rule**, which promises only a draft.
  *
- * The entry labels ride the same gate. **Edit condition** and **New rule** promise a
- * save, so they are used only where one can be offered; otherwise the entry reads
- * **Draft condition** / **Draft new rule**, which promises only a draft.
+ * @see docs/claims.md
  */
 import type { FormattedRule } from '../../../../shared/types';
 import {
@@ -27,9 +29,9 @@ import type { RuleSourceState } from './useRuleBuilder';
 import type { DraftEnvelope } from './useRuleDrafts';
 
 /**
- * Whether the builder can set a new rule's name and target groups. `true` since the
- * envelope section (`RuleEnvelopeSection`) shipped: a new-rule draft can carry both,
- * so **Create** can be offered and the list's entry reads **New rule**.
+ * Whether the builder can set a new rule's name and target groups. `true`: a new-rule draft
+ * carries both (`RuleEnvelopeSection`), so **Create** can be offered and the list's entry
+ * reads **New rule**.
  */
 export const RULE_BUILDER_EDITS_ENVELOPE = true;
 
@@ -101,8 +103,6 @@ function missingEnvelope(envelope: DraftEnvelope | undefined): BuilderSaveWithhe
  *
  * The first reason that holds wins, persistent ones first, so the one notice the rung
  * shows names what the reader would have to change before anything else matters.
- *
- * @param input - See {@link BuilderSaveGateInput}.
  */
 export function builderSaveGate({
   rule,

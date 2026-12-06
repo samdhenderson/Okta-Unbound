@@ -2,16 +2,17 @@
  * @module sidepanel/hooks/useSnapshotTopUp
  * @description Home's one top-up of the org snapshot per mount.
  *
- * Search and the launchpad read groups and group rules from the snapshot the
- * shell mounts ({@link module:sidepanel/contexts/OrgEntityIndexContext}), and
- * Export's org reports read it too. The background tops it up as the reader
- * navigates the admin console; Home tops it up once more on its first
- * activation, when it is older than {@link SNAPSHOT_TOP_UP_MAX_AGE_MS}.
- *
- * A warm visit costs nothing. A top-up is `sync(false)` — 0–1 requests per
- * collection, never a forced walk — and one call, not one per collection,
- * because `syncSnapshot` is org-wide and coalesces callers per origin. Nothing
- * is spent from a hidden Home or without a connected Okta tab.
+ * @remarks
+ * - Search and the launchpad read groups and group rules from the snapshot the shell mounts
+ *   ({@link module:sidepanel/contexts/OrgEntityIndexContext}), and Export's org reports read
+ *   it too.
+ * - The background tops the snapshot up as the reader navigates the admin console. Home
+ *   tops it up once more on its first activation, when it is older than
+ *   {@link SNAPSHOT_TOP_UP_MAX_AGE_MS}.
+ * - A warm visit costs nothing. A top-up is `sync(false)`: 0–1 requests per collection,
+ *   never a forced walk.
+ * - One call, not one per collection, because `syncSnapshot` is org-wide and coalesces
+ *   callers per origin. Nothing is spent from a hidden Home or without a connected Okta tab.
  */
 import { useEffect, useRef } from 'react';
 import type { OrgEntityIndex } from './useOrgEntityIndex';

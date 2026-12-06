@@ -1,76 +1,31 @@
 /**
  * @module sidepanel/components/selection/run/useVerbRun
- * @description The state machine behind every basket verb: measure, confirm,
- * run, report.
+ * @description The state machine behind every basket verb: measure, confirm, run, report. One
+ * machine serves every verb, because a verb is data (`selection/verbs/types`).
  *
- * One machine serves every verb, because a verb is data
- * (`selection/verbs/types`). The stages exist for one reason each:
+ * @remarks
+ * - A `write` verb declares a `preflight`, and nothing is offered for confirmation until it has
+ *   measured the numbers the confirm quotes. A confirm that quotes a projection is the
+ *   confidently-wrong claim `docs/claims.md` forbids. A verb with no preflight states its cost
+ *   from the basket and skips straight to confirm.
+ * - Every confirmed run is registered with the panel's run dock (`runDock`) under its own id and
+ *   reports its progress and outcome there whatever the dialog is doing. Closing the dialog
+ *   mid-run minimises it. Starting another verb from the same surface detaches the first run, and
+ *   every async continuation checks the run token it started under, so a detached run never
+ *   writes into the next verb's dialog.
+ * - A preflight that throws withholds the confirm, states the error, and offers
+ *   {@link VerbRun.retry}: the measurement again, never the write. A run that throws offers no
+ *   retry, because it may already have written.
+ * - The run owns a {@link VerbContext.memo}, created on `start` and dropped on `close`, so a verb
+ *   that reads its cohort once can measure, re-compose and run against that read.
+ * - A verb that finds nothing to offer before it measures (an org defining no attribute it may
+ *   write, a cohort past what one run can capture) throws a {@link VerbRefusal}. That renders as
+ *   a refusal, not a failure: "there is nothing here to do" and "the inputs could not be loaded"
+ *   are different facts.
+ * - {@link RUN_WRITE_CAP} is enforced once, here, on the preflight's measured `writes`, so every
+ *   write verb inherits it. Over the cap the run refuses whole and never truncates to fit.
  *
- * - **preparing / compose** — a verb that needs an answer from the reader
- *   declares `prepareFields`, and the options are resolved from the org rather
- *   than hard-coded (which profile attributes exist is a schema read, not a
- *   constant). The confirm is not offered until every `required` field holds a
- *   non-blank value, so no verb has to re-check its own inputs.
- *
- *   One answer can decide what the next question is — which profile attribute
- *   you picked decides whether its value is free text, a number or one of a
- *   fixed set. A field marked `refreshesFields` re-runs `prepareFields` with the
- *   answers so far, so the dependent fields are built knowing it. Answers to
- *   fields that do not drive the refresh are dropped, because the question they
- *   answered is not the question now being asked, and `Continue` is withheld
- *   while the list is being rebuilt rather than offered against a stale form.
- * - **measure** — a `write` verb declares a `preflight`, and nothing may be
- *   offered for confirmation until that preflight has *measured* the numbers the
- *   confirm quotes. A confirm that quotes a projection is the confidently-wrong
- *   claim `docs/claims.md` forbids.
- * - **confirm** — the reader agrees to a stated cost. A verb with no preflight
- *   (a report, a converter) states its cost from the basket and skips straight
- *   here.
- * - **running** — progress lines, identifiers and counts only, and the step
- *   list when the verb reports one (`report(message, steps)`). The dialog may be
- *   **minimised**: the run goes on, and the activity bar offers to reopen it.
- * - **results** — what happened, plus the CSV when the run produced rows and
- *   whatever follow-ups the outcome declares.
- *
- * ## A confirmed run is never lost
- *
- * Every confirmed run is registered with the panel's run dock
- * ({@link module:sidepanel/components/selection/run/runDock}) under its own id,
- * and reports its progress and outcome there whatever the dialog is doing.
- * Closing the dialog mid-run minimises it rather than discarding it. Starting
- * another verb from the same surface while one runs **detaches** the first: its
- * outcome stays in the dock for the bar to show, and — because every async
- * continuation checks the run token it started under — it can never write its
- * results into the next verb's dialog.
- *
- * ## A failed measurement blocks the write
- *
- * A preflight that throws withholds the confirm, states the error, and offers
- * {@link VerbRun.retry}: the measurement again, never the write. A run that
- * throws offers no retry at all — it may already have written.
- *
- * ## One read of the cohort, not one per stage
- *
- * A verb's stages are separate calls over the same selection, and a
- * `refreshesFields` answer re-enters `prepareFields` every time it changes. The
- * run owns a {@link VerbContext.memo} — created on `start`, dropped on `close` —
- * so a verb that reads its cohort once can measure, re-compose and run against
- * that read rather than spending it again at every stage.
- *
- * ## A stop before the measurement is still a refusal
- *
- * A verb resolving its inputs can find that there is nothing to offer — an org
- * defining no attribute it may write, a cohort past what one run can capture. It
- * throws a {@link VerbRefusal} for that, and this renders the refusal rather
- * than a failure: "there is nothing here to do" and "the inputs could not be
- * loaded" are different facts, and a reader told the second when the first is
- * true goes looking for a fault that is not there.
- *
- * ## The write cap lives here, not in the verbs
- *
- * {@link RUN_WRITE_CAP} is enforced once, on the preflight's measured `writes`,
- * so every present and future write verb inherits it and none of them can forget
- * it. Over the cap the run **refuses whole**: it never truncates to fit.
+ * @see docs/selection-verbs.md
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -90,19 +45,33 @@ import { keepOutcome } from './keepOutcome';
 
 const log = createLogger('VerbRun');
 
-/** Which stage of a run the surface is showing. */
+/**
+ * Which stage of a run the surface is showing.
+ *
+ * @remarks
+ * - `preparing` and `compose`: a verb that declares `prepareFields` has its options resolved from
+ *   the org rather than hard-coded. The confirm is not offered until every `required` field holds
+ *   a non-blank value, so no verb re-checks its own inputs.
+ * - `measuring`: the verb's `preflight` runs.
+ * - `confirm`: the reader agrees to a stated cost.
+ * - `running`: progress lines, identifiers and counts only, and the step list when the verb
+ *   reports one (`report(message, steps)`). The dialog may be minimised: the run goes on, and the
+ *   activity bar offers to reopen it.
+ * - `results`: what happened, the CSV when the run produced rows, and the follow-ups the outcome
+ *   declares.
+ */
 export type RunStage =
   'idle' | 'preparing' | 'compose' | 'measuring' | 'confirm' | 'running' | 'results';
 
 /**
  * Which stage a stated error came from. A **code**: the surface decides from it
- * whether a retry is honest — a failed read can be asked again, a failed write
+ * whether a retry is honest: a failed read can be asked again, a failed write
  * cannot, because it may already have landed.
  */
 export type RunFailure = 'preparing' | 'measuring' | 'running';
 
 /**
- * What the surface says when a stage throws — chosen by the stage, never the
+ * What the surface says when a stage throws, chosen by the stage and never the
  * thrown message. A client error can quote an Okta response body, so its text
  * never reaches the screen or the dock; the log gets the verb id only.
  */
@@ -125,7 +94,11 @@ export interface VerbRun {
   fields: readonly VerbField[];
   /** The reader's answers so far, keyed by field id. */
   values: Record<string, string>;
-  /** Answer one field. */
+  /**
+   * Answer one field. An answer to a field marked `refreshesFields` re-runs `prepareFields` with
+   * the answers so far, so the dependent fields are built knowing it. Answers to fields that do
+   * not drive the refresh are dropped, and `Continue` is withheld while the list is rebuilt.
+   */
   setValue: (id: string, value: string) => void;
   /** Whether every `required` field holds a non-blank value, and the list is settled. */
   isComposed: boolean;
@@ -159,7 +132,7 @@ export interface VerbRun {
   /** The reader agreed to the stated cost. */
   confirm: () => void;
   /**
-   * Ask again after a failed read — the inputs or the measurement, never the
+   * Ask again after a failed read: the inputs or the measurement, never the
    * write. A no-op unless {@link VerbRun.failedAt} is `preparing` or `measuring`.
    */
   retry: () => void;
@@ -168,7 +141,7 @@ export interface VerbRun {
   /** Bring a minimised run's dialog back. */
   reopen: () => void;
   /**
-   * Close the surface. Mid-run this **minimises** instead — closing a dialog
+   * Close the surface. Mid-run this **minimises** instead, so closing a dialog
    * never discards a run Okta is still answering.
    */
   close: () => void;
@@ -191,7 +164,7 @@ export interface UseVerbRunOptions {
  * The answers a freshly-resolved field list starts with.
  *
  * A field with exactly one option has no decision in it, so it is answered
- * rather than asked — a blank default would make the reader pick the only thing
+ * rather than asked: a blank default would make the reader pick the only thing
  * there was. Anything in `keep` wins over that, which is how a refresh holds on
  * to the answer that drove it.
  *
@@ -215,7 +188,7 @@ function seededAnswers(
 }
 
 /**
- * A preflight carrying only a refusal — what a stop before any measurement
+ * A preflight carrying only a refusal, which is what a stop before any measurement
  * amounts to. Zero cost and zero items, because nothing was measured and
  * nothing will be spent.
  */
@@ -234,7 +207,6 @@ let nextRunId = 0;
 /**
  * Drive one verb through measure → confirm → run → results.
  *
- * @param options - See {@link UseVerbRunOptions}.
  * @returns The machine. See {@link VerbRun}.
  */
 export function useVerbRun({ makeContext }: UseVerbRunOptions): VerbRun {

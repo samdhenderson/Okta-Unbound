@@ -1,14 +1,16 @@
 /**
  * @module shared/storeLinks
- * @description The Chrome Web Store listing, read from `package.json` the way
- * the GitHub addresses are (`shared/githubLinks`), so a re-listing is one edit.
+ * @description The Chrome Web Store listing, read from `package.json` the way the GitHub
+ * addresses are, so a re-listing is one edit.
  *
- * A module of its own rather than another export on `githubLinks`, which is
- * scoped to GitHub by its own docblock. The listing's slug is the package name,
- * which is what the store built the URL from.
+ * @remarks
+ * - This is a module of its own, kept apart from `shared/githubLinks`, which holds GitHub
+ *   addresses only.
+ * - The URL's slug is the package name.
+ * - Read only by the hosted build of the user guide (`guide/host.ts`). The extension has no
+ *   reason to link to the store it was installed from.
  *
- * Read only by the hosted build of the user guide (`guide/host.ts`); the
- * extension has no reason to link to the store it was installed from.
+ * @see docs/guide.md
  */
 import pkg from '../../package.json' with { type: 'json' };
 

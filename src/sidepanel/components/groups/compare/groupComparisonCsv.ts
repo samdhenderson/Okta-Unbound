@@ -1,13 +1,15 @@
 /**
  * @module sidepanel/components/groups/compare/groupComparisonCsv
- * @description The comparison rung's in-place file: the computed overlap as a
- * two-column CSV.
+ * @description The comparison rung's in-place file: the computed overlap as a two-column CSV.
  *
- * A comparison is a computed answer the Export engine cannot fetch again, so it is
- * the one group table that downloads in place, as **Download CSV**
- * (`docs/action-bars.md`). Every cell goes through `generateCSV`, which applies
- * `escapeCSV` — group names are end-user-controlled, and a name such as
- * `=HYPERLINK(...)` must leave as text, not as a live formula.
+ * @remarks
+ * - A comparison is a computed answer the Export engine cannot fetch again. It is the one
+ *   group table that downloads in place, as **Download CSV**.
+ * - Every cell goes through `generateCSV`, which applies `escapeCSV`. Group names are
+ *   end-user-controlled, so a name such as `=HYPERLINK(...)` leaves as text, not as a live
+ *   formula.
+ *
+ * @see docs/action-bars.md
  */
 import type { GroupComparisonResult } from '../../../../shared/types';
 import { generateCSV } from '../../../../shared/utils/csvUtils';

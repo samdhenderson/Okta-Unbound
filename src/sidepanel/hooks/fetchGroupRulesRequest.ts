@@ -1,19 +1,15 @@
 /**
  * @module sidepanel/hooks/fetchGroupRulesRequest
- * @description The panel's one source of the org's group rules, plus the
- * scheduler-routed walk it falls back to.
+ * @description The panel's one source of the org's group rules, plus the scheduler-routed walk
+ * it falls back to.
  *
- * {@link loadOrgRules} is the read every rules consumer goes through: the org
- * snapshot's `rules` collection when its walk is complete and no rule write has
- * landed since, otherwise one paginated walk shared under
- * `cacheKeys.orgRules(origin)`. {@link noteRuleWrite} is what a rule write calls
- * so the next read cannot be served from before it.
- *
- * The walk, {@link fetchGroupRulesRequest}, has four stages: paginate `/api/v1/groups/rules?limit=200` validating each page;
- * label referenced group ids from the org snapshot (no API calls, unknown ids
- * fall back to the id); detect attribute/target conflicts between active rules
- * (O(n²)); format each rule for display. The result shape is top-level
- * `{ success, rules, stats, conflicts }`, not nested under `data`.
+ * @remarks
+ * - {@link loadOrgRules} is the read every rules consumer goes through. It answers from the
+ *   org snapshot's `rules` collection when its walk is complete and no rule write has landed
+ *   since, otherwise from one paginated walk shared under `cacheKeys.orgRules(origin)`.
+ * - A rule write calls {@link noteRuleWrite} so the next read cannot be served from before it.
+ * - The walk, {@link fetchGroupRulesRequest}, returns `{ success, rules, stats, conflicts }`
+ *   at the top level, not nested under `data`.
  */
 
 import type { OktaGroupRule, FormattedRule, RuleConflict, RuleStats } from '../../shared/types';
@@ -39,7 +35,7 @@ const log = createLogger('fetchGroupRulesRequest');
 /** The scheduler-routed request function (`useOktaApi().makeApiRequest`). */
 type MakeApiRequest = CoreApi['makeApiRequest'];
 
-/** Result of {@link fetchGroupRulesRequest}, mirroring the old content-script response. */
+/** Result of {@link fetchGroupRulesRequest}. */
 export interface FetchGroupRulesResult {
   success: boolean;
   rules?: FormattedRule[];
@@ -62,7 +58,7 @@ export interface FetchGroupRulesResult {
  * Build an id→name map for the org's groups from the org snapshot.
  *
  * Reuses names the background already walked instead of issuing a
- * `GET /api/v1/groups/{id}` per referenced group — one local read, no API
+ * `GET /api/v1/groups/{id}` per referenced group: one local read, no API
  * traffic. The Rules tab, the blast-radius report and the user comparison all
  * label group ids from here.
  *
@@ -70,7 +66,7 @@ export interface FetchGroupRulesResult {
  * A missing origin returns an empty map rather than another org's names; callers
  * then fall back to showing the raw group id.
  * @returns Group id → display name for every group the snapshot holds.
- * @remarks {@link orgSnapshotStore.getCollection} logs and swallows its own
+ * @remarks `orgSnapshotStore.getCollection` logs and swallows its own
  * failures, so there is nothing to catch here: an unreadable store yields no
  * names, the same degrade as an org with none.
  */
@@ -113,10 +109,14 @@ export async function loadCachedGroupIndex(
  * Fetch every group rule through the scheduler, resolve referenced group names,
  * detect conflicts, and return display-formatted rules plus aggregate stats.
  *
+ * Four stages: paginate `/api/v1/groups/rules?limit=200`, validating each page; label
+ * referenced group ids from the org snapshot (no API calls, an unknown id falls back to the
+ * id); detect attribute and target conflicts between active rules (O(n²)); format each rule
+ * for display.
+ *
  * @param makeApiRequest - `useOktaApi().makeApiRequest`, routing via the background scheduler.
  * @param currentGroupId - When provided, flags rules that target this group
- *   (`affectsCurrentGroup`); the caller supplies the panel's current group, which
- *   mirrors the page-URL group the content script used to derive.
+ *   (`affectsCurrentGroup`).
  * @param options - `resolveGroupNames` (default `true`) controls step 2. Set it to
  *   `false` for callers that only need raw rule ids/expressions (e.g. membership
  *   analysis, which never reads a resolved name): it skips the snapshot read and
@@ -181,10 +181,10 @@ export async function fetchGroupRulesRequest(
     log.debug('Rule stats', stats);
     return { success: true, rules: formattedRules, rawRules: rules, stats, conflicts };
   } catch (error) {
-    // A narrowed message, never the caught object (D-051): the walk is now on
+    // A narrowed message, never the caught object: the walk is now on
     // every rules read's path, and `logger.error` emits in production.
     // The try can throw the org walk's errors, which may carry Okta's
-    // errorSummary (D-106): log a fixed string; the message stays UI-only.
+    // errorSummary: log a fixed string; the message stays UI-only.
     log.error('fetchGroupRules failed');
     return {
       success: false,
@@ -200,11 +200,11 @@ export async function fetchGroupRulesRequest(
 interface HeldOrgRules {
   read: OrgRulesRead;
   /**
-   * The snapshot meta the payload was joined from, as {@link snapshotSignature}
+   * The snapshot meta the payload was joined from, as `snapshotSignature`
    * renders it; `null` for a payload from the panel's own walk.
    */
   snapshotSignature: string | null;
-  /** {@link ruleWriteGeneration} when the read started. */
+  /** `ruleWriteGeneration` when the read started. */
   generation: number;
 }
 
@@ -236,9 +236,9 @@ let ruleWriteGeneration = 0;
 /**
  * Whether the snapshot's `rules` collection can answer for the org right now.
  *
- * Two gates. The walk must be `complete` — a partial walk is a prefix of the
- * org, and a rule missing from it makes its target groups look untargeted
- * (D-038). And no rule write this session may postdate the walk's start:
+ * Two gates. The walk must be `complete`: a partial walk is a prefix of the
+ * org, and a rule missing from it makes its target groups look untargeted.
+ * And no rule write this session may postdate the walk's start:
  * `lastFullWalkAt` is stamped with the walk's start, so a walk that began
  * before a write is not evidence of it.
  *
@@ -279,8 +279,8 @@ async function walkOrgRules(
  *
  * Read order: the org snapshot when {@link snapshotRulesCurrent} says it can
  * answer (no request); otherwise one paginated walk. Either way the joined
- * payload is held under `cacheKeys.orgRules(origin)`, so concurrent callers —
- * the two reads a group open issues — share one flight, and the quadratic
+ * payload is held under `cacheKeys.orgRules(origin)`, so concurrent callers
+ * (the two reads a group open issues) share one flight, and the quadratic
  * conflict pass runs once per change rather than once per caller.
  *
  * A held payload is dropped and re-read when it no longer matches the source
@@ -293,8 +293,8 @@ async function walkOrgRules(
  * @param options - `force` skips a held payload and re-reads its source.
  * @returns The org-wide payload, formatted without a current group, with its
  *   source and when it was obtained.
- * @throws When the walk fails. Never resolves to an empty payload for a read
- *   that did not happen — "no rules" must not stand in for "could not read the
+ * @throws When the walk fails. It never resolves to an empty payload for a read
+ *   that did not happen: "no rules" must not stand in for "could not read the
  *   rules".
  */
 export async function loadOrgRules(
@@ -358,8 +358,8 @@ export async function loadOrgRules(
  * Record that a rule write may have landed in Okta, so no read can be served
  * from before it.
  *
- * Every held org-rules payload is dropped (any org — the write's org is not
- * always known here, and a re-read is cheap), along with every held membership
+ * Every held org-rules payload is dropped (any org, since the write's org is not
+ * always known here and a re-read is cheap), along with every held membership
  * rule inventory (`cacheKeys.ruleInventory`), which is filled from the same
  * rules under its own family; and this session refuses any
  * snapshot walk that started before now. When the org is known, the

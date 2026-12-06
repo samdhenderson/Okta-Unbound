@@ -1,32 +1,24 @@
 /**
  * @module sidepanel/components/AuditLogUndoModal
- * @description The confirmation for undoing a recorded profile write or rule
- * edit — and the place a refusal is explained.
+ * @description The confirmation for undoing a recorded profile write or rule edit, and the
+ * place a refusal is explained.
  *
- * Undo in this extension is a **forward write**: Okta has no rollback, so
- * restoring an attribute means issuing a new update that happens to set the old
- * value. The dialog says so out loud, because the two differ in ways the admin
- * can see: the restore can fail, it costs a rate-limit slot, and it appears in
- * the history as its own entry rather than erasing the one it undoes.
- *
- * Three bodies, one dialog:
- *
- * - **Confirm** — every attribute that will be restored, `after → before`, plus the
- *   ones that cannot be and why. A partial restore is stated as "3 of 5", never
- *   performed quietly.
- * - **Drifted** — an attribute is no longer what the original write set, so the undo
- *   is **refused**. Attribute *names* only; a drifted value is never rendered.
- * - **Failed** — a `danger` alert above the confirm body, so the action can be
- *   retried without reopening.
- *
- * A rule target-group edit (`UPDATE_RULE_TARGETS`) and a rule condition edit
- * (`UPDATE_RULE_CONDITION`) each get their own confirm body, in
- * `RuleUndoConfirmBody` — counts and the previous name for the first, the
- * definition going back and what it means for memberships for the second — and
- * a refusal that points at the rule rather than the user.
- *
- * Security: attribute names, labels and values here are tenant PII rendered through
- * React's escaping. This component logs nothing.
+ * @remarks
+ * - Undo is a forward write. Okta has no rollback, so restoring an attribute issues a new
+ *   update that sets the old value. The dialog says so, because the restore can fail, costs a
+ *   rate-limit slot, and appears in the history as its own entry rather than erasing the one
+ *   it undoes.
+ * - Confirm body: every attribute that will be restored, `after → before`, plus the ones that
+ *   cannot be and why. A partial restore is stated as "3 of 5", never performed quietly.
+ * - Drifted body: an attribute is no longer what the original write set, so the undo is
+ *   refused. Attribute names only; a drifted value is never rendered.
+ * - Failed: a `danger` alert above the confirm body, so the action can be retried without
+ *   reopening.
+ * - A rule target-group edit (`UPDATE_RULE_TARGETS`) and a rule condition edit
+ *   (`UPDATE_RULE_CONDITION`) each get their own confirm body in `RuleUndoConfirmBody`, and a
+ *   refusal that points at the rule rather than the user.
+ * - Attribute names, labels and values here are tenant PII rendered through React's escaping.
+ *   This component logs nothing.
  */
 import React from 'react';
 import { AlertMessage, Badge, Button, Modal } from './shared';
@@ -41,7 +33,7 @@ const OMISSION_REASON: Record<CaptureOmission, string> = {
 };
 
 /**
- * Fallback for an unrestorable change with no `omitted` code — only reachable
+ * Fallback for an unrestorable change with no `omitted` code. Only reachable
  * from a history entry written by an older build.
  */
 const OMISSION_FALLBACK = 'Previous value was not captured';
@@ -58,7 +50,7 @@ export interface AuditLogUndoModalProps {
   isUndoing: boolean;
   /**
    * Attributes the executor found changed in Okta since the original write.
-   * Present means the undo was **refused** — names only, never values.
+   * Present means the undo was **refused**: names only, never values.
    */
   drifted?: readonly string[];
   /** Message from a restore that was attempted and did not succeed. */
@@ -182,7 +174,7 @@ const DriftedBody: React.FC<{
   </div>
 );
 
-/** Confirms — or explains the refusal of — an undo of a recorded profile write or rule edit. */
+/** Confirms an undo of a recorded profile write or rule edit, or explains why it was refused. */
 const AuditLogUndoModal: React.FC<AuditLogUndoModalProps> = ({
   action,
   onClose,

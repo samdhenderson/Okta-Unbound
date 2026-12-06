@@ -1,17 +1,18 @@
 /**
  * @module sidepanel/components/shared/SearchDropdown
- * @description Generic search input with a live results dropdown and a
- * selected-item summary state.
+ * @description A generic search input with a live results dropdown and a selected-item summary
+ * state.
  *
- * Fully controlled and presentational — the caller owns query state, async
- * searching, and the results array. Generic over the result type `T`;
- * `renderResult` / `renderSelected` project each item to UI.
+ * @remarks
+ * - It is fully controlled and presentational: the caller owns query state, async searching and
+ *   the results array. It is generic over the result type `T`, and `renderResult` /
+ *   `renderSelected` project each item to UI.
+ * - The results panel is an ordinary block in flow, not an `absolute` overlay. A consumer inside
+ *   a {@link module:sidepanel/components/shared/Modal} would be clipped at the modal body's
+ *   `overflow-y-auto` padding box, which no z-index reaches past. Consumers must therefore
+ *   tolerate content below the field moving down while results are open.
  *
- * The results panel is an ordinary block in flow, not an `absolute` overlay: a
- * consumer inside a {@link module:sidepanel/components/shared/Modal} would be
- * clipped at the modal body's `overflow-y-auto` padding box, which no z-index
- * reaches past. Consumers must therefore tolerate content below the field moving
- * down while results are open.
+ * @see docs/components.md
  */
 import React, { useRef } from 'react';
 import AlertMessage from './AlertMessage';
@@ -40,7 +41,7 @@ interface SearchDropdownProps<T> {
   renderResult: (item: T) => React.ReactNode;
   /**
    * Stable React key for a result. Defaults to the array index, which is only
-   * safe while the list is append-only — pass this whenever results re-order
+   * safe while the list is append-only. Pass this whenever results re-order
    * between keystrokes (i.e. for anything backed by a live type-ahead).
    */
   getKey?: (item: T) => string;
@@ -54,7 +55,7 @@ interface SearchDropdownProps<T> {
   /** Optional field label. */
   label?: string;
   /**
-   * Accessible name for the search field when no visible `label` names it —
+   * Accessible name for the search field when no visible `label` names it;
    * forwarded to `Input`'s `ariaLabel`.
    */
   ariaLabel?: string;
@@ -63,7 +64,7 @@ interface SearchDropdownProps<T> {
   /**
    * Inline error for a failed *search*, rendered as a danger `AlertMessage`
    * between the field and the results. A failed downstream action (an add, a
-   * save) is the caller's to render — this slot describes the type-ahead only.
+   * save) is the caller's to render; this slot describes the type-ahead only.
    */
   error?: string | null;
   /**

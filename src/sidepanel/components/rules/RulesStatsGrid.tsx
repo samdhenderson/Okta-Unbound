@@ -2,8 +2,9 @@
  * @module sidepanel/components/rules/RulesStatsGrid
  * @description The Rules tab's four summary tiles (total / active / inactive / conflicts).
  *
- * Uses the shared {@link StatCard} so the Rules overview reads consistently with
- * the Overview tab's stat grids.
+ * @remarks
+ * - Uses the shared {@link StatCard}, so the Rules overview reads consistently with the
+ *   Overview tab's stat grids.
  */
 import React from 'react';
 import StatCard from '../shared/StatCard';

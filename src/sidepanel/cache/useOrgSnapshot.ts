@@ -1,17 +1,19 @@
 /**
  * @module sidepanel/cache/useOrgSnapshot
- * @description The panel's read side of the background-owned org snapshot: it
- * reads what the background already stored and repaints as more is written.
+ * @description The panel's read side of the background-owned org snapshot: it reads what the
+ * background already stored and repaints as more is written.
  *
- * A warm org paints before any request is issued; a cold org paints per page, as
- * each `snapshotUpdated` broadcast triggers a re-read — one shared read per
- * `(origin, collection)` per frame, however many hooks are mounted (see
- * {@link module:sidepanel/cache/snapshotReader}); and `complete` reports
- * whether the last walk finished, so a caller can caveat rather than render a
- * truncated inventory as the org.
+ * @remarks
+ * - A warm org paints before any request is issued. A cold org paints per page, as each
+ *   `snapshotUpdated` broadcast triggers a re-read: one shared read per `(origin, collection)`
+ *   per frame, however many hooks are mounted (see
+ *   {@link module:sidepanel/cache/snapshotReader}).
+ * - `complete` reports whether the last walk finished, so a caller can caveat rather than
+ *   render a truncated inventory as the org.
+ * - Not built on {@link module:sidepanel/cache/entityCache}, which is in-memory and
+ *   panel-owned. The two coexist: `entityCache` still serves per-entity reads.
  *
- * Not built on {@link module:sidepanel/cache/entityCache}, which is in-memory and
- * panel-owned. The two coexist — `entityCache` still serves per-entity reads.
+ * @see docs/architecture.md
  */
 
 import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
@@ -34,7 +36,7 @@ export interface UseOrgSnapshotResult<T> {
   /** The stored rows for this org and collection; `[]` before the first read. */
   rows: T[];
   /**
-   * The same rows with their storage envelope, for `appGroups` — keyed
+   * The same rows with their storage envelope, for `appGroups`, keyed
    * `${appId}::${groupId}`, because Okta returns only the group's id on an
    * assignment, so the owning app exists in the key alone. Every other caller
    * wants {@link rows}.
@@ -54,7 +56,7 @@ export interface UseOrgSnapshotResult<T> {
    * HTTP status of this collection's most recent sync attempt; `null` when it
    * succeeded or reported no status. Read back from the store rather than held as
    * request-local state, so a collection whose own `sync` was never called still
-   * picks up its status from the background's write (D-068).
+   * picks up its status from the background's write.
    */
   status: number | null;
   /**
@@ -79,7 +81,7 @@ export interface UseOrgSnapshotResult<T> {
 export interface UseOrgSnapshotOptions {
   /**
    * When `false`, the hook still reads the store and tracks broadcasts, but
-   * {@link UseOrgSnapshotResult.sync} is a no-op — a hidden tab must not drive
+   * {@link UseOrgSnapshotResult.sync} is a no-op, because a hidden tab must not drive
    * org-wide traffic nobody is looking at.
    */
   enabled?: boolean;
@@ -161,7 +163,7 @@ export function useOrgSnapshot<T>(
         }
         // `syncSnapshot` walks the whole org, so one response reports every
         // collection's status. All are written, success or failure, which is what
-        // clears a stale failure once a later walk succeeds (D-068).
+        // clears a stale failure once a later walk succeeds.
         if (response?.outcomes && originRef.current === origin) {
           await Promise.all(
             response.outcomes.map((outcome) =>

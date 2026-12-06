@@ -1,13 +1,13 @@
 /**
  * @module sidepanel/components/users/AddToGroupModal
- * @description Presentational Add-to-Group modal for the Users tab.
+ * @description The Add-to-Group modal for the Users tab: a debounced group type-ahead (shared
+ * `SearchDropdown`), the chosen-group chip it renders in its selected state, and the
+ * confirm/cancel footer built from the shared `Button` and `Modal`.
  *
- * A pure view over the {@link useAddToGroup} state machine: a debounced group
- * type-ahead (shared `SearchDropdown`), the chosen-group chip it renders in its
- * selected state, and the confirm/cancel footer built from the shared `Button`
- * and `Modal` primitives. All
- * state (the query, the debounced search, the add-in-flight flag) lives in the hook;
- * this component only renders it and forwards user intent through callbacks.
+ * @remarks
+ * - A pure view over the `useAddToGroup` state machine. All state (the query, the debounced
+ *   search, the add-in-flight flag) lives in the hook; this component only renders it and
+ *   forwards user intent through callbacks.
  */
 import React from 'react';
 import { Button, Modal, SearchDropdown } from '../shared';
@@ -44,7 +44,7 @@ interface AddToGroupModalProps {
 }
 
 /**
- * One group as a two-line row — name over type. Shared by the dropdown results
+ * One group as a two-line row: name over type. Shared by the dropdown results
  * and the selected-group summary so the chosen row does not restyle itself the
  * moment it is picked.
  */
@@ -55,10 +55,7 @@ const groupRow = (group: GroupSearchResult) => (
   </>
 );
 
-/**
- * The Users tab's Add-to-Group modal. Renders the group type-ahead, the selected
- * group chip, and the confirm/cancel actions; all logic lives in `useAddToGroup`.
- */
+/** The Users tab's Add-to-Group modal. */
 const AddToGroupModal: React.FC<AddToGroupModalProps> = ({
   isOpen,
   userFirstName,

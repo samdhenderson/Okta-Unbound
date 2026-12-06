@@ -1,9 +1,10 @@
 /**
  * @module sidepanel/components/users/comparison/comparisonAnalytics
- * @description Pure helpers for the user comparison: Jaccard similarity, group/app bucketing, and similarity color.
+ * @description Pure helpers for the user comparison: Jaccard similarity, group and app bucketing,
+ * and similarity colour.
  *
- * No React and no I/O — safe to unit-test in isolation and reused across the
- * comparison subcomponents and `useUserComparison`.
+ * @remarks
+ * - No React and no I/O. Reused across the comparison subcomponents and `useUserComparison`.
  */
 import type { GroupMembership } from '../../../../shared/types';
 import type { AppAssignmentScope } from '../../../../shared/schemas/okta';
@@ -15,7 +16,7 @@ export interface AppEntry {
   /**
    * How Okta reports this assignment, when it reported one at all.
    *
-   * `'USER'` means a direct assignment exists — not that no group path also does,
+   * `'USER'` means a direct assignment exists, not that no group path also does,
    * since Okta returns one scope per app-user. Label it "Direct", never "Direct
    * only".
    *
@@ -36,7 +37,7 @@ export interface DiffItem {
   id: string;
   label: string;
   /**
-   * **Groups tab only** — the membership this row was built from, carried whole
+   * **Groups tab only**: the membership this row was built from, carried whole
    * so the UI can state *why* the user is in the group. `undefined` on app rows.
    *
    * Read `attribution` through `shared/utils/membershipAnalysis`
@@ -54,14 +55,14 @@ export interface DiffItem {
 export interface ParityRow {
   /** Group or app id. */
   readonly id: string;
-  /** Display label. **Untrusted** — render escaped, never log. */
+  /** Display label. **Untrusted**: render escaped, never log. */
   readonly label: string;
   /** Whether the context user (the baseline) holds it. */
   readonly inContext: boolean;
   /** Whether the compared user holds it. */
   readonly inCompared: boolean;
   /**
-   * **Groups only** — the membership behind the row, from whichever side holds
+   * **Groups only**: the membership behind the row, from whichever side holds
    * it. On a shared row this is one user's provenance, not a claim about both
    * (see {@link GroupBuckets}). `undefined` on app rows.
    */
@@ -124,7 +125,7 @@ const appRowOf = (app: AppEntry, inContext: boolean, inCompared: boolean): Parit
 /**
  * Jaccard overlap as a whole-percent (0–100).
  *
- * CHARACTERIZED CONTRACT: an empty union scores 0, not 100 — two users with
+ * CHARACTERIZED CONTRACT: an empty union scores 0, not 100: two users with
  * identical groups and zero apps each score 50% overall, not 100%. Do not
  * "fix" the empty-union case; it is relied on by the hero Match %.
  *
@@ -158,8 +159,10 @@ export interface GroupBuckets {
  * Split the two users' group memberships into onlyCompared / shared / onlyContext.
  * Optimistic re-bucketing runs in both directions before the parent's refresh lands.
  *
- * @param addedToContextIds - Group ids optimistically added to the context user this session; treated as shared.
- * @param addedToComparedIds - Group ids optimistically added to the compared user this session; treated as shared.
+ * @param addedToContextIds - Group ids optimistically added to the context user this session;
+ *   treated as shared.
+ * @param addedToComparedIds - Group ids optimistically added to the compared user this session;
+ *   treated as shared.
  */
 export const bucketGroups = (
   contextGroups: GroupMembership[],
@@ -222,7 +225,7 @@ export interface AppBuckets {
  *
  * Bucketing is by `id` alone; {@link AppEntry.scope} is carried through untouched
  * and never affects a bucket. A shared entry's `scope` is therefore the
- * **compared** user's — the context user may hold the app by a different path.
+ * **compared** user's: the context user may hold the app by a different path.
  */
 export const bucketApps = (contextApps: AppEntry[], comparedApps: AppEntry[]): AppBuckets => {
   const contextAppIds = new Set(contextApps.map((a) => a.id));

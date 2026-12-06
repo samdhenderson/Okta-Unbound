@@ -1,16 +1,17 @@
 /**
  * @module shared/membership/qualification
- * @description The qualification engine: one rule, or every rule feeding one
- * group, assessed against one user whose **complete** group list is in hand.
+ * @description The qualification engine: one rule, or every rule feeding one group, assessed
+ * against one user whose **complete** group list is in hand.
  *
- * Builds on {@link module:shared/membership/ruleAssessment} for the condition
- * verdict and adds the three facts the expression cannot carry — the rule's
- * status, its exclusion routes, and which of its targets the user already
- * holds — as separate fields, so a surface states each plainly instead of
- * folding them into one hedge (`docs/claims.md`).
+ * @remarks
+ * - Builds on `shared/membership/ruleAssessment` for the condition verdict. It adds three facts
+ *   the expression cannot carry (the rule's status, its exclusion routes, and which of its
+ *   targets the user already holds) as separate fields, so a surface states each plainly
+ *   instead of folding them into one hedge.
+ * - Pure. It imports no logger: rule names, condition text and resolved values are tenant data
+ *   and PII.
  *
- * Pure. Imports no logger: rule names, condition text and resolved values are
- * tenant data and PII.
+ * @see docs/claims.md
  */
 
 import type { RuleGroupContext, RuleMatchResult } from '../ruleEvaluator';
@@ -28,7 +29,7 @@ import type {
 /**
  * The user a check is run for. `groupContext` is **required**, not optional:
  * every caller of this engine has the complete list, and a required parameter
- * is what stops a future caller passing a subset — which would report groups
+ * is what stops a future caller passing a subset, which would report groups
  * the user *is* in as clauses they failed.
  */
 export interface QualificationSubject {
@@ -46,7 +47,7 @@ export interface GroupQualificationInput {
   };
   /**
    * Every rule that could feed the group, or `null` when that list could not be
-   * obtained — an inventory that failed to load, never an empty one.
+   * obtained: an inventory that failed to load, never an empty one.
    */
   readonly feedingRules: readonly MembershipRule[] | null;
   readonly subject: QualificationSubject;
@@ -61,7 +62,7 @@ const NO_CONDITION: RuleMatchResult = { outcome: 'unevaluable', reasonCode: 'emp
  * Assess one rule against the subject.
  *
  * @param groupNames - Labels for the rule's target ids. Absent names stay
- *   absent — the id is shown, never printed as a name.
+ *   absent: the id is shown, never printed as a name.
  * @param missingGroupIds - The producer's list of target ids no org group
  *   holds (`FormattedRule.missingGroupIds`). Copied onto each target as
  *   `missing`; omitted, no target claims either way.
@@ -199,7 +200,7 @@ function coverageOf(targets: readonly TargetGroupFact[]): TargetCoverage {
 }
 
 /**
- * The condition verdict for a rule that excludes the subject — what the
+ * The condition verdict for a rule that excludes the subject: what the
  * expression alone says, so the ledger beneath the `excluded` headline and this
  * field never disagree. Reuses the assessment path with the exclusion gate
  * bypassed by evaluating a copy of the rule that names no exclusions.

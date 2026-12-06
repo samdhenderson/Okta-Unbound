@@ -2,9 +2,10 @@
  * @module sidepanel/components/users/UserSearchBar
  * @description Controlled search input for user search, with inline spinner and clear button.
  *
- * A thin controlled wrapper over the shared `Input`, following the
- * `MemberSearchBar` pattern: leading `Icon` for the magnifier, trailing
- * `IconButton` + `Icon` for clear, and `LoadingSpinner` for the in-flight state.
+ * @remarks
+ * - A thin controlled wrapper over the shared `Input`, following the `MemberSearchBar` pattern:
+ *   leading `Icon` for the magnifier, trailing `IconButton` + `Icon` for clear, and
+ *   `LoadingSpinner` for the in-flight state.
  */
 import React, { useRef } from 'react';
 import { IconButton, Input, LoadingSpinner } from '../shared';

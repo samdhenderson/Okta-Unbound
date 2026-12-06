@@ -2,11 +2,13 @@
  * @module test/harness/addressBar
  * @description Renders a tab under the panel's path line, for tests.
  *
- * A tab's `PageHeader` draws no back button or breadcrumbs; it publishes its
- * address and the panel's chrome draws the way back up. A test rendering a tab
- * alone wraps it here to get the real `PathLine`, fed by the same projection the
- * chrome uses (`toPanelTopAddress`), so "go back to the list" is the same click it
- * is in the panel. The panel-wide Back is not drawn: it needs the whole shell.
+ * @remarks
+ * - A tab's `PageHeader` draws no back button or breadcrumbs. It publishes its address,
+ *   and the panel's chrome draws the way back up.
+ * - A test rendering a tab alone wraps it here to get the real `PathLine`, fed by the same
+ *   projection the chrome uses (`toPanelTopAddress`). So "go back to the list" is the same
+ *   click it is in the panel.
+ * - The panel-wide Back is not drawn, because it needs the whole shell.
  */
 import React from 'react';
 import {

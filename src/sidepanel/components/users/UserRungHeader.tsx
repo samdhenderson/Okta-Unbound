@@ -2,24 +2,16 @@
  * @module sidepanel/components/users/UserRungHeader
  * @description What the Users tab's one `PageHeader` says on each rung of its view stack.
  *
- * The tab keeps **one** `PageHeader` mounted and swaps its contents as views are
- * pushed and popped; this is that swap. Four rungs, four subjects:
- *
- * | Rung | Title (hidden `<h1>`) | Facts |
- * | --- | --- | --- |
- * | search | `User Search` — the stack's own `rootLabel` | the blurb |
- * | detail | the user's display name | `userIdentity(user)` |
- * | compare | `Compare users` | the blurb — the subject is *two* users |
- * | report | the report's title (`USERS_REPORTS`) | its blurb — the subject is the org |
- *
- * The header describes a user **only** on the detail rung, and only once the
- * loaded user is the one that rung is for; otherwise the stack's push-time
- * snapshot name still stands and the status fact would belong to somebody else.
- * The name is re-resolved against the live selection rather than read from the
- * snapshot, because a lifecycle action patches the selected user in place.
- *
- * It never falls back to the entity detected on the live Okta tab: that is the
- * mark's and the handoff offer's subject, and the two must not converge.
+ * @remarks
+ * - The tab keeps one `PageHeader` mounted and swaps its contents as views are pushed and popped;
+ *   this is that swap. The four rungs are tabulated on {@link UserRungHeader}.
+ * - The header describes a user only on the detail rung, and only once the loaded user is the one
+ *   that rung is for. Otherwise the stack's push-time snapshot name still stands and the status
+ *   fact would belong to somebody else.
+ * - The name is re-resolved against the live selection rather than read from the snapshot,
+ *   because a lifecycle action patches the selected user in place.
+ * - It never falls back to the entity detected on the live Okta tab. That is the mark's and the
+ *   handoff offer's subject, and the two must not converge.
  */
 import React from 'react';
 import { PageHeader } from '../shared';
@@ -48,7 +40,7 @@ export interface UserRungHeaderProps {
    * *0 groups*.
    */
   membershipCount?: number;
-  /** True while the memberships are loading — the group count is then omitted. */
+  /** True while the memberships are loading, so the group count is then omitted. */
   isLoadingMemberships: boolean;
   /**
    * How many apps the user has, once the Apps pane has resolved them.
@@ -67,7 +59,12 @@ export interface UserRungHeaderProps {
 /**
  * The Users tab's single page header, filled in for whichever rung is on screen.
  *
- * @param props - See {@link UserRungHeaderProps}.
+ * | Rung    | Title (hidden `<h1>`)                      | Facts                               |
+ * | ------- | ------------------------------------------ | ----------------------------------- |
+ * | search  | `User Search`, the stack's own `rootLabel` | the blurb                           |
+ * | detail  | the user's display name                    | `userIdentity(user)`                |
+ * | compare | `Compare users`                            | the blurb; the subject is two users |
+ * | report  | the report's title (`USERS_REPORTS`)       | its blurb; the subject is the org   |
  */
 const UserRungHeader: React.FC<UserRungHeaderProps> = ({
   nav,

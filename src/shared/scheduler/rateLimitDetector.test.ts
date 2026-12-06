@@ -109,7 +109,7 @@ describe('RateLimitDetector', () => {
       expect(d.parseHeaders(headers('100', '', String(NOW_SECONDS + 60)), '/x')).toBeNull();
     });
 
-    // Retargeted from a case that pinned the D-086 bug itself. What stays
+    // Retargeted from a case that pinned the old bug itself. What stays
     // covered: malformed-but-present headers are distinguishable from absent
     // ones and handled explicitly. The observation is no longer recorded, so
     // "unreadable" is the module's existing "unknown" — an absent entry.
@@ -251,7 +251,7 @@ describe('RateLimitDetector', () => {
       expect(d.isApproachingLimit(30)).toBe(false);
     });
 
-    describe('a non-positive budget is unknown, not spare capacity (D-094)', () => {
+    describe('a non-positive budget is unknown, not spare capacity', () => {
       it('does not report calm for a bucket whose limit is zero', () => {
         const d = new RateLimitDetector();
         // A low but readable budget elsewhere: 5 of 100 left is under 10%.

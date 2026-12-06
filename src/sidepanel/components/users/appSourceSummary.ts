@@ -1,17 +1,18 @@
 /**
  * @module sidepanel/components/users/appSourceSummary
- * @description Pure derivation of the Apps pane: one display model per app row, and the pane's summary line.
+ * @description Pure derivation of the Apps pane: one display model per app row, and the pane's
+ * summary line.
  *
- * Okta reports **one** scope per app-user and prefers `'USER'` when a user is both
- * directly assigned and in an assigned group. So `scope: 'USER'` means "there is a
- * direct assignment", never "direct only" — a row carrying `scope: 'USER'` and a
- * `grantGroupId` states both facts. An absent `grantGroupId` is "Okta named no
- * group", never "assigned directly" and never "no group path exists".
- *
- * The state labels and caveat prose are owned by
- * {@link sidepanel/components/users/comparison/AppScopeIndicator} and reused
- * verbatim; `appSourceSummary.test.ts` renders the real indicator and asserts the
- * strings still match.
+ * @remarks
+ * - Okta reports one scope per app-user and prefers `'USER'` when a user is both directly
+ *   assigned and in an assigned group. So `scope: 'USER'` means "there is a direct assignment",
+ *   never "direct only", and a row carrying `scope: 'USER'` and a `grantGroupId` states both
+ *   facts.
+ * - An absent `grantGroupId` is "Okta named no group", never "assigned directly" and never "no
+ *   group path exists".
+ * - The state labels and caveat prose are owned by
+ *   {@link sidepanel/components/users/comparison/AppScopeIndicator} and reused verbatim.
+ *   `appSourceSummary.test.ts` renders the real indicator and asserts the strings still match.
  */
 import { membershipSourceLine, sourceLineLabel } from '../../../shared/membership/sourceLine';
 import type { GroupMembership } from '../../../shared/types';
@@ -21,12 +22,12 @@ import type { AppScopeIndicatorState } from './comparison/AppScopeIndicator';
 import type { BadgeVariant } from '../shared';
 
 /**
- * The three states this pane can be in for one app — a strict subset of
+ * The three states this pane can be in for one app, a strict subset of
  * {@link AppScopeIndicatorState}, since `'notCompared'` is comparison-only.
  */
 export type AppSourceState = Extract<AppScopeIndicatorState, AppAssignmentScope | 'unknown'>;
 
-/** The filter buckets the pane's pills toggle — one per {@link AppSourceState}. */
+/** The filter buckets the pane's pills toggle, one per {@link AppSourceState}. */
 export type AppSourceBucket = 'direct' | 'viaGroup' | 'unknown';
 
 /** Per-bucket totals across every row, including the buckets that are zero. */
@@ -106,19 +107,19 @@ export function isPrivilegedApp(label: string): boolean {
 
 /** One app row's whole rendered model. Every field is derived; none is fetched. */
 export interface AppSourceRow {
-  /** Okta app id — the row key, and the target of the "Open in Okta" link. */
+  /** Okta app id: the row key, and the target of the "Open in Okta" link. */
   id: string;
   /** Display label, as `getUserApps` resolved it (label → name → id). */
   label: string;
   /**
-   * The app's Okta `name` — the app type key, distinct from {@link label}.
+   * The app's Okta `name`, the app type key, distinct from {@link label}.
    * The Admin Console route is `/admin/app/{name}/instance/{id}`, so absent
    * here means the row's "Open in Okta" link is withheld, not broken.
    */
   name?: string;
   /** Which of the three things this row can say about its source. */
   state: AppSourceState;
-  /** The filter bucket this row falls in — one per {@link AppSourceState}. */
+  /** The filter bucket this row falls in, one per {@link AppSourceState}. */
   bucket: AppSourceBucket;
   /** Badge text: `Direct`, `Via group` or `Source unknown`. */
   badgeLabel: string;
@@ -131,7 +132,7 @@ export interface AppSourceRow {
   caveat: string;
   /**
    * The row's second line. `Through {group}` when the granting group is known;
-   * otherwise {@link caveat} — the honest non-answer, not a blank.
+   * otherwise {@link caveat}, the honest non-answer, not a blank.
    */
   sourceLine: string;
   /**
@@ -140,10 +141,10 @@ export interface AppSourceRow {
    * absence never reads as a stated fact.
    */
   sourceKnown: boolean;
-  /** `true` for an admin-console / infrastructure app — see {@link isPrivilegedApp}. */
+  /** `true` for an admin-console / infrastructure app. See {@link isPrivilegedApp}. */
   isPrivileged: boolean;
   /**
-   * Id of the group Okta credited for this assignment, when one is known — from
+   * Id of the group Okta credited for this assignment, when one is known, from
    * the zero-cost `expand=user/{id}` embed, or from the explicit fallback walk.
    * Absent means **unknown**, never "none".
    */
@@ -171,7 +172,7 @@ export interface AppSourceRow {
 export interface AppSourceSummary {
   /** One model per assignment, in the order `getUserApps` returned them. */
   rows: AppSourceRow[];
-  /** Totals per bucket, including zeros — the raw material for {@link summary}. */
+  /** Totals per bucket, including zeros, the raw material for {@link summary}. */
   counts: AppSourceCounts;
   /** `"{n} direct · {n} via group · {n} unknown source"`; `''` when there are no rows. */
   summary: string;
@@ -256,7 +257,7 @@ export function summarizeAppSources(
 }
 
 /**
- * Invert the rows into "which apps does this group grant this user?" — the source
+ * Invert the rows into "which apps does this group grant this user?", the source
  * for the Groups pane's `Also grants:` line, so both panes read the same evidence.
  * A row with no known granting group contributes nothing.
  *

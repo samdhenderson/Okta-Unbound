@@ -1,14 +1,13 @@
 /**
  * @module sidepanel/components/rules/builder/sentence/PendingRow
- * @description A row started from the add picker's Tests (or "Group: none
- * of…") that has no subject yet: "[Choose an attribute] contains", with
- * "Choose what to test to finish this condition." under it and its subject
- * picker open.
+ * @description A row started from the add picker's Tests (or "Group: none of…") that has no
+ * subject yet: "[Choose an attribute] contains", with "Choose what to test to finish this
+ * condition." under it and its subject picker open.
  *
- * It is not in the text — Okta's expression language has no empty value to
- * write it with — so it lives in the editor (`useSentenceEditing`'s
- * `pending`). Picking a subject writes the condition; discarding it, or any
- * change to the text, drops it.
+ * @remarks
+ * - It is not in the text, because Okta's expression language has no empty value to write
+ *   it with. It lives in the editor (`useSentenceEditing`'s `pending`).
+ * - Picking a subject writes the condition. Discarding it, or any change to the text, drops it.
  */
 import React, { useRef, useState } from 'react';
 import { IconButton, Popover, TextLink, ValueChip } from '../../../shared';
@@ -58,11 +57,7 @@ interface PendingRowProps {
   pending: Pending;
 }
 
-/**
- * A row with no subject yet.
- *
- * @param props - See {@link PendingRowProps}.
- */
+/** A row with no subject yet. */
 const PendingRow: React.FC<PendingRowProps> = ({ pending }) => {
   const { editing, actions, choices, offer } = useSentence();
   const chip = useRef<HTMLButtonElement>(null);

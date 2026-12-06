@@ -1,16 +1,17 @@
 /**
  * @module sidepanel/apiCatalog/params/query
- * @description `q`, `search` and `filter` — three different features that share a
- * slot in the query string — plus the ordering `search` alone allows.
+ * @description `q`, `search` and `filter`: three different features that share a slot in
+ * the query string, plus the ordering `search` alone allows.
  *
- * Transcribed from `.claude/skills/okta-api/references/search-filter-syntax.md`.
- * **A change to that reference updates this file in the same commit.**
+ * @remarks
+ * - Transcribed from `.claude/skills/okta-api/references/search-filter-syntax.md`. A change
+ *   to that reference updates this file in the same commit.
+ * - Each parameter is scoped to the endpoints it is actually supported on, not to a path
+ *   prefix. Support is not uniform, and Okta's own position is that it varies per object.
+ * - An unsupported filter is often ignored rather than rejected. The failure then arrives
+ *   as a 200 with too many rows in it, and the reader believes the answer.
  *
- * Each is scoped to the endpoints it is actually supported on, rather than to a
- * path prefix, because support is not uniform and Okta's own position is that it
- * varies per object. That matters more here than in most catalogs: an unsupported
- * filter is frequently **ignored rather than rejected**, so the failure arrives as
- * a 200 with too many rows in it, and the reader believes the answer.
+ * @see docs/api-explorer.md
  */
 import type { CatalogParam } from '../types';
 

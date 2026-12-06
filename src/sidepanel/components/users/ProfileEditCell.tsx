@@ -1,29 +1,19 @@
 /**
  * @module sidepanel/components/users/ProfileEditCell
- * @description One profile attribute's **value cell**, in whichever of its three
- * states applies: read-only, an editable control, or locked with the reason said
- * out loud.
+ * @description One profile attribute's value cell, in whichever of its three states applies:
+ * read-only, an editable control, or locked with the reason said out loud.
  *
- * The cell renders the value only — never the label, since its two surfaces
- * disagree about what a label is. The control takes its accessible name from
- * {@link AttributeDescriptor.label} via `ariaLabel`.
- *
- * | `editing` | `editability` | Renders                            |
- * | --------- | ------------- | ---------------------------------- |
- * | `false`   | either        | the saved value, read-only         |
- * | `true`    | editable      | the control for its type           |
- * | `true`    | locked        | the value, dimmed, plus the reason |
- *
- * A locked attribute explains itself **only in edit mode**; outside it every
- * attribute is read-only and a lock beside all of them would say nothing.
- *
- * **`editing` is a prop, not an inference from `onChange`**: a producer that omits
- * `onChange` for a locked attribute would otherwise make the lock and its reason
- * unreachable.
- *
- * No truncation, ever — values wrap (`break-words` plus `text-pretty`) and the
- * cell takes whatever height it needs, the same contract
- * {@link module:sidepanel/components/users/UserProfileAttributeList} keeps.
+ * @remarks
+ * - The cell renders the value only, never the label, since its two surfaces disagree about what
+ *   a label is. The control takes its accessible name from {@link AttributeDescriptor.label} via
+ *   `ariaLabel`.
+ * - A locked attribute explains itself only in edit mode. Outside it every attribute is
+ *   read-only, and a lock beside all of them would say nothing.
+ * - `editing` is a prop, not an inference from `onChange`. A producer that omits `onChange` for a
+ *   locked attribute would otherwise make the lock and its reason unreachable.
+ * - Values wrap (`break-words` plus `text-pretty`) and the cell takes whatever height it needs,
+ *   the same no-truncation contract that
+ *   {@link module:sidepanel/components/users/UserProfileAttributeList} keeps.
  */
 import React from 'react';
 import { Checkbox, Input, Select } from '../shared';
@@ -35,19 +25,19 @@ import type { AttributeEditability, EditOption } from './profileEditability';
 export interface ProfileEditCellProps {
   /** The attribute whose value this cell renders. */
   attribute: AttributeDescriptor;
-  /** The verdict from `attributeEditability` — how to edit it, or why it is locked. */
+  /** The verdict from `attributeEditability`: how to edit it, or why it is locked. */
   editability: AttributeEditability;
   /** The in-flight value. Absent means the reader has not edited this attribute. */
   draft?: string;
   /**
    * Whether the surface is in edit mode. Defaults to `onChange !== undefined`,
-   * which is wrong for a locked attribute whose producer hands out no handler —
-   * pass it explicitly.
+   * which is wrong for a locked attribute whose producer hands out no handler.
+   * Pass it explicitly.
    */
   editing?: boolean;
   /**
-   * Called with the control's new string value. Absent for a locked attribute —
-   * there is nothing to call it with.
+   * Called with the control's new string value. Absent for a locked attribute,
+   * since there is nothing to call it with.
    */
   onChange?: (value: string) => void;
   /** Validation message for this attribute, from `validateDraft`. */
@@ -70,7 +60,7 @@ const EmptyValue: React.FC = () => (
  * The choices a `select` offers, widened so the control can always show what it is
  * currently holding. A schema's enum does not always contain the value already on
  * the user, and a native `<select>` given a value it has no option for silently
- * displays the first option — then writes that misreading back on save.
+ * displays the first option, then writes that misreading back on save.
  */
 function optionsWithCurrent(options: readonly EditOption[], value: string): EditOption[] {
   if (options.some((option) => option.value === value)) return [...options];
@@ -79,7 +69,15 @@ function optionsWithCurrent(options: readonly EditOption[], value: string): Edit
     : [...options, { value, label: value }];
 }
 
-/** One attribute's value cell — read-only, editable, or locked with its reason. */
+/**
+ * One attribute's value cell: read-only, editable, or locked with its reason.
+ *
+ * | `editing` | `editability` | Renders                            |
+ * | --------- | ------------- | ---------------------------------- |
+ * | `false`   | either        | the saved value, read-only         |
+ * | `true`    | editable      | the control for its type           |
+ * | `true`    | locked        | the value, dimmed, plus the reason |
+ */
 const ProfileEditCell: React.FC<ProfileEditCellProps> = ({
   attribute,
   editability,

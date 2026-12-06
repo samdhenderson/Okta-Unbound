@@ -1,14 +1,16 @@
 /**
  * @module sidepanel/components/shared/StatCard
- * @description Single metric tile (title, value, optional icon) used in the
- * Overview stat grids.
+ * @description A single metric tile (title, value, optional icon) used in the Overview stat
+ * grids.
  *
- * Presentational only. Numeric values are localized with `toLocaleString` and
- * always render with `tabular-nums`; `color` selects an icon/border token set.
+ * @remarks
+ * - It is presentational only. Numeric values are localized with `toLocaleString` and always
+ *   render with `tabular-nums`, and `color` selects an icon/border token set.
+ * - `countUp` opts into {@link module:sidepanel/hooks/useCountUp}, which interpolates the figure
+ *   and briefly tints the settled value `text-success-text`.
+ * - A card with `onClick` carries the shared `.press` depress plus `.lift` hover elevation.
  *
- * `countUp` opts into {@link module:sidepanel/hooks/useCountUp}, which interpolates
- * the figure and briefly tints the settled value `text-success-text`. A card with
- * `onClick` carries the shared `.press` depress plus `.lift` hover elevation.
+ * @see docs/components.md
  */
 import React from 'react';
 import Icon, { type IconType } from './Icon';
@@ -27,13 +29,13 @@ interface StatCardProps {
   /** Optional caption below the value. */
   subtitle?: string;
   /**
-   * Makes the whole card an activatable button — `role="button"`, a real tab stop,
+   * Makes the whole card an activatable button: `role="button"`, a real tab stop,
    * and Enter/Space alongside click.
    */
   onClick?: () => void;
   /**
    * Count a numeric `value` up to its figure over `--dur-tell` when it first
-   * resolves and whenever it changes (an explicit refresh) — never on an incidental
+   * resolves and whenever it changes (an explicit refresh), never on an incidental
    * re-render. Ignored for string values, and instant under reduced motion.
    * Defaults to `false`.
    */

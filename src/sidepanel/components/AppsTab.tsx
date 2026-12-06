@@ -1,32 +1,23 @@
 /**
  * @module sidepanel/components/AppsTab
- * @description Applications tab shell: a READ-ONLY inventory of the org's Okta
- * apps, and each app's detail rung.
+ * @description The Applications tab: a read-only inventory of the org's Okta apps, and each
+ * app's detail rung.
  *
- * A thin coordinator that owns only shell state (search text, status and
- * group-push buckets, sort, whether the filter panel is disclosed, and the error
- * banner) and composes {@link useAppsData}
- * with the presentational {@link AppsToolbar}, {@link AppsFilterPanel} and
- * {@link AppsListPanel}. There are
- * no writes anywhere in this tab — every operation it reaches for is a read; the
- * inventory itself comes from the org snapshot.
- *
- * ## Sub-navigation
- *
- * A {@link sidepanel/hooks/useViewStack.useViewStack} stack whose one pushed view
- * is {@link AppDetailView}, exactly as the Groups tab does it: the list is hidden,
- * never unmounted, so its search, filters and selection survive the round trip,
- * and one `PageHeader` stays mounted and swaps its contents. The rung's reads are
- * held here ({@link useAppRung}) because the header's facts — the group and
- * individual-assignment counts, the certificate — come from them.
- *
- * ## Selection
- *
- * The list panel's checkboxes are backed by the panel-wide basket through
- * {@link module:sidepanel/selection/useRungSelection}. Select-all replaces the
- * app partition with the currently filtered apps and reports a refusal (the
- * basket's cap) through this tab's existing `error` banner — the same channel a
- * load failure already uses — rather than a second, purpose-built notice.
+ * @remarks
+ * - A thin coordinator. It owns only shell state (search text, status and group-push buckets,
+ *   sort, whether the filter panel is open, the error banner) and composes {@link useAppsData}
+ *   with {@link AppsToolbar}, {@link AppsFilterPanel} and {@link AppsListPanel}.
+ * - There are no writes anywhere in this tab. The inventory comes from the org snapshot.
+ * - Sub-navigation is a {@link sidepanel/hooks/useViewStack.useViewStack} stack whose one
+ *   pushed view is {@link AppDetailView}, as in the Groups tab. The list is hidden, never
+ *   unmounted, so its search, filters and selection survive the round trip, and one
+ *   `PageHeader` stays mounted and swaps its contents.
+ * - The rung's reads are held here ({@link useAppRung}) because the header's facts come from
+ *   them: the group and individual-assignment counts and the certificate.
+ * - The list panel's checkboxes are backed by the panel-wide basket through
+ *   {@link module:sidepanel/selection/useRungSelection}. Select-all replaces the app partition
+ *   with the currently filtered apps and reports a refusal (the basket's cap) through this
+ *   tab's `error` banner, the channel a load failure already uses.
  */
 import React, { useCallback, useMemo, useState } from 'react';
 import { AlertMessage, PageHeader, ReadFailureAlert } from './shared';
@@ -74,7 +65,7 @@ export interface AppsTabProps {
    */
   selectedAppId?: string | null;
   /**
-   * Where in {@link AppsTabProps.selectedAppId}'s rung to land — a pane, and for
+   * Where in {@link AppsTabProps.selectedAppId}'s rung to land: a pane, and for
    * Profiles whether to start the scan. Captured when the id is applied; cleared
    * with it by {@link AppsTabProps.onAppSelected}.
    */

@@ -1,11 +1,14 @@
 /**
  * @module sidepanel/export/descriptors/samlIdps
- * @description The Identity Providers export descriptor — external SAML/OIDC IdPs.
+ * @description The Identity Providers export descriptor: the external SAML and OIDC identity
+ * providers in the org.
  *
- * A self-contained whole-org descriptor exporting every external Identity Provider
- * configured in the org (`/api/v1/idps`) with base identity columns plus the SAML
- * trust issuer pulled from the nested protocol credentials. Defines its own lenient
- * `passthrough` schema so it never couples to the shared Okta schema module.
+ * @remarks
+ * - A self-contained whole-org descriptor. It exports every external Identity Provider in
+ *   `/api/v1/idps`, with base identity columns plus the SAML trust issuer from the nested
+ *   protocol credentials.
+ * - It defines its own lenient `passthrough` schema, so it never couples to the shared Okta
+ *   schema module.
  */
 
 import { z } from 'zod';

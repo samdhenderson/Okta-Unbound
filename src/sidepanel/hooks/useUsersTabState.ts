@@ -2,39 +2,32 @@
  * @module sidepanel/hooks/useUsersTabState
  * @description Orchestrates every piece of Users-tab state so the tab is pure composition.
  *
- * Owns the tab's shell state (selected user, merged error channel, lifecycle result
- * banner, detected-user dismissal, compare-modal open flag) and wires together the
- * feature hooks it coordinates: page context ({@link useUserContext}), membership
- * loading + attribution ({@link useUserMemberships}), the debounced user search
- * ({@link useUsersTabSearch}), the on-demand detected-user loader
- * ({@link useDetectedUser}), the lifecycle actions
- * ({@link useUserLifecycleActions}) and the Add-to-Group modal
- * ({@link useAddToGroup}).
- *
- * It also owns the post-add success flash: `recentlyAddedGroupId` names the group the
- * membership list should flash once, and {@link UseUsersTabStateReturn.confirmAddToGroup}
- * wraps the modal's confirm so that group is captured before the modal resets itself.
- *
- * {@link App} hides the Users tab rather than unmounting it, so `isActive` is
- * threaded into the three things here that can reach Okta without a click: live
- * user-page detection, the user-search debounce and the Add-to-Group type-ahead.
- * The search debounce is also gated on `nav.isRoot`, so a query typed just
- * before pushing a rung cannot land after the push and clear that rung's user.
- *
- * Two concerns are composed one level out and surfaced as a single field each.
- * `panes` is {@link sidepanel/hooks/useUserDetailPanes.useUserDetailPanes} —
- * which of the rung's three panes is on screen, and the loads gated on it — and
- * `profileEdit` is
- * {@link sidepanel/hooks/useUsersTabProfileEdit.useUsersTabProfileEdit}, the
- * draft, the blast-radius prediction and the undo. This file keeps the lift:
- * `setSelectedUser` is handed in as `onUserUpdated`, because there is no `user`
- * cache key and the object Okta returns after a save has nowhere else to land.
- *
- * It also owns the tab's {@link sidepanel/hooks/useViewStack.useViewStack}
- * stack — a user's detail, their comparison, or an org-wide report — so
- * `isDetailOpen`/`isCompareOpen` are derived from the stack and a cross-tab deep
- * link resets it before loading. Opening a report is
- * {@link sidepanel/hooks/useUsersReportRung.useUsersReportRung}'s business.
+ * @remarks
+ * - It owns the tab's shell state (selected user, merged error channel, lifecycle result
+ *   banner, detected-user dismissal, compare-modal open flag) and wires together the feature
+ *   hooks it coordinates: page context ({@link useUserContext}), membership loading and
+ *   attribution ({@link useUserMemberships}), the debounced user search
+ *   ({@link useUsersTabSearch}), the on-demand detected-user loader
+ *   ({@link useDetectedUser}), the lifecycle actions ({@link useUserLifecycleActions}) and the
+ *   Add-to-Group modal ({@link useAddToGroup}).
+ * - It owns the post-add success flash: `recentlyAddedGroupId` names the group the membership
+ *   list flashes once, and {@link UseUsersTabStateReturn.confirmAddToGroup} wraps the modal's
+ *   confirm so that group is captured before the modal resets itself.
+ * - {@link App} hides the Users tab rather than unmounting it, so `isActive` is threaded into
+ *   the three things that can reach Okta without a click: live user-page detection, the
+ *   user-search debounce and the Add-to-Group type-ahead. The search debounce is also gated on
+ *   `nav.isRoot`, so a query typed just before pushing a rung cannot land after the push and
+ *   clear that rung's user.
+ * - `panes` is {@link sidepanel/hooks/useUserDetailPanes.useUserDetailPanes} (which of the
+ *   rung's three panes is on screen, and the loads gated on it) and `profileEdit` is
+ *   {@link sidepanel/hooks/useUsersTabProfileEdit.useUsersTabProfileEdit} (the draft, the
+ *   blast-radius prediction and the undo). This file keeps the lift: `setSelectedUser` is
+ *   handed in as `onUserUpdated`, because there is no `user` cache key and the object Okta
+ *   returns after a save has nowhere else to land.
+ * - It owns the tab's {@link sidepanel/hooks/useViewStack.useViewStack} stack (a user's
+ *   detail, their comparison, or an org-wide report), so `isDetailOpen` and `isCompareOpen`
+ *   are derived from the stack and a cross-tab deep link resets it before loading. Opening a
+ *   report is {@link sidepanel/hooks/useUsersReportRung.useUsersReportRung}'s business.
  */
 
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
@@ -71,7 +64,7 @@ export interface UseUsersTabStateOptions {
   selectedUserId?: string | null;
   /**
    * Where inside the requested user to land. Held until that user has loaded,
-   * then applied once — a pane cannot be opened on a rung that is not there yet.
+   * then applied once, because a pane cannot be opened on a rung that is not there yet.
    */
   selectedUserDestination?: UserDestination;
   /** Invoked once {@link UseUsersTabStateOptions.selectedUserId} has been consumed. */
@@ -92,7 +85,7 @@ export interface UseUsersTabStateOptions {
 
 /**
  * One pushed view of the Users tab's stack: a user's **detail** page, then a
- * **comparison** anchored on that user — or an org-wide **report**, pushed from
+ * **comparison** anchored on that user, or an org-wide **report**, pushed from
  * the search rung, which is about people but no one person.
  */
 export type UsersViewEntry =
@@ -142,7 +135,7 @@ export interface UseUsersTabStateReturn {
   selectedUser: OktaUser | null;
   /**
    * The selected user's memberships, each classified DIRECT vs RULE_BASED, or
-   * `undefined` when nobody has read them — before a user is picked, and after a
+   * `undefined` when nobody has read them: before a user is picked, and after a
    * load that failed. See {@link useUserMemberships} for why this is not `[]`.
    */
   memberships: GroupMembership[] | undefined;
@@ -162,7 +155,7 @@ export interface UseUsersTabStateReturn {
   /** Result banner for lifecycle / add-to-group / profile-save outcomes. */
   resultMessage: AlertMessageData | null;
   /**
-   * The result banner's inline action, when the outcome offers one — today only
+   * The result banner's inline action, when the outcome offers one; today only
    * the `Undo` after a confirmed profile save. Written only together with the
    * message, through one setter that clears it, so a lifecycle result cannot
    * inherit the previous save's Undo button.
@@ -179,7 +172,7 @@ export interface UseUsersTabStateReturn {
   /** True while a debounced search is in flight. */
   isSearching: boolean;
   /**
-   * Whether Okta held matches back from `searchResults` — its own answer, from the
+   * Whether Okta held matches back from `searchResults`, its own answer, from the
    * search response's `Link` header. The results list needs it so one capped page
    * is never rendered as the number of people who match.
    */
@@ -231,27 +224,27 @@ export interface UseUsersTabStateReturn {
    */
   panes: UseUserDetailPanesReturn;
   /**
-   * The rung's two zero-request qualification checks — *Check rule* over the
-   * inventory, *Check group* over a searched group — and the check in scope
+   * The rung's two zero-request qualification checks (*Check rule* over the
+   * inventory, *Check group* over a searched group) and the check in scope
    * ({@link sidepanel/hooks/useUserQualification.useUserQualification}).
    */
   qualification: UseUserQualificationReturn;
   /**
-   * Everything that makes the Profile pane editable — the header's verbs, the
+   * Everything that makes the Profile pane editable: the header's verbs, the
    * per-attribute cells and the save confirmation's props. Composed in
    * {@link sidepanel/hooks/useUsersTabProfileEdit.useUsersTabProfileEdit} so this
    * orchestrator gains one field rather than three hooks' worth of state.
    */
   profileEdit: UserProfileEditing;
   /**
-   * Publishes a profile save made *outside* the Profile pane — today the Compare
+   * Publishes a profile save made *outside* the Profile pane, today the Compare
    * rung's left column, which edits this same `selectedUser`. There is no `user`
    * cache key, so an unlifted save leaves every surface showing values Okta no
    * longer holds; the Compare view refuses to edit that column without this.
    */
   applySelectedUserUpdate: (user: OktaUser) => void;
   /**
-   * The Add-to-Group modal's confirm handler — use this in place of
+   * The Add-to-Group modal's confirm handler. Use this in place of
    * {@link UseUsersTabStateReturn.addToGroup}'s own `confirmAddToGroup`. It snapshots
    * the group being confirmed before delegating, so the row for that group can flash
    * once the add resolves; every other `addToGroup` member is passed through unchanged.
@@ -373,7 +366,7 @@ export function useUsersTabState({
   });
 
   /**
-   * Put the stack on `user`'s detail rung — **idempotently**. A membership
+   * Put the stack on `user`'s detail rung, **idempotently**. A membership
    * reload and the comparison's group copy both re-select the same user, and
    * without the guard each would push a duplicate rung. Held in a ref rather
    * than read off `nav.currentEntry`, which `useViewStack` documents as a trap,
@@ -436,7 +429,7 @@ export function useUsersTabState({
 
   /**
    * Drop the cached analysis for one user and load it again from their *current*
-   * profile, without touching `selectedUser` or the view stack — so copying a
+   * profile, without touching `selectedUser` or the view stack, so copying a
    * group from the comparison never closes it.
    *
    * Takes the user rather than reading `selectedUser`, because a profile write's

@@ -1,18 +1,19 @@
 /**
  * @module shared/appProfiles/assignmentScan
- * @description The data an assignment-profile scan reads, reduced to what the
- * analysis needs — and what it costs to read it.
+ * @description The data an assignment-profile scan reads, reduced to what the analysis needs,
+ * and what it costs to read it.
  *
- * A scan keeps, per assignment, **only** the user id, the assignment scope, the
- * comparable attribute values and each mapped value's check — never the full
- * app profile and never the Okta user it was checked against. A **direct**
- * assignment also keeps the four strings that name its person
- * ({@link ScannedPerson}): the Profiles pane lists who would move, and a
- * membership write is audited against a name and an email. Per assigned
- * group: its id, priority and the values its assignment sets. Per membership
- * walk: the member ids. Held in the in-memory entity cache only.
- *
- * Pure: no I/O, no React.
+ * @remarks
+ * - A scan keeps, per assignment, **only** the user id, the assignment scope, the comparable
+ *   attribute values and each mapped value's check. It never keeps the full app profile or the
+ *   Okta user it was checked against.
+ * - A **direct** assignment also keeps the four strings that name its person
+ *   ({@link ScannedPerson}): the Profiles pane lists who would move, and a membership write is
+ *   audited against a name and an email.
+ * - Per assigned group the scan keeps its id, priority and the values its assignment sets. Per
+ *   membership walk it keeps the member ids.
+ * - Scan data is held in the in-memory entity cache only.
+ * - Pure: no I/O, no React.
  */
 
 import { pagesFor } from '../scheduler/planEstimate';
@@ -33,7 +34,7 @@ import {
 export const ASSIGNMENT_SCAN_PACE_PER_MINUTE = 40;
 
 /**
- * What the paced part of a scan costs — the input to the before-scan cost
+ * What the paced part of a scan costs: the input to the before-scan cost
  * sentence. **Pages and pace, never a duration**: a duration is a forecast of
  * other traffic, which the panel does not know.
  */
@@ -42,7 +43,7 @@ export interface AssignmentScanCost {
   readonly userPages: number;
   /** `/apps/{id}/groups` pages: one per 200 group assignments, at least one. */
   readonly groupPages: number;
-  /** The two together — every `/api/v1/apps` request the scan sends. */
+  /** The two together: every `/api/v1/apps` request the scan sends. */
   readonly appsRequests: number;
   /** {@link ASSIGNMENT_SCAN_PACE_PER_MINUTE}. */
   readonly pacePerMinute: number;
@@ -70,7 +71,7 @@ export function assignmentScanCost(counts: {
 }
 
 /**
- * A profile's own value for a key — never one inherited from `Object.prototype`
+ * A profile's own value for a key, never one inherited from `Object.prototype`
  * when Okta names an attribute `constructor` or `__proto__`.
  */
 function ownValue(profile: Record<string, unknown> | undefined, key: string): unknown {
@@ -81,9 +82,9 @@ function ownValue(profile: Record<string, unknown> | undefined, key: string): un
 export type AssignmentScope = 'USER' | 'GROUP';
 
 /**
- * The four strings that name a directly assigned person — what the Profiles
- * pane lists and what a membership write's audit entry records — nothing else
- * of the Okta user is kept. **PII**: rendered, never logged.
+ * The four strings that name a directly assigned person, which are what the
+ * Profiles pane lists and what a membership write's audit entry records.
+ * Nothing else of the Okta user is kept. **PII**: rendered, never logged.
  */
 export interface ScannedPerson {
   readonly login: string;
@@ -114,7 +115,7 @@ export interface ScannedAppGroup {
   readonly groupId: string;
   /** Okta's priority (lower is higher); `null` when Okta sent none. */
   readonly priority: number | null;
-  /** The comparable attributes this assignment **sets** — a `null` is not kept. */
+  /** The comparable attributes this assignment **sets**; a `null` is not kept. */
   readonly values: ReadonlyMap<string, CanonicalValue>;
 }
 
@@ -125,7 +126,7 @@ export interface AssignmentScanData {
   readonly attributes: ComparableAttributeSet;
   /** Every assignment with a recognised scope. */
   readonly assignments: readonly ScannedAssignment[];
-  /** Assignments Okta sent with no recognised `scope` — left out, counted. */
+  /** Assignments Okta sent with no recognised `scope`: left out, counted. */
   readonly unscopedCount: number;
   /** Every group assignment. */
   readonly appGroups: readonly ScannedAppGroup[];

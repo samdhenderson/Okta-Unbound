@@ -1,17 +1,16 @@
 /**
  * @module sidepanel/components/shared/ClausePhrase
- * @description One leaf clause stated as a sentence — **department**
- * (lowercased) equals `"sales"` — instead of as the Okta expression it came
- * from, `String.toLowerCase(user.department) == "sales"`.
+ * @description One leaf clause stated as a sentence, **department** (lowercased) equals
+ * `"sales"`, instead of as the Okta expression it came from,
+ * `String.toLowerCase(user.department) == "sales"`.
  *
- * Every phrase is composed from a
- * {@link module:shared/rules/explainExpression.LeafPredicate}, so the wording
- * here can be rewritten without moving a gate. A predicate the explainer could
- * not state exactly is absent, and the caller prints the clause text instead;
- * the clause's outcome is the chip beside the sentence, never a qualifier in it.
- *
- * The attribute path and every operand are untrusted tenant data, rendered as
- * escaped React text and never logged.
+ * @remarks
+ * - Every phrase is composed from a {@link module:shared/rules/explainExpression.LeafPredicate},
+ *   so the wording here can be rewritten without moving a gate.
+ * - A predicate the explainer could not state exactly is absent, and the caller prints the clause
+ *   text instead. The clause's outcome is the chip beside the sentence, never a qualifier in it.
+ * - The attribute path and every operand are untrusted tenant data, rendered as escaped React
+ *   text and never logged.
  */
 import React from 'react';
 import type {
@@ -25,7 +24,7 @@ import type { RuleExprValue } from '../../../shared/ruleEvaluator';
 import { attributeDisplayName, formatRuleValue } from './ruleValueText';
 
 /**
- * Transforms that read as a parenthetical after the attribute name —
+ * Transforms that read as a parenthetical after the attribute name, as in
  * **department** (lowercased).
  */
 const TRANSFORM_PARENTHETICAL: Partial<Record<SubjectTransform['fn'], string>> = {
@@ -47,7 +46,7 @@ const TRANSFORM_PREFIX: Partial<Record<SubjectTransform['fn'], string>> = {
   substringBefore: 'part of',
 };
 
-/** The word before a separator transform's literal — part of **login** after `"@"`. */
+/** The word before a separator transform's literal: part of **login** after `"@"`. */
 const SEPARATOR_WORD: Record<SeparatorSubjectTransformFn, string> = {
   substringAfter: 'after',
   substringBefore: 'before',
@@ -71,7 +70,7 @@ const OperandText: React.FC<{ value: RuleExprValue }> = ({ value }) => (
 /**
  * The subject of a phrase: the attribute name in bold, its prefix transforms
  * outermost-first before it, and its parenthetical and separator transforms
- * innermost-first after it — so
+ * innermost-first after it, so
  * `String.toLowerCase(String.substringAfter(user.login, "@"))` reads part of
  * **login** after `"@"` (lowercased), and the reverse nesting reads part of
  * **login** (lowercased) after `"@"`.
@@ -182,7 +181,7 @@ const PhraseBody: React.FC<{ predicate: LeafPredicate }> = ({ predicate }) => {
 export interface ClausePhraseProps {
   /** The structured description to state in words. */
   predicate: LeafPredicate;
-  /** Layout classes only — spacing and min-width. The type treatment is this component's. */
+  /** Layout classes only: spacing and min-width. The type treatment is this component's. */
   className?: string;
 }
 

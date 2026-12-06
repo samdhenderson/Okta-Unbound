@@ -3,12 +3,14 @@
  * @description Runs the Profiles pane's *Add N users to {group}* through the
  * house `VerbRunner`.
  *
- * The shape is `rules/useRuleTargetRun`'s: one `useVerbRun` machine, a verb
- * built per press by a factory
- * ({@link module:sidepanel/selection/verbs/addFitUsersToGroup}), and the rung's
- * one Okta client — never a second, which would be a second `wrapOperation`
- * island the `ActivityBar`'s one cancel control could miss. The basket is
- * `EMPTY_BASKET`: the users come from the scan, which no selection holds.
+ * @remarks
+ * - One `useVerbRun` machine, a verb built per press by a factory
+ *   ({@link module:sidepanel/selection/verbs/addFitUsersToGroup}), and the rung's one Okta
+ *   client. A second client would be a second `wrapOperation` island that the `ActivityBar`'s
+ *   one cancel control could miss.
+ * - The basket is `EMPTY_BASKET`: the users come from the scan, which no selection holds.
+ *
+ * @see docs/selection-verbs.md
  */
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import {
@@ -46,8 +48,6 @@ export interface ProfileAddRun {
 
 /**
  * Wire *Add N users to {group}* to the run surface.
- *
- * @param options - See {@link UseProfileAddRunOptions}.
  */
 export function useProfileAddRun({
   api,

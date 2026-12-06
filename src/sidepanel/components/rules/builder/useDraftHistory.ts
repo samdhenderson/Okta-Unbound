@@ -1,31 +1,31 @@
 /**
  * @module sidepanel/components/rules/builder/useDraftHistory
- * @description The builder's draft undo/redo: a stack of condition-text snapshots
- * per draft key, held in memory and never persisted.
+ * @description The builder's draft undo/redo: a stack of condition-text snapshots per draft
+ * key, held in memory and never persisted.
  *
- * {@link useDraftHistory} is the store. `RuleBuilderRung` owns the one instance, so
- * each draft key's history survives the builder remounting for another key, and
- * keys never share a stack. {@link useDraftHistoryControls} binds the store to one
- * rung's text: it wraps the builder's setter so every write records a snapshot.
+ * @remarks
+ * - {@link useDraftHistory} is the store. `RuleBuilderRung` owns the one instance, so each
+ *   draft key's history survives the builder remounting for another key, and keys never share
+ *   a stack. {@link useDraftHistoryControls} binds the store to one rung's text by wrapping
+ *   the builder's setter, so every write records a snapshot.
+ * - A **discrete** edit (a visual intent, a lint fix, an accepted suggestion, a paste) is one
+ *   entry.
+ * - A **keystroke** folds into the entry before it while the typing continues: the same kind
+ *   of single-character change (word characters, then the spaces after them, or backspaces),
+ *   each within {@link TYPING_PAUSE_MS} of the last. A new word, a switch between typing and
+ *   deleting, or a pause starts a new entry.
+ * - A history is a chain ending at the text on screen. When the text moved without it (a
+ *   discard from the rule's own rung, a save), the chain is stale and is dropped the next time
+ *   it is read, so undo never resurrects text from before. Discard and save also clear it
+ *   outright.
+ * - An entry may carry the {@link StatusMessage} of the edit that produced it, passed with the
+ *   write. A folded typing entry keeps one only if a keystroke supplied it. Undo and redo
+ *   report the message of the entry they stepped over as {@link DraftHistory.lastStep}; the
+ *   caller words it (`undoText`).
+ * - At most {@link DRAFT_HISTORY_LIMIT} entries are kept per key, and the oldest go first. The
+ *   snapshots are tenant-shaped text and are never logged.
  *
- * - A **discrete** edit — a visual intent, a lint fix, an accepted suggestion, a
- *   paste — is one entry.
- * - A **keystroke** folds into the entry before it while the typing continues: the
- *   same kind of single-character change (word characters, then the spaces after
- *   them, or backspaces), each within {@link TYPING_PAUSE_MS} of the last. A new
- *   word, a switch between typing and deleting, or a pause starts a new entry.
- * - A history is a chain ending at the text on screen. When the text moved without
- *   it — a discard from the rule's own rung, a save — the chain is stale and is
- *   dropped the next time it is read, so undo never resurrects text from before.
- *   Discard and save also clear it outright.
- *
- * An entry may carry the {@link StatusMessage} of the edit that produced it, passed
- * with the write. A folded typing entry keeps one only if a keystroke supplied it.
- * Undo and redo report the message of the entry they stepped over as
- * {@link DraftHistory.lastStep}; the caller words it (`undoText`).
- *
- * At most {@link DRAFT_HISTORY_LIMIT} entries are kept per key; the oldest go first.
- * The snapshots are tenant-shaped text and are never logged.
+ * @see docs/rule-builder.md
  */
 import { useCallback, useMemo, useState } from 'react';
 import type { StatusMessage } from '../../../../shared/rules/builder/sentence/editKit';
@@ -293,7 +293,7 @@ export interface UseDraftHistoryControlsOptions {
 /** What {@link useDraftHistoryControls} returns: one rung's view of its history. */
 export interface DraftHistoryControls {
   /**
-   * Write a discrete edit — one undo entry. Hand it out in place of the builder's
+   * Write a discrete edit as one undo entry. Hand it out in place of the builder's
    * setter. `message` says what the edit did, for {@link DraftHistoryControls.lastStep}.
    */
   edit: (next: string, message?: StatusMessage) => void;
@@ -312,7 +312,7 @@ export interface DraftHistoryControls {
   canRedo: boolean;
   /** The last undo or redo on this draft, for the status line; `null` once it is written to or cleared. */
   lastStep: DraftStep | null;
-  /** Drop this draft's history — after a discard or a save. */
+  /** Drop this draft's history, after a discard or a save. */
   clear: () => void;
 }
 

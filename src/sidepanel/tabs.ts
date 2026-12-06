@@ -1,14 +1,15 @@
 /**
  * @module sidepanel/tabs
- * @description Central registry of the side panel's top-level tabs.
+ * @description The registry of the side panel's top-level tabs: the tab id union, the display
+ * order, the labels and glyphs the launchpad's **Go to** grid renders, and the migration of
+ * retired tab ids persisted by older versions.
  *
- * Single source of truth for the tab id union, the display order, labels and
- * glyphs the launchpad's **Go to** grid renders, and the migration of retired
- * tab ids persisted by older versions. Adding a top-level section means adding
- * one entry here.
+ * @remarks
+ * - Adding a top-level section means adding one entry here.
+ * - Anything enumerating sections reads {@link TAB_DEFS}: Go to (every section, Selection
+ *   included), the id migration, a destination label.
  *
- * Anything enumerating sections reads {@link TAB_DEFS}: Go to (every section,
- * Selection included), the id migration, a destination label.
+ * @see docs/page-shell.md
  */
 import type { IconType } from './components/shared/Icon';
 import { FEATURE_FLAGS } from './featureFlags';
@@ -40,9 +41,9 @@ export interface TabDef {
 }
 
 /**
- * The top-level tabs in display order, with their visible labels and glyphs.
+ * Every top-level tab in display order, before {@link FEATURE_FLAGS} filtering.
  *
- * @remarks The `policies` label is `'Policies'`, not `'Auth Policies'` — the
+ * @remarks The `policies` label is `'Policies'`, not `'Auth Policies'`, because the
  * shorter word fits a Go to cell in a 360px panel. The export descriptor's
  * `displayName: 'Auth Policies'` is a separate concept.
  */
@@ -58,7 +59,7 @@ const ALL_TAB_DEFS: ReadonlyArray<TabDef> = [
   { id: 'history', label: 'History', icon: 'clipboard' },
   // In Go to as well as behind the selection count: the count appears only
   // while something is ticked, and Go to is how saved Collections are reached
-  // with nothing ticked (ADR-0005, ADR-0027).
+  // with nothing ticked.
   { id: 'selection', label: 'Selection', icon: 'clipboard-check' },
 ];
 

@@ -1,11 +1,14 @@
 /**
  * @module sidepanel/components/shared/readFailureText
- * @description The sentence each {@link ReadFailure} code renders as: the second
- * line of a failed read's alert, saying why.
+ * @description The second line of a failed read's alert: the sentence each
+ * {@link ReadFailure} code renders as, saying why the read failed.
  *
- * Copy only. Nothing decides anything from these strings (`docs/claims.md`); the
- * code beside each one is the evidence, and `isRetryable` in `shared/readFailure`
- * is the gate. Rewrite any line here without moving a test that pins behaviour.
+ * @remarks
+ * - Copy only. Nothing decides anything from these strings. The code beside each one
+ *   is the evidence, and `isRetryable` in `shared/readFailure` is the gate.
+ * - A line here can be rewritten freely, as long as no test that pins behaviour moves.
+ *
+ * @see docs/claims.md
  */
 
 import type { ReadFailure, ReadFailureCode } from '../../../shared/readFailure';

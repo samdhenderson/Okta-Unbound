@@ -2,8 +2,11 @@
  * @module sidepanel/apiCatalog/params/policies
  * @description The policy listing's parameters, one of which is not optional.
  *
- * Transcribed from `.claude/skills/okta-api/references/apps-and-policies.md`.
- * **A change to that reference updates this file in the same commit.**
+ * @remarks
+ * - Transcribed from `.claude/skills/okta-api/references/apps-and-policies.md`. A change to
+ *   that reference updates this file in the same commit.
+ *
+ * @see docs/api-explorer.md
  */
 import type { CatalogParam } from '../types';
 

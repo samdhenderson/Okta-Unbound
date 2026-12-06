@@ -1,13 +1,15 @@
 /**
  * @module shared/rules/builder/sentence/operatorWriters
- * @description The EL each operator writes, keyed by dialect (the table is in
- * `sentence/operators`). Only Classic is written: `oie` is an explicit empty
- * slot until an Identity Engine surface is declared, and an intent on a
- * surface whose dialect has no writers is refused `dialect-not-written`.
+ * @description The EL each operator writes, keyed by dialect. The operator table itself is in
+ * `sentence/operators`.
  *
- * Writing is canonical: a comparison puts the subject on the side it was
- * read from (an ordering mirrored so it keeps its meaning), and a negative
- * operator is `!` before the positive call.
+ * @remarks
+ * - `classic` and `oie` share one writer table. A draft names meanings (`String.stringContains`),
+ *   and the printer spells each one per dialect.
+ * - Writing is canonical. A comparison puts the subject on the side it was read from, with an
+ *   ordering mirrored so it keeps its meaning. A negative operator is `!` before the positive call.
+ *
+ * @see docs/rule-builder.md
  */
 
 import type { ComparisonOperator } from '../../clauseShape';
@@ -83,10 +85,7 @@ const CLASSIC_WRITERS: Readonly<Record<OperatorId, OperatorWriter>> = {
   isNotEmpty: (s) => not(call('Arrays.isEmpty', [s])),
 };
 
-/**
- * Every operator's writer, per dialect. Only `classic` is written; `oie` is
- * an explicit empty slot until an Identity Engine surface is declared.
- */
+/** Every operator's writer, per dialect. `classic` and `oie` share one table. */
 export const OPERATOR_WRITERS: {
   readonly [D in Dialect]: Readonly<Record<OperatorId, OperatorWriter>> | undefined;
 } = {
@@ -105,7 +104,7 @@ export const OPERATOR_WRITERS: {
  * @param subject - The subject, as a draft (an existing one `keep`-ed).
  * @param right - The right side: one draft for a value operator, the items for `oneOf`.
  * @param subjectSide - Which side of a comparison the subject goes on.
- * @returns The draft, or `undefined` when the dialect has no writers.
+ * @returns The draft, or `undefined` when the dialect has no writer table.
  */
 export function writeCondition(
   dialect: Dialect,

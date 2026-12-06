@@ -1,14 +1,15 @@
 /**
  * @module shared/rules/builder/sentence/groupIntents
- * @description The sentence editor's group intents — switch a group between
- * all, any and none; add a row; group a row with the next; ungroup — each from
- * a {@link RuleDoc} and a path to text patches with a status message, or a
- * coded refusal.
+ * @description The sentence editor's group intents: switch a group between all, any and none;
+ * add a row; group a row with the next; ungroup. Each takes a {@link RuleDoc} and a path and
+ * returns text patches with a status message, or a coded refusal.
  *
- * `none` is written as `!` around an `||` group, so switching to or from it
- * re-spells the connectives (`setConnective`) and adds or removes the `!`
- * (`toggleNot`), composed into one patch. Ungrouping a `none` group is
- * refused: its rows moved up a level would no longer be negated.
+ * @remarks
+ * - `none` is written as `!` around an `||` group, so switching to or from it re-spells the
+ *   connectives (`setConnective`) and adds or removes the `!` (`toggleNot`), composed into one
+ *   patch.
+ * - Ungrouping a `none` group is refused: its rows moved up a level would no longer be
+ *   negated.
  */
 
 import type { RuleDoc } from '../document';
@@ -123,8 +124,8 @@ export function insertRow(
 /**
  * Group a row with the next one in a new group of the opposite mode to their
  * group's: all → any, any or none → all. When the two are the group's only
- * rows, the new group would be a group of one — which collapses, as every
- * group of one does — so the group's own connective changes instead:
+ * rows, the new group would be a group of one, which collapses as every
+ * group of one does, so the group's own connective changes instead:
  * `a && b` becomes `a || b`, and `!(a || b)` becomes `!(a && b)` (none of
  * [all of [a, b]]), never `((a && b))`.
  *

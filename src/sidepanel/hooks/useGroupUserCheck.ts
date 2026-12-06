@@ -1,14 +1,14 @@
 /**
  * @module sidepanel/hooks/useGroupUserCheck
- * @description The group rung's "Check user" verb: a user picker, a
- * qualification subject scoped to the group, and the verdict of every rule
- * feeding the group against that subject.
+ * @description The group rung's "Check user" verb: a user picker, a qualification subject scoped
+ * to the group, and the verdict of every rule feeding the group against that subject.
  *
- * The feeding rules are the rung's own (`useGroupSource`); only the subject is
- * fetched. A rules load still in flight is `pending`, never a verdict — an
- * empty list read as "no feeding rule" would be a confident wrong answer — and
- * a failed one is `feedingRules: null`, which the engine reports as
- * `inventory-unavailable`.
+ * @remarks
+ * - The feeding rules are the rung's own (`useGroupSource`); only the subject is fetched.
+ * - A rules load still in flight is `pending`, never a verdict: an empty list read as "no
+ *   feeding rule" would be a confident wrong answer.
+ * - A failed rules load is `feedingRules: null`, which the engine reports as
+ *   `inventory-unavailable`.
  */
 
 import { useCallback, useMemo } from 'react';
@@ -42,7 +42,7 @@ export interface UseGroupUserCheckReturn {
   picker: UseUserPickerReturn;
   subject: QualificationSubjectState;
   check: GroupUserCheck;
-  /** Open the picker. `undefined` with no tab — the verb is omitted, never disabled. */
+  /** Open the picker. `undefined` with no tab: the verb is omitted, never disabled. */
   openPicker: (() => void) | undefined;
   clear: () => void;
   /** Load the failed subject again (the status line's Retry). */

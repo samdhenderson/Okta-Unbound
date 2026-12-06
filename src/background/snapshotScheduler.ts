@@ -1,13 +1,14 @@
 /**
  * @module background/snapshotScheduler
- * @description Decides *when* the org snapshot is topped up.
+ * @description Decides when the org snapshot is topped up. Reach for it to change the triggers
+ * or the throttle on background sync attempts.
  *
- * The background cannot fetch Okta, so this only notices that a sync is possible
- * and takes the chance: an Okta tab finishing a navigation, or a periodic
- * `chrome.alarms` tick (which survives service-worker suspension). *How much* to
- * sync is the freshness ladder's decision, not this module's; its only job is to
- * keep attempts rare enough that browsing the admin console is not one request
- * per page view.
+ * @remarks
+ * - The background cannot fetch Okta, so this only notices that a sync is possible and takes
+ *   the chance: an Okta tab finishing a navigation, or a periodic `chrome.alarms` tick (which
+ *   survives service-worker suspension).
+ * - How much to sync is the freshness ladder's decision, not this module's. Its only job is to
+ *   keep attempts rare enough that browsing the admin console is not one request per page view.
  *
  * @see {@link module:background/snapshotBridge} for the transport and the origin
  * verification every attempt passes through.

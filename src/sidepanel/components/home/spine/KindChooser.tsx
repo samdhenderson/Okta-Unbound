@@ -1,21 +1,20 @@
 /**
  * @module sidepanel/components/home/spine/KindChooser
- * @description The one-kind chooser a task row opens when no subject answers
- * it: pick the user, group, app, rule or policy, and the row's page opens on it.
- * A row between two entities opens it twice in place, the second time without
- * the first pick on offer.
+ * @description The one-kind chooser a task row opens when no subject answers it: pick the user,
+ * group, app, rule or policy, and the row's page opens on it. A row between two entities opens
+ * it twice in place, the second time without the first pick on offer.
  *
- * Built on the shared `Popover`, so it opens **in flow, directly below the row
- * that opened it**, takes focus into its search field, and closes on Escape, an
- * outside press or tabbing out, handing focus back to the row. Before anything is
- * typed it offers what the reader is already near, and nothing is read for it:
- * the Okta tab's entity first when it is this kind, then pins of this kind.
- *
- * Typing searches with the jump bar's own searchers and floor
- * (`useSlotSearch`: three characters, the same debounce), so it spends exactly
- * what the jump bar spends. A search that rejects says it did not finish; one
- * that resolves empty says it returned nothing, never that nothing matches —
- * the group and user searchers resolve empty on a failure too (D-213).
+ * @remarks
+ * - Built on the shared `Popover`, so it opens in flow, directly below the row that opened it,
+ *   takes focus into its search field, and closes on Escape, an outside press or tabbing out,
+ *   handing focus back to the row.
+ * - Before anything is typed it offers what the reader is already near, and nothing is read for
+ *   it: the Okta tab's entity first when it is this kind, then pins of this kind.
+ * - Typing searches with the jump bar's own searchers and floor (`useSlotSearch`: three
+ *   characters, the same debounce), so it spends exactly what the jump bar spends.
+ * - A search that rejects says it did not finish. One that resolves empty says it returned
+ *   nothing, never that nothing matches, because the group and user searchers resolve empty on
+ *   a failure too.
  */
 import React, { useState } from 'react';
 import Popover, { type PopoverSection } from '../../shared/Popover';

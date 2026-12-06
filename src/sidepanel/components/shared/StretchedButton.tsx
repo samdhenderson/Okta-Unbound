@@ -1,45 +1,32 @@
 /**
  * @module sidepanel/components/shared/StretchedButton
- * @description Invisible full-bleed button that makes an enclosing card or row
- * activatable — the "stretched link" pattern, as a real `<button>`.
+ * @description An invisible full-bleed button that makes an enclosing card or row activatable:
+ * the "stretched link" pattern, as a real `<button>`.
  *
- * It renders an empty, absolutely-positioned button covering its positioned
- * ancestor and sitting behind the card's own controls, so content stays plain
- * content and nothing is nested inside a button.
+ * @remarks
+ * - It renders an empty, absolutely-positioned button covering its positioned ancestor and
+ *   sitting behind the card's own controls, so content stays plain content and nothing is
+ *   nested inside a button.
+ * - The intended click target must be a positioned ancestor (`relative`); scope that ancestor to
+ *   the clickable region.
+ * - Sibling controls must be `relative z-10`, or they sit under the overlay and become
+ *   unclickable.
+ * - `label` is the same for every card in a list, so pass `describedBy` pointing at the element
+ *   naming this card.
+ * - The overlay paints nothing, so instead of the shared `.press` scale it takes a faint
+ *   `--color-neutral-900` wash on `:active`.
+ * - `onIntent` reads a dwell on the card (pointer resting on it, or focus landing on it)
+ *   through {@link module:sidepanel/hooks/useIntentPrefetch}, so a card that opens something
+ *   can start loading it before the click.
  *
- * The layout contract:
- *
- * - The intended click target must be a positioned ancestor (`relative`); scope
- *   that ancestor to the clickable region.
- * - Sibling controls must be `relative z-10`, or they sit under the overlay and
- *   become unclickable.
- * - `label` is the same for every card in a list, so pass `describedBy` pointing at
- *   the element naming *this* card.
- *
- * The overlay paints nothing, so instead of the shared `.press` scale it takes a
- * faint `--color-neutral-900` wash on `:active`.
- *
- * `onIntent` reads a dwell on the card — pointer resting on it, or focus landing on
- * it — through {@link module:sidepanel/hooks/useIntentPrefetch}, so a card that
- * opens something can start loading it before the click.
- *
- * @example
- * ```tsx
- * <div className="relative rounded-md border p-3">
- *   <StretchedButton label="View group details" describedBy={nameId} onClick={open} />
- *   <h3 id={nameId}>{group.name}</h3>
- *   <div className="relative z-10">
- *     <IconButton label="Expand" onClick={toggle}>…</IconButton>
- *   </div>
- * </div>
- * ```
+ * @see docs/components.md
  */
 import React from 'react';
 import { useIntentPrefetch } from '../../hooks/useIntentPrefetch';
 
 /** Props for {@link StretchedButton}. */
 interface StretchedButtonProps {
-  /** Accessible name — required, since the button has no visible content. */
+  /** Accessible name, required since the button has no visible content. */
   label: string;
   /** Activation handler. */
   onClick: () => void;
@@ -49,16 +36,16 @@ interface StretchedButtonProps {
    */
   describedBy?: string;
   /**
-   * For a card whose surface is the disclosure trigger — reflected as
+   * For a card whose surface is the disclosure trigger; reflected as
    * `aria-expanded`. Pair with {@link StretchedButtonProps.controls}, and scope the
    * overlay to the header region: a trigger over the whole card also fires on
    * clicks inside what it just opened.
    */
   expanded?: boolean;
-  /** `id` of the region this button shows/hides — reflected as `aria-controls`. */
+  /** `id` of the region this button shows/hides; reflected as `aria-controls`. */
   controls?: string;
   /**
-   * For a card that is one **choice** in a set — the merge's kept rule, say.
+   * For a card that is one choice in a set, such as the merge's kept rule.
    * Set, the overlay takes `role="radio"` and reports this as `aria-checked`;
    * wrap the cards in a `role="radiogroup"`. Omit it for a card that navigates
    * or discloses. Paint the choice on the card too (`ListRow`'s `selected`).
@@ -76,7 +63,7 @@ interface StretchedButtonProps {
   /**
    * Called once when a pointer rests on the card, or focus lands on it, for the
    * dwell in `INTENT_DWELL_MS`; leaving or blurring first cancels it, and it fires
-   * at most once per hover. For **prefetching** what `onClick` will open — never
+   * at most once per hover. For prefetching what `onClick` will open, never
    * for anything the user would see or have to undo. Omit to read no intent.
    */
   onIntent?: () => void;
@@ -85,9 +72,20 @@ interface StretchedButtonProps {
 }
 
 /**
- * An invisible button that covers its positioned ancestor, making the whole card
- * or row activatable while leaving its content — and its own controls —
- * untouched. See the module header for the layout contract.
+ * An invisible button that covers its positioned ancestor, making the whole card or row
+ * activatable while leaving its content, and its own controls, untouched. See the module
+ * remarks for the layout contract.
+ *
+ * @example
+ * ```tsx
+ * <div className="relative rounded-md border p-3">
+ *   <StretchedButton label="View group details" describedBy={nameId} onClick={open} />
+ *   <h3 id={nameId}>{group.name}</h3>
+ *   <div className="relative z-10">
+ *     <IconButton label="Expand" onClick={toggle}>…</IconButton>
+ *   </div>
+ * </div>
+ * ```
  */
 const StretchedButton: React.FC<StretchedButtonProps> = ({
   label,

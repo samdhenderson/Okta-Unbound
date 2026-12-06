@@ -1,10 +1,13 @@
 /**
  * @module sidepanel/components/entityActivity/ActivitySentence
- * @description One event's sentence: literal text, and each entity it names as
- * a link to that entity's page when the event carried its id.
+ * @description One event's sentence: literal text, and each entity it names as a link to
+ * that entity's page when the event carried its id.
  *
- * Pure render. An entity the event did not name reads as muted italic words —
- * a stated absence, never a chip (`EntityLink`'s non-answer register).
+ * @remarks
+ * - Pure render. An entity the event did not name reads as muted italic words. That is a
+ *   stated absence, never a chip (`EntityLink`'s non-answer register).
+ *
+ * @see docs/activity.md
  */
 import React from 'react';
 import { EntityLink } from '../shared';

@@ -1,18 +1,19 @@
 /**
  * @module sidepanel/components/shared/keyMarkEngine
- * @description The key mark's per-frame motion: a damped spring per key, polar
- * interpolation between ring formations, the slot offset that makes a released
- * wheel coast forward, the `dot` clip's own spring — and, between the ring and
- * the resting `u`, the scripted tween from `keyMarkTween` instead of springs.
+ * @description The key mark's per-frame motion: a damped spring per key, polar interpolation
+ * between ring formations, the slot offset that makes a released wheel coast forward, and the
+ * `dot` clip's own spring. Between the ring and the resting `u` it runs the scripted tween
+ * from `keyMarkTween` instead of springs.
  *
- * Leaving `u` tweens to the plain ring, then hands the keys to the springs for
- * whatever ring formation was asked for. Leaving `roll` for `u` first springs
- * forward onto the next ring slot (the coast), then tweens.
+ * @remarks
+ * - Leaving `u` tweens to the plain ring, then hands the keys to the springs for whatever ring
+ *   formation was asked for. Leaving `roll` for `u` first springs forward onto the next ring
+ *   slot (the coast), then tweens.
+ * - Framework-free, so `KeyMark` stays a thin rAF shell.
+ * - {@link stepEngine} advances the state by one frame and reports whether the mark has come
+ *   to rest in a static formation, which lets `KeyMark` stop its loop.
  *
- * Framework-free so `KeyMark` stays a thin rAF shell. {@link stepEngine}
- * advances the state by one frame and reports whether the mark has come to rest
- * in a static formation, which is what lets `KeyMark` stop its loop instead of
- * spinning forever.
+ * @see docs/components.md
  */
 
 import {
@@ -41,7 +42,7 @@ import {
   springPolar,
 } from './keyMarkSprings';
 
-/** Per-key stagger for Cartesian transitions, ms (spec §3). */
+/** Per-key stagger for Cartesian transitions, ms. */
 const STAGGER_MS = 18;
 
 /** A coasting wheel counts as on its slot within this angle (deg) and speed (deg/s). */
@@ -82,7 +83,7 @@ export const formationSig = (form: Formation, params: FormationParams): string =
 
 /**
  * A fresh engine already sitting in `form`, so the first paint is the settled
- * picture and no frame is spent snapping (spec §3: first render does not animate).
+ * picture and no frame is spent snapping (the first render does not animate).
  */
 export function createEngine(form: Formation, params: FormationParams): EngineState {
   const targets = formationTargets(form, params, { t: 0, rollT0: 0, u: 1 });

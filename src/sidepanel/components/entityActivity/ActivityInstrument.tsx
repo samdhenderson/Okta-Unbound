@@ -4,27 +4,27 @@
  * one clock, a **selection** that answers "what happened here", and a
  * **playhead** that answers "what was true then".
  *
- * What can be selected is a **stop**: a glyph as drawn, one mark or a cluster
- * of marks too close to tell apart (`instrumentStops`). A press selects the stop
- * under it — 12px of reach by mouse, 20px by touch, in the lane under the
- * pointer — and puts the playhead on its newest mark; a press in empty plot
- * moves the playhead (snapped to five minutes) and clears the selection. The
- * selected stop reads in full under the plot ({@link StopReadout}).
+ * @remarks
+ * - What can be selected is a **stop**: a glyph as drawn, one mark or a cluster of marks too
+ *   close to tell apart (`instrumentStops`). A press selects the stop under it (12px of reach
+ *   by mouse, 20px by touch, in the lane under the pointer) and puts the playhead on its
+ *   newest mark.
+ * - A press in empty plot moves the playhead (snapped to five minutes) and clears the
+ *   selection. The selected stop reads in full under the plot ({@link StopReadout}).
+ * - The plot is one slider and one tab stop: ←/→ go stop to stop, Shift+←/→ an hour, Page
+ *   Up/Down a day, Home/End the ends, Enter into the selected stop, Escape clears it. A peek
+ *   line names what the pointer is over, or the selection; it is not a live region, so
+ *   hovering announces nothing.
+ * - Inside a pane, the selection is the pane's (`ActivityFocus`): the list marks the rows it
+ *   holds, a row under the pointer rings its stop, and a row pressed in the list is selected
+ *   here.
+ * - Drawn at its real pixel width (a `ResizeObserver`). Each lane hatches what was not read
+ *   for it and labels it *Not read*.
+ * - Colour never carries meaning alone: every mark's label states it, the slider's value
+ *   names the selection, a legend names the shapes in words, and a screen reader gets a table
+ *   of every mark.
  *
- * The plot is one slider and one tab stop: ←/→ go stop to stop, Shift+←/→ an
- * hour, Page Up/Down a day, Home/End the ends, Enter into the selected stop,
- * Escape clears it. A peek line names what the pointer is over, or the
- * selection; it is not a live region, so hovering announces nothing.
- *
- * Inside a pane, the selection is the pane's ({@link ActivityFocus}): the list
- * marks the rows it holds, a row under the pointer rings its stop, and a row
- * pressed in the list is selected here.
- *
- * Drawn at its real pixel width (a `ResizeObserver`). Each lane hatches what was
- * not read for it and labels it *Not read*. Colour never carries meaning alone:
- * every mark's label states it, the slider's value names the selection, a
- * legend names the shapes in words, and a screen reader gets a table of every
- * mark.
+ * @see docs/activity.md
  */
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ActivityWindow } from '../../activity/activityReadPlan';

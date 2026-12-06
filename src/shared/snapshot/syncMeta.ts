@@ -1,10 +1,11 @@
 /**
  * @module shared/snapshot/syncMeta
- * @description Pure decisions over {@link SyncMeta} — the parts of the snapshot
- * freshness contract that involve no IndexedDB and no network.
+ * @description Pure decisions over {@link SyncMeta}: the parts of the snapshot freshness
+ * contract that involve no IndexedDB and no network.
  *
- * They live apart from `orgSnapshotStore` so the sync engine and the panel read
- * path apply one rule rather than each re-deriving it.
+ * @remarks
+ * - They live apart from `orgSnapshotStore` so the sync engine and the panel read path apply
+ *   one rule rather than each re-deriving it.
  */
 
 import type { DriftVerdict, SnapshotCollection, SyncMeta } from './types';
@@ -69,7 +70,7 @@ const ISO_UTC = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/;
  * @param reportedTotal - `x-total-count` from a `limit=1` probe, or `null` when
  * the header was absent or unparseable.
  * @returns `unknown` when Okta did not say, otherwise whether the two agree. An
- * absent header is **not** agreement — reporting `in-sync` for it would let a
+ * absent header is **not** agreement: reporting `in-sync` for it would let a
  * diverged snapshot escape a full walk indefinitely.
  */
 export function driftVerdict(reportedTotal: number | null, storedCount: number): DriftVerdict {
@@ -105,18 +106,18 @@ export type SyncMode = 'full' | 'delta' | 'drift-check' | 'none';
  * Decide the cheapest sync that keeps the snapshot honest.
  *
  * The ladder, in order:
- * 1. **Full** — nothing stored, the last walk never finished, or a walk was
+ * 1. **Full**: nothing stored, the last walk never finished, or a walk was
  *    interrupted mid-cursor. Also the only refresh available to a collection
  *    with no cheap mode, once its interval has elapsed.
- * 2. **Drift check** — the snapshot is complete but its last check has aged past
+ * 2. **Drift check**: the snapshot is complete but its last check has aged past
  *    `refreshIntervalMs`. One request; it may then escalate to full.
- * 3. **Delta** — complete, recently checked, and there is a watermark to query
+ * 3. **Delta**: complete, recently checked, and there is a watermark to query
  *    from.
- * 4. **None** — complete and recently checked, with no watermark to advance from
+ * 4. **None**: complete and recently checked, with no watermark to advance from
  *    (an empty collection) or no cheap mode to advance it with.
  *
  * **The interval gates every collection, including the ones with no cheap
- * mode** — otherwise a collection that can never delta re-walks in full on every
+ * mode**, otherwise a collection that can never delta re-walks in full on every
  * sync attempt, spending an org's rate limit on an answer minutes old.
  *
  * @param now - Epoch millis, injected so the decision stays pure.

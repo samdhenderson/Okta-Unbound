@@ -2,10 +2,11 @@
  * @module sidepanel/hooks/useSamlTrace
  * @description One app, one assertion, plus the in-flight flag a button needs.
  *
- * The work lives in `useOktaApi/samlOperations` — this is the panel-side wrapper
- * that holds `isTracing` and keeps concurrent presses from stacking. See that
- * module for what a trace actually does, and for why fetching an assertion is a
- * write-shaped act rather than a read.
+ * @remarks
+ * - The work lives in `useOktaApi/samlOperations`. This is the panel-side wrapper that
+ *   holds `isTracing` and keeps concurrent presses from stacking.
+ * - The `samlOperations` module says what a trace does, and why fetching an assertion is a
+ *   write-shaped act rather than a read.
  */
 import { useCallback, useRef, useState } from 'react';
 import { useOktaApi } from './useOktaApi';
@@ -32,7 +33,6 @@ export interface UseSamlTraceOptions {
 /**
  * Fetch an assertion for one app.
  *
- * @param options - See {@link UseSamlTraceOptions}.
  * @example
  * ```tsx
  * const { trace, isTracing } = useSamlTrace({ targetTabId, oktaOrigin });

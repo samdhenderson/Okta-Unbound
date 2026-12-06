@@ -2,21 +2,20 @@
  * @module sidepanel/components/shared/EntityIdentity
  * @description Renders the fact rows of the header's expanded identity region.
  *
- * Takes the `rows` of an
- * {@link sidepanel/components/shared/identityDescriptor.EntityIdentityDescriptor}
- * and renders them to the secondary-text contract in `docs/design-system.md`: a
- * `metric`'s value is emphasised so the number reads before its unit, and an
- * `id` goes through the shared {@link CopyableId}. Facts in a row wrap together,
- * separated by a middot; an empty row is dropped rather than rendered blank.
+ * @remarks
+ * - Takes the `rows` of an
+ *   {@link sidepanel/components/shared/identityDescriptor.EntityIdentityDescriptor} and renders
+ *   them to the secondary-text contract: a `metric`'s value is emphasised so the number reads
+ *   before its unit, and an `id` goes through the shared {@link CopyableId}. Facts in a row wrap
+ *   together, separated by a middot; an empty row is dropped rather than rendered blank.
+ * - Two layouts. `inline` (the default, the Home pinned card) writes each row as one wrapping
+ *   line of middot-separated facts. `facts` is the page header's facts row: a grid of
+ *   label-over-value cells (an 11px label, a 13px value) with the `id` fact left out, because the
+ *   panel's address bar carries the id.
+ * - Rows only. The entity's name and Okta link belong to the panel's address bar and launchpad.
+ *   A status is a dot plus its word; a `danger` one is also set in the danger ink.
  *
- * Two layouts. `inline` (the default, the Home pinned card) writes each row as
- * one wrapping line of middot-separated facts. `facts` is the page header's
- * facts row: a grid of label-over-value cells — an 11px label, a 13px value —
- * with the `id` fact left out, because the panel's address bar carries the id.
- *
- * Rows only — the entity's name and Okta link belong to the panel's address bar
- * and launchpad. A status is a dot plus its word; a `danger` one is also set in
- * the danger ink, which is all the shouting the header does.
+ * @see docs/design-system.md
  */
 import React from 'react';
 import Icon, { type IconType } from '../shared/Icon';
@@ -29,8 +28,8 @@ export interface EntityIdentityProps {
   /** The descriptor's fact rows, in render order. Renders nothing when all are empty. */
   rows: IdentityRow[];
   /**
-   * `inline` — wrapping middot-separated lines, one per row (the default).
-   * `facts` — the page header's label-over-value grid, with the `id` fact omitted.
+   * `inline`: wrapping middot-separated lines, one per row (the default).
+   * `facts`: the page header's label-over-value grid, with the `id` fact omitted.
    */
   layout?: EntityIdentityLayout;
 }
@@ -51,7 +50,7 @@ const STATUS_DOT_BG: Record<BadgeVariant, string> = {
   neutral: 'bg-neutral-400',
 };
 
-/** A fact's leading glyph. Decorative — the fact's own text carries the meaning. */
+/** A fact's leading glyph. Decorative: the fact's own text carries the meaning. */
 const FactIcon: React.FC<{ type: IconType }> = ({ type }) => (
   <span aria-hidden="true" className="flex shrink-0 text-neutral-400">
     <Icon type={type} size="sm" />

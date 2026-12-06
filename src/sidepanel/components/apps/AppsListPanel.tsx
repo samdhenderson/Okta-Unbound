@@ -2,20 +2,17 @@
  * @module sidepanel/components/apps/AppsListPanel
  * @description The scrollable Applications list plus its empty states.
  *
- * Renders one {@link AppListItem} per filtered app inside a shared
- * {@link ScrollableList}, staggered in via `.rise-in-stagger`, and picks between
- * the "nothing loaded" and "nothing matches" empty states — the same split
- * `GroupsListPanel` makes.
- *
- * The row shape is known before the inventory resolves, so loading shows a row
- * `Skeleton` rather than a spinner; its `label` renders as visually-hidden text
- * in a `role="status"` node, so the message is still announced.
- *
- * The rung's count row sits above the rows: the numbers as prose, with
- * `Select all` / `Deselect all` trailing them on the same line
- * ({@link ListCountRow}). The furniture stands next to the figures it acts on,
- * and `AppsListActionBar` keeps no selection register — this rung has no
- * selection verb for one to protect.
+ * @remarks
+ * - Renders one {@link AppListItem} per filtered app inside a shared {@link ScrollableList},
+ *   staggered in via `.rise-in-stagger`, and picks between the "nothing loaded" and "nothing
+ *   matches" empty states, the same split `GroupsListPanel` makes.
+ * - The row shape is known before the inventory resolves, so loading shows a row `Skeleton`
+ *   rather than a spinner. Its `label` renders as visually-hidden text in a `role="status"`
+ *   node, so the message is still announced.
+ * - The rung's count row sits above the rows: the numbers as prose, with `Select all` and
+ *   `Deselect all` trailing them on the same line ({@link ListCountRow}). The furniture stands
+ *   next to the figures it acts on, and `AppsListActionBar` keeps no selection register
+ *   because this rung has no selection verb for one to protect.
  */
 import React, { memo } from 'react';
 import { useStaggerReveal } from '../../hooks/useStaggerReveal';
@@ -44,7 +41,7 @@ export interface AppsListSelectionControls {
    * and writes that control's accessible description.
    */
   allFilteredSelected: boolean;
-  /** Whether any filtered app is ticked — what *Deselect shown* would release. */
+  /** Whether any filtered app is ticked: what *Deselect shown* would release. */
   anyShownSelected: boolean;
   /** Adds every filtered app to the selection, keeping apps ticked elsewhere. */
   onSelectShown: () => void;
@@ -59,30 +56,30 @@ export interface AppsListPanelProps {
   /** Apps to render, already filtered and sorted. */
   apps: OktaAppListItem[];
   /**
-   * How many apps are loaded before any filtering — the denominator in
+   * How many apps are loaded before any filtering: the denominator in
    * *Showing 12 of 40*. The inventory is walked to exhaustion, so this is a real
    * total rather than a page size.
    */
   totalCount: number;
-  /** Whether any apps are loaded at all — picks which empty state to show. */
+  /** Whether any apps are loaded at all: picks which empty state to show. */
   hasApps: boolean;
-  /** Active-filter count — gates the "Clear filters" empty-state action. */
+  /** Active-filter count: gates the "Clear filters" empty-state action. */
   activeFilterCount: number;
-  /** Whether a search query is active — also gates "Clear filters". */
+  /** Whether a search query is active; also gates "Clear filters". */
   hasSearchQuery: boolean;
   /** Clears the search and status filters (empty-state action). */
   onClearFilters: () => void;
   /** Reloads the inventory (empty-state action when nothing is loaded). */
   onReload: () => void;
-  /** Every basket id of kind `'app'` — including apps ticked elsewhere in the panel. */
+  /** Every basket id of kind `'app'`, including apps ticked elsewhere in the panel. */
   selectedIds: Set<string>;
   /** Tick or untick one row's app. */
   onToggleSelect: (appId: string) => void;
-  /** Open one app's detail rung — a row's one action. */
+  /** Open one app's detail rung: a row's one action. */
   onOpenDetail: (app: OktaAppListItem) => void;
   /**
    * The count row's selection controls. Omit them and the row is the numbers
-   * alone — a list that states how much it shows with nothing to tick against
+   * alone: a list that states how much it shows with nothing to tick against
    * it.
    */
   selection?: AppsListSelectionControls;
@@ -93,7 +90,7 @@ export interface AppsListPanelProps {
  * "no applications loaded" (offering a reload) and "no applications match"
  * (offering a filter reset).
  *
- * `memo`ised on the default shallow compare — the toolbar's `searchQuery` state
+ * `memo`ised on the default shallow compare. The toolbar's `searchQuery` state
  * lives in the same component as this list, so without it every keystroke
  * re-renders a whole org's worth of rows.
  */
@@ -117,10 +114,7 @@ const AppsListPanel: React.FC<AppsListPanelProps> = memo(function AppsListPanel(
 
   return (
     /*
-      One block, not two loose children. The panel used to return a fragment, so
-      its count row and its list became direct children of the tab's flex column
-      and inherited that column's gap — which is why the row sat flush against the
-      band on this rung and 32px below it on Groups. The wrapper keeps them one
+      One block, not two loose children. The wrapper keeps them one
       block for the rung above to space.
     */
     <div className="flex flex-col">

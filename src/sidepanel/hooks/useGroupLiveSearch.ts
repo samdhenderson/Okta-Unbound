@@ -2,9 +2,10 @@
  * @module sidepanel/hooks/useGroupLiveSearch
  * @description Server-side, per-keystroke group search with a 300ms debounce.
  *
- * Owns the live search query, its results, and the searching spinner for the Groups
- * tab. When `searchMode` is `live`, each query change is debounced and sent straight
- * to the content script's `searchGroups` action.
+ * @remarks
+ * - Owns the live search query, its results, and the searching spinner for the Groups tab.
+ * - When `searchMode` is `live`, each query change is debounced and sent straight to the
+ *   content script's `searchGroups` action.
  */
 
 import { useState, useEffect, useCallback } from 'react';
@@ -21,7 +22,7 @@ interface UseGroupLiveSearchOptions {
   targetTabId: number | null;
   /** Only debounces/fires while this is `live`. */
   searchMode: 'live' | 'cached';
-  /** The shell's single error setter — three producers write it, so it stays there. */
+  /** The shell's single error setter: three producers write it, so it stays there. */
   setError: Dispatch<SetStateAction<string | null>>;
   /**
    * Optional, and what a surface renders: `null` on start, the reason code on a
@@ -31,7 +32,7 @@ interface UseGroupLiveSearchOptions {
   /**
    * When `false`, the debounced search never fires. The Groups tab stays mounted
    * while another top-level tab is selected, and the debounce effect re-runs on a
-   * `targetTabId` change — which would otherwise re-issue the last typed query
+   * `targetTabId` change, which would otherwise re-issue the last typed query
    * from a tab the user cannot see. Defaults to `true`.
    */
   enabled?: boolean;
@@ -41,19 +42,18 @@ interface UseGroupLiveSearchOptions {
  * Owns the live (per-keystroke) group search: the query, its results, the spinner
  * flag, and the 300ms debounce.
  *
- * `handleLiveSearch` is memoized on `[targetTabId, setError]` (both stable — the
- * error setter is the shell's raw useState setter), so the search effect keyed on
- * its identity only re-fires when `targetTabId` changes. Do NOT widen these deps or
- * pass an inline `onError` — an unstable handler makes the effect re-fire the
- * search on every render.
- *
- * One `GET /api/v1/groups?q=…&limit=20&expand=stats` per settle, routed through the
+ * Sends one `GET /api/v1/groups?q=…&limit=20&expand=stats` per settle, routed through the
  * scheduler at `interactive` priority so a typed search jumps the soft cooldown.
  *
- * CHARACTERIZED: no stale-response guard — the last-resolving request wins.
+ * @remarks
+ * - `handleLiveSearch` is memoized on `[targetTabId, setError]` (both stable: the error setter is
+ *   the shell's raw useState setter), so the search effect keyed on its identity only re-fires
+ *   when `targetTabId` changes. Do NOT widen these deps or pass an inline `onError`: an unstable
+ *   handler makes the effect re-fire the search on every render.
+ * - CHARACTERIZED: no stale-response guard, so the last-resolving request wins.
  *
  * @returns `liveSearchQuery` + `setLiveSearchQuery` (drives the debounce),
- * `liveSearchResults`, the `isLiveSearching` flag, and `resetLiveSearch`.
+ * `liveSearchResults`, the `isLiveSearching` flag, `resetLiveSearch`, and `retryLiveSearch`.
  */
 export function useGroupLiveSearch({
   targetTabId,

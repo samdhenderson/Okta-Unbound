@@ -40,7 +40,7 @@ const meta = {
           'header (`RuleTargetsEditor`).\n\n' +
           '*Check user* is read-only too, so it sits in the row — but it fetches a subject ' +
           '(two requests), so it is never `primary` and names its cost in its tooltip. With no ' +
-          'Okta tab it is omitted, never disabled (ADR-0010).',
+          'Okta tab it is omitted, never disabled.',
       },
     },
   },

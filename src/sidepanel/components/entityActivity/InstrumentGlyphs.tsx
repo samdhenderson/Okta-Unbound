@@ -5,9 +5,12 @@
  * is hovered, pointed at from the list, or selected, and the legend that names
  * every shape in words.
  *
- * "Several" is carried by shape — the lane's glyph drawn twice, offset — and by
- * a count where there is room, never by colour alone. Rings differ by line
- * (dashed for hover and pointed, solid for selected) as well as colour.
+ * @remarks
+ * - "Several" is carried by shape (the lane's glyph drawn twice, offset) and by a count where
+ *   there is room, never by colour alone.
+ * - Rings differ by line (dashed for hover and pointed, solid for selected) as well as colour.
+ *
+ * @see docs/activity.md
  */
 import React from 'react';
 import {
@@ -70,8 +73,8 @@ const NUMERAL_PX = 16;
 
 /**
  * One stop's glyph. A single mark draws as itself. A cluster draws its newest
- * mark twice, offset 2px — the back layer in the other tone present, so a
- * cluster mixing adds and removes shows both — and its count to the right when
+ * mark twice, offset 2px, with the back layer in the other tone present (so a
+ * cluster mixing adds and removes shows both), and its count to the right when
  * the next glyph leaves room.
  */
 export const InstrumentStopGlyph: React.FC<{

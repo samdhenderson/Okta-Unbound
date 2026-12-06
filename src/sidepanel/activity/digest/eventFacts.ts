@@ -1,13 +1,17 @@
 /**
  * @module sidepanel/activity/digest/eventFacts
- * @description The one place that reads meaning out of a System Log event's
- * loosely typed fields: an app's label, the request path, Okta's own behaviour
- * verdicts and risk level, ThreatInsight's flag, the attributes a profile change
- * named, the factor a check used, and where and on what the event happened.
+ * @description The one place that reads meaning out of a System Log event's loosely typed
+ * fields: an app's label, the request path, Okta's own behaviour verdicts and risk level,
+ * ThreatInsight's flag, the attributes a profile change named, the factor a check used, and
+ * where and on what the event happened.
  *
- * Pure and lenient. `debugContext.debugData` is not a stable Okta contract, so
- * every reader here returns `null` (or an empty list) for a field that is absent
- * or malformed — "not proven", never a fact. Nothing here reads `displayMessage`.
+ * @remarks
+ * - Pure and lenient. `debugContext.debugData` is not a stable Okta contract, so every reader
+ *   returns `null` (or an empty list) for a field that is absent or malformed: "not proven",
+ *   never a fact.
+ * - Nothing here reads `displayMessage`.
+ *
+ * @see docs/activity.md
  */
 import type { SystemLogEvent } from '../../../shared/schemas/okta';
 
@@ -74,7 +78,7 @@ export function requestPath(event: SystemLogEvent): string | null {
 /** Okta's token endpoint, on the org or a custom authorization server. */
 const TOKEN_ENDPOINT = /^\/oauth2\/(?:[A-Za-z0-9]+\/)?v1\/token$/;
 
-/** The org authorization server's token endpoint — the path a filter can name exactly. */
+/** The org authorization server's token endpoint: the path a filter can name exactly. */
 export const ORG_TOKEN_PATH = '/oauth2/v1/token';
 
 /**
@@ -194,7 +198,7 @@ export function threatSuspected(event: SystemLogEvent): boolean | null {
 
 /**
  * The attribute names a profile change listed, from `debugData.changedAttributes`.
- * Okta logs names only — never the old or new values.
+ * Okta logs names only, never the old or new values.
  *
  * @param event - The event.
  */

@@ -2,15 +2,15 @@
  * @module sidepanel/hooks/useStuck
  * @description Report whether a `position: sticky` element has reached its pinned position.
  *
- * There is no `:stuck` selector in stable Chrome, so pinning is detected with a
- * zero-height sentinel in normal flow immediately above the sticky element: once the
- * sentinel is scrolled past the line the element sticks to, the element is stuck. An
- * `IntersectionObserver`, not a scroll listener, so nothing runs per frame and nothing
- * needs a reference to the shared scroller.
- *
- * The sticky line comes from the element's own resolved `top`, so a strip parking below a
- * header via `top: var(--header-h)` reports correctly without this hook knowing the header
- * exists.
+ * @remarks
+ * - There is no `:stuck` selector in stable Chrome, so pinning is detected with a zero-height
+ *   sentinel in normal flow immediately above the sticky element. Once the sentinel is
+ *   scrolled past the line the element sticks to, the element is stuck.
+ * - This uses an `IntersectionObserver`, not a scroll listener, so nothing runs per frame and
+ *   nothing needs a reference to the shared scroller.
+ * - The sticky line comes from the element's own resolved `top`, so a strip parking below a
+ *   header via `top: var(--header-h)` reports correctly without this hook knowing the header
+ *   exists.
  */
 import { useEffect, useState, type RefObject } from 'react';
 

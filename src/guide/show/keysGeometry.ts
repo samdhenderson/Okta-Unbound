@@ -1,55 +1,36 @@
 /**
  * @module guide/show/keysGeometry
- * @description The overture's title card, as arithmetic: where each of the 18
- * keys is at a given moment, and what the lockup is doing.
+ * @description The overture's title card, as arithmetic: where each of the 18 keys is at a given
+ * moment, and what the lockup is doing.
  *
- * Two handoffs meet here. The roll (the keys descending a track and taken up
- * by a rolling ring, and the ring shedding them as a railroad) is transcribed
- * from the title animation's design handoff. The mark itself, the **U** the
- * keys rest as and the scripted U↔ring tween between it and the ring, is the
- * side panel's own
- * (`sidepanel/components/shared/unboundGeometry`, from
- * `design_handoff_unbound_mark`), and this module only adapts it: the U pose,
- * the ring-slot mapping, the polar blend, the key-shape morph and the two
- * easings are imported, never restated.
+ * @remarks
+ * - Two handoffs meet here. The roll (the keys descending a track and taken up by a rolling
+ *   ring, and the ring shedding them as a railroad) is transcribed from the title animation's
+ *   design handoff. The mark itself, the **U** the keys rest as, and the scripted U↔ring tween
+ *   are the side panel's own (`sidepanel/components/shared/unboundGeometry`). This module only
+ *   adapts them: the U pose, the ring-slot mapping, the polar blend, the key-shape morph and
+ *   the two easings are imported, never restated.
+ * - The beats: the keys roll in and close the ring; on the frame it closes, the ring unfurls
+ *   into the U in the handoff's clockwise wave; the U slides left and the lockup lands beside
+ *   it; the U curls back to the ring and the ring departs as a railroad, taking "for Okta" with
+ *   it; "Unbound" moves to the middle and the passage rises under it.
+ * - The closed ring is Okta's logo, so it is never a resting pose. It exists only in motion,
+ *   for the single frame where the arrival hands over to the unfurl and the single frame where
+ *   the curl hands over to the railroad. The settled pose, the still and the reduced-motion
+ *   frame are all the U.
+ * - The coordinate space is the film's, `0 0 1920 1080`, kept rather than rescaled, so every
+ *   roll constant is the handoff's own number. The mark's 46-unit box is scaled up into it by
+ *   {@link toFilm}, the one adapter.
+ * - Time is in `--dur-tell` units, never seconds, so the card obeys the motion scale. The
+ *   roll's scene lengths are whole multiples of a tell and each scene's internal cues are
+ *   fractions of their own scene. The tween is timed in the panel's seconds, and
+ *   {@link TELLS_PER_HANDOFF_SECOND} is the one conversion.
+ * - Four invariants hold, and the tests beside this file pin each: 18 keys with stable
+ *   identities in every frame ({@link posesAt}), the track pitch equal to the ring's arc pitch
+ *   ({@link P}), no rotation discontinuity ({@link posesAt}), and a settled pose that is the
+ *   panel's U ({@link settledPoses}).
  *
- * The beats: the keys roll in and close the ring; on the frame it closes, the
- * ring unfurls into the U in the handoff's clockwise wave; the U slides left
- * and the lockup lands beside it; the U curls back to the ring and the ring
- * departs as a railroad, taking "for Okta" with it; "Unbound" moves to the
- * middle and the passage rises under it.
- *
- * The usage rule behind that order: the closed ring is Okta's logo, so it is
- * never a resting pose. It exists only in motion, for the single frame where
- * the arrival hands over to the unfurl and the single frame where the curl
- * hands over to the railroad. The settled pose, the still and the
- * reduced-motion frame are all the U.
- *
- * Four invariants, and the tests beside this file pin each one:
- *
- * 1. Exactly 18 keys exist in every frame, with stable identities. No key is
- *    created, destroyed, or faded. Every piece of motion is those 18 changing
- *    formation.
- * 2. The track pitch equals the ring's arc pitch (`2 * PI * R / 18`). A track
- *    is the ring unrolled with arc length preserved, which is why the roll
- *    reads as a roll rather than a slide.
- * 3. There is no rotation discontinuity anywhere: not where a key joins the
- *    ring or detaches from it, and not at the four hand-overs between the roll
- *    and the tween (ring closed → unfurl, unfurl → U, U → curl, curl →
- *    railroad). A tie's orientation at detach is its spoke orientation, and a
- *    tween starts from exactly the pose the roll left.
- * 4. The settled pose is the panel's U pose, scaled into the film by
- *    {@link UNIT}, and the closed ring is never held.
- *
- * The coordinate space is the film's, `0 0 1920 1080`, kept rather than
- * rescaled: every roll constant below is then the handoff's own number. The
- * mark's 46-unit box is scaled up into it by {@link toFilm}, the one adapter.
- *
- * Time is in `--dur-tell` units, never seconds, so the card obeys the motion
- * scale like everything else in the guide. The roll's scene lengths are whole
- * multiples of a tell and each scene's internal cues stay fractions of their
- * own scene. The tween is timed in the panel's seconds, and
- * {@link TELLS_PER_HANDOFF_SECOND} is the one conversion.
+ * @see docs/guide.md
  */
 import {
   type KeyPose as MarkPose,
@@ -96,7 +77,11 @@ export const UNIT = R / MARK_R;
  */
 export const MARK_REACH = (U_FIT / 2) * UNIT;
 
-/** Track pitch. Equal to the ring's arc pitch, by construction. */
+/**
+ * Track pitch. Equal to the ring's arc pitch (`2 * PI * R / 18`), by construction. A track is
+ * the ring unrolled with arc length preserved, which is why the roll reads as a roll rather
+ * than a slide.
+ */
 export const P = (2 * Math.PI * R) / N;
 
 /** Mark centre. `CX0` while the keys arrive and unfurl, `CX1` once the lockup is beside it. */
@@ -422,14 +407,26 @@ function buildAt(t: number, cx: number): KeyPose[] {
   return uPoses(cx);
 }
 
-/** All 18 keys at `t` tells into the card. Always 18, always the same ids. */
+/**
+ * All 18 keys at `t` tells into the card. Always 18, always the same ids: no key is created,
+ * destroyed or faded, and every piece of motion is those 18 changing formation.
+ *
+ * @remarks
+ * There is no rotation discontinuity anywhere: not where a key joins the ring or detaches from
+ * it, and not at the four hand-overs between the roll and the tween (ring closed to unfurl,
+ * unfurl to U, U to curl, curl to railroad). A tie's orientation at detach is its spoke
+ * orientation, and a tween starts from exactly the pose the roll left.
+ */
 export function posesAt(t: number): KeyPose[] {
   if (t < AT_RAILROAD) return buildAt(t, centreAt(t));
   if (t < AT_SHED) return tweenPoses('toRing', t - AT_RAILROAD, CX1);
   return departurePoses(SWEEP * ramp(t, BETA_OUT, easeInQuad));
 }
 
-/** The settled mark: the U, the pose the card holds under reduced motion, and its still. */
+/**
+ * The settled mark: the U, the pose the card holds under reduced motion, and its still. It is
+ * the panel's U pose scaled into the film by {@link UNIT}, and the closed ring is never held.
+ */
 export function settledPoses(): KeyPose[] {
   return uPoses(CX1);
 }
@@ -443,9 +440,8 @@ export const ARRIVAL_RUN = AT_TITLE;
  *
  * Same sweep, same cue, same easing, same wave as the wide card's first two
  * scenes, so the two are one object at two aspect ratios rather than two
- * animations. What portrait drops is everything the lockup needed: the slide
- * left ({@link centreAt}), the words, and the railroad that cleared the stage
- * for them. What it keeps is the part that says the mark builds itself.
+ * animations. Portrait drops the slide left ({@link centreAt}), the words and
+ * the railroad.
  */
 export function arrivalAt(t: number): KeyPose[] {
   return buildAt(t, CX1);

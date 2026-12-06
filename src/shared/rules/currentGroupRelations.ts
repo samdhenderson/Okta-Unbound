@@ -2,29 +2,28 @@
  * @module shared/rules/currentGroupRelations
  * @description The two ways a loaded rule can touch the group open in the Okta tab.
  *
- * A rule relates to a group in one of two opposite directions:
+ * @remarks
+ * - A rule that assigns members into the group has the group id in its
+ *   `assignUserToGroups` target set, so the rule feeds the group.
+ * - A rule that references the group by id in a condition has the group id inside an
+ *   id-taking membership call, so the group is an input and nobody is added here by it.
+ * - Two surfaces read these, the panel and the rules strip's *This group (N)* label, so the
+ *   split lives here and the count cannot drift from the list it counts.
+ * - Reference detection is partial by design. `extractReferencedGroupIds` matches the two of
+ *   Okta's seven membership functions that take group ids; the five name-based variants
+ *   resolve to groups this extension never sees, so a rule matching on name reads the group
+ *   and still will not be found here. Copy built on these numbers keeps that caveat
+ *   visible.
  *
- * - **It assigns members into it** — the group id is in the rule's `assignUserToGroups`
- *   target set, so the rule *feeds* the group.
- * - **It references it by id in a condition** — the group id appears inside an id-taking
- *   membership call, so the group is an *input* and nobody is added here by it.
- *
- * Two surfaces read these — the panel, and the rules strip's *This group (N)* label
- * — so the split lives here and the count cannot drift from the list it counts.
- *
- * **Reference detection is partial by design.** `extractReferencedGroupIds` matches
- * the two of Okta's seven membership functions that take group **ids**; the five
- * name-based variants resolve to groups this extension never sees, so a rule
- * matching on name reads the group and still will not be found here. Copy built on
- * these numbers keeps that caveat visible.
+ * @see docs/rule-expression.md
  */
 import { extractReferencedGroupIds } from './groupRuleIndex';
 import type { FormattedRule } from '../types';
 
 /**
  * Split the loaded rules into the two ways they can touch the current group. A rule
- * that both feeds the group and reads it in its condition appears in **both** lists
- * — they are opposite edges of the same graph, not a partition.
+ * that both feeds the group and reads it in its condition appears in **both** lists:
+ * they are opposite edges of the same graph, not a partition.
  *
  * @param rules - Every rule currently loaded, unfiltered by search or chip.
  * @param currentGroupId - The detected group id, if any. Absent yields two empty lists.
@@ -47,7 +46,7 @@ export const splitCurrentGroupRuleRelations = (
 };
 
 /**
- * How many distinct rules relate to the current group at all — the number the rules
+ * How many distinct rules relate to the current group at all: the number the rules
  * strip's *This group* verb carries. The **union**, not the sum: a rule listed under
  * both headings is still one rule.
  *

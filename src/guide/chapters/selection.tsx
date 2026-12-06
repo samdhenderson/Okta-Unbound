@@ -1,43 +1,39 @@
 /**
  * @module guide/chapters/selection
- * @description The Selection chapter: gather people from anywhere, then act on
- * all of them at once.
+ * @description The Selection chapter: gather people from anywhere, then act on all of them at
+ * once.
  *
- * Opens as a show: the Selection rung with nothing ticked, then four people
- * and a group tick in and the count climbs with them, then Actions prices the
- * verbs, then the profile verb's confirm opens with what the preflight
- * measured. Four scenes follow: the basket and the count that opens it, the
- * verb list and how it prices what it offers, the bulk profile verb measured
- * and then confirmed, and a saved collection to come back to. Show and scenes
- * are the same real leaf components fed the same fixtures, under the frame
- * rule (`docs/guide.md`): nothing here, or anything it imports, reaches the
- * API, storage, or `chrome`.
+ * @remarks
+ * - It opens as a show: the Selection rung with nothing ticked, then four people and a group
+ *   tick in and the count climbs with them, then Actions prices the verbs, then the profile
+ *   verb's confirm opens with what the preflight measured. Four scenes follow: the basket and
+ *   the count that opens it, the verb list and how it prices what it offers, the bulk profile
+ *   verb measured and then confirmed, and a saved collection to come back to. Show and scenes
+ *   are the same real leaf components fed the same fixtures, under the frame rule
+ *   (`docs/guide.md`): nothing here, or anything it imports, reaches the API, storage, or
+ *   `chrome`.
+ * - The stage is the panel's canvas (`Stage` paints `bg-canvas`), so a pane is mounted straight
+ *   onto it exactly as `SelectionTab` mounts it: the roster's `DetailSection`s are the cards, a
+ *   `VerbList`'s `ListRow`s carry their own borders, and an `EmptyState` is bare. Nothing here
+ *   wraps a pane in a second card. The one card this file draws by hand is the
+ *   saved-collections section, which is a `DetailSection` in the panel, and it copies that
+ *   card's chrome exactly.
+ * - The verbs are fixtures that copy the real definitions' names, titles, partitions and costs
+ *   (`sidepanel/selection/verbs/definitions`). A verb is data to the list, and the real
+ *   profile definition reaches the entity cache, which the frame rule forbids.
+ * - The frames are poke-able, and the state for it lives here. The first basket is live: untick
+ *   a row and the count in the strip above drops with it, Clear asks and then empties a section,
+ *   and the count is absent once nothing is ticked. The confirm opens on click and closes on
+ *   Cancel or Escape.
+ * - Load ticks a saved collection's rows back into the basket, on top of whatever is already
+ *   there, and the count above the card grows by what it held. Loading the same collection
+ *   again leaves the count where it is, because the basket keys on the entity
+ *   (`CollectionsPane`'s `runLoad`, which merges through `addMany`).
+ * - Each marked element and its legend line light each other on hover: a ring on the element, a
+ *   tint behind the sentence. Both are colour only, over `--dur-instant`, so nothing a marker
+ *   points at moves while it is read.
  *
- * The stage is the panel's canvas (`Stage` paints `bg-canvas`), so a pane is
- * mounted straight onto it exactly as `SelectionTab` mounts it: the roster's
- * `DetailSection`s are the cards, a `VerbList`'s `ListRow`s carry their own
- * borders and sit on the canvas, and an `EmptyState` is bare. Nothing here
- * wraps a pane in a second card, because the panel has none there. The one
- * card this file draws by hand is the saved-collections section, which is a
- * `DetailSection` in the panel, and it copies that card's chrome exactly.
- *
- * The verbs are fixtures that copy the real definitions' names, titles,
- * partitions and costs (`sidepanel/selection/verbs/definitions`): a verb is
- * data to the list, and the real profile definition reaches the entity cache,
- * which the frame rule forbids.
- *
- * Poke-able, and the state for it lives here. The first basket is live: untick
- * a row and the count in the strip above drops with it, Clear asks and then
- * empties a section, and the count is absent once nothing is ticked. The
- * confirm opens on click and closes on Cancel or Escape. Load ticks a saved
- * collection's rows back into the basket, on top of whatever is already there,
- * and the count above the card grows by what it held; loading the same
- * collection again leaves the count where it is, because the basket keys on
- * the entity (`CollectionsPane`'s `runLoad`, which merges through `addMany`).
- *
- * Each marked element and its legend line light each other on hover: a ring
- * on the element, a tint behind the sentence. Both are colour only, over
- * `--dur-instant`, so nothing a marker points at moves while it is read.
+ * @see docs/guide.md
  */
 import React, { useId, useState } from 'react';
 import ChapterPage, { type ShowSpec } from '../shell/ChapterPage';

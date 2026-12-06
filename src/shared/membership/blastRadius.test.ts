@@ -304,7 +304,7 @@ describe('an unevaluable sibling rule is never read as a no', () => {
 describe('a rule whose verdict the draft does not move contributes no group effect', () => {
   it('settles an absent attribute both sides, so the rule is unchanged', () => {
     // `user.costCenter` is absent and the draft does not set it. Absence is how
-    // Okta reports "no value" (ADR-0004), so this settles as a real `no-match` on
+    // Okta reports "no value", so this settles as a real `no-match` on
     // both sides — and a rule the draft does not move must not become an addition.
     const costCentreRule = ruleOf({
       id: '0prFAKEcc',
@@ -648,7 +648,7 @@ describe('second-order cascades are reported, not resolved', () => {
     expect(report.cascades).toEqual([]);
   });
 
-  it('resolves a runnable tenant regex against the affected group (ADR-0002)', () => {
+  it('resolves a runnable tenant regex against the affected group', () => {
     const report = analyze({
       rules: [newHireFeeder, cascadeRule('isMemberOfGroupNameRegex("New.*")')],
     });
@@ -879,7 +879,7 @@ describe('rule rows carry the evidence without carrying prose', () => {
     expect(report.rules[0].afterReason).toBeUndefined();
   });
 
-  it("carries the rule's full status, not just the ACTIVE/not-ACTIVE boolean (D-085)", () => {
+  it("carries the rule's full status, not just the ACTIVE/not-ACTIVE boolean", () => {
     // `active` alone cannot tell a caller whether a non-matching rule was
     // deactivated on purpose or is `INVALID` (unevaluable, typically because a
     // group it names was deleted) — `status` is what lets `BlastRadiusRuleRow`

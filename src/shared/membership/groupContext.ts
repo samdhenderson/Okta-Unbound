@@ -2,11 +2,10 @@
  * @module shared/membership/groupContext
  * @description The one place a user's memberships become a {@link RuleGroupContext}.
  *
- * Every surface that evaluates a rule expression on a user's behalf hands
- * `ruleEvaluator` the same id/name pairs through here, so two panels cannot answer
- * `isMemberOfGroup` differently about the same person.
- *
- * @see {@link module:shared/ruleEvaluator} — what consumes the shape.
+ * @remarks
+ * - Every surface that evaluates a rule expression on a user's behalf hands `ruleEvaluator`
+ *   the same id and name pairs through here. Two panels therefore cannot answer
+ *   `isMemberOfGroup` differently about the same person.
  */
 
 import type { RuleGroupContext } from '../ruleEvaluator';
@@ -29,7 +28,7 @@ export function groupContextOf(memberships: readonly GroupMembership[]): RuleGro
 }
 
 /**
- * The same mapping, over raw Okta groups rather than classified memberships —
+ * The same mapping, over raw Okta groups rather than classified memberships.
  * `analyzeMemberships` holds the groups before it has classified them.
  *
  * @param groups - The user's **complete** group list, as returned by

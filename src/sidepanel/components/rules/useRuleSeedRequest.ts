@@ -1,15 +1,18 @@
 /**
  * @module sidepanel/components/rules/useRuleSeedRequest
- * @description Opens the builder on a new rule when another tab asks for one — the
- * group page's **Create feeding rule**, Home's **Build** — through the app's
- * cross-tab navigation (`NavigationContext`'s `ruleDraft` handler).
+ * @description Opens the rule builder on a new rule when another tab asks for one, such as
+ * the group page's **Create feeding rule** or Home's **Build**.
  *
- * A request is one-shot: it allocates a fresh new-rule slot, writes the seed there
- * as a draft — the envelope ({@link seedEnvelope}) and the expression as its text —
- * pushes the builder on that slot, and reports the request consumed so the parent
- * clears it. A new rule's starting text is empty, so the seed is a draft like any
- * typed text: **Discard** and a landed create both empty the slot. A request seen once is never pushed again, even if the parent has not
- * cleared it yet.
+ * @remarks
+ * - A request is one-shot. It takes a fresh new-rule draft slot, writes the seed there
+ *   ({@link seedEnvelope}, with the expression as the draft text), pushes the builder rung,
+ *   then reports the request consumed so the parent can clear it.
+ * - A new rule starts with empty text, so the seed is an ordinary draft. **Discard** and a
+ *   landed create both empty the slot.
+ * - A request seen once is never pushed again, even if the parent has not cleared it yet.
+ * - Cross-tab navigation reaches it through the `ruleDraft` handler in `NavigationContext`.
+ *
+ * @see docs/rule-builder.md
  */
 import { useEffect, useRef } from 'react';
 import type { RuleDrafts } from './builder/useRuleDrafts';
@@ -32,8 +35,6 @@ export interface UseRuleSeedRequestOptions {
 
 /**
  * Turn a cross-tab "draft a rule for this group" request into a seeded builder rung.
- *
- * @param options - See {@link UseRuleSeedRequestOptions}.
  */
 export function useRuleSeedRequest({
   request,

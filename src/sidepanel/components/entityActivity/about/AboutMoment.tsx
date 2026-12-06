@@ -5,10 +5,12 @@
  * today, tickable into the selection. Under a selected group change, the apps
  * that group grants today, each one openable.
  *
- * A list that cannot be proven is withheld with its reason, in the non-answer
- * register: today's list not loaded, the changes read not reaching back that
- * far (with *Read 3 more pages*), the category read leaving the list's
- * changes out, or the two disagreeing.
+ * @remarks
+ * - A list that cannot be proven is withheld with its reason, in the non-answer register:
+ *   today's list not loaded, the changes read not reaching back that far (with *Read 3 more
+ *   pages*), the category read leaving the list's changes out, or the two disagreeing.
+ *
+ * @see docs/activity.md
  */
 import React from 'react';
 import { EntityLink } from '../../shared';
@@ -187,7 +189,7 @@ const AboutMoment: React.FC<AboutMomentProps> = ({
 /**
  * Under a selected stop holding group changes: the apps each group grants
  * today, as Okta names them, each openable. Nothing for a group Okta names no
- * app for — absent is not *none*.
+ * app for: absent is not *none*.
  */
 export const GroupGrants: React.FC<{
   stop: InstrumentStop;

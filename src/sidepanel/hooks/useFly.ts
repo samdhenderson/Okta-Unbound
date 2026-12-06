@@ -1,19 +1,18 @@
 /**
  * @module sidepanel/hooks/useFly
- * @description Flies a copy of one element to another on a short arc — a pin
- * landing in the Pinned rail, a pinned entity dropping into an Ask slot — so the
- * reader sees where the thing they pressed went.
+ * @description Flies a copy of one element to another on a short arc, such as a pin landing in
+ * the Pinned rail or a pinned entity dropping into an Ask slot, so the reader sees where the
+ * thing they pressed went.
  *
- * The flight is a **ghost**: a clone of the source, `position: fixed` and portalled
- * to `document.body`, animated with the Web Animations API and removed when it
- * lands. Nothing on the page itself moves, and because the ghost lives outside
- * every rung no transform ever sits between a sticky band and the header (the
- * sticky-stack trap in `docs/motion.md`).
+ * @remarks
+ * - The flight is a ghost: a clone of the source, `position: fixed` and portalled to
+ *   `document.body`, animated with the Web Animations API and removed when it lands. Nothing on
+ *   the page itself moves, and no transform sits between a sticky band and the header.
+ * - A flight is skipped, and the promise resolves at once, when motion is reduced or
+ *   unavailable, when either end is scrolled out of view, or when the browser has no
+ *   `Element.animate`. The caller then just pops the destination.
  *
- * A flight is skipped — the promise resolves at once and the caller just pops
- * the destination — when motion is reduced or unavailable, when either end is
- * scrolled out of view (a flight from or to somewhere unseen explains nothing),
- * or when the browser has no `Element.animate`.
+ * @see docs/motion.md
  */
 import { useCallback } from 'react';
 import { useReducedMotion } from './useReducedMotion';
@@ -58,7 +57,7 @@ function ghostOf(source: Element, rect: DOMRect): HTMLElement {
 /**
  * Bind a flight function to the reader's motion preference.
  *
- * @returns `fly(from, to)`, which resolves when the ghost has landed — or at once
+ * @returns `fly(from, to)`, which resolves when the ghost has landed, or at once
  * when the flight is skipped. Either way the caller reveals the destination
  * after it resolves.
  *

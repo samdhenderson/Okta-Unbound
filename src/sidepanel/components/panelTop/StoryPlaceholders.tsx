@@ -1,10 +1,11 @@
 /**
  * @module sidepanel/components/panelTop/StoryPlaceholders
- * @description What the panel-top stories fill their slots with: the Menu button's
- * spine, folded or open, and the Okta context in a given state.
+ * @description What the panel-top stories fill their slots with: the Menu button's spine,
+ * folded or open, and the Okta context in a given state.
  *
- * Real components with inert handlers, so a story shows what it ships with without
- * wiring the launchpad or the page context.
+ * @remarks
+ * - These are real components with inert handlers. A story shows what it ships with, without
+ *   wiring the launchpad or the page context.
  */
 import React from 'react';
 import LaunchpadSpine from './LaunchpadSpine';

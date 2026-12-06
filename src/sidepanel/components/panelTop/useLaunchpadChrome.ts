@@ -2,17 +2,18 @@
  * @module sidepanel/components/panelTop/useLaunchpadChrome
  * @description What the launchpad holds, built from the panel's live state.
  *
- * Every verb ships only with a wired handler (`docs/claims.md`): *Open in new
- * tab* and *Copy console link* exist only where the entity carries an Admin
- * Console target and the org is known (a rule has none); *Pin* toggles through
- * the working set; *Sign in to Okta* appears only after a 401. *Switch to Okta
- * tab* is omitted — focusing a tab needs a message the background does not
- * have — and so is *Retry sync*, which has no snapshot-wide retry to call. A
- * section root has no Admin Console route the panel can build, so it carries
- * no actions.
+ * @remarks
+ * - Every verb ships only with a wired handler (`docs/claims.md`). *Open in new tab* and *Copy
+ *   console link* exist only where the entity carries an Admin Console target and the org is
+ *   known (a rule has none). *Pin* toggles through the working set. *Sign in to Okta* appears
+ *   only after a 401.
+ * - *Switch to Okta tab* is omitted: focusing a tab needs a message the background does not
+ *   have. *Retry sync* is omitted too: there is no snapshot-wide retry to call.
+ * - A section root has no Admin Console route the panel can build, so it carries no actions.
+ * - The session line states only what the panel knows: connected, connecting, no tab,
+ *   unreachable, or signed out. It carries no role and no expiry, because nothing reports one.
  *
- * The session line states only what the panel knows: connected, connecting,
- * no tab, unreachable, or signed out. No role, no expiry — nothing reports one.
+ * @see docs/page-shell.md
  */
 import { useMemo } from 'react';
 import { useWorkingSet } from '../../hooks/useWorkingSet';
@@ -48,7 +49,7 @@ function hostOf(origin: string | null): string | null {
 export interface UseLaunchpadChromeOptions {
   /** The panel top's derived state. */
   chrome: PanelTopChrome;
-  /** Whether the menu is open — gates every search request. */
+  /** Whether the menu is open. Gates every search request. */
   open: boolean;
   /** The search box's value. */
   query: string;
@@ -58,7 +59,7 @@ export interface UseLaunchpadChromeOptions {
   oktaOrigin: string | null;
   /** The live Okta tab's entity offer. */
   handoff: UseEntityHandoffReturn;
-  /** Reload the Okta tab — the Sign in verb. */
+  /** Reload the Okta tab. The Sign in verb. */
   onReconnect: () => void;
   /** Open the user guide. */
   onOpenGuide: () => void;
@@ -70,7 +71,7 @@ export interface UseLaunchpadChromeOptions {
 export interface LaunchpadChrome {
   /** The org's host for the head, or `null` without an Okta tab. */
   org: string | null;
-  /** Which session the head describes — picks its ink. */
+  /** Which session the head describes. Picks its ink. */
   sessionKind: LaunchpadSessionKind;
   /** The head's session line. */
   sessionLine: string;
@@ -94,11 +95,7 @@ export interface LaunchpadChrome {
   search: UseLaunchpadSearchResult;
 }
 
-/**
- * Build the launchpad's contents.
- *
- * @param options - See {@link UseLaunchpadChromeOptions}.
- */
+/** Build the launchpad's contents. */
 export function useLaunchpadChrome({
   chrome,
   open,

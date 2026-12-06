@@ -1,16 +1,15 @@
 /**
  * @module shared/types
- * @description Central shared TypeScript types for the Unbound for Okta extension.
+ * @description Central shared TypeScript types for the Unbound for Okta extension: Okta domain
+ * shapes (users, groups, rules, apps, MFA factors), the side-panel, background and content
+ * message envelopes ({@link MessageRequest} and {@link MessageResponse}), audit-trail records,
+ * and UI view models.
  *
- * Covers Okta domain shapes (users, groups, rules, apps, MFA factors), the
- * side-panel↔background↔content message envelopes ({@link MessageRequest} /
- * {@link MessageResponse}), audit-trail records, and various UI view models.
- * These are hand-written interfaces; boundary validation lives in
- * `schemas/okta`, and undo/audit action types in
- * `shared/undoTypes`.
- *
- * @remarks `OktaUser.profile` and some responses use `any` for Okta's
- * org-extensible attributes; new code should prefer the zod-inferred types.
+ * @remarks
+ * - These are hand-written interfaces. Boundary validation lives in `schemas/okta`, and
+ *   undo and audit action types in `shared/undoTypes`.
+ * - `OktaUser.profile` and some responses use `any` for Okta's org-extensible attributes. New
+ *   code should prefer the zod-inferred types.
  */
 
 import type { SchedulerState, SchedulerMetrics } from './scheduler/types';
@@ -35,7 +34,7 @@ export interface OktaUser {
   /**
    * How the *account* is mastered, as opposed to how one attribute is.
    * `provider.type` is `'OKTA'` when Okta owns the credential, or
-   * `'ACTIVE_DIRECTORY'`/`'IMPORT'`/`'FEDERATION'` otherwise — the signal that
+   * `'ACTIVE_DIRECTORY'`/`'IMPORT'`/`'FEDERATION'` otherwise: the signal that
    * decides whether `login` may be edited. Narrow on purpose: the zod schema
    * strips `credentials.password`/`recovery_question` at the boundary.
    */
@@ -98,7 +97,7 @@ export interface OktaFactor {
 /** State machine for a group-wide MFA enrollment scan. */
 export type MfaScanStatus = 'idle' | 'confirming' | 'scanning' | 'complete' | 'error';
 
-/** Per-member summary of enrolled MFA factors. Purely factual — no risk scoring. */
+/** Per-member summary of enrolled MFA factors. Purely factual: no risk scoring. */
 export interface MemberMfaResult {
   userId: string;
   factors: OktaFactor[];
@@ -125,7 +124,7 @@ export type GroupType = 'OKTA_GROUP' | 'APP_GROUP' | 'BUILT_IN';
  *
  * `INVALID` is the state a rule falls into when it stops being evaluable, most
  * commonly because a group it names was deleted. It places nobody, like
- * `INACTIVE`, but it is not a state an admin chose — branch on it explicitly,
+ * `INACTIVE`, but it is not a state an admin chose; branch on it explicitly,
  * never fold it into the `INACTIVE` arm.
  */
 export type GroupRuleStatus = 'ACTIVE' | 'INACTIVE' | 'INVALID';
@@ -160,7 +159,7 @@ export interface RuleConditions {
   };
 }
 
-/** A rule's actions — currently only assigning matched users to target groups. */
+/** A rule's actions; currently only assigning matched users to target groups. */
 export interface RuleActions {
   assignUserToGroups?: {
     groupIds: string[];
@@ -198,14 +197,14 @@ export interface FormattedRule {
    */
   excludedUserIds?: string[];
   /**
-   * Group ids the rule excludes (`conditions.people.groups.exclude`) — the twin
+   * Group ids the rule excludes (`conditions.people.groups.exclude`), the twin
    * of {@link FormattedRule.excludedUserIds}, carried for the same reason.
    * Answering with it needs the user's complete group list; see
    * `membershipAnalysis`'s exclusion helpers.
    */
   excludedGroupIds?: string[];
   /**
-   * Target group ids with no group behind them — a rule assigning users into a
+   * Target group ids with no group behind them: a rule assigning users into a
    * group the org no longer has.
    *
    * `undefined` is *not asked*; `[]` is *asked and clean*. The two must not be
@@ -232,7 +231,7 @@ export interface ApiResponse<T = any> {
   /**
    * On a failure: Okta's `errorCauses[].errorSummary`, validated with zod and
    * bounded (count and length) by `oktaErrorCauses` at the content-script
-   * boundary. Untrusted text for the screen only — never logged. Absent when
+   * boundary. Untrusted text for the screen only, never logged. Absent when
    * Okta named no cause.
    */
   errorCauses?: string[];
@@ -302,13 +301,13 @@ export interface MembershipRule {
   conditionExpression?: string;
   userAttributes?: string[];
   /**
-   * The formatted shape's carrier for `conditions.people.users.exclude` — see
+   * The formatted shape's carrier for `conditions.people.users.exclude`; see
    * {@link FormattedRule.excludedUserIds}. A rule that arrived raw carries its
    * exclusions under `conditions` instead; consumers read whichever is present.
    */
   excludedUserIds?: string[];
   /**
-   * The formatted shape's carrier for `conditions.people.groups.exclude` — see
+   * The formatted shape's carrier for `conditions.people.groups.exclude`; see
    * {@link FormattedRule.excludedGroupIds}. Same raw/formatted split as
    * {@link MembershipRule.excludedUserIds}.
    */
@@ -316,7 +315,7 @@ export interface MembershipRule {
 }
 
 /**
- * What kind of evidence produced a membership classification — so a guess can be
+ * What kind of evidence produced a membership classification, so a guess can be
  * rendered as a guess rather than as one of Okta's own facts.
  *
  * Every consumer maps an attribution onto behaviour through an exhaustive
@@ -324,12 +323,12 @@ export interface MembershipRule {
  * `memberSourceBuckets.ATTRIBUTION_BUCKET`), so a new member is a compile error
  * at every decision point rather than a silent fall-through.
  *
- * - `exact` — proven from facts; every rule in {@link GroupMembership.rules}
+ * - `exact`: proven from facts; every rule in {@link GroupMembership.rules}
  *   provably matches (the list may still be incomplete).
- * - `inferred` — a deduction resting on evidence: one candidate survived
+ * - `inferred`: a deduction resting on evidence: one candidate survived
  *   elimination, or the user's attribute values appear in a candidate's
  *   condition text. Plausible, not proven.
- * - `ambiguous` — a guess with no evidence: {@link GroupMembership.rules} is a
+ * - `ambiguous`: a guess with no evidence: {@link GroupMembership.rules} is a
  *   candidate set, any or none of which may be responsible. Also the value for
  *   an unclassified membership. Never render it with the weight of an answer.
  */
@@ -358,12 +357,12 @@ export interface OktaAttributedRule {
  */
 export interface MembershipProvenance {
   /**
-   * Who asserted it. Only `okta` exists today — a client-evaluated answer is
+   * Who asserted it. Only `okta` exists today: a client-evaluated answer is
    * described by `attribution` alone and never fabricates a provenance.
    */
   source: 'okta';
   /**
-   * The rules Okta names as managing this membership. Empty is an answer — Okta
+   * The rules Okta names as managing this membership. Empty is an answer: Okta
    * asserting no rule feeds it, i.e. an authoritative manual add. "Okta said
    * nothing" is the absence of the whole provenance object, never an empty array.
    */
@@ -375,7 +374,7 @@ export interface GroupMembership {
   group: OktaGroup;
   membershipType: 'DIRECT' | 'RULE_BASED' | 'UNKNOWN';
   /**
-   * The rules this membership is attributed to — plural, because several rules
+   * The rules this membership is attributed to, plural, because several rules
    * can match the same user and an unevidenced guess has a candidate set. How to
    * read the list is determined entirely by `attribution`. Empty whenever no rule
    * is attributable (a manual add, or an app-fed `APP_GROUP`).
@@ -390,7 +389,7 @@ export interface GroupMembership {
   /**
    * Okta's own answer about this membership, when someone explicitly asked for
    * it. Absent by default, and absent is not "no rule": it means nobody asked, or
-   * Okta did not answer. Purely additive — it never rewrites `membershipType`,
+   * Okta did not answer. Purely additive: it never rewrites `membershipType`,
    * `rules` or `attribution`, which keep describing what the classifier
    * concluded. See `shared/membership/sourceLine`.
    */
@@ -480,7 +479,7 @@ export interface RuleStats {
   /** Rules whose status is exactly `ACTIVE`. */
   active: number;
   /**
-   * Rules whose status is exactly `INACTIVE` — a deliberate pause. `INVALID`
+   * Rules whose status is exactly `INACTIVE`, a deliberate pause. `INVALID`
    * rules count in {@link RuleStats.total} but in neither `active` nor
    * `inactive`, so the two need not sum to the total; they are surfaced per-row
    * as a `danger` mark instead of as a count.
@@ -512,7 +511,7 @@ export type { UndoAction, UndoActionMetadata, UndoHistory } from './undoTypes';
 export type ActorResolution = 'resolved' | 'unavailable';
 
 /**
- * The audit-trail record a writer hands to `auditStore.logOperation` — the write
+ * The audit-trail record a writer hands to `auditStore.logOperation`: the write
  * shape, every field required. Read paths return {@link PersistedAuditLogEntry},
  * whose attribution fields are optional.
  */
@@ -533,7 +532,7 @@ export interface AuditLogEntry {
   groupName: string;
   /**
    * Email of the admin who performed the operation, or `null` when the actor
-   * could not be resolved. Never a placeholder — see {@link ActorResolution}.
+   * could not be resolved. Never a placeholder; see {@link ActorResolution}.
    */
   performedBy: string | null;
   /**
@@ -555,7 +554,7 @@ export interface AuditLogEntry {
 }
 
 /**
- * An audit-trail record as it comes *back out of* IndexedDB — the **row** shape.
+ * An audit-trail record as it comes *back out of* IndexedDB: the **row** shape.
  *
  * Identical to {@link AuditLogEntry} except that `actorResolution` is optional:
  * rows predating the field have no value and no migration could honestly supply
@@ -613,7 +612,7 @@ export interface PushGroupMapping {
   targetGroupName: string;
   /**
    * The assignment's priority as returned by Okta, when present. This is a real
-   * API field — it is NOT an activation state and must not be rendered as one.
+   * API field: it is NOT an activation state and must not be rendered as one.
    */
   priority?: number;
   appId: string;
@@ -642,7 +641,7 @@ export interface GroupSummary {
   /**
    * The group's member count from Okta's `_embedded.stats.usersCount`, or `null`
    * when the response carried no stats (no `expand=stats`). `null` is an unread
-   * count, never an empty group — consumers withhold rather than assert on it.
+   * count, never an empty group; consumers withhold rather than assert on it.
    */
   memberCount: number | null;
   lastUpdated?: Date;
@@ -652,7 +651,7 @@ export interface GroupSummary {
    *
    * Distinct from {@link GroupSummary.lastUpdated}, which moves only when the
    * group's profile is edited. It is the only signal that sees maintainers
-   * nothing else does — Workflows, SCIM, HR provisioning, direct API writes and
+   * nothing else does: Workflows, SCIM, HR provisioning, direct API writes and
    * IdP sync all bump it and leave no group rule behind.
    *
    * It carries no actor, no direction and no magnitude; attribution needs the
@@ -666,7 +665,7 @@ export interface GroupSummary {
   ruleCount: number;
   /**
    * Number of rules that reference this group in their condition expression
-   * (e.g. `isMemberOfAnyGroup("<id>")`) — the group is used to *decide* the rule,
+   * (e.g. `isMemberOfAnyGroup("<id>")`), the group is used to *decide* the rule,
    * not assigned by it. Undefined until the rules payload is known.
    */
   usedInRuleCount?: number;

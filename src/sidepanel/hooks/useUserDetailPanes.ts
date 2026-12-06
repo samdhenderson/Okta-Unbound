@@ -1,29 +1,27 @@
 /**
  * @module sidepanel/hooks/useUserDetailPanes
- * @description Everything the user-detail rung's three panes need, in one hook.
+ * @description Everything the user-detail rung's three panes (Groups, Apps, Profile) need, in
+ * one hook.
  *
- * The rung shows Groups, Apps and Profile as three tabbed panes of one card. Which
- * pane is on screen is the only piece of that state the rung's neighbours read, so
- * `pane` lifts to here while every filter, pill and disclosure stays local. Panes
- * are hidden rather than unmounted, so local state survives a pane switch.
+ * @remarks
+ * - `pane` lives here because it is the only piece of pane state the rung's neighbours read.
+ *   Every filter, pill and disclosure stays local, and panes are hidden rather than unmounted,
+ *   so that local state survives a pane switch.
+ * - Nothing loads until its pane is asked for. Each load is gated on its own pane with the
+ *   deferred re-arm from `docs/state-management.md` (`enabled` in the guard and in the
+ *   dependency array), and the whole hook is gated on the Users tab being visible.
+ * - The profile schema is read once per org, never per user. The Profile pane also loads the
+ *   user's app assignments, for the editability gate rather than the list. That read shares
+ *   the Apps pane's cache key but not `useUserApps`, whose per-app fan-out to name granting
+ *   groups the Profile pane does not pay for.
+ * - `appCount` comes from the completed walk and is `undefined` until `useUserApps.hasLoaded`.
+ *   It is never derived from `apps.length` before then, so a loaded zero stays distinguishable
+ *   from an unloaded list.
+ * - Profile attributes and rule names are tenant data and frequently PII. Nothing here logs
+ *   any of it, and `allProfileAttributes` has already dropped every security-sensitive key
+ *   before a descriptor exists.
  *
- * Nothing loads until its pane is asked for: each load is gated on its own pane
- * with the deferred re-arm from `docs/state-management.md` (`enabled` in the guard
- * and in the dependency array), and the whole hook is gated on the Users tab being
- * visible. The profile schema is read once per org, never per user. The user's app
- * assignments load on the Profile pane too — not for the list, but for the
- * editability gate, since `master.priority` names app instances and attachment is
- * what turns an org-wide `PROFILE_MASTER` into a fact about one person. That read
- * shares the Apps pane's cache key but not `useUserApps`, whose per-app fan-out to
- * name granting groups the Profile pane must not pay for.
- *
- * `appCount` comes from the completed walk — a first-page count would undercount —
- * and is `undefined` until `useUserApps.hasLoaded`, never derived from
- * `apps.length`, so a loaded zero stays distinguishable from an unloaded list.
- *
- * Profile attributes and rule names are tenant data and frequently PII: nothing
- * here logs any of it, and `allProfileAttributes` has already dropped every
- * security-sensitive key before a descriptor exists.
+ * @see docs/state-management.md
  */
 
 import { useMemo, useState } from 'react';
@@ -61,11 +59,11 @@ export interface UseUserDetailPanesOptions {
   user: OktaUser | null;
   /** Chrome tab id of the connected Okta tab; nothing loads without one. */
   targetTabId?: number;
-  /** Okta org origin — the key both the schema and the display config are held under. */
+  /** Okta org origin, the key both the schema and the display config are held under. */
   oktaOrigin: string | null;
   /**
    * The user's analysed memberships, as the rung already holds them, or
-   * `undefined` when nobody has read them — before the first load, or after one
+   * `undefined` when nobody has read them: before the first load, or after one
    * that failed. Never substituted with `[]`: that is the claim *this user is in
    * no groups*, which every rule clause below would then answer from.
    */
@@ -97,11 +95,11 @@ export interface UseUserDetailPanesReturn {
   isLoadingApps: boolean;
   /** `false` when the app pagination walk did not finish; the pane must say so. */
   appsComplete: boolean;
-  /** Group id → the labels of the apps that group grants — the Groups pane's `Also grants:` line. */
+  /** Group id to the labels of the apps that group grants, for the Groups pane's `Also grants:`. */
   appsByGroupId: AppsByGroupId;
   /**
-   * How many apps the user has, for the header's metric — `undefined` until the
-   * list has loaded something. See the module header for why zero is omitted.
+   * How many apps the user has, for the header's metric. `undefined` until the list has
+   * loaded something, so an unloaded list never reads as zero.
    */
   appCount?: number;
 
@@ -118,7 +116,7 @@ export interface UseUserDetailPanesReturn {
    * grant this user access. Attributes no qualifying rule reads are absent from
    * the map.
    *
-   * `undefined` is the third value and means **not computed** — the org rule
+   * `undefined` is the third value and means **not computed**: the org rule
    * inventory has not resolved, or this user's memberships have not been read, so
    * no rule was consulted about any attribute. `{}` would say the opposite: that
    * every attribute was checked and no rule reads any of them.
@@ -128,7 +126,7 @@ export interface UseUserDetailPanesReturn {
    * Which profile sources are attached to this user, for the editability gate.
    *
    * Empty (`{}`) until the Profile pane's app walk has finished, which reads as
-   * "cannot say" and leaves every externally-mastered attribute locked — the
+   * "cannot say" and leaves every externally-mastered attribute locked, the
    * conservative direction.
    */
   mastering: ProfileMastering;
@@ -137,9 +135,7 @@ export interface UseUserDetailPanesReturn {
 /**
  * Owns the user-detail rung's pane selection and the two loads that hang off it.
  *
- * @param options - See {@link UseUserDetailPanesOptions}.
- * @returns The pane selector plus the apps and profile data — see
- *   {@link UseUserDetailPanesReturn}.
+ * @returns The pane selector plus the apps and profile data.
  *
  * @example
  * ```tsx

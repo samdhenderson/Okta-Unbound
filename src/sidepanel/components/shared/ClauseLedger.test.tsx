@@ -102,7 +102,7 @@ describe('ClauseLedger', () => {
 
   it('renders an explicit null attribute as "not set" too — it is the same fact', () => {
     // Okta reports "no value" by omitting the attribute, so an absent key and a
-    // present-and-null one are indistinguishable on the wire (ADR-0004): one fact,
+    // present-and-null one are indistinguishable on the wire: one fact,
     // one rendering, and "not set" is the half that tells an admin something.
     render(
       <ClauseLedger

@@ -1,12 +1,13 @@
 /**
  * @module sidepanel/components/history/HistoryFilterRow
- * @description The History tab's search + filter row: a search field over the names
- * and ids each entry stores, and three filter pills — All, Undoable, Failed.
+ * @description The History tab's search and filter row: a search field over the names and ids
+ * each entry stores, and three filter pills (All, Undoable, Failed).
  *
- * Fully controlled: the viewer owns the query and the axis, and the filtering itself
- * is `filterRuns` (`historyRuns`), which reads an entry's status and undoability
- * verdict, never its copy. At the 360px floor the field takes its own line and the
- * pills wrap beneath it.
+ * @remarks
+ * - Fully controlled. The viewer owns the query and the axis.
+ * - The filtering is `filterRuns` (`historyRuns`), which reads an entry's status and
+ *   undoability verdict, never its copy.
+ * - At the 360px floor the field takes its own line, and the pills wrap beneath it.
  */
 import React from 'react';
 import { FilterPill, Input } from '../shared';

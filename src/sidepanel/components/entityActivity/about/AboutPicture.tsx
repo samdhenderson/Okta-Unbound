@@ -5,15 +5,16 @@
  * around it, the groups and apps they had just before and just after, marked
  * against today and tickable into the selection.
  *
- * It opens on the latest group or app change, else the latest account change.
- * A deactivated person's latest change is usually the offboarding itself, so
- * *Before the latest change* puts the playhead a minute before it with nothing
- * selected: what they had.
+ * @remarks
+ * - It opens on the latest group or app change, else the latest account change.
+ * - A deactivated person's latest change is usually the offboarding itself, so *Before the
+ *   latest change* puts the playhead a minute before it with nothing selected: what they had.
+ * - *Latest group removals* selects the newest run of group removals
+ *   ({@link latestRemovalRun}). However many stops the plot draws it as, the selection covers
+ *   the whole run, so every removed group reads *Removed here*: a leaver's groups, ready to
+ *   select for a new hire's *Add to groups*.
  *
- * *Latest group removals* selects the newest run of group removals
- * ({@link latestRemovalRun}) — however many stops the plot draws it as, the
- * selection covers the whole run, so every removed group reads *Removed here*:
- * a leaver's groups, ready to select for a new hire's *Add to groups*.
+ * @see docs/activity.md
  */
 import React, { useMemo } from 'react';
 import { accessChanges, type AccessNow } from '../../../activity/digest/rewind';

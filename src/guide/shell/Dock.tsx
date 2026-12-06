@@ -2,27 +2,25 @@
  * @module guide/shell/Dock
  * @description The contents, as the panel's rail turned on its side.
  *
- * One row per chapter, each with the glyph the panel's own rail uses for that
- * tab, so the dock reads as the rail. Under the current chapter its features
- * (the scenes on the page) are listed and the one the reader is on is lit,
- * following the scroll through `sceneRegistry`. A feature link scrolls to
- * its scene; a chapter link is a plain anchor to the chapter hash, so the
- * browser's history does the paging.
+ * @remarks
+ * - One row per chapter, each with the glyph the panel's own rail uses for that tab. Under the
+ *   current chapter its features (the scenes on the page) are listed, and the one the reader
+ *   is on is lit, following the scroll through `sceneRegistry`.
+ * - A feature link scrolls to its scene. A chapter link is a plain anchor to the chapter hash,
+ *   so the browser's history does the paging.
+ * - Wide: a white sidebar the full height of the window, closed by one rule on its right. The
+ *   rows scroll inside it and the source link sits at its foot. Narrow: a strip along the
+ *   bottom edge, icons only, labels on hover.
+ * - The rows cascade in through `useStaggerReveal`.
+ * - On the welcome chapter's first paint the dock waits out the overture, whose second screen
+ *   draws these same rows at 1.4x (`data-guide-seat`). When the reader scrolls off that screen,
+ *   each dock row is animated from the pose of its counterpart there (a FLIP on the Web
+ *   Animations API, on the motion tokens), and that counterpart leaves the page on the same
+ *   frame, so a row is only ever in one place. A row with no counterpart cascades in behind.
+ * - The dock's own chrome (the title block, the rules and the source link) arrives once the
+ *   rows have landed.
  *
- * Wide: a white sidebar the full height of the window, closed by one rule on
- * its right, the way the Okta admin console's own nav is built. The rows
- * scroll inside it and the source link sits at its foot. Narrow: a strip
- * along the bottom edge, icons only, labels on hover.
- *
- * Motion: the rows cascade in through `useStaggerReveal`. On the welcome
- * chapter's first paint the dock instead waits out the overture, whose second
- * screen draws these same rows at 1.4x (`data-guide-seat`); when the reader
- * scrolls off that screen, each dock row is animated from the pose of its
- * counterpart there (a FLIP on the Web Animations API, on the motion tokens)
- * and that counterpart leaves the page on the same frame, so a row is only
- * ever in one place. The dock's own chrome, the title block and the rules
- * and the source link, arrives once the rows have landed, so the nav
- * assembles around them. A row with no counterpart cascades in behind.
+ * @see docs/guide.md
  */
 import React, { useEffect, useRef, useState } from 'react';
 import pkg from '../../../package.json' with { type: 'json' };

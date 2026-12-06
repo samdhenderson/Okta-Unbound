@@ -1,10 +1,11 @@
 /**
  * @module sidepanel/components/rules/builder/sentence/sentenceStoryFixtures
- * @description Fake data for the sentence editor's stories: the expression
- * editor's profile and groups, widened with the attributes the handoff's
- * scenarios read (login, roles, userType, nickName) and an app user's
- * `appuser.*` attributes for the profile-mapping surface. Every id is a
- * `…FAKE…` placeholder.
+ * @description Fake data for the sentence editor's stories: the expression editor's profile
+ * and groups, widened with the attributes the story scenarios read (login, roles, userType,
+ * nickName), and an app user's `appuser.*` attributes for the profile-mapping surface.
+ *
+ * @remarks
+ * - Every id is a `…FAKE…` placeholder.
  */
 import type { SuggestAttribute } from '../../../../../shared/rules/builder/suggest';
 import type { AttributeTypeLookup } from '../../../../../shared/rules/builder/tree/types';

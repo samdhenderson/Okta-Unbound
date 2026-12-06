@@ -1,10 +1,12 @@
 /**
  * @module test/factories/randomDraft
- * @description Seeded random expression drafts for the tree printer's
- * round-trip tests: boolean trees up to a depth, mixing ALL/ANY groups,
- * negations, comparisons, ternaries and nested catalog calls over attributes
- * the corpus users carry. Every draft is printable by construction: groups have
- * two or more children and no string holds both quote characters.
+ * @description Seeded random expression drafts for the tree printer's round-trip tests.
+ *
+ * @remarks
+ * - Boolean trees up to a depth, mixing ALL/ANY groups, negations, comparisons, ternaries
+ *   and nested catalog calls over attributes the corpus users carry.
+ * - Every draft is printable by construction: groups have two or more children, and no
+ *   string holds both quote characters.
  */
 
 import type { DraftNode } from '../../shared/rules/builder/tree/draft';
@@ -116,7 +118,10 @@ export function randomBoolean(rng: SeededRandom, depth: number): DraftNode {
   }
 }
 
-/** Text joined with `+`: two or three parts, each a string draft or, now and then, a nested join. */
+/**
+ * Text joined with `+`: two or three parts, each a string draft or, now and then, a nested
+ * join.
+ */
 export function randomConcat(rng: SeededRandom, depth: number): DraftNode {
   const part = (): DraftNode =>
     depth > 0 && rng.next() < 0.25 ? randomConcat(rng, depth - 1) : randomString(rng, depth - 1);

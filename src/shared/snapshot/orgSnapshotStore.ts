@@ -1,19 +1,18 @@
 /**
  * @module shared/snapshot/orgSnapshotStore
- * @description IndexedDB-backed org inventory, owned by the background worker.
+ * @description IndexedDB-backed org inventory, owned by the background worker. Reach for
+ * `orgSnapshotStore` to read or write the stored groups, apps, rules and app-group assignments.
  *
- * Holds the org's groups, apps, rules and app-group assignments scoped by **org
- * origin**, plus a {@link SyncMeta} record per `(origin, collection)`.
- *
- * Follows the {@link module:shared/storage/auditStore} pattern: lazy connection,
- * exported singleton, and **every failure logged and swallowed** — a snapshot is
- * an optimisation, so a broken database degrades the panel to a live fetch
- * rather than breaking it. Reads degrade to `[]`/`null`, writes to a no-op.
- *
- * @see {@link module:shared/snapshot/syncMeta} for the pure freshness decisions.
- * @see {@link module:shared/snapshot/parseVersion} for `SyncMeta.parseVersion`.
- * The store persists it like any other meta field; `DB_VERSION` does not move
- * for it, because a mismatch is resolved by re-walking, not by a migration.
+ * @remarks
+ * - Rows are scoped by org origin, with a {@link SyncMeta} record per `(origin, collection)`.
+ * - Follows the `shared/storage/auditStore` pattern: lazy connection, exported singleton, and
+ *   every failure logged and swallowed. A snapshot is an optimisation, so a broken database
+ *   degrades the panel to a live fetch rather than breaking it. Reads degrade to `[]` or
+ *   `null`, writes to a no-op.
+ * - `shared/snapshot/syncMeta` holds the pure freshness decisions.
+ * - The store persists `SyncMeta.parseVersion` (see `shared/snapshot/parseVersion`) like any
+ *   other meta field. `DB_VERSION` does not move for it, because a mismatch is resolved by
+ *   re-walking, not by a migration.
  */
 
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
@@ -63,7 +62,7 @@ function errorReason(error: unknown): string {
 
 /**
  * The org snapshot. Prefer the exported {@link orgSnapshotStore} singleton over
- * constructing instances — the connection is per-instance and there is no reason
+ * constructing instances: the connection is per-instance and there is no reason
  * to hold two.
  */
 class OrgSnapshotStore {
@@ -112,7 +111,7 @@ class OrgSnapshotStore {
   }
 
   /**
-   * Every stored **record** of one collection for one org, envelope included —
+   * Every stored **record** of one collection for one org, envelope included,
    * for a collection whose key is composed rather than copied from `row.id`.
    * `appGroups` keys rows `${appId}::${groupId}`, so the app an assignment
    * belongs to exists in the key and nowhere in the entity. Prefer
@@ -281,10 +280,10 @@ class OrgSnapshotStore {
    * @param origin - Org origin.
    * @param walkStartedAt - The walk's mark; rows stamped earlier are swept.
    * @returns How many rows were swept, and how many this org still has stored.
-   * On failure nothing is swept and `itemCount` is `null` — unknown, not zero.
+   * On failure nothing is swept and `itemCount` is `null`: unknown, not zero.
    * @remarks The **sweep** half of mark-and-sweep. A full walk returns every row
-   * the org still has, so an older `syncedAt` means the row is gone from Okta —
-   * which is why a deletion is only ever concluded from a completed full walk.
+   * the org still has, so an older `syncedAt` means the row is gone from Okta.
+   * That is why a deletion is only ever concluded from a completed full walk.
    *
    * Sweeping by timestamp rather than by a set of seen ids is what makes a
    * **resumed** walk correct: the resumed pages carry the original mark.
@@ -324,7 +323,7 @@ class OrgSnapshotStore {
   /**
    * The ids one org currently has stored for a collection, for
    * {@link clearOrigin} and diagnostics. Reconciliation sweeps by timestamp
-   * instead — see {@link sweepStale}.
+   * instead; see {@link sweepStale}.
    *
    * @returns The stored ids as a `Set`; empty on failure.
    */
@@ -344,7 +343,7 @@ class OrgSnapshotStore {
    * Read a collection's sync bookkeeping.
    *
    * @returns The stored record, or a fresh {@link emptySyncMeta} when none
-   * exists — including when the read failed, so a broken database presents as
+   * exists, including when the read failed, so a broken database presents as
    * "never synced" and the caller full-walks.
    */
   async getMeta(collection: SnapshotCollection, origin: string): Promise<SyncMeta> {

@@ -1,22 +1,20 @@
 /**
- * @module hooks/useOktaApi/samlOperations
- * @description Ask an app for a SAML assertion: read its sign-on link, then have
- * the content script follow that link and hand back the `SAMLResponse` alone.
+ * @module sidepanel/hooks/useOktaApi/samlOperations
+ * @description Ask an app for a SAML assertion: read its sign-on link, then have the content
+ * script follow that link and hand back the `SAMLResponse` alone.
  *
- * Two steps, and they are deliberately different kinds of request.
+ * @remarks
+ * - Two steps, and they are different kinds of request. First, `GET /api/v1/apps/{appId}`
+ *   through `makeApiRequest`, so the read is rate-limited like every other Okta API call.
+ * - Second, the sign-on link itself through `sendMessage`, because it is a page load rather than
+ *   an API call: it answers with HTML, which `makeApiRequest` deliberately will not parse. The
+ *   content script (`content/samlRequest`) returns one base64 token and nothing else, so the
+ *   page never crosses the message boundary.
+ * - This mints a real assertion. Following an app's sign-on link is signing in to that app as
+ *   whoever holds the session, and it lands in the org's System Log as an app sign-on. The UI
+ *   states that before the control that causes it (`SamlTracer`), not after.
  *
- * 1. **`GET /api/v1/apps/{appId}`** through `makeApiRequest`, so the read is
- *    rate-limited like every other Okta API call.
- * 2. **The sign-on link itself** through `sendMessage`, because it is a page load
- *    rather than an API call: it answers with HTML, which `makeApiRequest`
- *    deliberately will not parse. The content script (`content/samlRequest`)
- *    returns one base64 token and nothing else, so the page never crosses the
- *    message boundary.
- *
- * **This mints a real assertion.** Following an app's sign-on link is signing in
- * to that app as whoever holds the session, and it lands in the org's System Log
- * as an app sign-on. The UI states that before the control that causes it
- * (`SamlTracer`), not after.
+ * @see docs/security.md
  */
 
 import { z } from 'zod';
@@ -50,7 +48,7 @@ export type SamlTraceResult =
  * varies per endpoint and a reader is expected to validate what it pulls out. This
  * is that reader: the array is confirmed to be an array before it is walked, so a
  * malformed embed is an answer rather than a thrown `TypeError` from `.map`.
- * `href` stays `unknown` on purpose — {@link ssoPathFrom} is the thing that decides
+ * `href` stays `unknown` on purpose: {@link ssoPathFrom} is the thing that decides
  * whether a value is a usable link.
  */
 const appLinksSchema = z.object({
@@ -65,7 +63,7 @@ const appLinksSchema = z.object({
  * Turn an app's sign-on link into a same-origin path.
  *
  * Okta returns an absolute URL. Only the path crosses to the content script,
- * because the origin there is always the page's own — a message that could name
+ * because the origin there is always the page's own, and a message that could name
  * an origin would be a message that could redirect an authenticated fetch.
  *
  * Parsed without a base, so a value that is not an absolute URL is refused
@@ -99,7 +97,7 @@ export interface SamlOperations {
    * can be checked against the org, and the trace refuses rather than following
    * one on trust.
    * @returns The base64 `SAMLResponse`, or a reason code. Never a message written
-   * for a reader — the copy lives in the component (`docs/claims.md`).
+   * for a reader; the copy lives in the component (`docs/claims.md`).
    */
   fetchAppAssertion: (appId: string, oktaOrigin?: string) => Promise<SamlTraceResult>;
 }

@@ -5,9 +5,13 @@
  * for, and answers the readout's *Show in list*, *Clear filters*, *Only this
  * day in the list* and *Show on picture*.
  *
- * Nothing here scrolls on its own: the list moves only when the reader presses
- * *Show in list*, and the picture only on *Show on picture*. Both honour
- * reduced motion and land below the sticky bands (`STICKY_SCROLL_MARGIN`).
+ * @remarks
+ * - Nothing here scrolls on its own: the list moves only when the reader presses *Show in
+ *   list*, and the picture only on *Show on picture*.
+ * - Both scrolls honour reduced motion and land below the sticky bands
+ *   (`STICKY_SCROLL_MARGIN`).
+ *
+ * @see docs/activity.md
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { ActivityItem } from '../../activity/activityItems';
@@ -44,11 +48,7 @@ const NO_IDS: ReadonlySet<string> = new Set();
 const same = (a: ReadonlySet<string>, ids: readonly string[]) =>
   a.size === ids.length && ids.every((id) => a.has(id));
 
-/**
- * Build the pane's focus value.
- *
- * @param options - See {@link ActivityFocusOptions}.
- */
+/** Build the pane's focus value. */
 export function useActivityFocusValue({
   items,
   filtered,

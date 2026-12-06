@@ -1,19 +1,17 @@
 /**
  * @module sidepanel/components/selection/panes/VerbList
- * @description The list every pane renders its verbs with: one row per verb,
- * naming what it acts on and what it costs, with the control that starts it.
+ * @description The list every pane renders its verbs with: one row per verb, naming what it
+ * acts on and what it costs, with the control that starts it.
  *
- * One component for all three panes, because a verb is data — the list knows
- * nothing about which verb it is holding beyond the descriptor
- * (`selection/verbs/types`).
+ * @remarks
+ * - One component for all three panes, because a verb is data: the list knows nothing about
+ *   which verb it is holding beyond the descriptor (`selection/verbs/types`).
+ * - A pane with no verbs registered and a pane whose verbs do not apply to this selection
+ *   are not the same fact, so each gets its own sentence. When verbs exist but none is
+ *   available, the list names the partitions they are waiting on, the reader's next action,
+ *   rather than a bare "nothing here".
  *
- * ## Two different absences, said differently
- *
- * A pane with no verbs *registered* and a pane whose verbs do not apply to this
- * selection are not the same fact, and reporting them with one sentence would
- * lose the reason. When verbs exist but none is available, the list names the
- * partitions they are waiting on — the reader's next action, rather than a bare
- * "nothing here" (`docs/claims.md`).
+ * @see docs/selection-verbs.md
  */
 import React from 'react';
 import { Button, EmptyState, ListRow, typeNounForms } from '../../shared';
@@ -37,11 +35,11 @@ export interface VerbListProps {
   emptyIcon: IconType;
   /** Heading when the pane holds no verbs at all. */
   emptyTitle: string;
-  /** Sentence when the pane holds no verbs at all — the wiring absence. */
+  /** Sentence when the pane holds no verbs at all: the wiring absence. */
   emptyDescription: string;
 }
 
-/** `users, groups and rules` — the partitions a verb is still waiting on. */
+/** `users, groups and rules`: the partitions a verb is still waiting on. */
 function namedKinds(kinds: readonly SelectionKind[]): string {
   const nouns = kinds.map((kind) => typeNounForms[kind].other);
   if (nouns.length <= 1) return nouns.join('');
@@ -50,8 +48,6 @@ function namedKinds(kinds: readonly SelectionKind[]): string {
 
 /**
  * The verbs of one pane, or the reason there are none to show.
- *
- * @param props - See {@link VerbListProps}.
  */
 const VerbList: React.FC<VerbListProps> = ({
   verbs,

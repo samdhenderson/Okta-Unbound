@@ -1,32 +1,28 @@
 /**
  * @module sidepanel/hooks/useProfileEdit
- * @description The one hook that drives profile-attribute editing, on both
- * surfaces that offer it.
+ * @description The one hook that drives profile-attribute editing, on both surfaces that offer
+ * it.
  *
- * The hook holds no module state and reads nothing global, so the Compare view
- * can run two instances at once — one per column — each with its own edit mode,
- * draft and in-flight save. It composes the three pure modules that own the
- * shared decisions: {@link module:sidepanel/components/users/profileEditability}
- * decides what may be edited, {@link module:sidepanel/components/users/profileDraft}
- * coerces and diffs, and
- * {@link module:sidepanel/hooks/useOktaApi/profileOperations} performs the write.
- *
- * A draft never outlives the user it was typed against: both `id` and
- * `lastUpdated` are watched, and either changing resets the draft and leaves
- * edit mode. That reset is an adjustment during render, so no frame shows one
- * person's edits over another person's saved values.
- *
- * {@link UseProfileEditReturn.confirmSave} rebuilds the request body from the
- * editability gate's verdicts, never from the draft record, so a locked
- * attribute is dropped on the way out whatever the draft holds.
- *
- * All three outcomes are passed through. `'saved'` lifts the returned user and
- * invalidates memberships (a profile write can change rule-driven membership);
- * `'unknown'` leaves edit mode and records history as `partial`, since the write
- * may have landed; `'failed'` records nothing and keeps the draft for a retry.
- *
- * Attribute names and values are PII: only user ids, counts and outcomes are
- * logged, and the draft is never persisted.
+ * @remarks
+ * - The hook holds no module state and reads nothing global, so the Compare view can run two
+ *   instances at once, one per column, each with its own edit mode, draft and in-flight save.
+ *   It composes three modules: {@link module:sidepanel/components/users/profileEditability}
+ *   decides what may be edited, {@link module:sidepanel/components/users/profileDraft} coerces
+ *   and diffs, and {@link module:sidepanel/hooks/useOktaApi/profileOperations} performs the
+ *   write.
+ * - A draft never outlives the user it was typed against. Both `id` and `lastUpdated` are
+ *   watched, and either changing resets the draft and leaves edit mode. The reset is an
+ *   adjustment during render, so no frame shows one person's edits over another person's
+ *   saved values.
+ * - {@link UseProfileEditReturn.confirmSave} rebuilds the request body from the editability
+ *   gate's verdicts, never from the draft record, so a locked attribute is dropped on the way
+ *   out whatever the draft holds.
+ * - All three outcomes are passed through. `'saved'` lifts the returned user and invalidates
+ *   memberships (a profile write can change rule-driven membership). `'unknown'` leaves edit
+ *   mode and records history as `partial`, since the write may have landed. `'failed'`
+ *   records nothing and keeps the draft for a retry.
+ * - Attribute names and values are PII: only user ids, counts and outcomes are logged, and the
+ *   draft is never persisted.
  */
 
 import { useCallback, useMemo, useState } from 'react';
@@ -61,7 +57,7 @@ const NO_PATCH: Readonly<Record<string, unknown>> = Object.freeze({});
 
 /** Everything one attribute's control needs to render itself and report a change. */
 export interface AttributeEditCell {
-  /** The attribute's bare Okta name — the key of the draft, the patch and this map. */
+  /** The attribute's bare Okta name: the key of the draft, the patch and this map. */
   readonly name: string;
   /** Whether it may be edited here, or why it may not. */
   readonly editability: AttributeEditability;
@@ -76,7 +72,7 @@ export interface AttributeEditCell {
 }
 
 /**
- * What a confirmed save concluded — the three-state result of
+ * What a confirmed save concluded: the three-state result of
  * {@link module:sidepanel/hooks/useOktaApi/profileOperations.UpdateProfileResult},
  * narrowed to what a surface needs to say. `'unknown'` carries no message; the
  * surface owns that copy.
@@ -144,7 +140,7 @@ export interface UseProfileEditReturn {
   /** `true` while a confirmed write is in flight. */
   readonly isSaving: boolean;
   /**
-   * The patch this draft *would* send — name → coerced raw value — for the
+   * The patch this draft *would* send (name → coerced raw value) for the
    * blast-radius engine, which must answer "what would this change break?"
    * before the admin commits to anything. Built through the same gate as the
    * real patch, so the hypothetical and the actual can never disagree.
@@ -159,7 +155,7 @@ interface AttributeEntry {
 }
 
 /**
- * Index the inventory by bare attribute name — the key the draft, the patch and
+ * Index the inventory by bare attribute name, the key the draft, the patch and
  * the editability map all share. A name can legitimately appear twice (a
  * top-level `status` beside a custom `status` profile attribute); when the two
  * descriptors disagree, **the locked verdict wins**.
@@ -186,7 +182,7 @@ function indexAttributes(
 interface PatchBuild {
   /** Attribute name → the value to write. Only editable, coercible changes appear. */
   readonly patch: Record<string, unknown>;
-  /** Names whose drafted text could not be coerced — a validation error, not a silent skip. */
+  /** Names whose drafted text could not be coerced: a validation error, not a silent skip. */
   readonly uncoercible: readonly string[];
 }
 
@@ -196,7 +192,7 @@ interface PatchBuild {
  * @returns The sparse patch plus any names that failed coercion.
  * @remarks A locked attribute is dropped whatever the draft holds for it. A
  * cleared `number` or `checkbox` coerces to `undefined`, which JSON
- * serialization would omit — so it is sent as `null`, Okta's "unset this".
+ * serialization would omit, so it is sent as `null`, Okta's "unset this".
  */
 function buildPatch(
   changes: readonly DraftChange[],

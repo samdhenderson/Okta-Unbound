@@ -1,24 +1,21 @@
 /**
  * @module shared/appProfiles/appUserSchema
- * @description What an app's assignment profile is made of, and which of its
- * attributes a group could hold: the app user schema and its Okta→App mappings,
- * normalised from their zod-validated responses, then reduced to the
- * **comparable** attributes the assignment-profile analysis works over.
+ * @description What an app's assignment profile is made of, and which of its attributes a group
+ * could hold: the app user schema and its Okta→App mappings, normalised from their
+ * zod-validated responses, then reduced to the **comparable** attributes the assignment-profile
+ * analysis works over.
  *
- * Pure: no I/O, no React. The readers live in
- * `sidepanel/hooks/useOktaApi/appProfileOperations`; the analysis in
- * `sidepanel/components/apps/profiles/assignmentProfiles`. Features-plan **K**
- * (Mappings) reads the same normalised shapes.
+ * @remarks
+ * - Pure: no I/O, no React. The readers live in `sidepanel/hooks/useOktaApi/appProfileOperations`
+ *   and the analysis in `sidepanel/components/apps/profiles/assignmentProfiles`.
+ * - Exclusion is a reason code, never a string written for a human. Only a **user-personal**
+ *   attribute is excluded for what it is.
+ * - A **mapped** attribute is included. A mapping is a default an assignment can override, so
+ *   whether a value follows it is a per-user question (see {@link checkMappedValue}).
+ * - Expressions are Okta EL from Okta (**untrusted**): parsed by the rule evaluator's real
+ *   parser and walked against its allow-list, never executed, never logged.
  *
- * Exclusion is a reason code, never a string written for a human
- * (`docs/claims.md`). Only a **user-personal** attribute is excluded for what it
- * is; a **mapped** attribute is included — a mapping is a default an
- * assignment can override, so whether a value follows it is a per-user
- * question (see {@link checkMappedValue}).
- *
- * Expressions are Okta EL from Okta (**untrusted**): parsed by the rule
- * evaluator's real parser and walked against its allow-list, never executed,
- * never logged.
+ * @see docs/claims.md
  */
 
 import type { OktaUser } from '../types';
@@ -42,7 +39,7 @@ export interface AppUserSchemaAttribute {
    * documented default.
    */
   readonly scope: string;
-  /** `true` when `union` is `ENABLE` — *Combine values across groups*. */
+  /** `true` when `union` is `ENABLE`, *Combine values across groups*. */
   readonly union: boolean;
 }
 
@@ -56,7 +53,7 @@ export type MappingPushStatus = 'PUSH' | 'DONT_PUSH';
 
 /** One mapped app attribute's expression and push setting. */
 export interface MappedExpression {
-  /** Okta EL. **Untrusted** — never log it. */
+  /** Okta EL. **Untrusted**; never log it. */
   readonly expression: string;
   /** `null` when Okta sent no recognised push status. */
   readonly pushStatus: MappingPushStatus | null;
@@ -127,11 +124,11 @@ export type ComparableValueType = 'string' | 'number' | 'integer' | 'boolean' | 
 /**
  * Why an attribute is left out of the comparison.
  *
- * - `user-personal` — `scope: SELF`: no group can set it, so no group can hold it.
- * - `unknown-scope` — a `scope` that is neither `SELF` nor `NONE`.
- * - `unsupported-type` — a type the comparison does not model (an object, a
+ * - `user-personal`: `scope: SELF`, so no group can set it and no group can hold it.
+ * - `unknown-scope`: a `scope` that is neither `SELF` nor `NONE`.
+ * - `unsupported-type`: a type the comparison does not model (an object, a
  *   reference array, or no type at all).
- * - `expression-not-evaluated` — mapped by an expression this repo's evaluator
+ * - `expression-not-evaluated`: mapped by an expression this repo's evaluator
  *   cannot walk, so whether a value follows it cannot be told.
  */
 export type AttributeExclusionReason =
@@ -147,7 +144,7 @@ export interface ComparableAttribute {
   readonly name: string;
   readonly title: string | null;
   readonly valueType: ComparableValueType;
-  /** *Combine values across groups* — only ever `true` on an array. */
+  /** *Combine values across groups*; only ever `true` on an array. */
   readonly union: boolean;
   /** Its Okta→App mapping, or `null` when no user type maps it. */
   readonly mapping: AttributeMapping | null;
@@ -236,11 +233,11 @@ export function comparableAttributes(
 /**
  * Why one user's mapped value could not be checked against its mapping.
  *
- * - `okta-profile-not-read` — the Okta user (or their user type) did not come
+ * - `okta-profile-not-read`: the Okta user (or their user type) did not come
  *   back with the assignment, so the expression has nothing to read.
- * - `expression-not-evaluated` — the evaluator could not resolve it for this
+ * - `expression-not-evaluated`: the evaluator could not resolve it for this
  *   user, or it resolved to a value of another type than the attribute's.
- * - `mapping-yields-null` — it resolves to `null` for this user. Whether Okta
+ * - `mapping-yields-null`: it resolves to `null` for this user. Whether Okta
  *   then clears the attribute or keeps the previous value is undocumented.
  */
 export type MappingUncheckedCause =
@@ -261,11 +258,11 @@ export type MappingCheck =
   | { readonly status: 'unchecked'; readonly cause: MappingUncheckedCause };
 
 /**
- * The Okta user a mapping expression reads, with their user type — the type
+ * The Okta user a mapping expression reads, with their user type. The type
  * picks which mapping applies. Read from `_embedded.user` (`expand=user`).
  */
 export interface MappingSubject {
-  /** The validated Okta user. **PII** — evaluated, never stored or logged. */
+  /** The validated Okta user. **PII**: evaluated, never stored or logged. */
   readonly user: OktaUser;
   /** Their user type id (`type.id`), or `null` when Okta did not send one. */
   readonly userTypeId: string | null;

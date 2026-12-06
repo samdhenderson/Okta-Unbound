@@ -1,20 +1,21 @@
 /**
  * @module sidepanel/components/users/UserAppRow
- * @description One app on the Users tab's Apps pane: which app, how Okta says it was granted, and — once known — which group grants it.
+ * @description One app on the Users tab's Apps pane: which app, how Okta says it was granted,
+ * and, once known, which group grants it.
  *
- * Okta reports a single assignment scope per app-user and prefers `USER` when a
- * user is both directly assigned *and* in an assigned group, so the `Direct` badge
- * and a `Through {group}` line are not in tension — the badge says what Okta
- * reported, the line says which group it credited, and a row with both shows both.
- *
- * When no group is known the second line states that absence in italics rather
- * than going blank. The row derives everything from an {@link AppSourceRow} and
- * owns no I/O, so scrolling a long list cannot start work.
- *
- * The row's only activation is the trailing disclosure `IconButton`. It is
- * ticked through `ListRow`'s `selection` — the mark is shown in the list's
- * Select mode and whenever the app is ticked, so a pick never fades out from
- * under a scrolling reader. No `onToggleSelect` means no mark at all.
+ * @remarks
+ * - Okta reports a single assignment scope per app-user and prefers `USER` when a user is both
+ *   directly assigned and in an assigned group. The `Direct` badge and a `Through {group}` line
+ *   are not in tension: the badge says what Okta reported, the line says which group it credited,
+ *   and a row with both shows both.
+ * - When no group is known, the second line states that absence in italics rather than going
+ *   blank.
+ * - The row derives everything from an {@link AppSourceRow} and owns no I/O, so scrolling a long
+ *   list cannot start work.
+ * - The row's only activation is the trailing disclosure `IconButton`. It is ticked through
+ *   `ListRow`'s `selection`, and the mark is shown in the list's Select mode and whenever the app
+ *   is ticked, so a pick never fades out from under a scrolling reader. No `onToggleSelect`
+ *   means no mark at all.
  */
 import React, { useId, useState } from 'react';
 import { Badge, EntityLink, Eyebrow, IconButton, ListRow, OpenInOktaLink } from '../shared';
@@ -34,16 +35,12 @@ export interface UserAppRowProps {
   selected?: boolean;
   /**
    * Tick or untick this app, called with its id. **Omitted means no checkbox is
-   * rendered at all** — a surface that assembles no cohort draws no control for one.
+   * rendered at all**: a surface that assembles no cohort draws no control for one.
    */
   onToggleSelect?: (appId: string) => void;
 }
 
-/**
- * One app assignment, with its source disclosure.
- *
- * @param props - See {@link UserAppRowProps}.
- */
+/** One app assignment, with its source disclosure. */
 const UserAppRow: React.FC<UserAppRowProps> = ({
   row,
   oktaOrigin,

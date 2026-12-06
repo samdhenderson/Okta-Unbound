@@ -1,12 +1,12 @@
 /**
  * @module sidepanel/hooks/useRuleUserCheck
- * @description The rule rung's "Check user" verb: a user picker, a
- * qualification subject scoped to the rule, and the verdict of that rule
- * against that subject.
+ * @description The rule rung's "Check user" verb: a user picker, a qualification subject
+ * scoped to the rule, and the verdict of that rule against that subject.
  *
- * The verdict is derived, not stored — `useMemo` over the live rule and the
- * held subject — so a refreshed rule re-answers at once, and a rule change
- * retracts the subject (and with it the verdict) in the same render.
+ * @remarks
+ * - The verdict is derived, not stored (`useMemo` over the live rule and the held subject), so
+ *   a refreshed rule re-answers at once, and a rule change retracts the subject, and with it
+ *   the verdict, in the same render.
  */
 
 import { useCallback, useMemo } from 'react';
@@ -31,10 +31,10 @@ export interface UseRuleUserCheckReturn {
   subject: QualificationSubjectState;
   /** Present exactly when the subject is loaded. */
   verdict: RuleUserVerdict | null;
-  /** Open the picker. `undefined` with no tab — the verb is omitted, never disabled. */
+  /** Open the picker. `undefined` with no tab: the verb is omitted, never disabled. */
   openPicker: (() => void) | undefined;
   /**
-   * Check one user by id, exactly as a pick in the picker would — for a link that
+   * Check one user by id, exactly as a pick in the picker would, for a link that
    * arrives naming the user. `undefined` with no tab, like {@link openPicker}.
    */
   checkUser: ((userId: string) => void) | undefined;

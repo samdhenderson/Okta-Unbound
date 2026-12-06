@@ -1,13 +1,13 @@
 /**
  * @module shared/rules/builder/tree/editKit
- * @description What every expression-tree edit shares: the result and refusal
- * types, locating a node by path in a fresh projection, the final parse check,
- * word-safe splicing, and the two text operations most edits are built from —
- * removing a child with its separator (collapsing a group left with one), and
- * inserting text into a group with its connective.
+ * @description What every expression-tree edit shares: the result and refusal types, locating
+ * a node by path in a fresh projection, the final parse check, word-safe splicing, and the two
+ * text operations most edits are built from: removing a child with its separator (collapsing a
+ * group left with one), and inserting text into a group with its connective.
  *
- * Every patch an edit returns is against the document's current offsets, and
- * bytes outside the patches never change (`builder/patch`).
+ * @remarks
+ * - Every patch an edit returns is against the document's current offsets, and bytes outside
+ *   the patches never change (`builder/patch`).
  */
 
 import type { Surface } from '../../dialect/catalog';
@@ -31,32 +31,32 @@ export interface TreeEditContext {
 /**
  * Why an edit was refused. A non-sensitive constant, safe to branch on.
  *
- * - `unparseable` — the document does not parse; it has no tree to edit.
- * - `no-such-node` — the path leads nowhere in this document.
- * - `not-a-group` / `not-a-call` / `not-a-concat` — the edit needs a group (a
+ * - `unparseable`: the document does not parse; it has no tree to edit.
+ * - `no-such-node`: the path leads nowhere in this document.
+ * - `not-a-group` / `not-a-call` / `not-a-concat`: the edit needs a group (a
  *   call, a concatenation) there.
- * - `index-out-of-range` — a position outside the node's children.
- * - `unprintable` — the new node has no canonical text (see `print`).
- * - `nothing-to-join` — a connective change on a group with fewer than two children.
- * - `not-negatable` — `toggleNot` on the implicit root wrapper.
- * - `not-siblings` — `wrapInGroup` paths that are not contiguous children of one group.
- * - `too-few-to-wrap` — fewer than two children to wrap; a group of one has no text.
- * - `no-parent-group` — unwrapping or moving out of a group whose parent is not a group.
- * - `not-a-sibling-group` — `moveInto` a target that is not a group beside the node.
- * - `not-removable` — the node's slot cannot be empty (a comparison's side, a
+ * - `index-out-of-range`: a position outside the node's children.
+ * - `unprintable`: the new node has no canonical text (see `print`).
+ * - `nothing-to-join`: a connective change on a group with fewer than two children.
+ * - `not-negatable`: `toggleNot` on the implicit root wrapper.
+ * - `not-siblings`: `wrapInGroup` paths that are not contiguous children of one group.
+ * - `too-few-to-wrap`: fewer than two children to wrap; a group of one has no text.
+ * - `no-parent-group`: unwrapping or moving out of a group whose parent is not a group.
+ * - `not-a-sibling-group`: `moveInto` a target that is not a group beside the node.
+ * - `not-removable`: the node's slot cannot be empty (a comparison's side, a
  *   negation's operand, a ternary's branch).
- * - `cannot-move` — no sibling in that direction, or a parent whose children
+ * - `cannot-move`: no sibling in that direction, or a parent whose children
  *   do not reorder (only groups, calls, lists and concatenations do).
- * - `unknown-function` — a name the catalog does not know.
- * - `unpinned-function` — a catalog entry with no pinned parameters.
- * - `refused-on-surface` — the surface refuses the function.
- * - `no-group-ids` — a membership with no group ids.
- * - `not-case-foldable` — `setIgnoreCase` on a node that is neither an equality of
+ * - `unknown-function`: a name the catalog does not know.
+ * - `unpinned-function`: a catalog entry with no pinned parameters.
+ * - `refused-on-surface`: the surface refuses the function.
+ * - `no-group-ids`: a membership with no group ids.
+ * - `not-case-foldable`: `setIgnoreCase` on a node that is neither an equality of
  *   text with a string nor a string test against one (`tree/caseEdits`).
- * - `not-joinable` — `joinWith` on a node in a value slot (an argument, a
+ * - `not-joinable`: `joinWith` on a node in a value slot (an argument, a
  *   comparison side, a ternary part), where no condition can be joined.
- * - `into-itself` — `relocate` to a group inside the node being moved.
- * - `would-not-parse` — the patched text failed to parse. A safety net.
+ * - `into-itself`: `relocate` to a group inside the node being moved.
+ * - `would-not-parse`: the patched text failed to parse. A safety net.
  */
 export type TreeEditRefusal =
   | 'unparseable'
@@ -254,7 +254,7 @@ export function parenthesise(spans: readonly Span[]): TextPatch[] {
 
 /**
  * Patches removing a parent's child with its separator: the connective token
- * (the comma, the `+`) before it, or — for a first child — the one after it. A
+ * (the comma, the `+`) before it, or, for a first child, the one after it. A
  * group or a concatenation left with one child collapses: its parentheses go
  * too, when the survivor fits its own slot, and so do the survivor's own when
  * it fits unaided. Removing the only child of the root empties the

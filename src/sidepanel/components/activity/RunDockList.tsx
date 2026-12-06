@@ -1,14 +1,17 @@
 /**
  * @module sidepanel/components/activity/RunDockList
- * @description The activity bar's line per write that is out of its dialog —
- * running in the background, or settled and waiting to be read.
+ * @description The activity bar's line per write that is out of its dialog: running in
+ * the background, or settled and waiting to be read.
  *
- * Running: the verb's name, its progress line, and **Open**. Settled: the name,
- * how it ended (from the outcome's status **code**, never its sentence), and
- * **Open** plus a dismiss control. A settled run stays here until it is opened
- * or dismissed — an outcome that fades on a timer is a lost outcome.
+ * @remarks
+ * - Running: the verb's name, its progress line, and **Open**. Settled: the name, how it
+ *   ended (from the outcome's status code, never its sentence), and **Open** plus a
+ *   dismiss control.
+ * - A settled run stays here until it is opened or dismissed. An outcome that fades on a
+ *   timer is a lost outcome.
+ * - At the 360px floor the name truncates first. The controls never wrap away.
  *
- * At the 360px floor the name truncates first; the controls never wrap away.
+ * @see docs/activity.md
  */
 import React from 'react';
 import { Button, IconButton } from '../shared';
@@ -47,8 +50,6 @@ function stateLine(run: DockedRun): string {
 
 /**
  * One line per docked run.
- *
- * @param props - See {@link RunDockListProps}.
  */
 const RunDockList: React.FC<RunDockListProps> = ({ runs, onOpen, onDismiss }) => {
   if (runs.length === 0) return null;

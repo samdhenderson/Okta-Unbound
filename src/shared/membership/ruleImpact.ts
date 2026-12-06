@@ -1,30 +1,24 @@
 /**
  * @module shared/membership/ruleImpact
- * @description Pure engine for previewing what a group rule currently holds up.
+ * @description The pure engine for previewing what a group rule currently holds up. It answers
+ * one question: which current members of each target group are held by this rule alone?
  *
- * Answers one question: **which current members of each target group are held by
- * this rule alone?** — whose membership no other ACTIVE, non-excluding rule also
- * explains. I/O-free: callers supply the rules and each target group's members.
- * Attribution matches `shared/utils/membershipAnalysis`, and `APP_GROUP`
- * membership is application-managed and never attributed to a group rule.
- *
- * **This set is not "who loses access" (D-052).** The same population means
- * something different per verb, and only one of the three takes anybody out of a
- * group:
- *
- * | Verb | What happens to the members held by this rule alone | Reversible? |
- * | --- | --- | --- |
- * | Deactivate | Nobody moves. Membership remains; the rule no longer applies to new users. They are simply no longer explained by any rule — **unattributed**. | Yes — reactivate. |
- * | Delete, `removeUsers=false` (or omitted) | They stay in the group as ordinary manual members; the rule no longer manages the membership. | No. |
- * | Delete, `removeUsers=true` | Okta removes them from the group entirely. | No. |
- *
- * Callers name the consequence from the verb they are about to perform; the
- * engine reports the population and nothing more. The population itself is not
- * exact, either: a manual add cannot always be told apart from a rule-placed
- * membership.
- *
- * @see {@link classifyGroupImpact}
- * @see {@link summarizeRuleImpact}
+ * @remarks
+ * - "Held by this rule alone" means no other ACTIVE, non-excluding rule also explains the
+ *   membership. The engine is I/O-free: callers supply the rules and each target group's
+ *   members. Attribution matches `shared/utils/membershipAnalysis`, and `APP_GROUP` membership
+ *   is application-managed and never attributed to a group rule.
+ * - This set is not "who loses access". The same population means something different per verb,
+ *   and only one of the three below takes anybody out of a group. Callers name the consequence
+ *   from the verb they are about to perform; the engine reports the population and nothing more.
+ * - Deactivate: nobody moves. Membership remains and the rule no longer applies to new users, so
+ *   the held members are simply no longer explained by any rule (**unattributed**). Reversible
+ *   by reactivating.
+ * - Delete with `removeUsers=false` (or omitted): they stay in the group as ordinary manual
+ *   members, and the rule no longer manages the membership. Not reversible.
+ * - Delete with `removeUsers=true`: Okta removes them from the group entirely. Not reversible.
+ * - The population itself is not exact: a manual add cannot always be told apart from a
+ *   rule-placed membership.
  */
 
 import type { OktaGroupRule, OktaUser, GroupType, GroupRuleStatus } from '../types';
@@ -40,7 +34,7 @@ export interface ImpactRule {
   /**
    * Whether the rule is currently in force. Only `ACTIVE` rules place members;
    * `INACTIVE` (paused) and `INVALID` (unevaluable) both place nobody, for
-   * different reasons (D-085).
+   * different reasons.
    */
   status: GroupRuleStatus;
   /** Ids of the groups the rule assigns matched users to. */
@@ -86,7 +80,7 @@ export interface TargetGroupMembers {
  * member is attributed to a group rule.
  *
  * `heldSolelyByRule` is the population whose *meaning* changes when the rule is
- * touched, not a set of people who lose access — see the module header.
+ * touched, not a set of people who lose access: see the module remarks.
  *
  * @param ruleId - The rule being analyzed.
  * @param target - The target group and its current members.
@@ -144,7 +138,7 @@ export interface TargetGroupImpact {
   heldSolelyCount: number;
   /**
    * Members held by the analyzed rule alone (full list; the UI decides how many
-   * to show). Not a set of people who lose access — see the module header.
+   * to show). Not a set of people who lose access; see the module remarks.
    */
   heldSolelyByRule: OktaUser[];
 }
@@ -168,8 +162,8 @@ export interface RuleImpactSummary {
   /**
    * Whether `rules` was empty, as opposed to a populated inventory that yielded no
    * overlap. Both leave `totalHeldSolely` at 0, but "there was nothing to collide
-   * with" and "this was checked and nothing collides" are different answers
-   * (D-047). The set math is identical either way. Optional, so a hand-built
+   * with" and "this was checked and nothing collides" are different answers.
+   * The set math is identical either way. Optional, so a hand-built
    * summary defaults to "treat as evaluated".
    */
   emptyRuleInventory?: boolean;

@@ -1,24 +1,21 @@
 /**
  * @module sidepanel/components/home/JumpBar
- * @description The Home tab's first region: one input that resolves an id or
- * searches names and emails.
+ * @description The Home tab's first region: one input that resolves an id or searches names and
+ * emails.
  *
- * Presentational — the three-character floor, the no-request-until-Enter rule
- * for ids, and snapshot-first resolution all belong to
- * {@link module:sidepanel/hooks/useJumpResolver}.
- *
- * After an id resolves, the footnote states what it actually cost: `0 requests`
- * when the local org snapshot answered, `1 request` when Okta had to.
- *
- * The results list renders whenever the resolver is holding rows, not only in
- * `results` mode, so a refining search does not unmount and replay the stagger.
- * The id-cost footnote is not held — it is a claim about a finished resolution.
- *
- * Home has no `PageHeader` (one could only say "Home"), so this bar is the first
- * thing in the scroller, and there is no helper line under it: the placeholder
- * names both halves of Home — the search, and the tasks below it. The field's
- * accessible name is its own and says exactly what a name search covers (groups
- * and users; a pasted id resolves any kind the snapshot holds).
+ * @remarks
+ * - Presentational. The three-character floor, the no-request-until-Enter rule for ids, and
+ *   snapshot-first resolution all belong to {@link module:sidepanel/hooks/useJumpResolver}.
+ * - After an id resolves, the footnote states what it cost: `no request` when the local org
+ *   snapshot answered, `1 request` when Okta had to.
+ * - The results list renders whenever the resolver is holding rows, not only in `results` mode,
+ *   so a refining search does not unmount and replay the stagger. The id-cost footnote is not
+ *   held, because it is a claim about a finished resolution.
+ * - Home has no `PageHeader` (one could only say "Home"), so this bar is the first thing in the
+ *   scroller and there is no helper line under it. The placeholder names both halves of Home:
+ *   the search, and the tasks below it.
+ * - The field's accessible name is its own and says exactly what a name search covers (groups
+ *   and users; a pasted id resolves any kind the snapshot holds).
  */
 import React, { useRef } from 'react';
 import { IconButton, Input, LoadingSpinner } from '../shared';

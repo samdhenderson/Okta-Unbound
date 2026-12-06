@@ -1,23 +1,20 @@
 /**
  * @module sidepanel/demo/factors
- * @description Who has enrolled which MFA factors — derived, never asserted.
+ * @description Who has enrolled which MFA factors in the demo org, derived from each user's
+ * attributes and never asserted.
  *
- * Same discipline as {@link module:sidepanel/demo/memberships}: every user's
- * factor set is computed from attributes the org already carries — status,
- * employee type, department, title — through a seeded PRNG, so the coverage
- * breakdown the panel renders is a consequence of the org. The coverage scene
- * closes on a count of people with no second factor and then filters the member
- * list to exactly those people; asserted factor data would drift from derived
- * membership the first time either changed.
- *
- * The population's shape is deliberate: `STAGED` and `PROVISIONED` users have
- * enrolled nothing because that is what those statuses mean, `DEPROVISIONED`
- * users keep no active factors, contractors skew unenrolled, Security/IT/admins
- * carry Fastpass and a security key, and everyone else lands on a long tail with
- * SMS still present in numbers.
- *
- * Import order is `org → users → factors`; this module must not import from
- * `./snapshot` or `./memberships`, or the graph gains a cycle.
+ * @remarks
+ * - Every user's factor set is computed from status, employee type, department and title
+ *   through a seeded PRNG, so the coverage breakdown the panel renders is a consequence of
+ *   the org. The coverage scene counts people with no second factor and filters the member
+ *   list to exactly those people, so asserted factor data would drift from derived
+ *   membership. The same discipline applies in {@link module:sidepanel/demo/memberships}.
+ * - The population's shape: `STAGED` and `PROVISIONED` users have enrolled nothing, which
+ *   is what those statuses mean. `DEPROVISIONED` users keep no active factors. Contractors
+ *   skew unenrolled, Security/IT/admins carry Fastpass and a security key, and everyone
+ *   else lands on a long tail with SMS still present in numbers.
+ * - Import order is `org → users → factors`. This module must not import from
+ *   `./snapshot` or `./memberships`, or the graph gains a cycle.
  */
 import type { OktaFactor, OktaUser } from '../../shared/types';
 import { SeededRandom, fakeId } from './org';
@@ -56,6 +53,7 @@ const UNENROLLABLE_STATUSES = new Set(['STAGED', 'PROVISIONED', 'DEPROVISIONED']
  *
  * @param user - The user to derive factors for.
  * @param rng - The shared sequence, so the whole org is one deterministic draw.
+ * @param ordinal - The user's 1-based position in `demoUsers`; it numbers the factor ids.
  * @returns Zero or more factors, in the shape Okta's `/factors` endpoint returns.
  */
 function factorsFor(user: OktaUser, rng: SeededRandom, ordinal: number): OktaFactor[] {
@@ -123,8 +121,8 @@ export const demoFactorsByUser: ReadonlyMap<string, OktaFactor[]> = buildFactors
  * The factors for one user.
  *
  * @param userId - An Okta user id.
- * @returns The user's active factors, or an empty array for an unknown user —
- * which is what Okta returns for a user who has enrolled nothing.
+ * @returns The user's active factors, or an empty array for an unknown user, which is
+ * what Okta returns for a user who has enrolled nothing.
  */
 export function demoFactorsFor(userId: string): OktaFactor[] {
   return demoFactorsByUser.get(userId) ?? [];

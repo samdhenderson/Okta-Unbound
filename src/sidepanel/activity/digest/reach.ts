@@ -1,11 +1,14 @@
 /**
  * @module sidepanel/activity/digest/reach
- * @description What a person's own actions reached: every person, group, app
- * and other object their changes named as a target, folded across the read.
+ * @description What a person's own actions reached: every person, group, app and other object
+ * their changes named as a target, folded across the read.
  *
- * Only what the events name is counted — never what a group grants or who is
- * in it. That second step (members, apps a group grants) is today's state and
- * is stated beside these facts, labelled as today's, by the surface.
+ * @remarks
+ * - Only what the events name is counted, never what a group grants or who is in it.
+ * - Members and the apps a group grants are today's state. The surface states them beside
+ *   these facts, labelled as today's.
+ *
+ * @see docs/activity.md
  */
 import type { EntityType } from '../../contexts/NavigationContext';
 import type { ActivityItem } from '../activityItems';

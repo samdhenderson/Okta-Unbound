@@ -1,27 +1,24 @@
 /**
  * @module shared/membership/sourceLine
- * @description What one membership can honestly say about how it was granted.
+ * @description What one membership can honestly say about how it was granted. It is the single
+ * source of the sentence two surfaces show for the same evidence: the user-detail memberships
+ * list (`GroupMembershipsList`) and the comparison's group diff row (`GroupSourceIndicator`).
  *
- * The single source of the sentence two surfaces show for the same evidence: the
- * user-detail memberships list (`GroupMembershipsList`) and the comparison's group
- * diff row (`GroupSourceIndicator`).
+ * @remarks
+ * - Caption and detail come back separately because the two surfaces compose them differently.
+ *   The diff row needs one flat string that truncates as a unit, while the detail page renders
+ *   the caption as its own element beside a disclosure.
+ * - Four things it refuses to do: credit one rule when the classifier has only a candidate set
+ *   (`attribution: 'ambiguous'`); collapse several attributed rules into one; turn a missing
+ *   classification (`UNKNOWN`) into "added by hand"; and let a deduction wear the weight of a
+ *   fact. {@link MembershipSourceLine.proven} comes from `isDeducedAttribution`.
+ * - A membership carrying `provenance` is Okta's own record rather than the classifier's
+ *   conclusion. That branch is checked first and is the only place `proven` is true without the
+ *   classifier having proved anything.
+ * - Rule and group names are end-user-controllable Okta data. Nothing here is logged, and both
+ *   consumers render the result as escaped React text.
  *
- * Caption and detail come back separately because the two compose them
- * differently: the diff row needs one flat string that truncates as a unit, while
- * the detail page renders the caption as its own element beside a disclosure.
- *
- * Four things this refuses to do: credit one rule when the classifier has only a
- * candidate set (`attribution: 'ambiguous'`); collapse several attributed rules
- * into one; turn a missing classification (`UNKNOWN`) into "added by hand"; and let
- * a deduction wear the weight of a fact — {@link MembershipSourceLine.proven} comes
- * from `isDeducedAttribution`.
- *
- * A membership carrying `provenance` is different in kind: it is Okta's own record
- * rather than the classifier's conclusion, so that branch is checked first and is
- * the only place `proven` is true without the classifier having proved anything.
- *
- * Rule and group names are end-user-controllable Okta data. Nothing here is logged,
- * and both consumers render the result as escaped React text.
+ * @see docs/claims.md
  */
 import { attributionNamesRules, isDeducedAttribution } from '../utils/membershipAnalysis';
 import type { GroupMembership, MembershipAttribution, MembershipProvenance } from '../types';
@@ -45,7 +42,7 @@ export interface MembershipSourceLine {
    */
   caption: string;
   /**
-   * What follows the caption — the attributed rule names and, when there is more
+   * What follows the caption: the attributed rule names and, when there is more
    * than one, how many. Empty when {@link caption} says everything.
    */
   detail: string;
@@ -59,7 +56,7 @@ export interface MembershipSourceLine {
   proven: boolean;
 }
 
-/** Caption and detail joined — for a surface that renders one flat string. */
+/** Caption and detail joined: for a surface that renders one flat string. */
 export function sourceLineLabel(line: MembershipSourceLine): string {
   return line.detail ? `${line.caption} ${line.detail}` : line.caption;
 }
@@ -84,10 +81,10 @@ function ruleDescription(namesRules: boolean, deduced: boolean): string {
  * Okta's own answer about one membership, stated as the fact it is. The wording
  * names the source, so a reader holding both this and a hedged classifier line can
  * tell which wins. An **empty** rule list is Okta asserting a manual add, never
- * "no answer" — see {@link module:shared/membership/provenance}.
+ * "no answer": see {@link module:shared/membership/provenance}.
  *
  * @param provenance - Okta's answer, as attached to the membership.
- * @returns The line, always `proven` — it is not the classifier's deduction.
+ * @returns The line, always `proven`: it is not the classifier's deduction.
  */
 function oktaSourceLine(provenance: MembershipProvenance): MembershipSourceLine {
   if (provenance.rules.length === 0) {

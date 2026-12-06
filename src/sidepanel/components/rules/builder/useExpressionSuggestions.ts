@@ -1,24 +1,23 @@
 /**
  * @module sidepanel/components/rules/builder/useExpressionSuggestions
- * @description The condition editor's completions: which suggestions the caret
- * is at, whether the list is showing, which row is active, and the keys that
- * drive it.
+ * @description The condition editor's completions: which suggestions the caret is at, whether
+ * the list is showing, which row is active, and the keys that drive it.
  *
- * What to offer is {@link suggestAt}'s, a pure function of the text and the caret;
- * this hook owns the parts that need a DOM — the caret, focus, keys. The org's
- * profile schema comes from the rung ({@link useBuilderSchema}); until it loads, or
- * when it cannot, `user.` completes against Okta's base attributes.
+ * @remarks
+ * - What to offer is {@link suggestAt}'s, a pure function of the text and the caret. This hook
+ *   owns the parts that need a DOM: the caret, focus and keys.
+ * - The org's profile schema comes from the rung ({@link useBuilderSchema}). Until it loads, or
+ *   when it cannot, `user.` completes against Okta's base attributes.
+ * - Focus never leaves the field. The active row is pointed at with `aria-activedescendant`.
+ *   No row is active until ArrowDown or ArrowUp picks one, so Enter in a multi-line editor
+ *   still breaks the line until the reader has chosen a row.
+ * - Accepting turns the row into a {@link TextPatch} and writes the result through the
+ *   builder's own source setter, so the draft store sees it like any keystroke.
+ * - The same field handle serves the rest of the rung. {@link ExpressionSuggestions.selectRange}
+ *   selects a span (a lint finding's location). {@link ExpressionSuggestions.edit} writes a
+ *   whole-text edit (a lint fix) and lands the caret after it.
  *
- * **Focus never leaves the field.** The active row is pointed at with
- * `aria-activedescendant`; no row is active until ArrowDown or ArrowUp picks one,
- * so Enter in a multi-line editor still breaks the line until the reader has
- * chosen a row. Accepting turns the row into a {@link TextPatch} and writes the
- * result through the builder's own source setter, so the draft store sees it like
- * any keystroke.
- *
- * The same field handle serves the rest of the rung: {@link ExpressionSuggestions.selectRange}
- * selects a span (a lint finding's location) and {@link ExpressionSuggestions.edit}
- * writes a whole-text edit (a lint fix) and lands the caret after it.
+ * @see docs/rule-builder.md
  */
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { OktaUserProfileSchema } from '../../../../shared/schemas/okta';
@@ -35,10 +34,10 @@ import type { InputComboboxProps } from '../../shared';
 export interface UseExpressionSuggestionsOptions {
   /** The editor text. */
   source: string;
-  /** Replace the editor text — the builder's draft-writing setter. */
+  /** Replace the editor text; the builder's draft-writing setter. */
   setSource: (next: string) => void;
   /**
-   * Write a keystroke typed into the field — the draft history's folding setter, so
+   * Write a keystroke typed into the field; the draft history's folding setter, so
    * typing is one undo entry per run. Omitted: `setSource`. Accepted rows and
    * {@link ExpressionSuggestions.edit} always go through `setSource`.
    */

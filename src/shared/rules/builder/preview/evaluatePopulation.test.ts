@@ -48,7 +48,7 @@ describe('evaluatePopulation', () => {
     expect(rows[0].userTypeId).toBeUndefined();
   });
 
-  it("carries each user's type.id on the row when the read kept one, and nothing when it did not (I-058)", () => {
+  it("carries each user's type.id on the row when the read kept one, and nothing when it did not", () => {
     const typed = { ...user(1, 'Eng'), type: { id: 'otyFAKE0000000000001' } } as OktaUser;
     const rows = evaluatePopulation(ast('user.department == "Eng"'), [typed, user(2, 'Eng')]);
     expect(rows[0].userTypeId).toBe('otyFAKE0000000000001');

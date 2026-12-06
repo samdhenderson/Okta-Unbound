@@ -1,13 +1,16 @@
 /**
  * @module sidepanel/components/shared/keyMarkTween
- * @description The engine's scripted half: the U↔ring tween as a per-frame
- * step over live key state.
+ * @description The scripted half of the key engine: the U↔ring tween, as a per-frame step
+ * over live key state.
  *
- * Springs carry the keys between ring formations; this carries them between
- * the ring and the U, on the handoff's fixed timing and easing (polar blend,
- * shape morph, per-key stagger) — physics-free, so it always lands in the same
- * time. A tween starts from wherever each key actually is, so one that is
- * interrupted reverses from the live pose without a jump.
+ * @remarks
+ * - Springs carry the keys between ring formations. This carries them between the ring and
+ *   the U, on fixed timing and easing (polar blend, shape morph, per-key stagger). It has no
+ *   physics, so it always takes the same time.
+ * - A tween starts from each key's live pose, so an interrupted tween reverses without a
+ *   jump.
+ *
+ * @see docs/motion.md
  */
 import {
   type KeyPose,

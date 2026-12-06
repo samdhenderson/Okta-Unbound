@@ -1,7 +1,9 @@
 /**
  * @module sidepanel/components/panelTop/storyFixtures
  * @description Fake entities and resting inputs shared by the panel-top stories.
- * Placeholder ids only.
+ *
+ * @remarks
+ * - Placeholder ids only.
  */
 import type { OktaContextInput } from './resolveOktaContext';
 

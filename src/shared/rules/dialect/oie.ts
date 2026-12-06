@@ -1,19 +1,20 @@
 /**
  * @module shared/rules/dialect/oie
- * @description The Identity Engine EL spelling table: how its method calls and
- * context objects map onto the catalog's dialect-neutral meanings.
+ * @description The Identity Engine EL spelling table: how its method calls and context
+ * objects map onto the catalog's dialect-neutral meanings.
  *
- * Identity Engine EL writes `user.profile.department.toLowerCase()` where Classic
- * EL writes `String.toLowerCase(user.department)`. The meaning is the same
- * catalog entry; only the spelling differs. Projection reads the spelling into
- * the meaning through this table, and the printer writes it back the same way,
- * so everything between them — the tree, the sentence lens, every edit — stays
- * dialect-neutral.
+ * @remarks
+ * - Identity Engine EL writes `user.profile.department.toLowerCase()` where Classic EL
+ *   writes `String.toLowerCase(user.department)`. The meaning is the same catalog entry;
+ *   only the spelling differs.
+ * - Projection reads the spelling into the meaning through this table, and the printer
+ *   writes it back the same way, so everything between them (the tree, the sentence lens,
+ *   every edit) stays dialect-neutral.
+ * - Every entry is taken from Okta's Identity Engine EL reference (okta-expression-language
+ *   skill, `identity-engine-policies.md` §3-4). Nothing here is inferred from a name.
+ * - Where Okta is silent on grammar, SpEL, which Okta EL is built on, is the authority.
  *
- * Every entry is taken from Okta's Identity Engine EL reference
- * (okta-expression-language skill, `identity-engine-policies.md` §3–4). Where Okta
- * is silent on grammar, SpEL — which Okta EL is built on — is the authority
- * (`docs/rule-expression.md`). Nothing here is inferred from a name.
+ * @see docs/rule-expression.md
  */
 
 import type { CatalogName, ValueType } from './catalog';
@@ -163,7 +164,7 @@ export const OIE_PROFILE_SEGMENT = 'profile';
  * Whether a source is one of the Identity Engine context objects.
  *
  * @param source - A source id.
- * @returns Whether it is `security`, `device` or `session`.
+ * @returns Whether it is `security`, `device`, `session` or `accessRequest`.
  */
 export function isOieContextSource(source: string): source is OieContextSource {
   return (

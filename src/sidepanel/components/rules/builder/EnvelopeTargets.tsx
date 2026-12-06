@@ -1,20 +1,20 @@
 /**
  * @module sidepanel/components/rules/builder/EnvelopeTargets
- * @description The envelope's **Assign to** field: the draft's target groups as
- * removable chips with an `n/100` counter, the group picker that adds one, and the
- * findings that belong to the targets.
+ * @description The envelope's **Assign to** field: the draft's target groups as removable chips
+ * with an `n/100` counter, the group picker that adds one, and the findings that belong to the
+ * targets.
  *
- * Three kinds of finding render beneath the chips, each a flat row (the section is the
- * one card) with any fix as one button. With no group search (no Okta tab) the picker is
- * omitted without comment: the rung's one disconnected alert says why.
- *
- * - the target lints (`targets-over-limit`, and `targets-none` on an existing rule —
- *   a new rule's missing targets are the save notice's to say);
- * - the admin-group preflight's results for targets this draft **adds**: a group with
- *   admin roles blocks with a **Remove target** fix, a read Okta refused is stated as
- *   not checked;
- * - a target the draft removes from the rule, with what that does to the people the
- *   rule added (`ruleTargetFacts.removalConsequence`) and **Put back**.
+ * @remarks
+ * - Three kinds of finding render beneath the chips, each a flat row (the section is the one card)
+ *   with any fix as one button.
+ * - The target lints are `targets-over-limit`, and `targets-none` on an existing rule. A new
+ *   rule's missing targets are the save notice's to say.
+ * - The admin-group preflight's results cover targets this draft adds. A group with admin roles
+ *   blocks with a **Remove target** fix, and a read Okta refused is stated as not checked.
+ * - A target the draft removes from the rule shows what that does to the people the rule added
+ *   (`ruleTargetFacts.removalConsequence`) and **Put back**.
+ * - With no group search (no Okta tab) the picker is omitted without comment: the rung's one
+ *   disconnected alert says why.
  */
 import React from 'react';
 import { Button, Eyebrow, SelectionChips } from '../../shared';
@@ -101,11 +101,7 @@ const FindingRow: React.FC<FindingRowProps> = ({ severity, text, detail, action 
   </li>
 );
 
-/**
- * The **Assign to** field.
- *
- * @param props - See {@link EnvelopeTargetsProps}.
- */
+/** The **Assign to** field. */
 const EnvelopeTargets: React.FC<EnvelopeTargetsProps> = ({
   groupIds,
   added,

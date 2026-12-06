@@ -1,22 +1,20 @@
 /**
  * @module shared/storage/auditSchema
- * @description Zod schema for an audit-trail row as read back out of IndexedDB.
+ * @description Zod schema for an audit-trail row as read back out of IndexedDB. Reach for it
+ * when validating rows before a caller branches on them.
  *
- * IndexedDB read-back is a validation boundary (`D-043`): the database is
- * plaintext, long-lived, writable by anyone with devtools, and a row can
- * predate the current shape.
- *
- * **Drop vs. degrade is decided per field, not per row:**
- *
- * - `actorResolution` is the one field the type models as legacy-absent
- *   (`PersistedAuditLogEntry.actorResolution?`), so a garbage value there
- *   degrades to `undefined` — the same "attribution unknown" a pre-`D-013a` row
- *   reports — rather than losing an otherwise-intact entry. Coercing it to
- *   `'resolved'` or `'unavailable'` would attach a claim nobody made (`D-032`).
- * - Every other field is required and feeds display or arithmetic a caller
- *   trusts, so a row failing any of them is **dropped whole**. A drop is never
- *   silent: {@link parsePersistedAuditRows} logs one counts-only warning, never
- *   the row or a field value, since audit rows carry actor emails and names.
+ * @remarks
+ * - IndexedDB read-back is a validation boundary: the database is plaintext, long-lived,
+ *   writable by anyone with devtools, and a row can predate the current shape.
+ * - Drop versus degrade is decided per field, not per row. `actorResolution` is the one field
+ *   the type models as legacy-absent (`PersistedAuditLogEntry.actorResolution?`), so a garbage
+ *   value there degrades to `undefined`, the same "attribution unknown" a pre-`actorResolution`
+ *   row reports. Coercing it to `'resolved'` or `'unavailable'` would attach a claim nobody
+ *   made.
+ * - Every other field is required and feeds display or arithmetic a caller trusts, so a row
+ *   failing any of them is dropped whole.
+ * - A drop is never silent: {@link parsePersistedAuditRows} logs one counts-only warning,
+ *   never the row or a field value, since audit rows carry actor emails and names.
  */
 
 import { z } from 'zod';
@@ -86,8 +84,8 @@ export const persistedAuditLogEntrySchema = z.object({
  * @param rows - The raw array `idb` returned (`db.getAll` / `db.getAllFromIndex`).
  * @param context - Human-readable label for the log line (e.g. `'getHistory'`).
  * @returns The rows that validated, in their original order. Never throws.
- * @remarks On a drop, logs one counts-only warning (`{ context, dropped, total }`)
- * — never the offending row or any field value, since audit rows carry actor
+ * @remarks On a drop, logs one counts-only warning (`{ context, dropped, total }`),
+ * never the offending row or any field value, since audit rows carry actor
  * emails and entity names (PII).
  */
 export function parsePersistedAuditRows(

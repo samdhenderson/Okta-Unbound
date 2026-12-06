@@ -2,24 +2,18 @@
  * @module sidepanel/export/filter/profileFields
  * @description The org's custom user attributes, as condition-builder fields.
  *
- * Read from the profile schema (`GET /api/v1/meta/schemas/user/default`,
- * `definitions.custom.properties`) — never guessed from the rows. Okta's Users
- * `search` covers "any user profile attribute, including custom-defined
- * attributes" with `sw`, `eq` and `co`, and `co` only on four base attributes, so
- * a custom attribute is offered:
- *
- * - `string` — `eq`, `sw`; with an `enum` / `oneOf` of strings, `eq` from that list
- * - `number` / `integer` — `eq`
- * - `boolean` — `eq`, `true` or `false`
- *
- * Arrays and objects are withheld (Advanced only): no citation pins how the
- * builder should write their operands.
- *
- * **An attribute name is org data and end-user-controllable.** It becomes part of
- * the attribute path in the expression, so a name that is not a plain identifier
- * (`[A-Za-z][A-Za-z0-9_]*`, at most 100 characters) is withheld rather than
- * escaped — there is no quoting for a path in Okta's filter syntax. The title is
- * display text only and never reaches the wire.
+ * @remarks
+ * - Read from the profile schema (`GET /api/v1/meta/schemas/user/default`,
+ *   `definitions.custom.properties`), never guessed from the rows.
+ * - A custom attribute is offered by type. `string`: `eq`, `sw`, and with an `enum` /
+ *   `oneOf` of strings, `eq` from that list. `number` / `integer`: `eq`. `boolean`: `eq`,
+ *   `true` or `false`. Arrays and objects are withheld (Advanced only), because no
+ *   citation pins how the builder should write their operands.
+ * - An attribute name is org data and end-user-controllable, and it becomes part of the
+ *   attribute path in the expression. A name that is not a plain identifier
+ *   (`[A-Za-z][A-Za-z0-9_]*`, at most 100 characters) is withheld rather than escaped,
+ *   because Okta's filter syntax has no quoting for a path.
+ * - The title is display text only and never reaches the wire.
  */
 import type { OktaUserProfileSchema } from '@/shared/schemas/okta';
 import type { FilterField } from '../types';

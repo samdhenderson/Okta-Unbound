@@ -1,11 +1,14 @@
 /**
  * @module sidepanel/components/panelTop/LaunchpadResults
- * @description The launchpad in search mode: eyebrowed result groups, the one
- * line saying where the search stands, and the keyboard hint.
+ * @description The launchpad in search mode: eyebrowed result groups, the one line saying where
+ * the search stands, and the keyboard hint.
  *
- * The highlight is an index into the groups flattened in render order — the
- * same order `flattenGroups` produces — so each row's place is its running
- * offset, computed here rather than carried on the row.
+ * @remarks
+ * - The highlight is an index into the groups flattened in render order, the same order
+ *   `flattenGroups` produces, so each row's place is its running offset, computed here rather
+ *   than carried on the row.
+ *
+ * @see docs/page-shell.md
  */
 import React, { useId } from 'react';
 import ReadFailureAlert from '../shared/ReadFailureAlert';
@@ -22,7 +25,7 @@ import type {
   LaunchpadVerb,
 } from './launchpadModel';
 
-/** Props for {@link LaunchpadResults}. */
+/** Props for the search results view. */
 export interface LaunchpadResultsProps {
   /** The query as typed, quoted back in the empty state. */
   query: string;
@@ -34,7 +37,7 @@ export interface LaunchpadResultsProps {
   status: LaunchpadSearchStatus;
   /** What failed, when `status` is `error`. */
   error?: string | null;
-  /** Why it failed — the reason line, and whether Retry is offered. */
+  /** Why it failed: the reason line, and whether Retry is offered. */
   failure?: ReadFailure | null;
   /** Run the failed search again. */
   onRetry?: () => void;

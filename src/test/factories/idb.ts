@@ -1,24 +1,15 @@
 /**
  * @module test/factories/idb
- * @description Fake `idb` (`openDB`) factory for suites that back a Map-based
- * store in place of IndexedDB.
+ * @description Fake `idb` (`openDB`) factory for suites that back a Map-based store in place of
+ * IndexedDB.
  *
- * `fake-indexeddb` is not a dependency here, so suites exercising an
- * IndexedDB-backed store mock `idb`'s `openDB` with this Map-backed stub (D-042).
- *
- * It must be built inside `vi.hoisted`, because `vi.mock('idb', …)` is hoisted
- * above the file's imports and needs the fake to exist by the time its factory
- * runs. A static `import` would be hoisted with it and throw "cannot access
- * before initialization", so reach for this module with a dynamic `import()`:
- *
- * ```ts
- * const { fakeDB, tables } = await vi.hoisted(async () => {
- *   const { createFakeIdb } = await import('@/test/factories/idb');
- *   return createFakeIdb();
- * });
- *
- * vi.mock('idb', () => ({ openDB: vi.fn(async () => fakeDB) }));
- * ```
+ * @remarks
+ * - `fake-indexeddb` is not a dependency here, so suites exercising an IndexedDB-backed store
+ *   mock `idb`'s `openDB` with this Map-backed stub.
+ * - Build it inside `vi.hoisted`. `vi.mock('idb', …)` is hoisted above the file's imports and
+ *   needs the fake to exist by the time its factory runs. A static `import` would be hoisted with
+ *   it and throw "cannot access before initialization", so reach for this module with a dynamic
+ *   `import()`.
  */
 
 /** One named table: a plain `Map` keyed by the serialized compound key. */
@@ -53,11 +44,20 @@ const keyOf = (key: unknown): string => (Array.isArray(key) ? key.join('::') : S
  * Build a fresh Map-backed fake of the `idb` database plus the `tables` map
  * backing it.
  *
- * @param options - See {@link CreateFakeIdbOptions}.
- * @returns `{ fakeDB, tables, control }` — `fakeDB` is what `openDB` should
+ * @returns `{ fakeDB, tables, control }`. `fakeDB` is what `openDB` should
  *   resolve to; `tables` is keyed by store name for direct seeding/inspection;
  *   `control.failAll`, when set `true`, makes every method reject as a real
  *   IndexedDB failure would (used to pin the swallow-and-degrade paths).
+ *
+ * @example
+ * ```ts
+ * const { fakeDB, tables } = await vi.hoisted(async () => {
+ *   const { createFakeIdb } = await import('@/test/factories/idb');
+ *   return createFakeIdb();
+ * });
+ *
+ * vi.mock('idb', () => ({ openDB: vi.fn(async () => fakeDB) }));
+ * ```
  */
 export function createFakeIdb(options: CreateFakeIdbOptions = {}): {
   fakeDB: FakeIdb;

@@ -2,23 +2,22 @@
  * @module sidepanel/components/groups/detail/AddGroupMemberModal
  * @description Presentational Add-member modal for the Group Detail view.
  *
- * The group-side mirror of `AddToGroupModal.tsx`: a pure view over the
- * {@link useAddGroupMember} state machine, which owns all state.
- *
- * A failed *search* and a failed *add* render as two distinct inline alerts. The
- * search failure rides `SearchDropdown`'s own `failure` slot because it belongs
- * to the field; the add failure sits below the picker because it describes the
- * pending action. Both are reason codes (`shared/readFailure`) rendered as fixed
- * sentences — Okta's own error text never reaches this dialog.
- *
- * **Paste a list** is the dialog's second mode, offered when the rung passes
- * {@link AddGroupMemberModalProps.paste}: the shared `BulkTargetList` — pasted
- * logins looked up at one request each, misses offered a separately priced
- * search by email, every unresolved entry flagged. Its footer moves through the
- * list's phases: *Look up* (with the exact request count), then *Edit list* and
- * *Add N people*. Adding closes this dialog and opens the house run flow, whose
- * confirm measures before it writes. The mode resets to *Search* on close, and
- * the pasted text is dropped with it — nothing is kept.
+ * @remarks
+ * - The group-side mirror of `AddToGroupModal.tsx`: a pure view over the
+ *   {@link useAddGroupMember} state machine, which owns all state.
+ * - A failed *search* and a failed *add* render as two distinct inline alerts. The search
+ *   failure rides `SearchDropdown`'s own `failure` slot because it belongs to the field; the
+ *   add failure sits below the picker because it describes the pending action.
+ * - Both failures are reason codes (`shared/readFailure`) rendered as fixed sentences.
+ *   Okta's own error text never reaches this dialog.
+ * - **Paste a list** is the dialog's second mode, offered when the rung passes
+ *   {@link AddGroupMemberModalProps.paste}: the shared `BulkTargetList`, where pasted logins
+ *   are looked up at one request each, misses are offered a separately priced search by
+ *   email, and every unresolved entry is flagged.
+ * - The paste footer moves through the list's phases: *Look up* (with the exact request
+ *   count), then *Edit list* and *Add N people*. Adding closes this dialog and opens the
+ *   house run flow, whose confirm measures before it writes.
+ * - The mode resets to *Search* on close, and the pasted text is dropped with it.
  */
 import React, { useState } from 'react';
 import { AlertMessage, BulkTargetList, Button, Modal, SearchDropdown, Tabs } from '../../shared';
@@ -75,7 +74,7 @@ interface AddGroupMemberModalProps {
   /** Confirm the add of the selected user. */
   onConfirm: () => void;
   /**
-   * Why a failed add attempt failed (the mutation, not the search) — distinct
+   * Why a failed add attempt failed (the mutation, not the search), distinct
    * from {@link AddGroupMemberModalProps.addSearchFailure}, which reports a
    * failed type-ahead. A reason code, rendered as its fixed sentence: Okta's own
    * error text never reaches this dialog. `null`/omitted when the last attempt
@@ -83,14 +82,14 @@ interface AddGroupMemberModalProps {
    */
   addMemberFailure?: ReadFailure | null;
   /**
-   * The paste mode. Omitted, the dialog is the one-person search alone — never a
-   * paste tab with nothing behind it.
+   * The paste mode. Omitted, the dialog is the one-person search alone, with no
+   * paste tab.
    */
   paste?: AddGroupMemberPaste;
 }
 
 /**
- * One user as a two-line row — display name over email. Shared by the dropdown
+ * One user as a two-line row: display name over email. Shared by the dropdown
  * results and the selected-user summary so the chosen row does not restyle
  * itself the moment it is picked.
  */

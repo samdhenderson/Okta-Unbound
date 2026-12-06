@@ -60,8 +60,8 @@ export const MembersSource: Story = {
 };
 
 /**
- * The list rows carry no chevron and no preview: a row opens its group
- * (ADR-0024). Retargeted from "a row's chevron opens its preview".
+ * The list rows carry no chevron and no preview: a row opens its group.
+ * Retargeted from "a row's chevron opens its preview".
  */
 export const RowsDoNotExpand: Story = {
   play: async ({ canvasElement }) => {

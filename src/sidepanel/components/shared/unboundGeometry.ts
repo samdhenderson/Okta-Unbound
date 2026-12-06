@@ -1,15 +1,18 @@
 /**
  * @module sidepanel/components/shared/unboundGeometry
- * @description The Unbound mark as arithmetic: the one key glyph and its shape
- * morph, the 18-key **U** the mark rests as, the ring it rolls into, which ring
- * slot feeds which U key, and the scripted U↔ring tween's timing and easing.
+ * @description The Unbound mark as arithmetic: the one key glyph and its shape morph, the
+ * 18-key **U** the mark rests as, the ring it rolls into, which ring slot feeds which U key,
+ * and the scripted U↔ring tween's timing and easing.
  *
- * Pure: no React, no DOM, no clock. Time arrives as an argument, in seconds.
- * Every number is the design handoff's own (`design_handoff_unbound_mark`).
- * Coordinates are the mark's 46-unit box centred on the origin
- * ({@link MARK_VIEWBOX}); a ring key sits at `(r·sin a, −r·cos a)` rotated by
- * `a`. The ring formations' springs live in `keyGeometry`, which builds on this
- * module and never the other way round.
+ * @remarks
+ * - Pure: no React, no DOM, no clock. Time arrives as an argument, in seconds.
+ * - Every number is the design handoff's own (`design_handoff_unbound_mark`).
+ * - Coordinates are the mark's 46-unit box centred on the origin ({@link MARK_VIEWBOX}). A
+ *   ring key sits at `(r·sin a, −r·cos a)` rotated by `a`.
+ * - The ring formations' springs live in `keyGeometry`, which builds on this module and never
+ *   the other way round.
+ *
+ * @see docs/components.md
  */
 
 /** The key glyph: the mark's top spoke, tip up, in the 36x36 logo's coordinates. */
@@ -292,7 +295,7 @@ export const tweenTarget = (dir: TweenDir, slot: number): KeyPose =>
 
 /**
  * The canonical tween frame `t` seconds in, between the resting ring and the
- * resting U — the handoff's own frame, indexed by ring slot.
+ * resting U: the handoff's own frame, indexed by ring slot.
  */
 export function tweenFrame(dir: TweenDir, t: number): KeyPose[] {
   return Array.from({ length: N }, (_, i) => {

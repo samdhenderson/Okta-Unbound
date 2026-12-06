@@ -1,22 +1,18 @@
 /**
  * @module sidepanel/demo/memberships
- * @description Who is in which demo group — derived, never asserted.
+ * @description Who is in which demo group, derived from the org and never asserted.
  *
- * Every rule-fed group's membership is computed by applying the same predicate
- * the group's rule expresses, so a member row claiming rule-based provenance is
- * telling the truth. Derivation is continuous: membership is re-derived over
- * {@link currentUsers} whenever {@link module:sidepanel/demo/state} reports a
- * write, not once at import.
- *
- * {@link HAND_MANAGED} groups are the carve-out. They have no predicate, so
- * their sample is taken once and held for the life of the page; re-sampling
- * would reshuffle six unrelated groups on camera. Freezing a predicate-less
- * sample is not the same as hand-listing a membership — if a scene needs a
- * rule-fed outcome, change the predicate or the user, never write an id into a
- * list.
- *
- * Import order is `org → users → state → memberships → snapshot`; this module
- * must not import from `./snapshot` or the graph gains a cycle.
+ * @remarks
+ * - Every rule-fed group's membership is computed by applying the predicate the group's
+ *   rule expresses, so a member row claiming rule-based provenance is telling the truth.
+ *   Membership is re-derived over `currentUsers` whenever {@link module:sidepanel/demo/state}
+ *   reports a write, not once at import.
+ * - `HAND_MANAGED` groups have no predicate, so their sample is taken once and held for the
+ *   life of the page. Freezing a predicate-less sample is not the same as hand-listing a
+ *   membership: to get a rule-fed outcome in a scene, change the predicate or the user,
+ *   never write an id into a list.
+ * - Import order is `org → users → state → memberships → snapshot`. This module must not
+ *   import from `./snapshot`, or the graph gains a cycle.
  */
 import type { OktaUser } from '../../shared/types';
 import { EMEA_COUNTRIES, SeededRandom, fakeId } from './org';
@@ -114,8 +110,8 @@ type RuleFedGroup = {
  *
  * Each entry declares the expression the group's rule states and the predicate
  * that produces the membership; `demoRuleCoverage.test.ts` asserts the rule
- * exists in `snapshot.demoRules` with that exact expression and — wherever
- * `shared/ruleEvaluator` can evaluate it — that evaluating the rule over the org
+ * exists in `snapshot.demoRules` with that exact expression and, wherever
+ * `shared/ruleEvaluator` can evaluate it, that evaluating the rule over the org
  * reproduces the derived membership.
  *
  * `expression: null` marks a group a predicate fills but no rule can: `Everyone`
@@ -137,7 +133,7 @@ const RULE_FED: readonly RuleFedGroup[] = [
   })),
   {
     // `user.status` resolves from the user root rather than the profile, and a
-    // genuinely absent attribute is `unevaluable` rather than `null` (D-114).
+    // genuinely absent attribute is `unevaluable` rather than `null`.
     ordinal: GROUP.vpnUsers,
     predicate: (user) => user.status === 'ACTIVE',
     expression: 'user.status == "ACTIVE"',
@@ -216,7 +212,7 @@ const RULE_FED: readonly RuleFedGroup[] = [
 export const RULE_FED_GROUPS: readonly RuleFedGroup[] = RULE_FED;
 
 /**
- * Groups nobody's profile implies — the hand-managed ones. Drawn
+ * Groups nobody's profile implies: the hand-managed ones. Drawn
  * deterministically from an eligible pool so membership is stable across runs
  * but still looks curated. Their member rows show a **direct** provenance.
  */
@@ -289,7 +285,7 @@ const HAND_MANAGED: readonly {
 ];
 
 /**
- * The hand-managed draw, taken once from the **seed** and never re-sampled —
+ * The hand-managed draw, taken once from the **seed** and never re-sampled, because
  * these groups have no predicate to re-apply. Correcting somebody's department
  * must not silently put them on the incident-response rota.
  */
@@ -359,7 +355,7 @@ function derive(): void {
 
 /**
  * Group id → the ids of everyone in it, as the org stands now. Callers must not
- * hold the returned map across a write — call again, which costs a revision
+ * hold the returned map across a write; call again, which costs a revision
  * comparison when nothing changed.
  */
 export function demoGroupMembers(): ReadonlyMap<string, readonly string[]> {

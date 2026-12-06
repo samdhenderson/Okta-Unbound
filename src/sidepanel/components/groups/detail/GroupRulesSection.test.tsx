@@ -78,7 +78,7 @@ describe('GroupRulesSection', () => {
 
   /*
     The empty state must not grow a second copy of the strip's *Create feeding
-    rule* verb (I-013): creating a rule has no symmetric undo, so it belongs in
+    rule* verb: creating a rule has no symmetric undo, so it belongs in
     the action strip's disclosure tier behind a confirm `Modal`, not inline in a
     section that wires no write at all.
   */

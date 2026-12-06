@@ -1,9 +1,13 @@
 /**
  * @module sidepanel/components/entityActivity/appUse/useAppUse
  * @description The two reads behind an app's "has vs uses": one page of its
- * sign-ins for the window, and a walk of who it is assigned to. Both run only
- * when asked, both are held in memory only, and both start over when the
- * window changes.
+ * sign-ins for the window, and a walk of who it is assigned to.
+ *
+ * @remarks
+ * - Both reads run only when asked, are held in memory only, and start over when the window
+ *   changes.
+ *
+ * @see docs/activity.md
  */
 import { useCallback, useState } from 'react';
 import type { ActivityWindow } from '../../../activity/activityWindow';
@@ -51,8 +55,6 @@ export interface AppUse {
 
 /**
  * Hold one app's has-vs-uses reads.
- *
- * @param options - See {@link UseAppUseOptions}.
  */
 export function useAppUse({
   appId,

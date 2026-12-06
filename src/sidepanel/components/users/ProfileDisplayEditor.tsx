@@ -1,19 +1,17 @@
 /**
  * @module sidepanel/components/users/ProfileDisplayEditor
- * @description Customize mode's body and its footer bar: the display options,
- * every section with every attribute under it, the add-section form, and the
- * Reset / Cancel / Done controls.
+ * @description Customize mode's body and its footer bar: the display options, every section with
+ * every attribute under it, the add-section form, and the Reset / Cancel / Done controls.
  *
- * The rows being reordered *are* the profile's rows, and nothing is written until
- * Done. The editor owns the draft, so it renders its own footer bar rather than
- * leaving the three verbs to the pane header.
- *
- * **Every attribute is on screen, including the hidden ones**, struck through with
- * the eye closed. **A live filter disables the grips**, since a drop into a
- * partly-rendered list would compute a position against rows that are not all there.
- *
- * Security: attribute labels, Okta names, values and category names are untrusted
- * tenant data and frequently PII — rendered through React's escaping only, never logged.
+ * @remarks
+ * - The rows being reordered are the profile's rows, and nothing is written until Done. The
+ *   editor owns the draft, so it renders its own footer bar rather than leaving the three verbs
+ *   to the pane header.
+ * - Every attribute is on screen, including the hidden ones, struck through with the eye closed.
+ * - A live filter disables the grips, since a drop into a partly-rendered list would compute a
+ *   position against rows that are not all there.
+ * - Attribute labels, Okta names, values and category names are untrusted tenant data and
+ *   frequently PII. They render through React's escaping only and are never logged.
  */
 import React, { useMemo, useState } from 'react';
 import { Button, Input } from '../shared';
@@ -33,13 +31,13 @@ export interface ProfileDisplayEditorProps {
   attributes: readonly AttributeDescriptor[];
   /** The reconciled configuration the draft starts from. */
   config: ProfileDisplayConfig;
-  /** Done — receives the whole edited configuration. */
+  /** Done. Receives the whole edited configuration. */
   onCommit: (config: ProfileDisplayConfig) => void;
-  /** Cancel — the draft is discarded and nothing is written. */
+  /** Cancel. The draft is discarded and nothing is written. */
   onCancel: () => void;
   /**
-   * Attribute Okta name → the rules that read it. `undefined` — for the map or for
-   * one attribute — means no rule was consulted, and is passed down as `undefined`
+   * Attribute Okta name → the rules that read it. `undefined`, for the map or for
+   * one attribute, means no rule was consulted, and is passed down as `undefined`
    * rather than as `[]`: the row must not be told "no rule reads this".
    */
   ruleReads?: ProfileRuleReads;

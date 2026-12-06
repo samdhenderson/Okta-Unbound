@@ -1,15 +1,17 @@
 /**
  * @module sidepanel/components/entityActivity/ActivityDayList
- * @description An Activity list: one block per local day, newest first, each
- * holding its events and stories as rows.
+ * @description An Activity list: one block per local day, newest first, each holding its
+ * events and stories as rows.
  *
- * Owns which rows are open, by entry id, so revealing more rows or reading an
- * older page never closes one.
+ * @remarks
+ * - Owns which rows are open, by entry id, so revealing more rows or reading an older page
+ *   never closes one.
+ * - Inside a pane with a picture (`sidepanel/components/entityActivity/ActivityFocus`), a
+ *   row holding the picture's selection is current. A row under the pointer or focus rings
+ *   its stop, and opening a row selects it on the picture.
+ * - The list never scrolls by itself.
  *
- * Inside a pane with a picture ({@link module:sidepanel/components/entityActivity/ActivityFocus}),
- * a row holding the picture's selection is current, a row under the pointer or
- * focus rings its stop, and opening a row selects it on the picture. The list
- * never scrolls by itself.
+ * @see docs/activity.md
  */
 import React, { useCallback, useState } from 'react';
 import { Eyebrow } from '../shared';

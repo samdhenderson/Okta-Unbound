@@ -2,14 +2,13 @@
  * @module sidepanel/hooks/useGroupMembersCache
  * @description Shared, lazily-populated cache of group members for the Groups tab.
  *
- * A single member cache (`groupId → OktaUser[]`) that the export and compare
- * features both read from and fill in, plus the helper that fetches members into
- * it.
- *
- * Fetches are backed by the module-level entity cache under the same
- * `['groupMembers', groupId]` key `GroupOverview` uses, so members loaded in one
- * place (overview navigation, export, compare) are served from memory everywhere
- * else — switching tabs no longer refetches data already in memory.
+ * @remarks
+ * - One member cache (`groupId → OktaUser[]`) that the export and compare features both
+ *   read from and fill in, plus the helper that fetches members into it.
+ * - Fetches are backed by the module-level entity cache under the same
+ *   `['groupMembers', groupId]` key `GroupOverview` uses. Members loaded in one place
+ *   (overview navigation, export, compare) are served from memory everywhere else, so
+ *   switching tabs does not refetch data already in memory.
  */
 
 import { useState, useRef, useCallback } from 'react';
@@ -23,10 +22,11 @@ type OktaApi = ReturnType<typeof useOktaApi>;
 /**
  * Owns the shared `groupMembersCache` that export and compare build up.
  *
- * `apiRef` is assigned during render, not in an effect: `useOktaApi` returns
- * fresh method identities every render, so a ref updated in an effect would lag
- * by one commit and the first fetch after a `targetTabId` change would call a
- * stale closure. Do not move it into a `useEffect`.
+ * @remarks
+ * - `apiRef` is assigned during render, not in an effect: `useOktaApi` returns fresh method
+ *   identities every render, so a ref updated in an effect would lag by one commit and the
+ *   first fetch after a `targetTabId` change would call a stale closure. Do not move it into
+ *   a `useEffect`.
  */
 export function useGroupMembersCache(api: OktaApi) {
   const [groupMembersCache, setGroupMembersCache] = useState<Map<string, OktaUser[]>>(new Map());

@@ -3,15 +3,17 @@
  * @description The rule preview's plan and assembly, split from
  * {@link module:sidepanel/hooks/useRulePreview} so the hook holds only state.
  *
- * {@link planFor} turns a candidate set into the reads a run makes and the quote
- * that names them; {@link assemble} turns those reads into the step-down, the
- * per-target joiners and leavers, and the changed sample. Pure: no I/O, no
- * logging. Users are tenant data and never leave the returned values.
+ * @remarks
+ * - {@link planFor} turns a candidate set into the reads a run makes and the quote that names
+ *   them. {@link assemble} turns those reads into the step-down, the per-target joiners and
+ *   leavers, and the changed sample.
+ * - Pure: no I/O, no logging. Users are tenant data and never leave the returned values.
+ * - Roster rows are candidates as read. A `/groups/{id}/users` row is a whole user, profile
+ *   included, so a roster serves as candidates directly, never followed by a user search or a
+ *   per-user read for the same people.
+ * - Every candidate set is de-duplicated by user id before it is decided.
  *
- * **Roster rows are candidates as read.** A `/groups/{id}/users` row is a whole
- * user, profile included, so a roster serves as candidates directly — never
- * followed by a user search or a per-user read for the same people. Every
- * candidate set is de-duplicated by user id before it is decided.
+ * @see docs/rule-builder.md
  */
 import type jsep from 'jsep';
 import type { FormattedRule, OktaUser } from '../../shared/types';
@@ -131,8 +133,8 @@ function optionsToRead(
  * Every distinct group is walked once, whatever role it plays. The quote names
  * every walk: one user search, one membership walk per group named by id, one
  * group-name search per name-based argument (with the membership walk of each
- * group it finds, up to `MAX_GROUPS_PER_NAME_SEARCH`), and the org's rules — quoted whether or not a held read will
- * answer them (ADR-0007: generous, never surprising).
+ * group it finds, up to `MAX_GROUPS_PER_NAME_SEARCH`), and the org's rules. The rules read is
+ * quoted whether or not a held read will answer it (generous, never surprising).
  */
 export function planFor(
   candidate: Exclude<CandidateSearch, { kind: 'none' }>,
@@ -238,7 +240,7 @@ function membersOf(reads: RulePreviewReads, option: RosterUnion): Gathered {
 
 /**
  * The candidates: the search's rows, the smallest complete roster option, or
- * the union of the search's rows and the option's members — de-duplicated by id.
+ * the union of the search's rows and the option's members, de-duplicated by id.
  */
 function candidatesOf(plan: PreviewPlan, reads: RulePreviewReads): Gathered {
   const searched: Gathered = {

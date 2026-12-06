@@ -1,10 +1,12 @@
 /**
  * @module sidepanel/components/groups/detail/GroupUserCheckSection
- * @description The group rung's answer to "why isn't X a member?": a
- * `DetailSection` naming the subject, holding the load status, the wait for
- * the feeding rules, or the {@link GroupUserReport}, with its own Clear.
- * Mounted between the strip and the tabs — the panes are conditionally
- * rendered, so a pane-local mount would die on a tab switch.
+ * @description The group rung's answer to "why isn't X a member?": a `DetailSection` naming
+ * the subject. It holds the load status, the wait for the feeding rules, or the
+ * {@link GroupUserReport}, with its own Clear.
+ *
+ * @remarks
+ * - Mounted between the strip and the tabs. The panes are conditionally rendered, so a
+ *   pane-local mount would die on a tab switch.
  */
 import React from 'react';
 import { Button, DetailSection, LoadingSpinner, type GroupNameResolver } from '../../shared';
@@ -16,7 +18,7 @@ import { userDisplayName } from '../../../../shared/utils/userDisplay';
 
 /** Props for {@link GroupUserCheckSection}. */
 export interface GroupUserCheckSectionProps {
-  /** Never `idle` here — the caller mounts this only while a subject is in scope. */
+  /** Never `idle` here. The caller mounts this only while a subject is in scope. */
   subject: QualificationSubjectState;
   check: GroupUserCheck;
   /** The group's display name. Untrusted tenant text. */

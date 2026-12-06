@@ -1,15 +1,15 @@
 /**
  * @module sidepanel/components/users/profileDisplayOps
- * @description Every edit the inline profile-display editor can make, expressed as
- * a pure transform from one {@link ProfileDisplayConfig} to the next.
+ * @description Every edit the inline profile-display editor can make, expressed as a pure
+ * transform from one {@link ProfileDisplayConfig} to the next.
  *
- * Two invariants earn this module its existence. **A map patch is always whole**:
- * `useProfileDisplayConfig`'s `mergeRecord` takes every known attribute from the
- * patch alone, so a one-key patch un-files every other attribute — hence
- * {@link completeAssign} / {@link completeHidden}. **`attrOrder` is partitioned in
- * section order**: the stored order is one flat array while the pane renders
- * sections, so every transform that can disturb placement rewrites `attrOrder` as
- * the concatenation of each section's members in {@link sectionOrder} order.
+ * @remarks
+ * - A map patch is always whole. `useProfileDisplayConfig`'s `mergeRecord` takes every known
+ *   attribute from the patch alone, so a one-key patch un-files every other attribute; hence
+ *   {@link completeAssign} and {@link completeHidden}.
+ * - `attrOrder` is partitioned in section order. The stored order is one flat array while the pane
+ *   renders sections, so every transform that can disturb placement rewrites `attrOrder` as the
+ *   concatenation of each section's members in {@link sectionOrder} order.
  */
 import type {
   ProfileDisplayCategory,
@@ -22,7 +22,7 @@ import { UNCATEGORIZED, UNCATEGORIZED_LABEL } from './profileAttributeBlocks';
  * One keyboard move of an attribute.
  *
  * `up`/`down` move within the attribute's own section and step into the adjacent
- * section at its boundary — the end of the previous one, the start of the next —
+ * section at its boundary (the end of the previous one, the start of the next)
  * so repeated presses walk the whole profile. `prev-section`/`next-section` jump
  * a whole section, appending to the end of the one they land in.
  */
@@ -60,7 +60,7 @@ function resolveTarget(config: ProfileDisplayConfig, key: string): string {
 }
 
 /**
- * Every attribute name once, in the admin's order — the configured order first,
+ * Every attribute name once, in the admin's order: the configured order first,
  * then anything the org has grown since. Mirrors `buildAttributeBlocks`: an
  * unplaced attribute is appended rather than dropped.
  */
@@ -117,7 +117,7 @@ export function completeAssign(
 }
 
 /**
- * The complete attribute-to-hidden map, covering every attribute on the profile —
+ * The complete attribute-to-hidden map, covering every attribute on the profile:
  * including the visible ones, written explicitly as `false`. Same merge trap as
  * {@link completeAssign}.
  *
@@ -150,7 +150,7 @@ export function sectionOrder(config: ProfileDisplayConfig): ReadonlyArray<Profil
  * The attribute names filed under one section, in the admin's order.
  *
  * @returns `attrOrder` filtered to that section. An attribute with no assignment,
- *   or one filed under a since-deleted category, counts as Uncategorized — the
+ *   or one filed under a since-deleted category, counts as Uncategorized: the
  *   same fallback `buildAttributeBlocks` applies.
  */
 export function namesInSection(config: ProfileDisplayConfig, key: string): string[] {
@@ -159,7 +159,7 @@ export function namesInSection(config: ProfileDisplayConfig, key: string): strin
 }
 
 /**
- * Where an attribute sits *within its own section* — the only position an admin
+ * Where an attribute sits *within its own section*: the only position an admin
  * can see, and so the only one an announcement may quote.
  *
  * @returns The zero-based index in its section, or `-1` when `attrOrder` does not
@@ -170,7 +170,7 @@ export function indexOfAttribute(config: ProfileDisplayConfig, name: string): nu
 }
 
 /**
- * Move one attribute into a section at a given position — the single transform
+ * Move one attribute into a section at a given position: the single transform
  * behind both a pointer drop and a keyboard move. Emits the whole `assign` map
  * and repartitions `attrOrder`.
  *
@@ -354,7 +354,7 @@ export function deleteCategory(
 /**
  * Flip one attribute's visibility in the profile pane.
  *
- * @returns A new config carrying the whole `hidden` map. Placement is untouched —
+ * @returns A new config carrying the whole `hidden` map. Placement is untouched:
  *   a hidden attribute keeps its row in the editor so it can be brought back.
  */
 export function toggleHidden(

@@ -1,13 +1,14 @@
 /**
  * @module sidepanel/components/policies/customExpressionSchema
- * @description The org's user-profile schema for the Policies tab's custom
- * expressions, provided once by the tab and read where an expression shows.
+ * @description The org's user-profile schema for the Policies tab's custom expressions. The tab
+ * provides it once, and it is read where an expression shows.
  *
- * Identity Engine EL's `x.contains(y)` means text-contains on text and
- * list-includes on a list, so a profile attribute's type decides how it reads.
- * The schema is the one the rule builder already reads (`cacheKeys.userSchema`,
- * {@link TTL_LONG}): one cached request, made the first time a custom
- * expression is on screen, and only while the tab is active.
+ * @remarks
+ * - Identity Engine EL's `x.contains(y)` means text-contains on text and list-includes on a
+ *   list, so a profile attribute's type decides how it reads.
+ * - The schema is the one the rule builder already reads (`cacheKeys.userSchema`,
+ *   {@link TTL_LONG}). It is one cached request, made the first time a custom expression is on
+ *   screen, and only while the tab is active.
  */
 
 import { createContext, useContext, useMemo } from 'react';

@@ -1,9 +1,14 @@
 /**
  * @module sidepanel/components/rules/builder/sentence/StatusLine
- * @description The sentence editor's status line: one line at its foot saying
- * what the last edit did ("Moved “title is VP” up."), announced politely to a
- * screen reader. A long line ends in an ellipsis, its whole text in the title.
- * Empty until an edit lands; a refused edit is said under its row instead.
+ * @description The sentence editor's status line, at its foot. It says what the last
+ * edit did, such as "Moved “title is VP” up.".
+ *
+ * @remarks
+ * - A polite live region, so a screen reader announces each edit.
+ * - A long line ends in an ellipsis, and its whole text is in the title.
+ * - Empty until an edit lands. A refused edit is said under its row instead.
+ *
+ * @see docs/rule-builder.md
  */
 import React from 'react';
 
@@ -13,11 +18,7 @@ interface StatusLineProps {
   text: string | null;
 }
 
-/**
- * The status line.
- *
- * @param props - See {@link StatusLineProps}.
- */
+/** Renders the last edit's status sentence. */
 const StatusLine: React.FC<StatusLineProps> = ({ text }) => (
   <p
     role="status"

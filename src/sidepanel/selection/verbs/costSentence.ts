@@ -2,14 +2,13 @@
  * @module sidepanel/selection/verbs/costSentence
  * @description Turn a {@link VerbCost} into the sentence a reader agrees to.
  *
- * One function, used by the verb list and by the confirm, so the number quoted
- * beside a control and the number quoted in its confirm can never disagree.
- *
- * It states counts, never durations: how many requests a run issues is a fact
- * this app can state, how long they will take is one it would be guessing at
- * (`docs/claims.md`). A walk is **named** rather than folded into the request
- * count, because its length is decided by Okta's data rather than by this app's
- * arithmetic — see {@link VerbCost.walks}.
+ * @remarks
+ * - One function, used by the verb list and by the confirm, so the number quoted beside a
+ *   control and the number quoted in its confirm can never disagree.
+ * - It states counts, never durations. How many requests a run issues is a fact this app
+ *   can state. How long they will take is one it would be guessing at (`docs/claims.md`).
+ * - A walk is **named** rather than folded into the request count, because its length is
+ *   decided by Okta's data rather than by this app's arithmetic. See {@link VerbCost.walks}.
  */
 import { pluralize, type NounForms } from '../../../shared/utils/plural';
 import type { VerbCost, WalkKind } from './types';
@@ -45,7 +44,7 @@ const WALK_NOUNS: Record<WalkKind, NounForms> = {
 };
 
 /**
- * `a`, `a and b`, `a, b and c` — the spend clause's own list.
+ * `a`, `a and b`, `a, b and c`: the spend clause's own list.
  *
  * Written out rather than joined with commas throughout, because the sentence is
  * read aloud in a confirm and "3 requests, 2 walks" reads as a fragment.

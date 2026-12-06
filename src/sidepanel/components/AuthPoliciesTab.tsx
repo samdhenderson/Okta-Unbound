@@ -1,31 +1,26 @@
 /**
  * @module sidepanel/components/AuthPoliciesTab
- * @description Auth Policies tab shell — a read-only browser for app authentication policies.
+ * @description The Auth Policies tab: a read-only browser for app authentication policies.
  *
- * A thin coordinator: {@link usePoliciesData} owns the `ACCESS_POLICY` list and its
- * cache-first load, this component owns the shell state (search text, the error
- * banner, the one-shot load on arrival) and composes {@link PoliciesListPanel}.
- *
- * **Sub-navigation.** A row opens the policy's rung ({@link PolicyDetailView}) on a
- * {@link sidepanel/hooks/useViewStack.useViewStack} stack, as Groups and Rules do
- * (ADR-0024): the list is hidden, never unmounted, so its search and ticks survive
- * the round trip, and the one `PageHeader` states the policy from
- * {@link policyIdentity}. A deep link pushes the same rung.
- *
- * **Read-only by design.** This tab renders no activate/deactivate or any other
- * mutation affordance, and the underlying `useOktaApi` policy operations are reads
- * only. Policy names and descriptions are end-user-controlled Okta data, rendered
- * as text through React's escaping.
- *
- * ## Selection
- *
- * The list panel's checkboxes are backed by the panel-wide basket through
- * {@link module:sidepanel/selection/useRungSelection}. Select-all replaces the
- * policy partition with the currently filtered policies and reports a refusal
- * (the basket's cap) through this tab's existing `error` banner. Its two
- * controls live on the list panel's count row, beside the numbers they act on;
- * the action strip carries no selection register because this rung has no
- * selection verb.
+ * @remarks
+ * - A thin coordinator. {@link usePoliciesData} owns the `ACCESS_POLICY` list and its
+ *   cache-first load; this component owns the shell state (search text, the error banner, the
+ *   one-shot load on arrival) and composes {@link PoliciesListPanel}.
+ * - A row opens the policy's rung ({@link PolicyDetailView}) on a
+ *   {@link sidepanel/hooks/useViewStack.useViewStack} stack, as Groups and Rules do. The list
+ *   is hidden, never unmounted, so its search and ticks survive the round trip, and the one
+ *   `PageHeader` states the policy from {@link policyIdentity}. A deep link pushes the same
+ *   rung.
+ * - Read-only by design: the tab renders no activate, deactivate or other mutation
+ *   affordance, and the underlying `useOktaApi` policy operations are reads only.
+ * - Policy names and descriptions are end-user-controlled Okta data, rendered as text through
+ *   React's escaping.
+ * - The list panel's checkboxes are backed by the panel-wide basket through
+ *   {@link module:sidepanel/selection/useRungSelection}. Select-all replaces the policy
+ *   partition with the currently filtered policies and reports a refusal (the basket's cap)
+ *   through this tab's `error` banner. Its two controls live on the list panel's count row,
+ *   and the action strip carries no selection register because this rung has no selection
+ *   verb.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import PolicyDetailView from './policies/PolicyDetailView';
@@ -55,7 +50,7 @@ import {
 import { getRelativeTime } from '../../shared/utils/dateFormat';
 
 /**
- * How a policy reads once it is in the basket — the same fallback `PolicyCard`
+ * How a policy reads once it is in the basket: the same fallback `PolicyCard`
  * uses, since a picked entry has to stay recognisable after the reader has
  * navigated away from the list that produced it.
  */

@@ -1,39 +1,32 @@
 /**
  * @module sidepanel/hooks/useRulePreview
- * @description The rule builder's preview: who the condition in the editor would
- * place, and who would join or leave each target group — read from Okta and
- * decided by the rule evaluator, before anything is written.
+ * @description The rule builder's preview: who the condition in the editor would place, and who
+ * would join or leave each target group, read from Okta and decided by the rule evaluator
+ * before anything is written.
  *
- * **Armed, not automatic.** A preview walks a user search or group rosters,
- * whose length is the org's size (ADR-0013), so it never runs on its own. The
- * hook states its {@link RulePreview.quote} — the walks it will make, named and
- * not guessed (ADR-0007) — and waits for {@link RulePreview.run}. The one read
- * it makes unasked is the org's profile schema (one request, cache-first,
- * shared with the Users tab), because the quote cannot be stated without it:
- * which attributes translate to a search is the schema's answer.
- *
- * **A result belongs to the text that produced it.** Every run is keyed by the
- * org, the condition text, the targets, and the rule; the moment any of them changes the
- * result is gone (the state falls back to `armed`) and an in-flight run is
- * stopped at its next page. Nothing stale is ever shown beside new text.
- *
- * The reads run as one operation (`useOktaApi/rulePreviewReads`), preceded by
- * a group search per name-based group argument when there is one: the
- * candidates (a search, the referenced rosters, or both), every target group's roster
- * with `expand=group-rules` for Okta's own rule credit, any excluded group's
- * roster, and the org's rules for the other rules feeding each target. The
- * arithmetic is the pure preview core (`shared/rules/builder/preview`), joined
- * up in `rulePreviewAssembly`.
- *
- * **The user-type info row (`customType`)** counts matches whose `type.id`
- * (kept by `oktaUserSchema`) is not the org's default user type, which the caller
- * reads once (`useDefaultUserTypeId`) and passes as `defaultUserTypeId`. Absent,
- * or a match whose type was not kept, the count is withheld as `member-user-type-not-read`
- * rather than guessed.
- *
- * Gated on `isActive` (tabs stay mounted): a run in flight stops at its next
- * page when the tab is hidden or the hook unmounts. Logs counts and outcome codes only:
- * never the condition, the search expression, or a user.
+ * @remarks
+ * - Armed, not automatic. A preview walks a user search or group rosters, whose length is the
+ *   org's size, so it never runs on its own. The hook states its {@link RulePreview.quote}, the
+ *   walks it will make, and waits for {@link RulePreview.run}. The one read it makes unasked is
+ *   the org's profile schema (one request, cache-first, shared with the Users tab), because the
+ *   quote cannot be stated without it: which attributes translate to a search is the schema's
+ *   answer.
+ * - A result belongs to the text that produced it. Every run is keyed by the org, the
+ *   condition text, the targets and the rule. When any of them changes the result is gone (the
+ *   state falls back to `armed`) and an in-flight run is stopped at its next page.
+ * - The reads run as one operation (`useOktaApi/rulePreviewReads`), preceded by a group search
+ *   per name-based group argument when there is one: the candidates (a search, the referenced
+ *   rosters, or both), every target group's roster with `expand=group-rules` for Okta's own
+ *   rule credit, any excluded group's roster, and the org's rules for the other rules feeding
+ *   each target. The arithmetic is the pure preview core (`shared/rules/builder/preview`),
+ *   joined up in `rulePreviewAssembly`.
+ * - The user-type info row (`customType`) counts matches whose `type.id` (kept by
+ *   `oktaUserSchema`) is not the org's default user type. The caller reads that once
+ *   (`useDefaultUserTypeId`) and passes it as `defaultUserTypeId`. When it is absent, or a
+ *   match's type was not kept, the count is withheld as `member-user-type-not-read`.
+ * - Gated on `isActive` (tabs stay mounted): a run in flight stops at its next page when the
+ *   tab is hidden or the hook unmounts.
+ * - Logs counts and outcome codes only, never the condition, the search expression or a user.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormattedRule } from '../../shared/types';
@@ -150,8 +143,6 @@ type SchemaState =
 
 /**
  * Drive the rule builder's preview.
- *
- * @param options - See {@link UseRulePreviewOptions}.
  */
 export function useRulePreview({
   source,

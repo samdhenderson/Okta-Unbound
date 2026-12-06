@@ -3,10 +3,10 @@
  * @description Unit tests for the content script's fetch primitive.
  *
  * Three concerns: every failure carries a `status`, using {@link NO_HTTP_STATUS}
- * when there was no HTTP response (D-007a); a 429's `x-rate-limit-*` headers
+ * when there was no HTTP response; a 429's `x-rate-limit-*` headers
  * survive the `!response.ok` return, since `RateLimitDetector` is the only
- * consumer that can act on them (D-064); and the forwarded header bag is an exact
- * allow-list of the five keys with named consumers (D-087), asserted as an exact
+ * consumer that can act on them; and the forwarded header bag is an exact
+ * allow-list of the five keys with named consumers, asserted as an exact
  * key set and re-run through both consumers.
  *
  * Network is stubbed at `globalThis.fetch` rather than via MSW, matching
@@ -116,7 +116,7 @@ describe('handleMakeApiRequest failure statuses', () => {
     });
   });
 
-  it('logs a fixed string when fetch throws, never the error or its message (D-187)', async () => {
+  it('logs a fixed string when fetch throws, never the error or its message', async () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
     fetchMock.mockRejectedValue(new TypeError('Group "Secret Name" is invalid'));
 
@@ -188,7 +188,7 @@ describe('handleMakeApiRequest failure statuses', () => {
   });
 });
 
-describe('forwarded response headers (D-087)', () => {
+describe('forwarded response headers', () => {
   it('forwards ONLY the keys a consumer reads, dropping the rest of the bag', async () => {
     fetchMock.mockResolvedValue(
       res({ ok: true }, 200, {
@@ -254,7 +254,7 @@ describe('forwarded response headers (D-087)', () => {
   });
 });
 
-describe('handleMakeApiRequest rate-limit headers on a failure (D-064)', () => {
+describe('handleMakeApiRequest rate-limit headers on a failure', () => {
   /** A fixed wall-clock instant so the detector's reset math is deterministic. */
   const NOW_MS = 1_700_000_000_000;
   const NOW_SECONDS = Math.floor(NOW_MS / 1000);

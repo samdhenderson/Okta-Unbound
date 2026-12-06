@@ -1,22 +1,19 @@
 /**
  * @module sidepanel/components/users/profileRuleReads
- * @description Maps each profile attribute to the group rules that **read it and
- * currently grant this user access** — the fact that turns the Profile pane from a
- * data dump into an explanation.
+ * @description Maps each profile attribute to the group rules that read it and currently grant
+ * this user access. This turns the Profile pane from a data dump into an explanation.
  *
- * A rule qualifies only when it is `ACTIVE` and targets at least one group this
- * user is a member of. "Targets a group they are in" is the honest available test:
- * Okta does not report, per membership, which rule put the user there, so this
- * module deliberately does **not** narrow to `membership.rules`, whose entries are
- * candidates rather than answers under `inferred`/`ambiguous`.
- *
- * Pure and synchronous. The attribute references are the {@link AttributeRead}s
- * {@link explainRuleExpression} collected off the AST — the app's one parse of a
- * rule condition — plus {@link FormattedRule.userAttributes} from the API
- * boundary. Nothing here fetches or re-scans clause text.
- *
- * Keys are filtered through {@link isExcludedProfileField}, so a security or
- * recovery key can never enter the map even if a tenant rule references one.
+ * @remarks
+ * - A rule qualifies only when it is `ACTIVE` and targets at least one group this user is a member
+ *   of. Okta does not report, per membership, which rule put the user there, so this module does
+ *   not narrow to `membership.rules`, whose entries are candidates rather than answers under
+ *   `inferred` and `ambiguous`.
+ * - Pure and synchronous. The attribute references are the {@link AttributeRead}s
+ *   {@link explainRuleExpression} collected off the AST (the app's one parse of a rule condition)
+ *   plus {@link FormattedRule.userAttributes} from the API boundary. Nothing here fetches or
+ *   re-scans clause text.
+ * - Keys are filtered through {@link isExcludedProfileField}, so a security or recovery key never
+ *   enters the map even if a tenant rule references one.
  */
 import type { FormattedRule, GroupMembership, OktaUser } from '../../../shared/types';
 import {
@@ -30,7 +27,7 @@ import { isExcludedProfileField } from '../../../shared/utils/profileFields';
  * Which rules read each attribute: attribute **Okta name** to the names of the
  * qualifying rules, de-duplicated.
  *
- * An absent key is the answer *no qualifying rule reads this attribute* — the map
+ * An absent key is the answer *no qualifying rule reads this attribute*: the map
  * is never populated with an empty array, so `name in reads` is a safe test. That
  * makes the map itself unable to say "nobody looked": a producer that could not
  * compute the answer hands consumers `undefined` **instead of** an empty map,
@@ -104,7 +101,7 @@ function grantsAccess(rule: FormattedRule, memberGroupIds: ReadonlySet<string>):
  * @returns A {@link ProfileRuleReads}: attribute **Okta name** (matching
  *   `AttributeDescriptor.name`) to the names of the qualifying rules that read it,
  *   de-duplicated and in the order the rules were given. Attributes no qualifying
- *   rule reads are absent from the map — never present with an empty array, so
+ *   rule reads are absent from the map: never present with an empty array, so
  *   `name in reads` is a safe test. Callers that could not run this function at all
  *   pass `undefined` on rather than `{}`.
  */

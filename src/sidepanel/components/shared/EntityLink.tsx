@@ -1,36 +1,29 @@
 /**
  * @module sidepanel/components/shared/EntityLink
- * @description A named entity, rendered as a chip that opens it on its own tab.
+ * @description A named entity, rendered as a chip that opens it on its own tab. One component for
+ * every "that rule / that group / that user / that app" reference.
  *
- * One component for every "that rule / that group / that user / that app"
- * reference. The type glyph and trailing chevron say a reference goes somewhere,
- * and say it only when that is true.
+ * @remarks
+ * - The type glyph and trailing chevron say a reference goes somewhere, and say it only when that
+ *   is true. Which of three modes renders depends on which of `name`/`id` is present.
+ * - **Both**: the chip, which opens the entity when this build can navigate to its kind. Set
+ *   `copyId` for a sibling ghost copy control for the raw id. It is a sibling because a button
+ *   cannot nest inside a button, and it follows the id rather than navigability.
+ * - **Name only**: plain text with a tooltip saying why nothing can be opened. Some references
+ *   genuinely carry no id: `isMemberOfGroupName("sales")` can match groups from several sources,
+ *   `PushGroupMapping.targetGroupName` names a group inside a downstream app, and
+ *   `profile.manager` can arrive without a `managerId`.
+ * - **Id only**: a stated absence beside the raw id, which still opens the entity when the id is
+ *   navigable. Never pass an id as `name`: an id in a name's slot is indistinguishable from a
+ *   resolved one. A non-answer is muted italic text and is never chipped, because chip chrome is
+ *   reserved for a proven answer. A reference whose entity is gone is a proven answer and keeps
+ *   its chip (`RuleDetailView`'s `MissingGroupChip`).
+ * - `size` follows where the reference sits: `sm` (the default) inside a sentence or a meta line,
+ *   `md` as a list row's primary line, which the row contract sets at
+ *   `text-sm font-semibold text-neutral-900`. Entity names are end-user-controllable Okta data,
+ *   rendered as escaped React text and truncating rather than overflowing their row.
  *
- * Three modes, chosen by which of `name`/`id` is present:
- *
- * - **Both** — the chip, which opens the entity when this build can navigate to
- *   its kind. Set `copyId` for a sibling ghost copy control for the raw id; it
- *   is a sibling because a button cannot nest inside a button, and it follows
- *   the id rather than navigability.
- * - **Name only** — plain text with a tooltip saying why nothing can be opened.
- *   Some references genuinely carry no id: `isMemberOfGroupName("sales")` can
- *   match groups from several sources, `PushGroupMapping.targetGroupName` names
- *   a group inside a downstream app, and `profile.manager` can arrive without a
- *   `managerId`.
- * - **Id only** — a stated absence beside the raw id, which still opens the
- *   entity when the id is navigable. Never pass an id as `name`: an id in a
- *   name's slot is indistinguishable from a resolved one (I-003). A non-answer
- *   is muted italic text and is never chipped, because chip chrome is reserved
- *   for a proven answer. A reference whose entity is *gone* is a proven answer
- *   and keeps its chip (`RuleDetailView`'s `MissingGroupChip`, D-061).
- *
- * `size` follows where the reference sits: `sm` (the default) inside a
- * sentence or a meta line, `md` as a list row's primary line, which the row
- * contract sets at `text-sm font-semibold text-neutral-900`
- * (`docs/component-primitives.md`).
- *
- * Entity names are end-user-controllable Okta data: rendered as escaped React
- * text, truncating rather than overflowing their row.
+ * @see docs/component-primitives.md
  */
 import React from 'react';
 import Icon from '../shared/Icon';
@@ -46,11 +39,11 @@ export type EntityLinkSize = 'sm' | 'md';
 interface EntityLinkBaseProps {
   /** `sm` (default) in running text; `md` as a list row's primary line. */
   size?: EntityLinkSize;
-  /** Which kind of entity this is — picks the glyph and the destination tab. */
+  /** Which kind of entity this is. Picks the glyph and the destination tab. */
   type: EntityType;
   /**
    * Why this reference cannot be opened, shown as the tooltip on the plain-text
-   * fallback. Defaults to a generic "no id available" sentence — override it
+   * fallback. Defaults to a generic "no id available" sentence; override it
    * where the real reason is more interesting (a name that could match several
    * groups, a group that lives in another product).
    */
@@ -62,7 +55,7 @@ interface EntityLinkBaseProps {
    */
   unresolvedLabel?: string;
   /**
-   * The tooltip on that stated absence — why the name is missing here. Defaults
+   * The tooltip on that stated absence: why the name is missing here. Defaults
    * to a generic "only the id was loaded" sentence.
    */
   unresolvedReason?: string;
@@ -74,8 +67,8 @@ interface EntityLinkBaseProps {
   copyId?: boolean;
   /**
    * Accessible name for that copy control. Defaults to
-   * `"Copy <type> id for <name> (<id>)"` — the id is folded in because two
-   * entities can share a display name (I-009). In the id-only mode the default
+   * `"Copy <type> id for <name> (<id>)"`. The id is folded in because two
+   * entities can share a display name. In the id-only mode the default
    * is `"Copy <type> id <id>"`.
    */
   copyIdLabel?: string;
@@ -94,7 +87,7 @@ interface EntityLinkBaseProps {
  * the reference degrades to the stated absence with no id beside it.
  */
 export interface EntityLinkProps extends EntityLinkBaseProps {
-  /** The visible name. **Omit when this view loaded only the id** — never pass the id here (I-003). */
+  /** The visible name. **Omit when this view loaded only the id**. Never pass the id here. */
   name?: string;
   /**
    * The entity's Okta id. **Omit when the reference carries only a name**; the
@@ -128,13 +121,13 @@ const nonAnswerSizeClasses: Record<EntityLinkSize, string> = {
  * The **non-answer** register, for the id-only mode: muted italic text, never a chip.
  * `text-neutral-600` is 4.64:1 on `neutral-50` and 5.10:1 on white, both over the
  * AA floor; the `text-neutral-400` used by the comparison indicators fails at
- * 2.02:1 (D-108) and is not the precedent to copy.
+ * 2.02:1 and is not the precedent to copy.
  */
 const nonAnswerClasses = 'inline-flex max-w-full items-center gap-1 italic text-neutral-600';
 
 /**
  * A reference to another entity: a chip that opens it, plain text when it cannot
- * be opened, or — with no `name` — a stated absence beside the raw id that still
+ * be opened, or, with no `name`, a stated absence beside the raw id that still
  * opens the entity. Optionally accompanied by a copy control for that id.
  */
 const EntityLink: React.FC<EntityLinkProps> = ({
@@ -154,7 +147,7 @@ const EntityLink: React.FC<EntityLinkProps> = ({
   const linkable = Boolean(id) && canNavigateTo(type);
 
   // An id and no name: state the absence, show the id, and still open the entity
-  // when the id is navigable (I-017).
+  // when the id is navigable.
   if (name === undefined) {
     const label = unresolvedLabel ?? `${capitalisedNoun(type)} name not loaded`;
     const reason =
@@ -205,7 +198,7 @@ const EntityLink: React.FC<EntityLinkProps> = ({
       // Name"). Deliberately NOT `${name} (${id})`: a screen reader would read
       // ~20 opaque characters per row to disambiguate a rare collision. The copy
       // control below keeps its id because the id is what it copies. Two
-      // same-named entities still sound alike when opened: see `D-107`.
+      // same-named entities still sound alike when opened.
       aria-label={`Open ${typeNoun[type]} ${name}`}
       title={`Open ${typeNoun[type]} ${name}`}
       data-testid={testId}

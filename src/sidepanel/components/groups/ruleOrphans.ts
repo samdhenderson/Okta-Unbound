@@ -1,20 +1,19 @@
 /**
  * @module sidepanel/components/groups/ruleOrphans
- * @description The joins that need the rules payload: which groups nothing
- * fills, and which app access nothing maintains. Pure, React-free, and read
- * entirely from the org snapshot, so every answer costs zero requests.
+ * @description The joins that need the rules payload: which groups nothing fills, and which app
+ * access nothing maintains. Pure, React-free, and read entirely from the org snapshot, so every
+ * answer costs zero requests.
  *
- * A group is *filled* only when a rule **assigns** users to it
- * (`actions.assignUserToGroups.groupIds`). A group merely named in a condition
- * is read by that rule, not filled by it; conflating the two would report a
- * load-bearing group as unmaintained.
- *
- * These joins answer "no group rule fills this" and nothing stronger —
- * Workflows, SCIM, HR provisioning, direct API writes and IdP sync are all
- * invisible here — so surfaces render {@link CLEANUP_CAVEAT} or
- * {@link APP_ACCESS_CAVEAT} verbatim. {@link findDormantAccess} is the one
- * exception: `lastMembershipUpdated` does move for every one of those write
- * paths, so it carries its own clock, threshold and caveat.
+ * @remarks
+ * - A group is *filled* only when a rule **assigns** users to it
+ *   (`actions.assignUserToGroups.groupIds`). A group merely named in a condition is read by that
+ *   rule, not filled by it, and conflating the two would report a load-bearing group as
+ *   unmaintained.
+ * - These joins answer "no group rule fills this" and nothing stronger. Workflows, SCIM, HR
+ *   provisioning, direct API writes and IdP sync are all invisible here, so surfaces render
+ *   {@link CLEANUP_CAVEAT} or {@link APP_ACCESS_CAVEAT} verbatim.
+ * - {@link findDormantAccess} is the one exception: `lastMembershipUpdated` does move for every
+ *   one of those write paths, so it carries its own clock, threshold and caveat.
  */
 import { pluralize } from '../../../shared/utils/plural';
 import { splitShardedId } from '../../../shared/snapshot/types';
@@ -57,13 +56,13 @@ export interface OrphanCandidateGroup {
   memberCount: number | null;
   /**
    * Okta's source classification. `APP_GROUP` and `BUILT_IN` rows are mastered
-   * elsewhere, so neither is waiting for a rule and neither is a finding —
+   * elsewhere, so neither is waiting for a rule and neither is a finding,
    * except in {@link findDormantAccess}, which labels an `APP_GROUP` instead of
    * dropping it.
    */
   type?: string;
   /**
-   * Okta's `lastMembershipUpdated`, as the string the response carried — that is
+   * Okta's `lastMembershipUpdated`, as the string the response carried, which is
    * what `oktaGroupSchema` validates and what the snapshot stores. Okta
    * guarantees neither its presence nor its format, so
    * {@link findDormantAccess} treats anything unparseable as *no evidence*
@@ -98,7 +97,7 @@ export interface MissingTargetFinding {
 
 /** One group a report lists, with the line shown under its name. */
 export interface GroupFinding {
-  /** Okta group id — the navigation target. */
+  /** Okta group id: the navigation target. */
   id: string;
   /** Group name. */
   name: string;
@@ -121,7 +120,7 @@ export function groupIdsFilledByRules(rules: readonly RuleAssignment[]): Set<str
  *
  * Reads record ids, not entities. Okta returns the assigned group's id as the
  * assignment's own `id`, so the app is recoverable only from the snapshot's
- * compound key (`${appId}::${groupId}`) — see `APP_GROUPS_SPEC`.
+ * compound key (`${appId}::${groupId}`); see `APP_GROUPS_SPEC`.
  *
  * @param recordIds - Snapshot record ids from the `appGroups` collection.
  * @param appNames - App id → display name.
@@ -152,7 +151,7 @@ export function appNamesByGroup(
  * still reports `ACTIVE`, and does nothing.
  *
  * The finding is an id that is *absent*, which means nothing unless the walk
- * that would have supplied it finished — against a half-read inventory every
+ * that would have supplied it finished: against a half-read inventory every
  * rule looks broken. An incomplete walk therefore suppresses the join entirely
  * rather than softening its wording.
  *
@@ -198,7 +197,7 @@ function byName(a: GroupFinding, b: GroupFinding): number {
 /**
  * Groups with nothing in them and nothing filling them: empty, unfilled by any
  * rule, not app-sourced, and carrying no app access. A group assigned to an app
- * is load-bearing even while empty — deleting it revokes the access it holds
+ * is load-bearing even while empty: deleting it revokes the access it holds
  * open. A group whose member count was not read is not empty and is left out.
  *
  * @param groups - Group rows from the snapshot.
@@ -231,8 +230,8 @@ export function findCleanupCandidates(
 
 /**
  * Groups that grant app access and that no rule fills: membership is unmanaged
- * while an app is held open. Empty groups are excluded — they are
- * {@link findCleanupCandidates}'s subject and carry no consequence here — and so
+ * while an app is held open. Empty groups are excluded (they are
+ * {@link findCleanupCandidates}'s subject and carry no consequence here) and so
  * are groups whose member count was not read.
  *
  * @param groups - Group rows from the snapshot.
@@ -311,15 +310,15 @@ export const dormantAccessCaveat = (when: string): string =>
  */
 export const DORMANT_ACCESS_CAVEAT_UNANCHORED = `${DORMANT_MAINTAINERS} ${APP_SOURCED_NOTE} ${PUSH_APPS_ONLY}`;
 
-/** One day, in milliseconds — the unit both clocks below are expressed in. */
+/** One day, in milliseconds: the unit both clocks below are expressed in. */
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * How long a group's membership must have been silent before the silence is a
  * finding.
  *
- * This number stays local and is never promoted to a shared staleness window:
- * sharing one constant across two clocks is what produced `D-077`. 180 days is
+ * This number stays local and is never promoted to a shared staleness window.
+ * 180 days is
  * two joiner–mover–leaver cycles, reasoning rather than a measured distribution;
  * every row shows its actual age so a reader judges the interval instead of the
  * cutoff.
@@ -330,7 +329,7 @@ export const DORMANT_ACCESS_DAYS = 180;
  * How stale the anchor itself may be before the report is withheld entirely.
  *
  * Dormancy is measured from the last complete group walk, never from now: a
- * delta can leave a stored `lastMembershipUpdated` frozen (`D-076`), and every
+ * delta can leave a stored `lastMembershipUpdated` frozen, and every
  * resulting false "dormant" would be a group that is actually churning. 30 days
  * keeps the anchor's own lag an order of magnitude below
  * {@link DORMANT_ACCESS_DAYS}.
@@ -369,7 +368,7 @@ export type DormantAnchor =
  * Decide whether the last full group walk can anchor a dormancy claim.
  *
  * `now` is the only wall clock in this module, and it measures the *anchor's*
- * age — never a group's dormancy, which is measured against
+ * age, never a group's dormancy, which is measured against
  * {@link DormantAnchor.at}.
  *
  * @param lastFullWalkAt - Epoch millis of the last completed group walk, or
@@ -399,7 +398,7 @@ export function dormantAnchorNote(reason: DormantAnchorReason, when: string): st
 }
 
 /**
- * A span of silence, in the coarsest unit that still reads as a fact — "6
+ * A span of silence, in the coarsest unit that still reads as a fact: "6
  * months" invites judgement where "187 days" invites arithmetic.
  *
  * @param days - Whole or fractional days of silence.
@@ -428,7 +427,7 @@ export function dormantAccessLabel(): string {
  * A stronger claim than {@link findUnmaintainedAppAccess}: Workflows, SCIM, HR
  * provisioning, direct API writes and IdP sync all move
  * `lastMembershipUpdated`, so a silent date is a fact about the org rather than
- * about this app's visibility. Three constraints keep it honest — the clock is
+ * about this app's visibility. Three constraints keep it honest: the clock is
  * `anchorAt`, never `Date.now()`; the threshold is this report's own; and
  * {@link DORMANT_MAINTAINERS} states on every row that the field records writes,
  * not attention.

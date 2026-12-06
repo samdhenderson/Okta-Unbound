@@ -1,11 +1,15 @@
 /**
  * @module sidepanel/components/rules/builder/preview/PreviewImpact
- * @description What rides on each target group, one hop out and stated as one
- * hop: the Group Push apps the snapshot holds as assigned the group, and the
- * other rules that also assign into it, with the snapshot's age. The reader can
- * ask, with the quote beside the button, for every app assigned each target
- * group (`usePreviewAppsRead`); once read, that list replaces the Group Push one
- * for the group.
+ * @description What rides on each target group, one hop out: the Group Push apps the
+ * snapshot holds as assigned the group, and the other rules that also assign into it.
+ *
+ * @remarks
+ * - Stated as one hop, with the snapshot's age.
+ * - The reader can ask for every app assigned each target group (`usePreviewAppsRead`), with
+ *   the quote beside the button. Once read, that list replaces the Group Push one for the
+ *   group.
+ *
+ * @see docs/rule-builder.md
  */
 import React from 'react';
 import { Badge, EntityLink, type GroupNameResolver } from '../../../shared';
@@ -79,7 +83,7 @@ function ImpactRow<T extends { readonly id: string }>({
 /**
  * The one-hop impact block.
  *
- * @param props - See {@link PreviewImpactProps}.
+ * @returns `null` when the impact holds no target groups.
  */
 const PreviewImpact: React.FC<PreviewImpactProps> = ({
   impact,

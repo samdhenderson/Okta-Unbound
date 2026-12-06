@@ -1,19 +1,17 @@
 /**
  * @module sidepanel/components/rules/DuplicateSetCard
- * @description One mergeable set on the Duplicates rung: the shared condition,
- * the member rules with the kept one chosen, the kept rule's optional new name,
- * what it gains, and **Review merge**.
+ * @description One mergeable set on the Duplicates rung: the shared condition, the member rules
+ * with the kept one chosen, the kept rule's optional new name, what it gains, and **Review merge**.
  *
- * The kept rule is a radio choice (`StretchedButton` `checked` inside a
- * `radiogroup`), defaulting to the active rule and then the oldest; the row says
- * why. The kept row's **Rename** reveals a pre-filled field, *Kept rule's name*,
- * through the shared `.disclose` reveal. A rename is checked as it is typed with
- * the same check the merge runs (`renameBlock`), and a name Okta would refuse
- * withholds **Review merge** and says why instead — the button is omitted, never
- * disabled.
- *
- * Nothing here writes. **Review merge** opens the `VerbRunner` confirm, which
- * re-reads the set first.
+ * @remarks
+ * - The kept rule is a radio choice (`StretchedButton` `checked` inside a `radiogroup`). It
+ *   defaults to the active rule, then the oldest, and the row says why.
+ * - The kept row's **Rename** reveals a pre-filled field, *Kept rule's name*, through the shared
+ *   `.disclose` reveal.
+ * - A rename is checked as it is typed with the check the merge runs (`renameBlock`). A name Okta
+ *   would refuse withholds **Review merge** and says why; the button is omitted, never disabled.
+ * - Nothing here writes. **Review merge** opens the `VerbRunner` confirm, which re-reads the set
+ *   first.
  */
 import React, { useId } from 'react';
 import { Button, DetailSection, Input, RawExpressionWell } from '../shared';
@@ -35,7 +33,7 @@ import {
 export interface DuplicateSetCardProps {
   /** The set; `kind` must be `mergeable`. */
   set: DuplicateSet;
-  /** Its 1-based position on the rung — *Set 1*. */
+  /** Its 1-based position on the rung, shown as *Set 1*. */
   ordinal: number;
   /** The reader's choices for this set (`useDuplicateChoices`). */
   choice: SetChoice;
@@ -55,11 +53,7 @@ export interface DuplicateSetCardProps {
   onReviewMerge?: () => void;
 }
 
-/**
- * One mergeable set of duplicate rules.
- *
- * @param props - See {@link DuplicateSetCardProps}.
- */
+/** One mergeable set of duplicate rules. */
 const DuplicateSetCard: React.FC<DuplicateSetCardProps> = ({
   set,
   ordinal,

@@ -2,16 +2,15 @@
  * @module sidepanel/export/descriptors/orgReports
  * @description Home's reports as Export Engine descriptors.
  *
- * Three `whole-org` descriptors whose rows arrive from the org snapshot rather
- * than a list endpoint, each declaring `source: { kind: 'snapshot', … }`. One
- * report is one descriptor, so each earns its own row in the entity hub and can
- * differ from its neighbours in columns and caveat.
- *
- * Home renders the `Group` and `Finding` columns of this catalog; the CSV offers
- * all five. `Caveat` and `Completeness` are ordinary cells, so they go through
- * `escapeCSV` like the end-user-authored group names beside them.
- *
- * @see {@link module:sidepanel/export/orgReportSource} for the join and the verdict.
+ * @remarks
+ * - Three `whole-org` descriptors whose rows come from the org snapshot rather than a list
+ *   endpoint. Each declares `source: { kind: 'snapshot', … }`.
+ * - One report is one descriptor, so each earns its own row in the entity hub and can differ
+ *   from its neighbours in columns and caveat.
+ * - Home renders the `Group` and `Finding` columns of this catalog. The CSV offers all five.
+ *   `Caveat` and `Completeness` are ordinary cells, so they go through `escapeCSV` like the
+ *   end-user-authored group names beside them.
+ * - The join and the verdict live in `sidepanel/export/orgReportSource`.
  */
 
 import type { EntityExport, ExportColumn } from '../types';
@@ -95,7 +94,7 @@ const REPORT_SHAPE = {
   },
 } as const satisfies Partial<EntityExport<ReportRow>>;
 
-/** *Empty groups nothing fills* — every finding, not the first 25. */
+/** *Empty groups nothing fills*: every finding, not the first 25. */
 export const groupCleanupReportDescriptor: EntityExport<ReportRow> = {
   ...REPORT_SHAPE,
   id: 'report-group-cleanup',
@@ -112,7 +111,7 @@ export const groupCleanupReportDescriptor: EntityExport<ReportRow> = {
   },
 };
 
-/** *App access no rule maintains* — every finding. */
+/** *App access no rule maintains*: every finding. */
 export const unmaintainedAppAccessReportDescriptor: EntityExport<ReportRow> = {
   ...REPORT_SHAPE,
   id: 'report-unmaintained-app-access',
@@ -130,10 +129,9 @@ export const unmaintainedAppAccessReportDescriptor: EntityExport<ReportRow> = {
 };
 
 /**
- * *App access with no membership change in N months* — every finding. The name
- * derives from {@link dormantAccessLabel} so the threshold in the label cannot
- * drift from the one the join applies. The anchor clock is resolved inside
- * {@link module:sidepanel/export/orgReportSource.readDormantAccessRows}.
+ * *App access with no membership change in N months*: every finding. The name derives from
+ * {@link dormantAccessLabel}, so the threshold in the label cannot drift from the one the join
+ * applies. The anchor clock is resolved inside `readDormantAccessRows`.
  */
 export const dormantAccessReportDescriptor: EntityExport<ReportRow> = {
   ...REPORT_SHAPE,
@@ -151,7 +149,7 @@ export const dormantAccessReportDescriptor: EntityExport<ReportRow> = {
   },
 };
 
-/** All three, registered together — they share a row shape and a join. */
+/** All three, registered together, since they share a row shape and a join. */
 export default [
   groupCleanupReportDescriptor,
   unmaintainedAppAccessReportDescriptor,

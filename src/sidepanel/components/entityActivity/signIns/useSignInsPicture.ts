@@ -1,15 +1,18 @@
 /**
  * @module sidepanel/components/entityActivity/signIns/useSignInsPicture
  * @description The facts behind the Sign-ins picture: sign-ins, background
- * clients, their lanes, and "two places" — from the main read, plus the device
+ * clients, their lanes, and "two places", from the main read, plus the device
  * check-ins read a day at a time on request.
  *
- * Where the main read left background checks out at the source (the org applied
- * the `requestUri` filter), they are read only when the admin asks: one read per
- * local day, stated before it is spent. Where the org refused or ignored that
- * filter, the checks are already in the main read and no extra read is offered.
+ * @remarks
+ * - Where the main read left background checks out at the source (the org applied the
+ *   `requestUri` filter), they are read only when the admin asks: one read per local day,
+ *   stated before it is spent.
+ * - Where the org refused or ignored that filter, the checks are already in the main read
+ *   and no extra read is offered.
+ * - Memory only: the events live as long as the pane, never cached or logged.
  *
- * Memory only: the events live as long as the pane, never cached or logged.
+ * @see docs/activity.md
  */
 import { useCallback, useMemo, useState } from 'react';
 import type { SystemLogEvent } from '../../../../shared/schemas/okta';
@@ -88,7 +91,7 @@ export function checksReadAt(picture: SignInsPicture, at: number): boolean {
 
 /**
  * The part of the local day holding `at` whose checks were not read and which
- * holds `at` — what one day read asks for. `null` when `at` was read.
+ * holds `at`: what one day read asks for. `null` when `at` was read.
  *
  * @param window - The window.
  * @param checksRead - Where checks were read.

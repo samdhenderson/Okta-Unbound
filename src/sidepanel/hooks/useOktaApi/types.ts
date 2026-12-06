@@ -1,6 +1,9 @@
 /**
- * @module hooks/useOktaApi/types
- * @description Shared types for the modular useOktaApi hook
+ * @module sidepanel/hooks/useOktaApi/types
+ * @description Shared types for the modular `useOktaApi` hook: the operation callbacks, the hook
+ * options, and re-exports of the domain types the operation modules use.
+ *
+ * @see docs/architecture.md
  */
 
 import type {
@@ -62,7 +65,7 @@ export interface UseOktaApiOptions {
   targetTabId: number | null;
   /**
    * Connected org origin, used by operations that read the org snapshot
-   * imperatively. Omitting it — or passing `null` before the origin resolves —
+   * imperatively. Omitting it, or passing `null` before the origin resolves,
    * degrades those operations to their paginated fetch rather than reading
    * another org's rows.
    */

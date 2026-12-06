@@ -1,47 +1,21 @@
 /**
  * @module sidepanel/hooks/bulkTargets
- * @description Turn a pasted list of logins or emails into Okta users — the pure
- * half of `BulkTargetList`: parsing, and the two lookups, each priced exactly.
+ * @description Turns a pasted list of logins or emails into Okta users. This is the pure half of
+ * `BulkTargetList`: parsing, and the two lookups, each priced exactly.
  *
- * ## Parsing
+ * @remarks
+ * - Two lookups, priced separately. By login is one request per distinct entry. By email is
+ *   one request per login miss that looks like an email, and runs only when the reader asks.
+ * - Each lookup asks for two rows, never one. A login is unique but an email is not, and a
+ *   second row is the only evidence that two people share it. A shared email is `ambiguous`,
+ *   never auto-picked.
+ * - Every entry ends in a stated outcome and nothing is dropped silently. A failed lookup is
+ *   not "no such user": a 429 or a lost session says nothing about the org.
+ * - Responses are validated with `oktaUserSchema`. A row that fails it makes that lookup a
+ *   failure rather than a smaller answer.
+ * - Nothing here logs an entry or a response, only identifiers and counts.
  *
- * One entry per line, comma, semicolon or tab — whatever a ticket or a
- * spreadsheet column pastes as. Blank entries are dropped; repeats are counted
- * once, compared case-insensitively because Okta logins are. Both numbers are
- * stated before anything is sent, so the quoted request count is the number of
- * distinct entries and nothing else. A list over {@link MAX_PASTED_TARGETS} is
- * refused whole, before a request — the reader shortens it; this does not.
- *
- * ## Two lookups, priced separately
- *
- * 1. **By login** — one request per distinct entry:
- *    `GET /api/v1/users?search=profile.login eq "…"&limit=2`.
- * 2. **By email**, offered only for misses that look like an email and only when
- *    the reader asks for it — one request per such miss:
- *    `GET /api/v1/users?search=profile.email eq "…"&limit=2`.
- *
- * Two rows asked for, never one: a login is unique, but an email is not, and an
- * email two people share is **ambiguous** — flagged, never auto-picked. A
- * second row is the only evidence of that, so one is not enough to ask for.
- *
- * Both go through `search`, not `GET /api/v1/users/{login}`, for privacy: a path
- * is recorded in the persisted request log, a query scheduled with `logQuery:
- * false` is not (`shared/requestLog`), and pasted logins are PII. `search` is
- * also an exact match on the one attribute named, where the path form would also
- * answer to a login's short name. (`search` is served from an index that can lag
- * a write by moments — a user created seconds ago may read as not found, which
- * is why a miss is offered the email pass rather than declared final.)
- *
- * ## Every entry ends in a stated outcome
- *
- * Resolved, already a member, not found, ambiguous, the same person as an entry
- * above, cannot be looked up as typed, the lookup failed, or not looked up
- * because the run was stopped. A failed lookup is **not** "no such user": a
- * 429 or a lost session says nothing about the org, so it gets its own outcome.
- * Nothing is dropped silently. Responses are validated with `oktaUserSchema`; a
- * row that fails it makes that lookup a failure rather than a smaller answer.
- *
- * Nothing here logs an entry or a response — identifiers and counts only.
+ * @see docs/component-primitives.md
  */
 import type { CoreApi } from './useOktaApi/core';
 import type { OktaUser } from '../../shared/types';
@@ -50,10 +24,13 @@ import { createLogger } from '../../shared/utils/logger';
 
 const log = createLogger('bulkTargets');
 
-/** The most entries one paste may look up. Over it, the list is refused whole. */
+/**
+ * The most entries one paste may look up. A list over it is refused whole, before a
+ * request; the reader shortens it.
+ */
 export const MAX_PASTED_TARGETS = 200;
 
-/** The longest entry this looks up — an Okta login is at most 100 characters. */
+/** The longest entry this looks up: an Okta login is at most 100 characters. */
 const MAX_ENTRY_LENGTH = 100;
 
 /** Characters that end an entry: newline, comma, semicolon, tab. */
@@ -79,7 +56,11 @@ export interface ParsedTargetList {
 }
 
 /**
- * Parse a pasted list.
+ * Parse a pasted list: one entry per line, comma, semicolon or tab.
+ *
+ * Blank entries are dropped. Repeats are counted once, compared case-insensitively because
+ * Okta logins are. Both counts are known before anything is sent, so the quoted request
+ * count is the number of distinct entries and nothing else.
  *
  * @param text - What the reader pasted.
  * @returns The distinct entries and how many repeats were folded into them.
@@ -112,13 +93,19 @@ export function isEmailShaped(entry: string): boolean {
   return EMAIL_SHAPE.test(entry);
 }
 
-/** How one pasted entry ended. A reason code: the copy is the component's. */
+/**
+ * How one pasted entry ended. A reason code: the copy is the component's.
+ *
+ * Every entry ends in one of these: resolved, already a member, not found, ambiguous, the
+ * same person as an entry above, cannot be looked up as typed, the lookup failed, or not
+ * looked up because the run was stopped.
+ */
 export type TargetOutcome =
   /** Not looked up yet. */
   | { kind: 'pending' }
   /** Exactly one user; `via` says which lookup found them. */
   | { kind: 'resolved'; user: OktaUser; via: 'login' | 'email' }
-  /** Exactly one user, already in the group — shown, not re-added. */
+  /** Exactly one user, already in the group: shown, not re-added. */
   | { kind: 'member'; user: OktaUser; via: 'login' | 'email' }
   /** The same user an earlier entry resolved to; counted once. */
   | { kind: 'same-person'; user: OktaUser }
@@ -126,7 +113,7 @@ export type TargetOutcome =
   | { kind: 'not-found'; emailTried: boolean }
   /** Two or more users share this email. Never auto-picked. */
   | { kind: 'ambiguous' }
-  /** Cannot be sent as typed — whitespace, a quote, a control character, too long. */
+  /** Cannot be sent as typed: whitespace, a quote, a control character, too long. */
   | { kind: 'unsendable' }
   /** The lookup did not answer: a failed request or a row that failed validation. */
   | { kind: 'failed' }
@@ -140,7 +127,7 @@ export interface TargetEntry {
   outcome: TargetOutcome;
 }
 
-/** The scheduler-routed calls a lookup needs — the rung's one `useOktaApi`. */
+/** The scheduler-routed calls a lookup needs: the rung's one `useOktaApi`. */
 export type TargetLookupApi = Pick<CoreApi, 'makeApiRequest' | 'runOperation'>;
 
 /** Quote a value as a SCIM string literal. Only sendable values reach here. */
@@ -154,6 +141,14 @@ type SearchAnswer =
 
 /**
  * One `search=` for an exact attribute value, two rows at most.
+ *
+ * Both lookups use `GET /api/v1/users?search=<attribute> eq "<value>"&limit=2`, not
+ * `GET /api/v1/users/{login}`. A path is recorded in the persisted request log, and a query
+ * scheduled with `logQuery: false` is not (`shared/requestLog`), and pasted logins are PII.
+ * `search` also matches exactly on the one attribute named, where the path form would answer
+ * to a login's short name. `search` is served from an index that can lag a write by moments,
+ * so a user created seconds ago may read as not found, which is why a miss is offered the
+ * email pass rather than declared final.
  *
  * @returns What Okta answered, validated; `failed` on a failed request or any
  * row that fails `oktaUserSchema`.
@@ -262,7 +257,7 @@ function claimedBy(entries: readonly TargetEntry[]): Map<string, number> {
  * @param api - The rung's scheduler-routed client.
  * @param entries - Every entry, settled or not. Not mutated.
  * @param pass - `login` for the first pass, `email` for the separately priced second.
- * @param memberIds - The group's loaded roster, or `null` before it has loaded —
+ * @param memberIds - The group's loaded roster, or `null` before it has loaded;
  *   then nobody is reported as already a member, because that is not known.
  * @returns The entries with this pass's outcomes written in.
  */
@@ -322,7 +317,7 @@ export async function runLookupPass(
 }
 
 /**
- * The users an add would write, once each, in pasted order — resolved entries
+ * The users an add would write, once each, in pasted order: resolved entries
  * only. Members, repeats, misses and ambiguities are never in it.
  */
 export function usersToAdd(entries: readonly TargetEntry[]): OktaUser[] {

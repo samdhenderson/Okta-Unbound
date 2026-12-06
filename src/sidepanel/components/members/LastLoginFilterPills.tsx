@@ -1,18 +1,16 @@
 /**
  * @module sidepanel/components/members/LastLoginFilterPills
- * @description The member filter panel's "Last login" section: a mode row and a window row of shared `FilterPill`s.
+ * @description The member filter panel's "Last login" section: a mode row and a window row of
+ * shared `FilterPill`s.
  *
- * Presentational and single-choice. The mode row offers **Any** (clears the
- * filter), **Signed in within**, **Not signed in within** and **Never signed
- * in**; the window row picks the look-back (1 mo to 2 yr). The two rows compose
- * one {@link LastLoginFilter}:
- *
- * - picking a window mode keeps the current window, or starts at 3 months when
- *   none is set;
- * - picking a window keeps the current window mode, or starts at **Signed in
- *   within** when the filter is clear or set to never.
- *
- * What each mode includes is decided in `lastLoginFilter.ts`, not here.
+ * @remarks
+ * - Presentational and single-choice. The mode row offers Any (clears the filter), Signed in
+ *   within, Not signed in within and Never signed in. The window row picks the look-back
+ *   (1 mo to 2 yr). The two rows compose one `LastLoginFilter`.
+ * - Picking a window mode keeps the current window, or starts at 3 months when none is set.
+ * - Picking a window keeps the current window mode, or starts at Signed in within when the
+ *   filter is clear or set to never.
+ * - What each mode includes is decided in `lastLoginFilter.ts`, not here.
  */
 import React from 'react';
 import FilterPill from '../shared/FilterPill';
@@ -28,7 +26,7 @@ import {
 /** The window a mode pill starts at when no window has been picked yet. */
 const DEFAULT_WINDOW: LastLoginWindow = '3m';
 
-/** Props for {@link LastLoginFilterPills}. */
+/** Props for the last-login pills. */
 interface LastLoginFilterPillsProps {
   /** The active last-login filter, or `null` when none is applied. */
   value: LastLoginFilter | null;

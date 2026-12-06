@@ -142,7 +142,7 @@ describe('GroupMembershipsList', () => {
 
   /**
    * Pinned against a condition that stays genuinely unevaluable: a lookahead,
-   * which is outside the linear-time regex engine's subset (ADR-0002) and is
+   * which is outside the linear-time regex engine's subset and is
    * declined rather than approximated whatever group list is handed in.
    */
   it('explains an unevaluable condition neutrally rather than as a failure', async () => {
@@ -247,8 +247,8 @@ describe('GroupMembershipsList', () => {
                 id: '0prFAKE2',
                 name: 'On-call rotation',
                 status: 'ACTIVE',
-                // A lookahead, which the safe regex engine declines
-                // (ADR-0002) — the remaining shape of "not evaluated".
+                // A lookahead, which the safe regex engine declines;
+                // it is the remaining shape of "not evaluated".
                 conditionExpression: 'isMemberOfGroupNameRegex("(?=On-call).*")',
               },
             ],
@@ -384,7 +384,7 @@ describe('GroupMembershipsList — isMemberOf* resolves against the loaded membe
   });
 
   /**
-   * A group list answers `isMemberOf*`, including the regex variant (ADR-0002) —
+   * A group list answers `isMemberOf*`, including the regex variant —
    * but not a pattern outside the safe engine's subset, so this one declines, with
    * the reason spelled out and never as a failure.
    */

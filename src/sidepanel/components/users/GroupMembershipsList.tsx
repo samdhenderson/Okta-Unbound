@@ -1,36 +1,29 @@
 /**
  * @module sidepanel/components/users/GroupMembershipsList
- * @description The Groups pane of the user-detail rung: every group the user is
- * in, what put them there, and how much that answer is worth.
+ * @description The Groups pane of the user-detail rung: every group the user is in, what put
+ * them there, and how much that answer is worth.
  *
- * The pane is one spine — **summary line → filter → source pills → rows → empty
- * state** — shared with the rung's other panes. Its accounting line names every
- * bucket that has rows and omits the ones that do not.
- *
- * A row carries {@link membershipVerdict}'s single badge and
- * `membershipSourceLine`'s single sentence; the caveat, per-rule evidence, app
- * grants, proof action and Okta deep link live inside
- * {@link sidepanel/components/users/GroupMembershipRow}'s disclosure.
- *
- * Filter text, selected bucket and the set of open rows are local `useState`: the
- * panes are hidden rather than unmounted, so they survive a pane switch. Open rows
- * are held here so filtering a row out and back in does not close it.
- *
- * This is the only node holding the user's **whole** membership list, so it is the
- * only one allowed to build the
- * {@link module:shared/ruleEvaluator.RuleGroupContext} the clause checklists
- * evaluate `isMemberOf*` against. The filtered `visible` list never feeds it.
- *
- * `GET /api/v1/users/{id}/groups` carries no attribution embed, so every badge
- * here is the classifier's opinion. Supply `onProveMembershipSource` and each row
- * gains an "Ask Okta" action that replaces one guess with Okta's own answer — one
- * API call per row; see
- * {@link sidepanel/components/users/GroupMembershipsListProof}.
- *
- * Rows also carry a selection checkbox backed by the panel-wide basket
- * ({@link module:sidepanel/selection/useRungSelection}), resolved against the
- * complete `memberships` list so a pick survives a filter change. There is no
- * Select-all: this pane has no banner of its own to report a refused batch.
+ * @remarks
+ * - The pane is one spine, **summary line, filter, source pills, rows, empty state**, shared
+ *   with the rung's other panes. Its accounting line names every bucket that has rows and omits
+ *   the ones that do not.
+ * - A row carries {@link membershipVerdict}'s single badge and `membershipSourceLine`'s single
+ *   sentence. The caveat, per-rule evidence, app grants, proof action and Okta deep link live
+ *   inside {@link sidepanel/components/users/GroupMembershipRow}'s disclosure.
+ * - Filter text, selected bucket and the set of open rows are local `useState`. The panes are
+ *   hidden rather than unmounted, so they survive a pane switch. Open rows are held here so
+ *   filtering a row out and back in does not close it.
+ * - This is the only node holding the user's **whole** membership list, so it is the only one
+ *   that builds the {@link module:shared/ruleEvaluator.RuleGroupContext} the clause checklists
+ *   evaluate `isMemberOf*` against. The filtered `visible` list never feeds it.
+ * - `GET /api/v1/users/{id}/groups` carries no attribution embed, so every badge here is the
+ *   classifier's opinion. Supply `onProveMembershipSource` and each row gains an "Ask Okta"
+ *   action that replaces one guess with Okta's own answer, one API call per row; see
+ *   {@link sidepanel/components/users/GroupMembershipsListProof}.
+ * - Rows also carry a selection checkbox backed by the panel-wide basket
+ *   ({@link module:sidepanel/selection/useRungSelection}), resolved against the complete
+ *   `memberships` list so a pick survives a filter change. There is no Select-all, because this
+ *   pane has no banner of its own to report a refused batch.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -71,7 +64,7 @@ const BUCKET_ORDER: readonly MembershipBucket[] = ['rule', 'direct', 'app', 'unr
 interface GroupMembershipsListProps {
   /**
    * The user's group memberships, each already classified as direct or
-   * rule-based, or `undefined` when nobody has read them — before the first load,
+   * rule-based, or `undefined` when nobody has read them: before the first load,
    * or after one that failed.
    *
    * Distinct from `[]`, which is the claim *this user is in no groups*. The pane
@@ -86,7 +79,7 @@ interface GroupMembershipsListProps {
    */
   user?: OktaUser;
   /**
-   * When true, shows row skeletons — and withholds the group context, since
+   * When true, shows row skeletons, and withholds the group context, since
    * `memberships` is the user's complete set only once the load has settled.
    */
   isLoading: boolean;

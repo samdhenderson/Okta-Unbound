@@ -1,18 +1,18 @@
 /**
  * @module shared/rules/builder/tree/edits
- * @description The expression tree's node edits — replace a node, set a call's
- * argument, change a call's function, toggle a negation, switch a group's
- * connective — as pure functions from a {@link RuleDoc} and a node path to a
- * set of text patches, or a coded refusal.
+ * @description The expression tree's node edits: replace a node, set a call's argument,
+ * change a call's function, toggle a negation, switch a group's connective. Each is a pure
+ * function from a {@link RuleDoc} and a node path to a set of text patches, or a coded
+ * refusal.
  *
- * Group-structure edits live in `tree/groupEdits`, reordering and deletion in
- * `tree/moveEdits`; all three share `tree/editKit`.
- *
- * Each edit touches only the text it must: the node's own extent, the tokens
- * it re-spells, and the parentheses precedence demands. New text is printed
- * only through the proved printer (`tree/print`), and every result is checked
- * to parse before it is returned. Every other byte of the source comes
- * through unchanged.
+ * @remarks
+ * - Group-structure edits live in `tree/groupEdits`, reordering and deletion in
+ *   `tree/moveEdits`; all three share `tree/editKit`.
+ * - Each edit touches only the text it must: the node's own extent, the tokens it re-spells,
+ *   and the parentheses precedence demands. Every other byte of the source comes through
+ *   unchanged.
+ * - New text is printed only through the proved printer (`tree/print`), and every result is
+ *   checked to parse before it is returned.
  */
 
 import {
@@ -219,7 +219,7 @@ export function toggleNot(doc: RuleDoc, ctx: TreeEditContext, path: NodePath): T
  * Switch a group between ALL and ANY by re-spelling only its connective tokens
  * (`&&`↔`||`, `and`↔`or`, `AND`↔`OR`). Parentheses are added where the new
  * connective would otherwise regroup: around a child that binds no tighter
- * than it, and around the group itself when its slot needs them — so the group
+ * than it, and around the group itself when its slot needs them, so the group
  * stays one group holding the same children.
  *
  * @param doc - The document.

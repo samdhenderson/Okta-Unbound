@@ -1,12 +1,15 @@
 /**
  * @module sidepanel/components/policies/policyStatus
- * @description The word and treatment for a policy / policy-rule lifecycle status.
+ * @description The word and treatment for a policy or policy-rule lifecycle status.
  *
- * Policies and their rules share the `ACTIVE` / `INACTIVE` lifecycle, so the
- * list rows, the rung's header and the nested rules list share one map — and its
- * words are the panel's words for that state, Active and Inactive, never Okta's
- * all-caps code (`docs/claims.md`). The raw status is untrusted and used only for
- * this lookup.
+ * @remarks
+ * - Policies and their rules share the `ACTIVE` / `INACTIVE` lifecycle. The list rows, the
+ *   rung's header and the nested rules list share this one map.
+ * - The words are the panel's words, Active and Inactive, never Okta's all-caps code
+ *   (`docs/claims.md`).
+ * - The raw status is untrusted. It is used only for this lookup.
+ *
+ * @see docs/claims.md
  */
 import type { BadgeVariant } from '../shared/Badge';
 
@@ -20,7 +23,7 @@ export interface PolicyStatusMark {
 
 /**
  * The mark for a policy or rule status, or `null` for a status this map does not
- * know or Okta did not report — withheld, never guessed and never printed raw.
+ * know or Okta did not report. Such a status is withheld, never guessed and never printed raw.
  *
  * @param status - The status as Okta reported it.
  * @returns The word and treatment, or `null`.

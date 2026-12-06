@@ -362,7 +362,7 @@ describe('useGroupSource.resummarize — nothing to summarise against', () => {
 });
 
 /**
- * `refreshRules` is the rules-only reload (`I-032`): `open`, the only other
+ * `refreshRules` is the rules-only reload: `open`, the only other
  * reload, would discard a member walk the admin already paid for. These pin both
  * halves — the rules do change, and the analysis does not.
  */

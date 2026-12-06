@@ -1,41 +1,36 @@
 /**
- * @module hooks/useOktaApi/rulePreviewReads
- * @description The reads the rule builder's preview makes, run as **one**
- * tracked, cancellable operation (`coreApi.runOperation`), one leg per walk —
- * two operations when the condition names groups by name, because which
- * rosters to walk is only known once the group searches return:
+ * @module sidepanel/hooks/useOktaApi/rulePreviewReads
+ * @description The reads the rule builder's preview makes, run as one tracked, cancellable
+ * operation (`coreApi.runOperation`) with one leg per walk. There are two operations when the
+ * condition names groups by name, because which rosters to walk is only known once the group
+ * searches return.
  *
- * - **`group-search`** — `GET /api/v1/groups?search=` walked whole, one leg per
- *   name-based group argument (`candidateSearch.groupNameQueryOf`). Run first;
- *   every group it finds gets a roster leg in the second operation. A row whose
- *   id is not a group id is dropped and the search reported incomplete, since a
- *   group whose members cannot be read could hold a match. A search that finds
- *   more than {@link MAX_GROUPS_PER_NAME_SEARCH} groups is stopped there and
- *   none of their rosters is read: it is reported `overCap`, and incomplete.
- * - **`search`** — `GET /api/v1/users?search=` walked whole, when the candidate
- *   set is a search. The expression arrives unencoded (`candidateSearch`) and is
- *   URL-encoded here, once.
- * - **`roster`** — `GET /api/v1/groups/{id}/users?expand=group-rules`, one leg
- *   per distinct group the preview needs: the condition's referenced groups and
- *   every group a group search found (the candidates, or the evaluator's group
- *   context — a roster row is a full user, so it serves as a candidate with no
- *   second read), the rule's target groups
- *   (current members, with Okta's rule credit in the embed), and its excluded
- *   groups. A group several roles need is walked once.
- * - **`rules`** — the org's rules through `loadOrgRules`, which the snapshot or
- *   a held read usually answers for free.
+ * @remarks
+ * - `group-search`: `GET /api/v1/groups?search=` walked whole, one leg per name-based group
+ *   argument (`candidateSearch.groupNameQueryOf`). It runs first and every group it finds gets a
+ *   roster leg in the second operation. A row whose id is not a group id is dropped and the
+ *   search reported incomplete, since a group whose members cannot be read could hold a match.
+ *   A search that finds more than {@link MAX_GROUPS_PER_NAME_SEARCH} groups is stopped there,
+ *   reads none of their rosters, and is reported `overCap` and incomplete.
+ * - `search`: `GET /api/v1/users?search=` walked whole, when the candidate set is a search. The
+ *   expression arrives unencoded (`candidateSearch`) and is URL-encoded here, once.
+ * - `roster`: `GET /api/v1/groups/{id}/users?expand=group-rules`, one leg per distinct group the
+ *   preview needs: the condition's referenced groups, every group a group search found, the
+ *   rule's target groups (current members, with Okta's rule credit in the embed), and its
+ *   excluded groups. A roster row is a full user, so it serves as a candidate with no second
+ *   read, and a group several roles need is walked once.
+ * - `rules`: the org's rules through `loadOrgRules`, which the snapshot or a held read usually
+ *   answers for free.
+ * - Every row is validated at this boundary (`oktaUserSchema` for search rows,
+ *   `memberWithGroupRulesSchema` for roster rows, `oktaGroupSchema` for group search rows). A
+ *   row that fails validation is dropped by `parseOktaList` and the walk is reported incomplete,
+ *   because a dropped row could have been a match. A walk that fails or is stopped is
+ *   incomplete too, and nothing here throws.
+ * - Logging carries leg kinds, group ids and outcome codes only: never a search expression, a
+ *   user, or a group name. Both search legs' pages are scheduled with `logQuery: false`, so the
+ *   persisted request log records them by path alone.
  *
- * Every row is validated at this boundary (`oktaUserSchema` for search rows,
- * `memberWithGroupRulesSchema` for roster rows, `oktaGroupSchema` for group
- * search rows). A row that fails validation is
- * dropped by `parseOktaList` and the walk is reported **incomplete** — a row
- * dropped could have been a match, so a count over the rest is a page, not a
- * total. A walk that fails or is stopped is incomplete too; nothing here throws.
- *
- * Logging carries leg kinds, group ids and outcome codes only: never a search
- * expression, never a user, never a group name. Both search legs' pages are
- * scheduled with `logQuery: false`, so the persisted request log records them
- * by path alone.
+ * @see docs/rule-builder.md
  */
 import { MAX_GROUPS_PER_NAME_SEARCH } from '../../../shared/rules/builder/preview/previewInputs';
 import type { z } from 'zod';

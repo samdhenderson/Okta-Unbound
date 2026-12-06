@@ -1,16 +1,16 @@
 /**
  * @module sidepanel/selection/useSelection
- * @description Read and write the selection basket from anywhere in the panel.
+ * @description Reads and writes the selection basket from anywhere in the panel. A thin
+ * subscription over {@link module:sidepanel/selection/selectionStore}, used by every rung that
+ * can tick a row, the chrome that counts what has been ticked and the surface that reviews it.
  *
- * A thin subscription over {@link module:sidepanel/selection/selectionStore}.
- * Every rung that can tick a row uses this; so does the chrome that counts what
- * has been ticked and the surface that reviews it. No provider is involved, so a
- * story or a unit test that renders one row in isolation gets a working basket
- * rather than a thrown "outside a provider" — the store is simply empty.
- *
- * The callbacks are stable for the life of the component, because the store is a
- * singleton: a row can pass `toggle` straight into a memoized child without it
- * becoming a new function on every basket change.
+ * @remarks
+ * - No provider is involved, so a story or a unit test that renders one row in isolation gets a
+ *   working basket rather than a thrown "outside a provider". The store is simply empty.
+ * - The mutators are stable for the life of the component, because the store is a singleton, so
+ *   a row can pass `toggle` straight into a memoized child. `isPicked` is the exception: it is a
+ *   new function on every basket change, so a memoized row holding it re-renders when the
+ *   basket moves.
  */
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import {
@@ -29,21 +29,21 @@ export interface Selection {
   basket: SelectionBasket;
   /** How many entities are ticked, across every kind. */
   total: number;
-  /** One entry per **non-empty** kind — an empty partition is absent, not zero. */
+  /** One entry per **non-empty** kind: an empty partition is absent, not zero. */
   counts: Partial<Record<SelectionKind, number>>;
   /** Whether one entity is ticked. */
   isPicked: (kind: SelectionKind, id: string) => boolean;
   /** Tick or untick one entity, whichever it is not already. */
   toggle: (ref: Omit<SelectionRef, 'pickedAt'>) => void;
   /**
-   * Tick many at once — a Select-all over a filtered list.
+   * Tick many at once, as a Select-all over a filtered list.
    *
    * Returns the outcome rather than swallowing it: a batch refused by the cap
    * adds nothing, and the caller is the only thing that can say so on screen.
    */
   addMany: (refs: Omit<SelectionRef, 'pickedAt'>[]) => AddOutcome;
   /**
-   * Replace one partition wholesale — a Select-all, or loading a saved set.
+   * Replace one partition wholesale: a Select-all, or loading a saved set.
    *
    * Atomic: a batch the cap refuses leaves the partition exactly as it was,
    * rather than emptying it first and reporting that nothing was added.
@@ -51,7 +51,7 @@ export interface Selection {
   replaceKind: (kind: SelectionKind, refs: Omit<SelectionRef, 'pickedAt'>[]) => AddOutcome;
   /** Untick one entity. */
   remove: (ref: { kind: SelectionKind; id: string }) => void;
-  /** Untick many entities of one kind — a list's *Deselect shown*. */
+  /** Untick many entities of one kind, as a list's *Deselect shown*. */
   removeMany: (kind: SelectionKind, ids: readonly string[]) => void;
   /** Empty one partition, leaving the others alone. */
   clearKind: (kind: SelectionKind) => void;

@@ -1,34 +1,27 @@
 /**
  * @module guide/show/Show
- * @description The opening band of a chapter: a headline, and the panel on a
- * lit stage stepping through a scripted sequence of poses.
+ * @description The opening band of a chapter: a headline, and the panel on a lit stage stepping
+ * through a scripted sequence of poses.
  *
- * A show is the chapter's header. The words come from the registry
- * (`chapters.ts`), so a chapter cannot mislabel itself; the chapter supplies
- * only its beats and a render function from beat index to the stage's
- * contents. `useShowPlayer` starts the sequence when the stage is in view and
- * every no-motion path lands on the last beat, so the final pose is also the
- * still.
+ * @remarks
+ * - The words come from the registry (`chapters.ts`), so a chapter cannot mislabel itself. The
+ *   chapter supplies only its beats and a render function from beat index to the stage's
+ *   contents. `useShowPlayer` starts the sequence when the stage is in view, and every
+ *   no-motion path lands on the last beat, so the final pose is also the still.
+ * - The band is one screen and the frame is fitted to it (`FitBox`), so a reader never scrolls
+ *   through a frame to reach the rest of the product.
+ * - A show with no `stageLabel` has no frame at all and takes two screens: the title alone,
+ *   then the pieces alone, each a snap point and each fitted by the same `FitBox`. The welcome
+ *   overture is that shape, because what it shows is the guide's own contents rather than the
+ *   product in a box.
+ * - The overture takes a third screen by passing `opening`: a greeting the reader lands on,
+ *   then the title card, which plays when it is scrolled to.
+ * - Under the stage one caption names what the current beat shows, and swaps with a rise-in on
+ *   each beat. It is not a live region: nothing here answers an action of the reader's, and
+ *   the prose below says the same things in full.
+ * - `data-show-state` is for stories: a play waits for `done` before it looks.
  *
- * The band is one screen and the frame is fitted to it (`FitBox`), so a
- * reader never scrolls through a frame to reach the rest of the product.
- *
- * A show with no `stageLabel` has no frame at all, and takes two screens
- * instead of one: the title alone, then the pieces alone, each a snap point,
- * each fitted by the same `FitBox` a framed show uses. The welcome overture
- * is that shape, because the thing it shows is the guide's own contents
- * rather than the product in a box, and contents deserve a screen.
- *
- * The overture takes a third, by passing `opening`: a greeting screen the
- * reader lands on, and then the title card. The title is worth watching, and a
- * reader who lands on it has already spent it, so the greeting goes first and
- * the card plays when it is scrolled to.
- *
- * Under the stage one caption names what the current beat shows; it swaps
- * with a rise-in on each beat so the reader can follow without reading the
- * frame. It is not a live region: nothing here answers an action of the
- * reader's, and the prose below says the same things in full.
- * `data-show-state` is for stories: a play waits for `done` before it looks.
+ * @see docs/guide.md
  */
 import React from 'react';
 import { chapterById, type ChapterId } from '../chapters';
@@ -161,8 +154,7 @@ const Show: React.FC<ShowProps> = ({
             {opening.mark}
             {/* Wide, the card draws the title and this is only its
                 accessible name. Narrow, where the card does not appear, this is
-                the sentence: the plain display type the overture showed before
-                the card existed. */}
+                the sentence, in plain display type. */}
             <h2
               id={`show-${id}`}
               className="text-4xl font-semibold leading-none tracking-tight text-balance text-neutral-900 sm:text-5xl lg:sr-only"

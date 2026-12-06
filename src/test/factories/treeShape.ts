@@ -33,8 +33,8 @@ export function shapeOf(node: TreeNode): unknown {
 }
 
 /**
- * The node a text projects to on its own: the root, or — when the root is an
- * implicit group of one — its one child.
+ * The node a text projects to on its own: the root, or, when the root is an implicit group
+ * of one, its one child.
  *
  * @param text - Expression text.
  * @param surface - The surface to project for.

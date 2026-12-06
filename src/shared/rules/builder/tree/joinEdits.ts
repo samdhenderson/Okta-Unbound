@@ -1,24 +1,24 @@
 /**
  * @module shared/rules/builder/tree/joinEdits
- * @description Join a new node to an existing one by saying And or Or, and let
- * the edit decide where the parentheses go — the expression editor's add model.
+ * @description Joins a new node to an existing one by saying And or Or, and decides where the
+ * parentheses go. This is the expression editor's add model.
  *
- * `joinWith(doc, ctx, path, kind, draft)` resolves to one of three placements
- * ({@link planJoin}):
+ * @remarks
+ * - `joinWith(doc, ctx, path, kind, draft)` resolves to one of three placements
+ *   ({@link planJoin}). **append**: the node is a group joined by `kind` (or the implicit
+ *   root with nothing in it), so the draft goes at its end, in the group's own spelling.
+ * - **after**: the node is a child of a group joined by `kind`, so the draft goes right
+ *   after it and the two stay side by side in that group.
+ * - **wrap**: anything else. The node is replaced by a new `kind` group of the node, kept
+ *   byte for byte as written, and the draft.
+ * - A wrap writes its parentheses for the reader as well as for the parser. A kept And/Or
+ *   chain is parenthesised inside the new group, and the new group is parenthesised inside
+ *   a group of the other connective, so a mixed expression always shows its grouping
+ *   (`(a && b) || (c && d)`) even where precedence alone would not need it.
+ * - Bytes outside the node never change, and the result is checked to parse before it is
+ *   returned.
  *
- * - **append** — the node is a group joined by `kind` (or the implicit root
- *   with nothing in it): the draft goes at its end, in the group's own spelling.
- * - **after** — the node is a child of a group joined by `kind`: the draft goes
- *   right after it, so the two stay side by side in that group.
- * - **wrap** — anything else: the node is replaced by a new `kind` group of the
- *   node, kept byte for byte as written, and the draft.
- *
- * A wrap writes its parentheses for the reader as well as for the parser: a
- * kept And/Or chain is parenthesised inside the new group, and the new group is
- * parenthesised inside a group of the other connective, so a mixed expression
- * always shows its grouping (`(a && b) || (c && d)`) even where precedence
- * alone would not need it. Bytes outside the node never change, and the result
- * is checked to parse before it is returned.
+ * @see docs/rule-expression.md
  */
 
 import type { RuleDoc } from '../document';
@@ -116,14 +116,14 @@ export function planJoin(tree: TreeNode, path: NodePath, kind: GroupKind): JoinP
 /**
  * Join a draft to the node at a path with a connective: appended to a group of
  * that kind, placed after the node in a parent of that kind, or wrapped
- * together with the node in a new group of that kind (see the module notes).
+ * together with the node in a new group of that kind (see the module remarks).
  *
  * @param doc - The document.
  * @param ctx - The surface and schema.
  * @param path - The node the draft joins.
  * @param kind - `all` for And, `any` for Or.
  * @param draft - The node to add.
- * @returns The patches, or a refusal — `not-joinable` for a node in a value slot.
+ * @returns The patches, or a refusal: `not-joinable` for a node in a value slot.
  */
 export function joinWith(
   doc: RuleDoc,

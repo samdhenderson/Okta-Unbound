@@ -1,26 +1,22 @@
 /**
  * @module sidepanel/components/users/comparison/ComparisonAttributesTab
- * @description What is different about these two people, attribute by attribute, in the admin's own categories and order.
+ * @description What is different about the two users, attribute by attribute, in the admin's own
+ * categories and order.
  *
- * Borrows `ComparisonDiffTab`'s chrome — filter pills, a search field, one
- * bordered container of `divide-y` `<li>` rows — and departs from it in two
- * places: cells carry **values, not checkmarks**, and rows group under category
- * eyebrows in the admin's configured order, exactly as the Profile pane groups
- * them. {@link ComparisonAttributeRow} holds the row itself.
- *
- * Hidden differences are disclosed, never dropped: `hiddenDifferences` is stated
- * above the list with a control that reveals those rows inline, each marked
- * `Hidden`. A hidden row carrying a draft is listed whether or not the
- * disclosure is open, so collapsing it cannot take an edit off screen while
- * leaving it in the patch.
- *
- * Either user's profile is editable from here (controls in
- * {@link ComparisonAttributesToolbar}, cells from `useProfileEdit`, joined to a
- * row by bare attribute `name`). The verdicts, ordering and pill counts describe
- * what Okta holds, never the form.
- *
- * Attribute names, labels and values are untrusted tenant data and frequently
- * PII: rendered through React's escaping, never logged.
+ * @remarks
+ * - Borrows `ComparisonDiffTab`'s chrome (filter pills, a search field, one bordered container of
+ *   `divide-y` `<li>` rows) and departs from it in two places: cells carry values, not
+ *   checkmarks, and rows group under category eyebrows in the admin's configured order, as the
+ *   Profile pane groups them. {@link ComparisonAttributeRow} holds the row itself.
+ * - Hidden differences are disclosed, never dropped: `hiddenDifferences` is stated above the list
+ *   with a control that reveals those rows inline, each marked `Hidden`. A hidden row carrying a
+ *   draft is listed whether or not the disclosure is open, so collapsing it cannot take an edit
+ *   off screen while leaving it in the patch.
+ * - Either user's profile is editable from here: controls in {@link ComparisonAttributesToolbar},
+ *   cells from `useProfileEdit`, joined to a row by bare attribute `name`. The verdicts, ordering
+ *   and pill counts describe what Okta holds, never the form.
+ * - Attribute names, labels and values are untrusted tenant data and frequently PII: render them
+ *   through React's escaping, and never log them.
  */
 import React, { useMemo, useState } from 'react';
 import { EmptyState, Eyebrow } from '../../shared';
@@ -34,9 +30,9 @@ import type { ProfileDisplayConfig } from '../../../../shared/storage/profileDis
 
 /** Props for {@link ComparisonAttributesTab}. */
 export interface ComparisonAttributesTabProps {
-  /** Display name of the context user (baseline) — the LEFT cell of every row. */
+  /** Display name of the context user (baseline): the LEFT cell of every row. */
   contextName: string;
-  /** Display name of the compared user — the RIGHT cell of every row. */
+  /** Display name of the compared user: the RIGHT cell of every row. */
   comparedName: string;
   /**
    * The config-visible rows from `attributeParityRows`, already ordered
@@ -45,11 +41,11 @@ export interface ComparisonAttributesTabProps {
   rows: readonly AttributeParityRow[];
   /** Rows the config hides, kept whole so this surface can reveal them on demand. */
   hiddenRows: readonly AttributeParityRow[];
-  /** How many of `hiddenRows` actually differ — the number behind the disclosure line. */
+  /** How many of `hiddenRows` actually differ: the number behind the disclosure line. */
   hiddenDifferences: number;
   /**
    * The admin's reconciled display configuration. Read for the category list and
-   * its order, `showApiNames` and `showRuleChips` — this component decides
+   * its order, `showApiNames` and `showRuleChips`: this component decides
    * nothing about placement itself.
    */
   config: ProfileDisplayConfig;
@@ -58,8 +54,8 @@ export interface ComparisonAttributesTabProps {
    * grant either user access, from `profileRuleReads`. Attributes absent from the
    * map carry no chip.
    *
-   * `undefined` is the whole map absent — the org rule inventory or one of the two
-   * users' group lists was never read — and carries no chip anywhere, because the
+   * `undefined` is the whole map absent (the org rule inventory or one of the two
+   * users' group lists was never read) and carries no chip anywhere, because the
    * pair's answer does not exist.
    */
   ruleReads: ProfileRuleReads | undefined;

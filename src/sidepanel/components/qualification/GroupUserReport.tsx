@@ -1,11 +1,11 @@
 /**
  * @module sidepanel/components/qualification/GroupUserReport
- * @description One group × one user: the provenance-first verdict as a mark
- * and a sentence, then every rule feeding the group as a compact
- * {@link RuleUserReport}, granting rules first.
+ * @description One group × one user: the provenance-first verdict as a mark and a sentence,
+ * then every rule feeding the group as a compact {@link RuleUserReport}, granting rules first.
  *
- * The kinds that carry no rules (`app-managed`, `inventory-unavailable`,
- * `no-feeding-rule`) render the sentence alone — the absence is the answer.
+ * @remarks
+ * - The kinds that carry no rules (`app-managed`, `inventory-unavailable`,
+ *   `no-feeding-rule`) render the sentence alone. The absence is the answer.
  */
 import React from 'react';
 import type { GroupUserVerdict } from '../../../shared/membership/qualificationTypes';
@@ -37,8 +37,6 @@ export interface GroupUserReportProps {
 /**
  * One group's qualification verdict for one user, with each feeding rule's
  * verdict as evidence.
- *
- * @param props - See {@link GroupUserReportProps}.
  */
 const GroupUserReport: React.FC<GroupUserReportProps> = ({
   verdict,

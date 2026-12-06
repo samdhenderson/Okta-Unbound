@@ -1,27 +1,28 @@
 /**
  * @module sidepanel/components/entityActivity/EntityActivityPane
  * @description An entity's Activity pane: what happened to it (or what an
- * actor did), who or what did it, and when — over a chosen window of the System
- * Log, as a list under the view's picture — or, with no picture, with an
+ * actor did), who or what did it, and when, over a chosen window of the System
+ * Log, as a list under the view's picture, or, with no picture, with an
  * opt-in timeline (an investigation's pane).
  *
- * With a picture, the pane provides {@link ActivityFocus}: the picture's
- * selection marks the rows it holds, a row under the pointer rings its stop, a
- * row opened selects it on the picture, and the readout's *Show in list*,
- * *Clear filters* and *Only this day in the list* act on this list. A picture
- * draws every fact once, so the timeline toggle is not offered beside it.
+ * @remarks
+ * - With a picture, the pane provides `ActivityFocus`: the picture's selection marks the rows
+ *   it holds, a row under the pointer rings its stop, a row opened selects it on the picture,
+ *   and the readout's *Show in list*, *Clear filters* and *Only this day in the list* act on
+ *   this list. A picture draws every fact once, so the timeline toggle is not offered beside
+ *   it.
+ * - Presentational over {@link module:sidepanel/components/entityActivity/useEntityActivity}'s
+ *   state.
+ * - The opening read covers the chosen range and category, up to 3 pages (3,000 events), and
+ *   is drawn as each page lands.
+ * - The pane draws the list 50 at a time behind *Show N more*. It offers *Read 3 more pages*,
+ *   its cost stated, only once every event read is shown and no read is running.
+ * - A count is a total only once the window is read to its start. Until then the count line
+ *   says how many were read and how far back, and filter pills carry no counts.
+ * - A 403 is a standing fact about the admin role and renders as an `EmptyState`, never as an
+ *   error banner. The retention line is always stated.
  *
- * Presentational over {@link module:sidepanel/components/entityActivity/useEntityActivity}'s
- * state. The opening read covers the chosen range and category, up to 3 pages
- * (3,000 events), and is drawn as each page lands; this pane draws the list 50
- * at a time behind *Show N more*, and offers *Read 3 more pages* — its cost
- * stated — only once every event read is shown and no read is running.
- *
- * A count is a total only once the window is read to its start. Until then the
- * count line says how many were read and how far back (`docs/claims.md`, a
- * page is not a total), and filter pills carry no counts. A 403 is a standing
- * fact about the admin role and renders as an `EmptyState`, never as an error
- * banner. The retention line is always stated.
+ * @see docs/activity.md
  */
 import React, { useMemo, useRef, useState } from 'react';
 import { EmptyState, Skeleton } from '../shared';
@@ -52,17 +53,17 @@ export interface EntityActivityPaneProps {
   /** The entity's display label, for the loading and refusal copy. */
   subjectLabel: string;
   state: EntityActivityState;
-  /** Whether a tab is connected — without one, nothing can be read. */
+  /** Whether a tab is connected; without one, nothing can be read. */
   connected: boolean;
   viewpoint: ActivityViewpoint;
-  /** The pane is about an actor — chips leave the actor out. */
+  /** The pane is about an actor: chips leave the actor out. */
   hideActor?: boolean;
   /** The preset in force; omitted where the window is set elsewhere. */
   preset?: ActivityRangePreset;
   onPresetChange?: (preset: ActivityRangePreset) => void;
   /** The kind read; `null` for every kind. */
   category: ActivityKind | null;
-  /** Read a kind instead — a new read, stated on its control. */
+  /** Read a kind instead: a new read, stated on its control. */
   onCategoryChange: (category: ActivityKind | null) => void;
   /** Title of the empty state: what has not happened, since when. */
   emptyTitle: (since: string) => string;

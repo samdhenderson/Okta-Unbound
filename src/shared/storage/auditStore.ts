@@ -1,25 +1,22 @@
 /**
  * @module shared/storage/auditStore
- * @description IndexedDB-backed store for the operation audit trail.
+ * @description IndexedDB-backed store for the operation audit trail. Reach for the
+ * {@link auditStore} singleton to log an operation or read, export or clear the trail.
  *
- * Persists {@link AuditLogEntry} records (indexed by timestamp, group, action,
- * actor, and result) plus a single settings row. Supports filtered queries,
- * statistics, CSV export, retention-based and full clears. Logging is
- * fire-and-forget: failures are logged and never propagate to callers. Exposed as
- * the {@link auditStore} singleton.
- *
- * An entry's actor is nullable: when the signed-in admin could not be resolved
- * the trail records `performedBy: null` rather than a placeholder identity, and
- * the CSV export says so explicitly ({@link ACTOR_UNAVAILABLE_LABEL}).
- *
- * Writes take {@link AuditLogEntry}; reads return {@link PersistedAuditLogEntry},
- * whose `actorResolution` is optional — a row written before `D-013a` has no
- * value for it, and this store never invents one on the way out (`D-032`).
- *
- * Every row `getHistory`/`getStats` read back is validated through
- * `auditSchema.ts` before reaching a caller: IndexedDB is plaintext and
- * long-lived, so a row can be tampered with or predate the current shape
- * (`D-043`). See `auditSchema.ts` for the drop-vs-degrade decision.
+ * @remarks
+ * - Persists {@link AuditLogEntry} records (indexed by timestamp, group, action, actor, and
+ *   result) plus a single settings row. Supports filtered queries, statistics, CSV export,
+ *   retention-based and full clears.
+ * - Logging is fire-and-forget: failures are logged and never propagate to callers.
+ * - An entry's actor is nullable. When the signed-in admin could not be resolved the trail
+ *   records `performedBy: null` rather than a placeholder identity, and the CSV export says so
+ *   explicitly ({@link ACTOR_UNAVAILABLE_LABEL}).
+ * - Writes take {@link AuditLogEntry}; reads return {@link PersistedAuditLogEntry}, whose
+ *   `actorResolution` is optional. A row written before `actorResolution` existed has no value
+ *   for it, and this store never invents one on the way out.
+ * - Every row `getHistory` and `getStats` read back is validated through `auditSchema.ts`
+ *   before reaching a caller, because IndexedDB is plaintext and long-lived. See that file for
+ *   the drop-vs-degrade decision.
  */
 
 import { openDB, DBSchema, IDBPDatabase } from 'idb';
@@ -40,7 +37,7 @@ interface AuditDB extends DBSchema {
   operations: {
     key: string;
     /**
-     * The row shape, not the write shape: rows older than `D-013a` carry no
+     * The row shape, not the write shape: rows written before the field existed carry no
      * `actorResolution`. A full {@link AuditLogEntry} is assignable to this.
      */
     value: PersistedAuditLogEntry;
@@ -51,8 +48,8 @@ interface AuditDB extends DBSchema {
       /**
        * Actor index. `performedBy` is nullable and IndexedDB does not index null
        * keys, so an entry with no resolved actor is absent here and a
-       * `performedBy`-filtered {@link AuditStore.getHistory} never returns it —
-       * it has no actor to filter by. Unfiltered and date-scoped reads see it.
+       * `performedBy`-filtered {@link AuditStore.getHistory} never returns it,
+       * because it has no actor to filter by. Unfiltered and date-scoped reads see it.
        */
       performedBy: string;
       result: string;
@@ -66,7 +63,7 @@ interface AuditDB extends DBSchema {
 
 /**
  * What the CSV export shows in "Performed By" when an entry has no resolved
- * actor — an explicit statement, not a blank cell and not a fabricated address.
+ * actor: an explicit statement, not a blank cell and not a fabricated address.
  */
 export const ACTOR_UNAVAILABLE_LABEL = '(actor unavailable)';
 
@@ -145,7 +142,7 @@ class AuditStore {
       await db.add(STORE_NAME, entryToStore);
       log.debug('Logged operation:', entry.action, entry.id);
     } catch {
-      // Throws: IndexedDB open/read/write failures only. Fixed string only (D-187).
+      // Throws: IndexedDB open/read/write failures only. Fixed string only.
       log.error('Failed to log operation');
     }
   }
@@ -153,9 +150,9 @@ class AuditStore {
   /**
    * Get audit history with optional filtering and limit.
    *
-   * Rows are handed back exactly as stored, so one written before `D-013a` comes
+   * Rows are handed back exactly as stored, so one written before `actorResolution` existed comes
    * out with **no** `actorResolution`: back-filling it would attach a claim its
-   * writer never made (`D-032`). Callers that display attribution branch on all
+   * writer never made. Callers that display attribution branch on all
    * three cases.
    *
    * Sorted newest-first, after filtering and before `limit` is applied.
@@ -184,7 +181,7 @@ class AuditStore {
       }
 
       // Validate at this storage boundary before a caller branches on the
-      // fields (`D-043`). A failing row is dropped, never thrown on.
+      // fields. A failing row is dropped, never thrown on.
       results = parsePersistedAuditRows(results, 'getHistory');
 
       results = results.filter((entry) => {
@@ -208,7 +205,7 @@ class AuditStore {
 
       return results;
     } catch {
-      // Throws: IndexedDB open/read/write failures only. Fixed string only (D-187).
+      // Throws: IndexedDB open/read/write failures only. Fixed string only.
       log.error('Failed to get history');
       return [];
     }
@@ -218,7 +215,7 @@ class AuditStore {
    * Export audit log to CSV blob.
    *
    * Every cell goes through {@link escapeCSV} (RFC 4180 quoting plus the
-   * formula-injection guard) — group names, actor emails, and error messages
+   * formula-injection guard), because group names, actor emails, and error messages
    * are all end-user-controllable. An entry with no resolved actor renders
    * {@link ACTOR_UNAVAILABLE_LABEL} rather than an empty or invented cell.
    *
@@ -256,7 +253,7 @@ class AuditStore {
       const csvContent = header + rows.join('\n');
       return new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     } catch (error) {
-      // Throws: building a CSV Blob over stored audit rows; no Okta call. Fixed string only (D-187).
+      // Throws: building a CSV Blob over stored audit rows; no Okta call. Fixed string only.
       log.error('Failed to export audit log');
       throw error;
     }
@@ -286,7 +283,7 @@ class AuditStore {
 
       log.debug(`Cleared ${deleted} old log entries`);
     } catch {
-      // Throws: IndexedDB open/read/write failures only. Fixed string only (D-187).
+      // Throws: IndexedDB open/read/write failures only. Fixed string only.
       log.error('Failed to clear old logs');
     }
   }
@@ -295,7 +292,7 @@ class AuditStore {
   async getStats(): Promise<AuditStats> {
     try {
       const db = await this.getDB();
-      // Validated as in `getHistory` (`D-043`): an invalid row must not corrupt
+      // Validated as in `getHistory`: an invalid row must not corrupt
       // an aggregate below — a non-numeric `apiRequestCount` would turn `+=`
       // into string concatenation.
       const allEntries = parsePersistedAuditRows(await db.getAll(STORE_NAME), 'getStats');
@@ -335,7 +332,7 @@ class AuditStore {
         lastWeekOperations,
       };
     } catch {
-      // Throws: IndexedDB open/read/write failures only. Fixed string only (D-187).
+      // Throws: IndexedDB open/read/write failures only. Fixed string only.
       log.error('Failed to get stats');
       return {
         totalOperations: 0,
@@ -362,7 +359,7 @@ class AuditStore {
       const settings = await db.get(SETTINGS_STORE, 'default');
       return settings || { enabled: true, retentionDays: 90 };
     } catch {
-      // Throws: IndexedDB open/read/write failures only. Fixed string only (D-187).
+      // Throws: IndexedDB open/read/write failures only. Fixed string only.
       log.error('Failed to get settings');
       return { enabled: true, retentionDays: 90 };
     }
@@ -381,7 +378,7 @@ class AuditStore {
       this.settingsCache = { ...settings };
       log.debug('Updated settings:', settings);
     } catch (error) {
-      // Throws: IndexedDB open/read/write failures only. Fixed string only (D-187).
+      // Throws: IndexedDB open/read/write failures only. Fixed string only.
       log.error('Failed to update settings');
       throw error;
     }
@@ -394,7 +391,7 @@ class AuditStore {
       await db.clear(STORE_NAME);
       log.info('Cleared all audit logs');
     } catch (error) {
-      // Throws: IndexedDB open/read/write failures only. Fixed string only (D-187).
+      // Throws: IndexedDB open/read/write failures only. Fixed string only.
       log.error('Failed to clear all logs');
       throw error;
     }
@@ -412,13 +409,13 @@ class AuditStore {
       }
       return { used: 0, quota: 0 };
     } catch {
-      // Throws: navigator.storage.estimate failures only. Fixed string only (D-187).
+      // Throws: navigator.storage.estimate failures only. Fixed string only.
       log.error('Failed to get storage usage');
       return { used: 0, quota: 0 };
     }
   }
 }
 
-/** Shared audit-trail store singleton — use this rather than `new AuditStore()`. */
+/** Shared audit-trail store singleton; use this rather than `new AuditStore()`. */
 export const auditStore = new AuditStore();
 export default auditStore;

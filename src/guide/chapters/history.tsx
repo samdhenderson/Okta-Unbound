@@ -2,36 +2,32 @@
  * @module guide/chapters/history
  * @description The History chapter: what this panel changed, and the way back.
  *
- * The show first: the count band and three entries land, the profile write
- * opens on its previous values, Undo's confirmation rises over it, then the
- * activity bar arrives at the foot with a run a third of the way through and
- * counts it home. Every figure in the bar (the counter, the percentage, the
- * elapsed clock, the time left, the ledger, the bucket) derives from one
- * counted number, so nothing lands before anything else.
+ * @remarks
+ * - The show runs first: the count band and three entries land, the profile write opens on its
+ *   previous values, Undo's confirmation rises over it, then the activity bar arrives at the
+ *   foot with a run a third of the way through and counts it home. Every figure in the bar (the
+ *   counter, the percentage, the elapsed clock, the time left, the ledger, the bucket) derives
+ *   from one counted number, so nothing lands before anything else.
+ * - Three scenes follow: three entries in History (an add, a remove, a profile write), the undo
+ *   confirmation opened over the one entry that offers it, and the activity bar while a bulk run
+ *   is in flight. Each scene is real product fed fixtures, under the frame rule
+ *   (`docs/guide.md`): nothing here, or anything it imports, reaches the API, storage, or
+ *   `chrome`.
+ * - Surfaces match the tab they frame: rows stand straight on the stage's canvas at `--sp-rung`,
+ *   the way `AuditLogViewer` stacks them, and the activity bar sits on its own top border with no
+ *   card around it, because in the panel it is fixed over the canvas rather than floating in
+ *   one. The one box drawn here is the count band, which the panel does draw.
+ * - The rows and the dialog are poke-able: disclosure and dialog state live here, so a reader
+ *   can open an entry and the confirmation the way they would in the panel. Restore goes to a
+ *   noop; nothing is written.
+ * - Motion is local to this file: the three entries arrive in marker order once their stage has
+ *   settled, an opened entry cascades its ids and values in under the header, and a marked
+ *   element and its legend line light each other on hover or focus. Every duration is a token
+ *   and every delay is a multiple of the guide's `--guide-motion` switch, so reduced motion
+ *   collapses the lot. Nothing moves a marked element once it has landed: the tie is a ring and
+ *   a tint, both paint only.
  *
- * Three scenes follow: three entries in History (an add, a remove, a profile
- * write), the undo confirmation opened over the one entry that offers it, and
- * the activity bar while a bulk run is in flight. Each scene is real product
- * fed fixtures, under the frame rule (`docs/guide.md`): nothing here, or
- * anything it imports, reaches the API, storage, or `chrome`.
- *
- * Surfaces match the tab they frame: rows stand straight on the stage's canvas
- * at `--sp-rung`, the way `AuditLogViewer` stacks them, and the activity bar
- * sits on its own top border with no card around it, because in the panel it
- * is fixed over the canvas rather than floating in one. The one box drawn here
- * is the count band, which the panel does draw.
- *
- * The rows and the dialog are poke-able: disclosure and dialog state live
- * here, so a reader can open an entry and the confirmation the way they would
- * in the panel. Restore goes to a noop; nothing is written.
- *
- * Motion, all of it local to this file: the three entries arrive in marker
- * order once their stage has settled, an opened entry cascades its ids and
- * values in under the header, and a marked element and its legend line light
- * each other on hover or focus. Every duration is a token and every delay is
- * a multiple of the guide's `--guide-motion` switch, so reduced motion
- * collapses the lot. Nothing here moves a marked element once it has landed:
- * the tie is a ring and a tint, both paint only.
+ * @see docs/guide.md
  */
 import React, { useId, useState } from 'react';
 import ChapterPage, { type ShowSpec } from '../shell/ChapterPage';

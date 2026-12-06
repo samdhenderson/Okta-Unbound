@@ -1,9 +1,11 @@
 /**
  * @module sidepanel/components/rules/RuleUserCheckSection
- * @description The rule rung's answer to "does this user qualify?": a
- * `DetailSection` naming the subject, holding the load status or the
- * {@link RuleUserReport}, with its own Clear. Mounted only while a subject is
- * in scope, so the rung stays subjectless until asked.
+ * @description The rule rung's answer to "does this user qualify?": a `DetailSection`
+ * naming the subject, with its own Clear. It holds the load status or the
+ * {@link RuleUserReport}.
+ *
+ * @remarks
+ * - Mounted only while a subject is in scope, so the rung stays subjectless until asked.
  */
 import React from 'react';
 import { Button, DetailSection, type GroupNameResolver } from '../shared';
@@ -15,7 +17,7 @@ import { userDisplayName } from '../../../shared/utils/userDisplay';
 
 /** Props for {@link RuleUserCheckSection}. */
 export interface RuleUserCheckSectionProps {
-  /** Never `idle` here — the caller mounts this only while a subject is in scope. */
+  /** Never `idle` here. The caller mounts this only while a subject is in scope. */
   subject: QualificationSubjectState;
   /** Present exactly when `subject.status === 'loaded'`. */
   verdict: RuleUserVerdict | null;

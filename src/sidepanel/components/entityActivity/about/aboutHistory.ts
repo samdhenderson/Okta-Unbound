@@ -4,9 +4,12 @@
  * the selected moment, what it was then and today, and the one thing the events
  * read say about it. Pure, so the words are tested without a browser.
  *
- * A row states only what the events showed: never why the person had the
- * group, nor whether a rule would place someone else in it. *Added by rule* is
- * the add event's attribution, the past fact it is.
+ * @remarks
+ * - A row states only what the events showed: never why the person had the group, nor
+ *   whether a rule would place someone else in it.
+ * - *Added by rule* is the add event's attribution, the past fact it is.
+ *
+ * @see docs/activity.md
  */
 import type { AccessChange } from '../../../activity/digest/rewind';
 import type { AroundEntry } from '../../../activity/digest/around';

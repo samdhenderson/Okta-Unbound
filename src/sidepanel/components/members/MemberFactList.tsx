@@ -1,11 +1,13 @@
 /**
  * @module sidepanel/components/members/MemberFactList
- * @description A titled label/value `<dl>` inside a member row's disclosure — the Profile and Lifecycle blocks.
+ * @description A titled label/value `<dl>` inside a member row's disclosure: the Profile and
+ * Lifecycle blocks.
  *
- * Presentational. It renders exactly the rows it is handed: deciding which
- * facts are worth a row (a non-empty profile value, a lifecycle date Okta
- * returned) is the caller's job, so an empty list renders nothing rather than
- * a title over no rows.
+ * @remarks
+ * - Presentational. It renders exactly the rows it is handed.
+ * - Deciding which facts are worth a row (a non-empty profile value, a lifecycle date Okta
+ *   returned) is the caller's job, so an empty list renders nothing rather than a title over
+ *   no rows.
  */
 import React from 'react';
 
@@ -17,11 +19,11 @@ export interface MemberFact {
   label: string;
   /** The value, already formatted for display. */
   value: string;
-  /** Render the value monospace — raw attribute values, ids. */
+  /** Render the value monospace, for raw attribute values and ids. */
   mono?: boolean;
 }
 
-/** Props for {@link MemberFactList}. */
+/** Props for the fact list. */
 interface MemberFactListProps {
   /** The block's heading, e.g. `Profile` or `Lifecycle`. */
   title: string;

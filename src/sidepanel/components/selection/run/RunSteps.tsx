@@ -1,14 +1,13 @@
 /**
  * @module sidepanel/components/selection/run/RunSteps
- * @description A run's step list in the `running` stage: one text line per
- * step, with a glyph for where it stands.
+ * @description A run's step list in the `running` stage: one text line per step, with a
+ * glyph for where it stands.
  *
- * Deliberately not a stepper. A run of three writes is three sentences —
- * *Paused …*, *Saving 3 target groups…*, *Resume — starts after the save* — and
- * a stepper's track and numbered dots would add chrome without adding a fact.
- *
- * Each line also **says** its status to a screen reader. The glyph is paint,
- * and a done step and a waiting one must not sound the same.
+ * @remarks
+ * - Deliberately not a stepper: a run of three writes is three sentences, and a stepper's
+ *   track and numbered dots would add chrome without adding a fact.
+ * - Each line also says its status to a screen reader. The glyph is paint, and a done step
+ *   and a waiting one must not sound the same.
  */
 import React from 'react';
 import { LoadingSpinner } from '../../shared';
@@ -50,9 +49,7 @@ interface StepGlyphProps {
 
 /**
  * The decorative glyph for one status. Every branch is hidden from assistive
- * tech — the status is spoken by the line's own text instead.
- *
- * @param props - See {@link StepGlyphProps}.
+ * tech: the status is spoken by the line's own text instead.
  */
 const StepGlyph: React.FC<StepGlyphProps> = ({ status }) => {
   switch (status) {
@@ -80,8 +77,6 @@ const StepGlyph: React.FC<StepGlyphProps> = ({ status }) => {
 /**
  * The step list for a run that reports one. Renders nothing for an empty list,
  * so a verb that reports no steps keeps the plain progress readout.
- *
- * @param props - See {@link RunStepsProps}.
  */
 const RunSteps: React.FC<RunStepsProps> = ({ steps }) => {
   if (steps.length === 0) return null;

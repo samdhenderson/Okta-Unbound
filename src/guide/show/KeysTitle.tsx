@@ -1,51 +1,34 @@
 /**
  * @module guide/show/KeysTitle
- * @description The overture's title card: the mark as 18 keys, rolling in as a
- * ring and unfurling into the Unbound U, the lockup landing beside it, and the
- * ring leaving as a railroad that takes "for Okta" with it, so that what is
- * left is the name the passage underneath explains.
+ * @description The overture's title card: the mark as 18 keys, rolling in as a ring and
+ * unfurling into the Unbound U, the lockup landing beside it, and the ring leaving as a railroad
+ * that takes "for Okta" with it, so that what is left is the name the passage underneath
+ * explains.
  *
- * The geometry and the timeline are in {@link module:guide/show/keysGeometry}:
- * the roll transcribed from the title animation's design handoff,
- * the U and its tween the side panel's own mark. This file is only the
- * rendering and the clock.
+ * @remarks
+ * - The geometry and the timeline are in {@link module:guide/show/keysGeometry}: the roll
+ *   transcribed from the title animation's design handoff, the U and its tween the side panel's
+ *   own mark. This file is only the rendering and the clock.
+ * - The ending is this card's, not the handoff's. The film loops and a page does not, so the
+ *   card resolves: "for Okta" leaves on the train, "Unbound" moves to the middle, and the
+ *   passage rises under it.
+ * - It is the one clock-driven piece in the guide; a roll has to be sampled continuously, so it
+ *   runs a frame loop. The loop exists only while the card is in view and stops for good once
+ *   the card has resolved. The clock's unit is `--dur-tell`, read from the stylesheet, so the
+ *   card is timed by the motion scale rather than by numbers of its own.
+ * - Transforms are written to the nodes directly rather than through state, since every pose
+ *   is derived from one number.
+ * - Every no-motion path (reduced motion, Storybook's `data-motion="off"`, no
+ *   `IntersectionObserver`, no motion scale) paints the settled U with the whole lockup beside
+ *   it and the passage already under it. That is deliberately the title pose and not the
+ *   resolved one, and never the closed ring, which is Okta's logo. Where a clock is coming,
+ *   the first frame is the pose the run starts from, held until the card is scrolled to; the
+ *   paint and the clock read the one answer, `willAnimate`.
+ * - The card is a wide screen treatment: `guide.css` shows it only from the breakpoint where
+ *   the guide gives each band its own screen. Narrow, the heading beside it is plain display
+ *   type, the passage follows it down the page, and `KeysMark` draws the mark.
  *
- * The ending is this card's rather than the handoff's. The film loops: it ends
- * on an empty frame and starts again. A page does not loop, so the card resolves
- * instead. "for Okta" leaves on the train, "Unbound" moves to the middle, and
- * the passage rises under it. The card is then an ordinary opening band, and
- * the animation is how the reader got to it.
- *
- * It is the one clock driven piece in the guide. Everything else here is a CSS
- * entrance on a token delay, or a beat stepped by `useShowPlayer`; a roll has to
- * be sampled continuously, so this one runs a frame loop. Two things keep that
- * honest. The loop exists only while the card is in view, and it stops for good
- * once the card has resolved. And the clock's unit is `--dur-tell`, read from the
- * stylesheet, so the card is timed by the motion scale rather than by numbers of
- * its own.
- *
- * Transforms are written to the nodes directly rather than through state: at 60
- * frames a second, reconciling 20 elements per frame is work with no reader
- * facing benefit, and every pose is derived from one number.
- *
- * Every no-motion path paints the settled U with the whole lockup beside it and
- * the passage already under it: reduced motion, Storybook's `data-motion="off"`,
- * no `IntersectionObserver`, no motion scale. That is deliberately the title
- * pose and not the resolved one. The rule is that the still should be the
- * finished picture, and the finished picture of this card is its subject, the
- * mark and its whole name. It is never the closed ring: that is Okta's logo,
- * and this card shows it only in passing.
- *
- * Where a clock *is* coming, the first frame is the other one: the pose the run
- * starts from, held until the card is scrolled to. Painting the still in both
- * cases is what made the title arrive whole and then vanish to build itself, so
- * the paint and the clock read the one answer, `willAnimate`.
- *
- * The card is a wide screen treatment. Its composition is a mark with a lockup
- * beside it in a landscape frame, which a phone cannot hold at a legible size,
- * so `guide.css` shows it only from the breakpoint where the guide gives each
- * band its own screen. Narrow, the heading beside it is plain display type and
- * the passage simply follows it down the page.
+ * @see docs/guide.md
  */
 import React, { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { useReducedMotion } from '../../sidepanel/hooks/useReducedMotion';
@@ -73,7 +56,7 @@ import {
 /** Fraction of the card that has to be on screen before it plays. Matches `useShowPlayer`. */
 const START_RATIO = 0.5;
 
-/** The name's tracking, in film units: the setting the card's display type has always had. */
+/** The name's tracking, in film units. */
 const WORD_TRACKING = -2.4;
 
 export interface KeysTitleProps {
@@ -90,15 +73,12 @@ export interface KeysTitleProps {
  * - `--guide-card-drop`, how far under that line the passage goes. The card is
  *   drawn in film units and the passage is set in the page's, so the drop is the
  *   conversion, and it clears the mark rather than the lockup: the mark is the
- *   card's lowest ink by some way. A constant in `rem` is what let a tall window
- *   draw the title straight through the passage's first line.
+ *   card's lowest ink by some way.
  * - `--guide-card-mid`, the drawn centre line, as a distance from the top of the
  *   box the passage is positioned in. The card is `100vw` wide with its frame's
  *   own proportions, which over-constrains the block insets it is given: the
  *   browser keeps the top one and takes the height from the width, so the card's
- *   box is not its band's box and its centre is not the band's `50%`. The two
- *   were close enough to look right at the usual window sizes and 79px apart on
- *   a short one.
+ *   box is not its band's box and its centre is not the band's `50%`.
  */
 function publish(svg: SVGSVGElement, aspect: number, drawnHeight: number): void {
   const wrap = svg.parentElement;
@@ -216,10 +196,8 @@ const KeysTitle: React.FC<KeysTitleProps> = ({ passage }) => {
      * effect above did: a stylesheet that had not landed when the pose was chosen
      * has landed by now, and the motion scale it carries is what `willAnimate`
      * reads. So the pose is settled here, not there, and the two can never
-     * disagree. They did: where the scale arrived late the card was left holding
-     * the finished picture with a clock armed behind it, and a reader who scrolled
-     * to it watched the mark vanish and build itself. The layout effect's paint is
-     * only a first guess, to keep the untransformed markup off the screen.
+     * disagree. The layout effect's paint is only a first guess, to keep the
+     * untransformed markup off the screen.
      */
     if (!willAnimate(reduced)) {
       paint(null);

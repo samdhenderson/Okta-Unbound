@@ -1,12 +1,13 @@
 /**
  * @module shared/rules/ruleDefinitionDiff
- * @description What a rule condition edit changed, as structure: whether the
- * name moved, which target groups came and went, and whether the expression
- * text differs. Pure — no I/O, no logging.
+ * @description What a rule condition edit changed, as structure: whether the name moved,
+ * which target groups came and went, and whether the expression text differs.
  *
- * The history row and the undo confirmation both read this, so "did the
- * expression change" is decided once, by the same byte-for-byte comparison the
- * edit's changed-since guard uses, rather than by each surface.
+ * @remarks
+ * - The history row and the undo confirmation both read this. "Did the expression change" is
+ *   decided here once, by the same byte-for-byte comparison the edit's changed-since guard
+ *   uses, rather than by each surface.
+ * - Pure: no I/O and no logging.
  */
 import type { RuleDefinitionState } from '../undoTypes';
 import { diffGroupIds } from './ruleTargets';

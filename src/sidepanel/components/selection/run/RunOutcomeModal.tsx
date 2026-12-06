@@ -1,12 +1,14 @@
 /**
  * @module sidepanel/components/selection/run/RunOutcomeModal
- * @description A settled run's outcome, opened from the activity bar after the
- * dialog that started it moved on — another verb started over it, or its rung
- * unmounted.
+ * @description A settled run's outcome, opened from the activity bar after the dialog that
+ * started it has moved on: another verb started over it, or its rung unmounted.
  *
- * The same {@link RunOutcomeBody} and CSV the run's own dialog would have shown.
- * Follow-ups and **Retry N not sent** are withheld here, because the surface they
- * would run in is gone; the outcome itself, every miss and the file are not.
+ * @remarks
+ * - Shows the same `RunOutcomeBody` and CSV that the run's own dialog shows.
+ * - Follow-ups and **Retry N not sent** are withheld, because the surface they would run in
+ *   is gone. The outcome, every miss and the file are still shown.
+ *
+ * @see docs/selection-verbs.md
  */
 import React from 'react';
 import { Modal } from '../../shared';
@@ -22,11 +24,7 @@ export interface RunOutcomeModalProps {
   onClose: () => void;
 }
 
-/**
- * The outcome of a run whose own dialog is gone.
- *
- * @param props - See {@link RunOutcomeModalProps}.
- */
+/** The outcome of a run whose own dialog is gone. */
 const RunOutcomeModal: React.FC<RunOutcomeModalProps> = ({ run, onClose }) => {
   const runError = run?.threw ? RUN_FAILURE_COPY.running : null;
   return (

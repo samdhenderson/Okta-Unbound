@@ -1,11 +1,15 @@
 /**
  * @module sidepanel/components/shared
- * @description Barrel for the shared design-system UI primitives.
+ * @description The barrel for the shared design-system primitives: buttons, inputs, the
+ * modal and the other reusable components.
  *
- * Import buttons, inputs, modal, and other reusable components from here rather
- * than reaching into individual files. Per the project hard rules, always reuse
- * these primitives instead of hand-rolling `<button>/<input>/<select>/<textarea>`.
- * Also re-exports the commonly used variant/data types.
+ * @remarks
+ * - Import from here, not from the individual files.
+ * - Reuse these primitives instead of hand-rolling `<button>`, `<input>`, `<select>` or
+ *   `<textarea>`.
+ * - It also re-exports the commonly used variant and data types.
+ *
+ * @see docs/components.md
  */
 
 export { default as Button } from './Button';

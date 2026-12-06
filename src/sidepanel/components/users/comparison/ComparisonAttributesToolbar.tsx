@@ -1,19 +1,17 @@
 /**
  * @module sidepanel/components/users/comparison/ComparisonAttributesToolbar
- * @description Everything above the attribute list: filter pills, search, the hidden-differences disclosure, and one Edit/Cancel/Save cluster per user.
+ * @description Everything above the attribute list: filter pills, search, the hidden-differences
+ * disclosure, and one Edit/Cancel/Save cluster per user.
  *
- * Presentational throughout — every piece of state it renders is owned above it.
- *
- * Every control that starts, abandons or commits an edit **names the user it
- * acts on**, since two profiles are on screen. `Edit` states the name visibly;
- * `Cancel` and `Save` keep it in their accessible names so the two columns are
- * never identically-named buttons to a screen reader. The columns stack below
- * `sm`, where two named buttons do not fit one line.
- *
- * A side with `canEdit` false renders **no** control rather than a disabled one.
- *
- * Display names and attribute values are untrusted tenant data and frequently
- * PII: rendered through React's escaping, never logged.
+ * @remarks
+ * - Presentational throughout: every piece of state it renders is owned above it.
+ * - Every control that starts, abandons or commits an edit names the user it acts on, since two
+ *   profiles are on screen. `Edit` states the name visibly; `Cancel` and `Save` keep it in their
+ *   accessible names so the two columns are never identically-named buttons to a screen reader.
+ *   The columns stack below `sm`, where two named buttons do not fit one line.
+ * - A side with `canEdit` false renders no control rather than a disabled one.
+ * - Display names and attribute values are untrusted tenant data and frequently PII: render them
+ *   through React's escaping, and never log them.
  */
 import React from 'react';
 import { AlertMessage, Button, FilterPill, Input } from '../../shared';
@@ -28,11 +26,11 @@ export interface ComparisonAttributesToolbarProps {
   filter: AttributeFilter;
   /** Called with the pill the reader chose. */
   onFilterChange: (filter: AttributeFilter) => void;
-  /** How many listed rows differ — the number on the Differences pill. */
+  /** How many listed rows differ: the number on the Differences pill. */
   differenceCount: number;
-  /** How many listed rows agree — the number on the Shared pill. */
+  /** How many listed rows agree: the number on the Shared pill. */
   sharedCount: number;
-  /** How many rows are listed in total — the number on the All pill. */
+  /** How many rows are listed in total: the number on the All pill. */
   totalCount: number;
   /** The current search term. */
   query: string;
@@ -40,7 +38,7 @@ export interface ComparisonAttributesToolbarProps {
   onQueryChange: (query: string) => void;
   /**
    * How many differing attributes the display config is hiding. `0` renders no
-   * disclosure line at all — there is nothing being withheld to admit to.
+   * disclosure line at all: there is nothing being withheld to admit to.
    */
   hiddenDifferences: number;
   /** Whether the hidden rows are currently revealed. */

@@ -1,13 +1,14 @@
 /**
  * @module sidepanel/export/descriptors/appUsers
- * @description The App Users export descriptor — assignments of users to a chosen app.
+ * @description The App Users export descriptor: the assignments of users to a chosen app.
  *
- * A `search-to-select` descriptor: the admin first picks an application (resolved by
- * the Export tab via `deps.searchApps`, since its context `label` matches `/app/i`),
- * then the engine lists that app's assigned users. App-user assignments are their own
- * shape (assignment status/scope/syncState plus embedded app credentials), so this
- * descriptor uses the shared lenient `oktaAppUserSchema` and its own column catalog
- * rather than reusing the shared user catalog.
+ * @remarks
+ * - A `search-to-select` descriptor. The admin first picks an application, which the Export
+ *   tab resolves through `deps.searchApps` because its context `label` matches `/app/i`. The
+ *   engine then lists that app's assigned users.
+ * - App-user assignments have their own shape: assignment status, scope and syncState, plus
+ *   embedded app credentials. So the descriptor uses the shared lenient `oktaAppUserSchema`
+ *   and its own column catalog, not the shared user catalog.
  */
 
 import { formatDateForCSV } from '@/shared/utils/csvUtils';

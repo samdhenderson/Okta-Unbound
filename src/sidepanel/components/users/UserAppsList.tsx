@@ -1,32 +1,26 @@
 /**
  * @module sidepanel/components/users/UserAppsList
- * @description The Users tab's Apps pane: which apps this user has, and which group grants each one.
+ * @description The Users tab's Apps pane: which apps this user has, and which group grants each
+ * one.
  *
- * The granting group arrives with the list: `getUserApps` asks for
- * `expand=user/{id}` and Okta names the group in that embed, so there is no
- * per-row "name the group" button. `useUserApps` handles the minority of rows the
- * embed left silent, once.
- *
- * Three things this pane will not do:
- *
- * - **Render a `Direct` badge as "direct only"** — Okta reports one scope per
- *   app-user and prefers `USER`, so a `Direct` row that also names a group shows
- *   both, with the caveat on the badge's `title`.
- * - **Render an unknown source as an empty line** — such a row says so, in italic.
- * - **Render a partial walk as a complete answer** — `complete: false` raises a
- *   standing warning above the list.
- *
- * Filter, bucket and disclosure state are local `useState`: the panes are hidden
- * rather than unmounted, so that state survives a pane switch. All display state
- * is derived by {@link module:sidepanel/components/users/appSourceSummary}, which
- * has no I/O.
- *
- * Rows are ticked in Select mode, backed by the panel-wide basket through
- * {@link module:sidepanel/selection/useRungSelection}. Resolution runs against
- * `apps`, the complete assignment list, never the filtered `visible` rows, so a
- * pick survives a filter change; *Select all shown* adds `visible` and
- * *Deselect shown* removes only `visible`, and a batch the basket refuses is
- * reported through a dismissible `AlertMessage`.
+ * @remarks
+ * - The granting group arrives with the list: `getUserApps` asks for `expand=user/{id}` and Okta
+ *   names the group in that embed, so there is no per-row "name the group" button. `useUserApps`
+ *   handles the minority of rows the embed left silent, once.
+ * - A `Direct` badge is never rendered as "direct only". Okta reports one scope per app-user and
+ *   prefers `USER`, so a `Direct` row that also names a group shows both, with the caveat on the
+ *   badge's `title`.
+ * - An unknown source is never an empty line. Such a row says so, in italic.
+ * - A partial walk is never a complete answer. `complete: false` raises a standing warning above
+ *   the list.
+ * - Filter, bucket and disclosure state are local `useState`: the panes are hidden rather than
+ *   unmounted, so that state survives a pane switch. All display state is derived by
+ *   {@link module:sidepanel/components/users/appSourceSummary}, which has no I/O.
+ * - Rows are ticked in Select mode, backed by the panel-wide basket through
+ *   {@link module:sidepanel/selection/useRungSelection}. Resolution runs against `apps`, the
+ *   complete assignment list, never the filtered `visible` rows, so a pick survives a filter
+ *   change. *Select all shown* adds `visible`, *Deselect shown* removes only `visible`, and a
+ *   batch the basket refuses is reported through a dismissible `AlertMessage`.
  */
 import React, { useCallback, useMemo, useState } from 'react';
 import {
@@ -47,7 +41,7 @@ import { useRungSelection } from '../../selection/useRungSelection';
 import type { GroupMembership } from '../../../shared/types';
 import type { UserAppAssignment } from '../../hooks/useOktaApi/userOperations';
 
-/** The pill set, in the order it renders. `all` is not a bucket — it is the absence of one. */
+/** The pill set, in the order it renders. `all` is not a bucket, it is the absence of one. */
 type AppFilter = 'all' | AppSourceBucket;
 
 /** Pill labels, keyed so a new bucket is a compile error here rather than a missing pill. */
@@ -71,8 +65,8 @@ export interface UserAppsListProps {
    * The user's group memberships, used only to name a group Okta already credited
    * and to explain how that group was itself granted.
    *
-   * `undefined` when the list has not been read. Treated as empty here — and only
-   * here — because of the sentence above: an unread list costs a group name, never
+   * `undefined` when the list has not been read. Treated as empty here, and only
+   * here, because of the sentence above: an unread list costs a group name, never
    * a claimed source.
    */
   memberships: GroupMembership[] | undefined;

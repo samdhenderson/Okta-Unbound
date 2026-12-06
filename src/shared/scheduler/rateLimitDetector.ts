@@ -1,21 +1,20 @@
 /**
  * @module shared/scheduler/rateLimitDetector
- * @description Parses and tracks Okta rate-limit headers to keep the scheduler
- * below API limits.
+ * @description Parses and tracks Okta rate-limit headers to keep the scheduler below API
+ * limits. `ApiScheduler` owns the one detector and asks it whether a bucket is near its limit.
  *
- * Okta returns these per response:
- * - `X-Rate-Limit-Limit` — total requests allowed per window
- * - `X-Rate-Limit-Remaining` — requests remaining in the current window
- * - `X-Rate-Limit-Reset` — Unix timestamp (seconds) when the window resets
- *
- * Tracks limits **per Okta rate-limit bucket** plus a most-restrictive global
- * view, expiring entries once their reset time passes. A header set that is
- * absent or unreadable is recorded as nothing at all — see
- * {@link RateLimitDetector.parseHeaders} for why "unknown" is an absent entry
- * rather than a stored number.
+ * @remarks
+ * - Okta returns `X-Rate-Limit-Limit` (requests allowed per window), `X-Rate-Limit-Remaining`
+ *   (requests left in the window) and `X-Rate-Limit-Reset` (Unix seconds when the window
+ *   resets) on each response.
+ * - Limits are tracked per Okta rate-limit bucket, plus a most-restrictive global view.
+ *   Entries expire once their reset time passes.
+ * - A header set that is absent or unreadable is recorded as nothing at all, so an unknown
+ *   budget is an absent entry and never a stored number. See
+ *   {@link RateLimitDetector.parseHeaders}.
  *
  * @see {@link https://developer.okta.com/docs/reference/rate-limits/ | Okta rate limits}
- * @see `ApiScheduler`
+ * @see docs/scheduler.md
  */
 
 import { createLogger } from '../utils/logger';
@@ -31,7 +30,7 @@ const API_V1_RESOURCE = /^\/api\/v1\/([^/]+)/;
  *
  * `parseInt` answers `NaN` for anything it cannot read, and `NaN <= threshold`
  * is `false` — an unreadable budget would read as *calm*. `null` forces the
- * caller to decide explicitly (`D-086`).
+ * caller to decide explicitly.
  *
  * @param value - A raw header value that has already passed the presence guard.
  * @returns The parsed integer, or `null` for "unknown".
@@ -42,18 +41,18 @@ function parseCount(value: string): number | null {
 }
 
 /**
- * What fraction of a bucket's budget is left, as a percentage — or `null` when
+ * What fraction of a bucket's budget is left, as a percentage, or `null` when
  * the budget is not something a percentage can be computed from.
  *
  * **The guard sits at the division, not only at the parse.** A finite
  * `X-Rate-Limit-Limit: 0` is recorded, and `(n / 0) * 100` is `Infinity` while
- * `(0 / 0) * 100` is `NaN` — both compare `false` against every threshold, so a
- * zero budget would read as calm (`D-094`).
+ * `(0 / 0) * 100` is `NaN`. Both compare `false` against every threshold, so a
+ * zero budget would read as calm.
  *
  * `null` means **unknown**, never "plenty": callers fall back to the
  * most-restrictive usable observation anywhere. Shared by both readers of the
- * ratio — {@link RateLimitDetector.isApproachingLimit} and
- * `ApiScheduler.shouldEnterCooldown` — so the guard cannot go missing in one.
+ * ratio, {@link RateLimitDetector.isApproachingLimit} and
+ * `ApiScheduler.shouldEnterCooldown`, so the guard cannot go missing in one.
  *
  * @param info - A recorded observation.
  * @param inFlightCount - Requests already dispatched whose headers have not come
@@ -107,7 +106,7 @@ export class RateLimitDetector {
    * `null`, the judgement methods decline, and `ApiScheduler` gates the bucket
    * on the most-restrictive observation anywhere. Storing the `NaN`s instead
    * would give an entry that never expires and wins every most-restrictive
-   * comparison (`D-086`); declining leaves the last readable answer standing.
+   * comparison; declining leaves the last readable answer standing.
    *
    * @param headers - Lower-cased response headers from the content script.
    * @param endpoint - The Okta path the response came from, with or without a
@@ -119,7 +118,7 @@ export class RateLimitDetector {
   parseHeaders(headers: Record<string, string>, endpoint: string): RateLimitInfo | null {
     // The query never leaves this method: a request scheduled with `logQuery:
     // false` is logged by path alone, and the observation is kept in memory and
-    // relayed to the panel in scheduler state, so it must hold no more (I-060).
+    // relayed to the panel in scheduler state, so it must hold no more.
     const path = endpoint.split('?')[0];
     const limit = headers['x-rate-limit-limit'];
     const remaining = headers['x-rate-limit-remaining'];
@@ -184,7 +183,7 @@ export class RateLimitDetector {
   }
 
   /**
-   * Get the live observation for one bucket, or `null` when there is none — or
+   * Get the live observation for one bucket, or `null` when there is none or
    * when the one there has expired.
    *
    * @param bucket - A key from {@link bucketOf}, not a raw endpoint.
@@ -202,7 +201,7 @@ export class RateLimitDetector {
   }
 
   /**
-   * Get rate limit info covering a specific endpoint — that is, its bucket's.
+   * Get rate limit info covering a specific endpoint, that is, its bucket's.
    *
    * @param endpoint - An Okta path; bucketed with {@link bucketOf} before lookup.
    */

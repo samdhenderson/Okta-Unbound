@@ -3,8 +3,13 @@
  * @description The Done-by picture's history lists, as facts: the people,
  * groups, apps, and rules, policies and settings a person's actions named, one
  * row each, with how many of those actions landed, how many Okta did not
- * complete, and the latest. Rows the selected stop names lead, under a pill that
- * is always offered.
+ * complete, and the latest.
+ *
+ * @remarks
+ * - Rows the selected stop names lead each list, under a pill that is always offered.
+ * - People, groups and apps tick into the selection; rules, policies and settings do not.
+ *
+ * @see docs/activity.md
  */
 import type { EntityType } from '../../../contexts/NavigationContext';
 import type { ActivityItem } from '../../../activity/activityItems';

@@ -1,27 +1,22 @@
 /**
  * @module sidepanel/components/shared/Modal
- * @description Accessible modal dialog — the canonical overlay for all pop-up UI.
+ * @description The accessible modal dialog, the canonical overlay for all pop-up UI. It
+ * provides `role="dialog"` + `aria-modal`, a Tab focus trap, autofocus into the panel, focus
+ * restoration on close, and Escape / overlay-click to dismiss.
  *
- * Provides `role="dialog"` + `aria-modal`, a Tab focus-trap, autofocus into the
- * panel, focus restoration on close, and Escape / overlay-click to dismiss. See
- * docs/ux-guidelines.md.
+ * @remarks
+ * - A dialog holding something that cannot be recovered once it closes passes
+ *   {@link GuardClose}, which asks before the first close.
+ * - Closing is animated. The panel is held in the DOM for one exit animation after `isOpen`
+ *   flips false, but is `aria-hidden` + `inert` for that whole window, so nothing on a modal
+ *   on its way out can be queried, focused or clicked.
+ * - The overlay renders through a portal into the app shell's modal layer
+ *   ({@link MODAL_LAYER_ID}), a node mounted after the scroll root, so no ancestor's DOM order,
+ *   stacking context, `overflow` or `transform` can affect it. It shares `z-50` with the
+ *   `ActivityBar`, where DOM order decides what paints on top.
+ * - With no layer declared (a component test or a story) the overlay renders in place.
  *
- * **A guarded close.** A dialog holding something that cannot be recovered once
- * it closes — a one-time password Okta shows once — passes {@link GuardClose}.
- * While its `active` is true, the first Escape, overlay click, × or guarded
- * footer press does not close: it asks, in the dialog, with two labelled verbs.
- * A second Escape (or overlay click) closes, so the dialog is still closable by
- * keyboard — a guarded Escape, never a trapped one.
- *
- * Closing is animated: the panel is held in the DOM for one exit animation after
- * `isOpen` flips false, but is `aria-hidden` + `inert` for that whole window, so
- * nothing on a modal on its way out can be queried, focused, or clicked.
- *
- * The overlay renders through a portal into the app shell's modal layer
- * ({@link MODAL_LAYER_ID}), a node mounted after the scroll root, so no ancestor's
- * DOM order, stacking context, `overflow` or `transform` can affect it — it shares
- * `z-50` with the `ActivityBar`, where DOM order decides what paints on top. With
- * no layer declared (a component test or a story) the overlay renders in place.
+ * @see docs/ux-guidelines.md
  */
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -31,17 +26,22 @@ import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useFocusReturn } from './useFocusReturn';
 
 /**
- * A question put before a close discards something the reader cannot get back.
- * See the module doc.
+ * A question put before a close that would discard something the reader cannot get back, such
+ * as a one-time password Okta shows once.
+ *
+ * @remarks
+ * While `active` is true, the first Escape, overlay click, × or guarded footer press does not
+ * close the dialog. It asks, in the dialog, with two labelled verbs. A second Escape (or
+ * overlay click) closes, so the dialog is still closable by keyboard.
  */
 export interface GuardClose {
   /** Whether a close now would discard it. `false` closes at once, as usual. */
   active: boolean;
   /** The question, naming what is lost and how to get it again. */
   message: string;
-  /** The control that returns to the dialog — named for what it returns to. */
+  /** The control that returns to the dialog, named for what it returns to. */
   keepLabel: string;
-  /** The control that closes anyway — named for what it gives up. */
+  /** The control that closes anyway, named for what it gives up. */
   discardLabel: string;
 }
 
@@ -88,9 +88,9 @@ const FOCUSABLE =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
- * Upper bound on the exit hold, in milliseconds. Mirrors `--dur-quick` (140ms),
- * the `animate-panel-out` / `animate-overlay-out` duration in `tailwind.css` —
- * keep the two in step if that token moves.
+ * Upper bound on the exit hold, in milliseconds. Mirrors `--dur-quick` (140ms), the
+ * `animate-panel-out` / `animate-overlay-out` duration in `tailwind.css`; keep the two in step
+ * if that token moves.
  *
  * A fallback only: the hold is normally released by the panel's own
  * `animationend`/`transitionend`, which never arrive if the animation is

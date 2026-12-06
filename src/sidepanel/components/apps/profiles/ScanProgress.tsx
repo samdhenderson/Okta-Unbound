@@ -1,13 +1,13 @@
 /**
  * @module sidepanel/components/apps/profiles/ScanProgress
- * @description A running assignment scan: the four steps as `RunSteps` lines,
- * a progress bar over the step on screen, and the measured time since it
- * started.
+ * @description A running assignment scan: the four steps as `RunSteps` lines, a progress bar
+ * over the step on screen, and the measured time since it started.
  *
- * Cancel is not here: it lives in the activity bar, which is the panel's one
- * cancel control and shows the scan holding at its pace. The bar is
- * `.motion-exempt` — a progress fill frozen under reduced motion would state a
- * stale fraction.
+ * @remarks
+ * - Cancel is not here. It lives in the activity bar, the panel's one cancel control, which
+ *   shows the scan holding at its pace.
+ * - The bar is `.motion-exempt`: a progress fill frozen under reduced motion would state a
+ *   stale fraction.
  */
 import React, { useEffect, useState } from 'react';
 import { DetailSection } from '../../shared';
@@ -47,8 +47,6 @@ function stepLines(progress: AssignmentScanProgress | null): StepLine[] {
 
 /**
  * The running scan.
- *
- * @param props - See {@link ScanProgressProps}.
  */
 const ScanProgress: React.FC<ScanProgressProps> = ({ progress, startedAt, active = true }) => {
   const [now, setNow] = useState(() => Date.now());

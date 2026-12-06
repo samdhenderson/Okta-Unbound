@@ -1,9 +1,11 @@
 /**
  * @module sidepanel/components/rules/RulesMetaRow
- * @description The one metadata chip above the Rules list: what the last load
- * cost in API requests. There is no cached-at chip — a stale list is refetched
- * by hand from the refresh control, and the timestamp only spent a row saying
- * something nobody acted on.
+ * @description The one metadata chip above the Rules list: the API requests the last load
+ * cost.
+ *
+ * @remarks
+ * - The chip shows no cached-at time. A stale list is refetched by hand from the refresh
+ *   control.
  */
 import React from 'react';
 

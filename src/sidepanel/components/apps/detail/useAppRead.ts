@@ -1,14 +1,15 @@
 /**
  * @module sidepanel/components/apps/detail/useAppRead
- * @description One cached, gated read for the app detail rung, kept in the
- * three answers a read can give.
+ * @description One cached, gated read for the app detail rung, kept as one of the three
+ * outcomes a read can give: `read`, `forbidden` or `failed`.
  *
- * `useEntityQuery` flattens a failure to a message string, which cannot carry a
- * 403 — and a refusal must not be cached or shown as an error
- * (`docs/claims.md`). So this hook keeps the outcome whole: a `read` value is
- * written to the entity cache and served from it on the next mount; a
- * `forbidden` or `failed` outcome lives in state only, and a later reload asks
- * again.
+ * @remarks
+ * - `useEntityQuery` flattens a failure to a message string, which cannot carry a 403, and a
+ *   refusal must not be cached or shown as an error. This hook keeps the outcome whole.
+ * - A `read` value is written to the entity cache and served from it on the next mount. A
+ *   `forbidden` or `failed` outcome lives in state only, and a later reload asks again.
+ *
+ * @see docs/claims.md
  */
 import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { peek, setEntry, type EntityKey } from '../../../cache/entityCache';
@@ -27,13 +28,13 @@ export type AppReadState<T> =
 export interface UseAppReadOptions<T> {
   /**
    * The entity-cache key the `read` value lives under, or `null` while there is
-   * nothing to read — which also resets the state to `idle`.
+   * nothing to read, which also resets the state to `idle`.
    */
   cacheKey: EntityKey | null;
   /** Issues the read. Read through a ref, so an inline closure is fine. */
   read: () => Promise<AppReadOutcome<T>>;
   /**
-   * Whether the read may run now — the tab is visible, the pane that needs it
+   * Whether the read may run now: the tab is visible, the pane that needs it
    * is open, a tab is connected. A cached value is served whatever this says.
    */
   ready: boolean;
@@ -50,8 +51,6 @@ export interface UseAppReadResult<T> {
 
 /**
  * Read once per key, while ready, serving the cache first.
- *
- * @param options - See {@link UseAppReadOptions}.
  */
 export function useAppRead<T>({
   cacheKey,

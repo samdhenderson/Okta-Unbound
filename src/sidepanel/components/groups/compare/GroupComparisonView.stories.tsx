@@ -18,7 +18,7 @@ const meta = {
     docs: {
       description: {
         component:
-          "The comparison rung's body (ADR-0024): it reads each group's members once while " +
+          "The comparison rung's body: it reads each group's members once while " +
           'the tab is on screen, then shows the overlap. A failed read shows no partial ' +
           'answer, and offers Try again.',
       },

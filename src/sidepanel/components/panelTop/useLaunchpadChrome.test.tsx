@@ -260,7 +260,7 @@ describe('useLaunchpadChrome head', () => {
   });
 
   it('lists every section, Selection included, under Go to', () => {
-    // Selection joined Go to (ADR-0027): it is how saved Collections are
+    // Selection joined Go to: it is how saved Collections are
     // reached with nothing ticked.
     const { result } = renderLaunchpad();
     const ids = result.current.sections.map((s) => s.id);

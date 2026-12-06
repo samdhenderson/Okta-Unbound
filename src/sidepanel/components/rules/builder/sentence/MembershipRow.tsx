@@ -2,13 +2,13 @@
  * @module sidepanel/components/rules/builder/sentence/MembershipRow
  * @description A group-membership row: "Member of [these groups ▾]", each
  * group a badge with ×, then "+ Group"; or, by name, "Member of [a group whose
- * name starts with ▾]" and the name in a field. "Member of any of" once it
- * names more than one group.
+ * name starts with ▾]" and the name in a field.
  *
- * A group id is named when the host (or a pick made here) knows its name.
- * Otherwise the id itself is shown, in a neutral badge that says no name is
- * loaded for it — not that the group does not exist, which this view cannot
- * know.
+ * @remarks
+ * - "Member of any of" shows once a by-id row names more than one group.
+ * - A group id is named when the host (or a pick made here) knows its name. Otherwise the
+ *   id itself is shown, in a neutral badge that says no name is loaded for it. The badge
+ *   does not say the group is missing, because this view cannot know that.
  */
 import React from 'react';
 import { Badge, IconButton, Select, TextLink } from '../../../shared';
@@ -32,11 +32,7 @@ interface MembershipRowProps {
   placed: Placed & { readonly item: SentenceMembership };
 }
 
-/**
- * A membership row.
- *
- * @param props - See {@link MembershipRowProps}.
- */
+/** A membership row. */
 const MembershipRow: React.FC<MembershipRowProps> = ({ placed }) => {
   const { item } = placed;
   const { actions, offer, resolveGroupName, searchGroups } = useSentence();

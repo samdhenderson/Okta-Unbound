@@ -1,14 +1,16 @@
 /**
  * @module sidepanel/components/shared/AlertMessage
- * @description Inline alert/notification banner with a status icon and optional dismiss + action button.
+ * @description Inline alert banner with a status icon, an optional dismiss button and an
+ * optional action button.
  *
- * Colour and icon are driven by the {@link StatusType} vocabulary. Renders with
- * `role="alert"`.
+ * @remarks
+ * - Colour and icon are driven by the {@link StatusType} vocabulary. It renders with
+ *   `role="alert"` unless `live` says otherwise.
+ * - A failed read takes three parts: `text` names what failed, `detail` states why, and `action`
+ *   is the one recovery. Most callers reach this through `ReadFailureAlert`, which derives the
+ *   second line and the action from a reason code.
  *
- * A failed read takes three parts (`docs/ux-guidelines.md`): `text` names what
- * failed, `detail` states why, and `action` is the one recovery. Most callers
- * reach this through {@link sidepanel/components/shared/ReadFailureAlert}, which
- * derives the second line and the action from a reason code.
+ * @see docs/ux-guidelines.md
  */
 import React from 'react';
 import Icon from '../shared/Icon';
@@ -19,7 +21,7 @@ import { type StatusType } from './status';
 /** The content of an alert: display text plus its severity. */
 export interface AlertMessageData {
   text: string;
-  /** Severity — selects icon and colours. */
+  /** Severity: selects icon and colours. */
   type: StatusType;
   /** Optional second line under `text`: why it happened. */
   detail?: string;
@@ -29,7 +31,10 @@ export interface AlertMessageData {
 export interface AlertAction {
   label: string;
   onClick: () => void;
-  /** Visual emphasis of the action button. Forced to `danger` styling when the message itself is `danger`. */
+  /**
+   * Visual emphasis of the action button. Forced to `danger` styling when the message itself is
+   * `danger`.
+   */
   variant?: 'primary' | 'danger';
 }
 

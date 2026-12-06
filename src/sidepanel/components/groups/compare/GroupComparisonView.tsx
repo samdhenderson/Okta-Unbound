@@ -1,14 +1,15 @@
 /**
  * @module sidepanel/components/groups/compare/GroupComparisonView
- * @description The Groups tab's comparison rung: 2–5 groups' memberships, pushed
- * like the user comparison rather than opened in a modal (ADR-0024).
+ * @description The Groups tab's comparison rung: the memberships of 2 to 5 groups, pushed
+ * like the user comparison rather than opened in a modal.
  *
- * Entered from a 2–5 tick on the list or from the group rung's picker. The rung
- * reads each group's members once, only while it is on screen
- * ({@link useGroupComparisonRun}), then shows the overlap. Back is the tab's
- * header, and the list it returns to keeps its ticks: it was hidden, never
- * unmounted. The tab's `PageHeader` names the comparison; this body opens on the
- * answer.
+ * @remarks
+ * - Entered from a 2 to 5 tick on the list, or from the group rung's picker.
+ * - The rung reads each group's members once, only while it is on screen
+ *   ({@link useGroupComparisonRun}), then shows the overlap.
+ * - Back is the tab's header. The list it returns to keeps its ticks, because it was hidden,
+ *   never unmounted.
+ * - The tab's `PageHeader` names the comparison. This body opens on the answer.
  */
 import React, { useCallback } from 'react';
 import { EmptyState, LoadingSpinner } from '../../shared';

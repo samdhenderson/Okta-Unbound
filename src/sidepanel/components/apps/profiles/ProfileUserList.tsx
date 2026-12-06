@@ -3,10 +3,11 @@
  * @description The people a Profiles section names: the first few, then
  * *Show all N users* in place.
  *
- * A dense list inside one bordered container (`divide-y`, `docs/component-primitives.md`),
- * because it sits inside a row that already owns the card chrome. A person the
- * scan has no name for shows their id in mono — never dressed up as a name.
- * Names and emails are **PII**: rendered, never logged.
+ * @remarks
+ * - A dense list inside one bordered container (`divide-y`, `docs/component-primitives.md`),
+ *   because it sits inside a row that already owns the card chrome.
+ * - A person the scan has no name for shows their id in mono, never dressed up as a name.
+ * - Names and emails are PII: rendered, never logged.
  */
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { TextLink } from '../../shared';
@@ -20,9 +21,9 @@ export const USER_PREVIEW_COUNT = 3;
 export interface ProfileUserListProps {
   /** The people, in the order the section ranks them. */
   users: readonly ProfileUser[];
-  /** Accessible name for the list — *Users Sales EMEA fits*. */
+  /** Accessible name for the list, for example *Users Sales EMEA fits*. */
   label: string;
-  /** One trailing note per person — a diff line. Omitted, the row is name and email. */
+  /** One trailing note per person, a diff line. Omitted, the row is name and email. */
   detail?: (user: ProfileUser) => React.ReactNode;
 }
 
@@ -40,11 +41,7 @@ const PersonLine: React.FC<{ user: ProfileUser }> = ({ user }) => {
   );
 };
 
-/**
- * The first {@link USER_PREVIEW_COUNT} people, then the rest on request.
- *
- * @param props - See {@link ProfileUserListProps}.
- */
+/** Render the first {@link USER_PREVIEW_COUNT} people, then the rest on request. */
 const ProfileUserList: React.FC<ProfileUserListProps> = ({ users, label, detail }) => {
   const [all, setAll] = useState(false);
   const listId = useId();

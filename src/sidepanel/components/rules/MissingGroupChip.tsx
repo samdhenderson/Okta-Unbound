@@ -1,13 +1,14 @@
 /**
  * @module sidepanel/components/rules/MissingGroupChip
- * @description A target id the org has no group for — a rule assigning users
- * into a group that was deleted (D-061).
+ * @description A rule target id the org has no group for, such as a rule assigning users
+ * into a group that was deleted.
  *
- * Distinct from the id-only mode of
- * {@link sidepanel/components/shared/EntityLink}: that says *this view has not
- * learned the name*, this says *there is nothing left to name*. Only rendered
- * when the group walk finished, so it is a proven answer and takes a warning's
- * weight.
+ * @remarks
+ * - Distinct from the id-only mode of {@link EntityLink}. That
+ *   mode says the view has not learned the name. This chip says there is nothing left to
+ *   name.
+ * - Rendered only when the group walk finished, so it is a proven answer and takes a
+ *   warning's weight.
  */
 import React from 'react';
 import { CopyableId } from '../shared';

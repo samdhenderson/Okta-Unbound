@@ -1,22 +1,22 @@
 /**
- * @module hooks/useOktaApi/groupCleanup
- * @description The group page's deprovisioned-member removal, as the two halves
- * the shared write flow needs: a read that measures what the confirm will quote,
- * and the write that removes exactly what was measured.
+ * @module sidepanel/hooks/useOktaApi/groupCleanup
+ * @description The group page's deprovisioned-member removal, as the two halves the shared write
+ * flow needs: a read that measures what the confirm will quote, and the write that removes
+ * exactly what was measured.
  *
- * - {@link measureDeprovisioned} resolves the admin (for the audit entry),
- *   refuses an `APP_GROUP` (its membership is mastered by the app), and walks the
- *   roster for `DEPROVISIONED` members. Nothing is written.
- * - {@link removeDeprovisionedMembers} deletes those members through one
- *   `runOperation`, **stops at the first 403** (a permissions wall: every later
- *   removal would hit it too), writes one aggregate History entry for what
- *   landed and one audit entry for the run, and reports every member as removed
- *   or as a typed miss.
+ * @remarks
+ * - {@link measureDeprovisioned} resolves the admin (for the audit entry), refuses an
+ *   `APP_GROUP` (its membership is mastered by the app), and walks the roster for
+ *   `DEPROVISIONED` members. Nothing is written.
+ * - {@link removeDeprovisionedMembers} deletes those members through one `runOperation` and
+ *   stops at the first 403, a permissions wall every later removal would hit too.
+ * - It writes one aggregate History entry for what landed and one audit entry for the run, and
+ *   reports every member as removed or as a typed miss.
+ * - Both run inside `selection/verbs/groupCleanupVerb`, so the removal gets the same measure,
+ *   confirm, running and outcome screens as every other write.
+ * - Identifiers and counts only are logged. No member name or Okta error text reaches the log.
  *
- * Both run inside `selection/verbs/groupCleanupVerb`, so the group page's removal
- * gets the same measure → confirm → running → outcome screens as every other
- * write. Identifiers and counts only are logged; no member name or Okta error
- * text ever reaches the log.
+ * @see docs/selection-verbs.md
  */
 
 import type { Actor, CoreApi } from './core';
@@ -94,7 +94,7 @@ export function createGroupCleanupOperations(
    *
    * @param groupId - Group to measure.
    * @returns The app-group refusal, or the members the removal would delete.
-   * @throws When the group or its roster cannot be read — a failed measurement,
+   * @throws When the group or its roster cannot be read. That is a failed measurement,
    *   which the write flow states and offers to retry.
    */
   const measureDeprovisioned = async (groupId: string): Promise<DeprovisionedMeasure> => {
@@ -211,7 +211,7 @@ export function createGroupCleanupOperations(
         },
       };
       auditStore.logOperation(auditEntry).catch(() => {
-        // Throws: an IndexedDB audit write; no Okta text. Fixed string only (D-187).
+        // Throws: an IndexedDB audit write; no Okta text. Fixed string only.
         log.error('Failed to log audit entry');
       });
     }

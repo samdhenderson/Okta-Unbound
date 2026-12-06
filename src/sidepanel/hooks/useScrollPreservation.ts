@@ -1,27 +1,17 @@
 /**
  * @module sidepanel/hooks/useScrollPreservation
- * @description Carries a scroll container's `scrollTop` across a hide/show cycle.
+ * @description Carries a scroll container's `scrollTop` across a hide/show cycle. The companion
+ * to {@link sidepanel/hooks/useViewStack.useViewStack}.
  *
- * The companion to {@link sidepanel/hooks/useViewStack.useViewStack}. A tab that
- * pushes a detail view keeps its list mounted and hidden, which preserves React
- * state but not DOM scroll state: `display: none` destroys the scroll box, so
- * `scrollTop` reads `0` while hidden.
- *
- * Scroll must therefore be captured before the hide commits — a layout effect keyed
- * on the visibility flag already reads `0` — so the consumer calls `capture()` in
- * its push handler, and the hook restores in a layout effect before paint. Hides
- * the consumer does not initiate (a top-level tab switch) are covered by a passive
- * `scroll` mirror kept while the container is visible.
- *
- * ```tsx
- * const listScrollRef = useRef<HTMLDivElement>(null);
- * const captureListScroll = useScrollPreservation(listScrollRef, nav.isRoot);
- *
- * const openDetail = (group: GroupSummary) => {
- *   captureListScroll(); // BEFORE the state update that hides the list
- *   nav.push(group);
- * };
- * ```
+ * @remarks
+ * - A tab that pushes a detail view keeps its list mounted and hidden. That preserves React
+ *   state but not DOM scroll state: `display: none` destroys the scroll box, so `scrollTop`
+ *   reads `0` while hidden.
+ * - Scroll must be captured before the hide commits (a layout effect keyed on the visibility
+ *   flag already reads `0`), so the consumer calls `capture()` in its push handler and the hook
+ *   restores in a layout effect before paint.
+ * - Hides the consumer does not initiate (a top-level tab switch) are covered by a passive
+ *   `scroll` mirror kept while the container is visible.
  */
 
 import { useCallback, useLayoutEffect, useRef } from 'react';
@@ -36,9 +26,20 @@ import type React from 'react';
  * @param visible - Whether the container is currently shown. Restoration runs on
  * every `false` → `true` transition, and the passive `scroll` mirror is attached
  * only while it is `true`.
- * @returns `capture()` — records the current `scrollTop`. Call it immediately
+ * @returns `capture()`, which records the current `scrollTop`. Call it immediately
  * before the state update that hides the container; it is a no-op when the ref is
  * unset, leaving the previously captured offset intact.
+ *
+ * @example
+ * ```tsx
+ * const listScrollRef = useRef<HTMLDivElement>(null);
+ * const captureListScroll = useScrollPreservation(listScrollRef, nav.isRoot);
+ *
+ * const openDetail = (group: GroupSummary) => {
+ *   captureListScroll(); // BEFORE the state update that hides the list
+ *   nav.push(group);
+ * };
+ * ```
  */
 export function useScrollPreservation(
   scrollRef: React.RefObject<HTMLElement | null>,

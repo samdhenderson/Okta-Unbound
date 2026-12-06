@@ -1,17 +1,18 @@
 /**
- * @module hooks/useOktaApi/appDetailOperations
- * @description The reads behind the app detail rung: an app's group assignments
- * with their priorities and app attributes, its signing-key credentials, the
- * walk that counts the people it is assigned to. Its System Log activity is
- * read by `activityOperations`.
+ * @module sidepanel/hooks/useOktaApi/appDetailOperations
+ * @description The reads behind the app detail rung: an app's group assignments with their
+ * priorities and app attributes, its signing-key credentials, and the walk that counts the
+ * people it is assigned to.
  *
- * Read-only. Every read returns a three-valued outcome — `read`, `forbidden`,
- * `failed` — rather than rows-or-nothing, because a refused read and an empty
- * answer are different facts (`docs/claims.md`, the `listPolicies` shape). No
- * operation here caches; the hooks that call them do, and never cache a refusal.
+ * @remarks
+ * - Read-only. Every read returns `read`, `forbidden` or `failed` rather than rows-or-nothing,
+ *   because a refused read and an empty answer are different facts.
+ * - No operation here caches. The hooks that call them do, and they never cache a refusal.
+ * - The app's System Log activity is read by `activityOperations`.
+ * - Logging carries identifiers and outcomes only, never a row, a profile value or a name from
+ *   an event.
  *
- * Logging carries identifiers and outcomes only — never a row, a profile value
- * or a name from an event.
+ * @see docs/claims.md
  */
 import type { CoreApi } from './core';
 import {
@@ -31,16 +32,16 @@ import { createLogger } from '@/shared/utils/logger';
 
 const log = createLogger('useOktaApi');
 
-/** Okta's refusal status — the admin role may not read this. */
+/** Okta's refusal status: the admin role may not read this. */
 const HTTP_FORBIDDEN = 403;
 
-/** The three answers a read can give. */
+/** The three answers a read can give: the value, a refusal, or nothing known. */
 export type AppReadOutcome<T> =
   /** Okta answered, and the value is the whole answer. */
   | { outcome: 'read'; value: T }
   /** HTTP 403: the signed-in admin role may not read this. A standing fact, not an error. */
   | { outcome: 'forbidden' }
-  /** Anything else — rate limit, server error, transport failure. Nothing is known. */
+  /** Anything else: rate limit, server error, transport failure. Nothing is known. */
   | { outcome: 'failed' };
 
 /** One key credential, reduced to what the certificate fact reads. */
@@ -51,7 +52,6 @@ export interface AppSigningKey {
   expiresAt?: string;
 }
 
-/** The counts the *Count people* walk produces. */
 /** One person an app is assigned to, as the app-user record names them. */
 export interface AppAssignee {
   /** The Okta user id. */
@@ -62,8 +62,9 @@ export interface AppAssignee {
   scope: string | null;
 }
 
+/** The counts the *Count people* walk produces. */
 export interface AppAssignmentScopes {
-  /** Every app-user record the walk read — the distinct people assigned. */
+  /** Every app-user record the walk read: the distinct people assigned. */
   people: number;
   /**
    * The records whose `scope` is `USER`. Okta reports one scope per app-user and
@@ -84,13 +85,13 @@ function refusalOrFailure(error: unknown): { outcome: 'forbidden' } | { outcome:
  * Build the app detail rung's read operations bound to a {@link CoreApi}.
  *
  * @param coreApi - Shared transport surface.
- * @returns `{ listAppGroupAssignments, getAppSigningKeys,
- * countAppAssignmentScopes }`.
+ * @returns `{ listAppGroupAssignments, getAppSigningKeys, countAppAssignmentScopes,
+ * listAppAssignees }`.
  */
 export function createAppDetailOperations(coreApi: CoreApi) {
   /**
    * Every group assigned to an app, with its `priority` and the app attributes
-   * the assignment sets — a walk of `/api/v1/apps/{id}/groups`, one request per
+   * the assignment sets, a walk of `/api/v1/apps/{id}/groups`, one request per
    * 200 groups.
    *
    * @param appId - The app to read.
@@ -119,7 +120,7 @@ export function createAppDetailOperations(coreApi: CoreApi) {
   };
 
   /**
-   * The app's key credentials — `GET /api/v1/apps/{id}/credentials/keys`, one
+   * The app's key credentials: `GET /api/v1/apps/{id}/credentials/keys`, one
    * request, documented by Okta as an array of `JsonWebKey`.
    *
    * @param appId - The app to read.
@@ -160,7 +161,7 @@ export function createAppDetailOperations(coreApi: CoreApi) {
    * @param knownTotal - The assigned-user total, when the caller already holds
    * it; it makes the plan's estimate exact rather than opening.
    * @returns The two counts, or why there are none. A walk that did not finish
-   * returns no partial count — half a walk is not a total.
+   * returns no partial count, because half a walk is not a total.
    */
   const countAppAssignmentScopes = async (
     appId: string,
@@ -222,12 +223,12 @@ export function createAppDetailOperations(coreApi: CoreApi) {
   /**
    * Every person an app is assigned to: the same walk as
    * {@link countAppAssignmentScopes}, keeping each one's id, app username and
-   * scope. Held by the caller in memory only — never cached, never logged.
+   * scope. Held by the caller in memory only; never cached, never logged.
    *
    * @param appId - The app to read.
    * @param knownTotal - The assigned-user total, when the caller holds it.
    * @returns Everyone, or why there is no list. A walk that did not finish
-   * returns nothing — half a list would read as "not assigned".
+   * returns nothing, because half a list would read as "not assigned".
    */
   const listAppAssignees = async (
     appId: string,

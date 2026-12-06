@@ -1,17 +1,16 @@
 /**
  * @module sidepanel/components/users/ProfileDisplayAttributeEditRow
- * @description One attribute's row while the Profile pane is being customized:
- * grip, label, Okta name, a truncated value preview, and the eye that hides it.
+ * @description One attribute's row while the Profile pane is being customized: grip, label,
+ * Okta name, a truncated value preview, and the eye that hides it.
  *
- * The row is presentational — every control leaves through a callback keyed by
- * the attribute's Okta name, so the editor emits one whole config and the row
- * never learns what a `ProfileDisplayConfig` is.
- *
- * **A hidden attribute keeps its row here, struck through**, value preview and
- * all — otherwise the only control that could unhide it leaves with it.
- *
- * Security: the label, Okta name and value are untrusted tenant data and often
- * PII; they are rendered through React's escaping only, and nothing here logs.
+ * @remarks
+ * - The row is presentational. Every control leaves through a callback keyed by the attribute's
+ *   Okta name, so the editor emits one whole config and the row never learns what a
+ *   `ProfileDisplayConfig` is.
+ * - A hidden attribute keeps its row, struck through, value preview and all, because the eye
+ *   is the only control that can unhide it.
+ * - The label, Okta name and value are untrusted tenant data and often PII. They render through
+ *   React's escaping only, and nothing here logs.
  */
 import React from 'react';
 import { Badge, IconButton } from '../shared';

@@ -1,9 +1,11 @@
 /**
  * @module sidepanel/components/rules/builder/sentence/SentenceStoryHarness
- * @description The sentence editor's story harness. It holds the text the way
- * the builder's draft would, mounts {@link SentenceEditor} over it, and prints
- * the current text under the editor, so a story shows which bytes an edit
- * changed (`data-testid="source"`).
+ * @description The sentence editor's story harness. It holds the text the way the builder's
+ * draft would, mounts {@link SentenceEditor} over it, and prints the current text under the
+ * editor.
+ *
+ * @remarks
+ * - The printed text (`data-testid="source"`) shows which bytes an edit changed.
  */
 import React, { useMemo, useState } from 'react';
 import { createDoc, editDoc } from '../../../../../shared/rules/builder/document';
@@ -26,11 +28,7 @@ export type SentenceHarnessProps = Partial<
   findings?: readonly Finding[];
 };
 
-/**
- * The editor over local text, with the text printed under it.
- *
- * @param props - See {@link SentenceHarnessProps}.
- */
+/** The editor over local text, with the text printed under it. */
 export const SentenceHarness: React.FC<SentenceHarnessProps> = ({
   initial,
   findings,

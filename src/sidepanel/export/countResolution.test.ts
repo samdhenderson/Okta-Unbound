@@ -121,7 +121,7 @@ describe('resolveCount', () => {
   });
 
   it('agrees with its denominator when there is exactly one of them', () => {
-    // I-024: the only sentence whose noun follows a count read "of 1
+    // The only sentence whose noun follows a count read "of 1
     // applications" on any org with a single app.
     const one = resolveCount({ counted: named({ count: 1 }, 'applications'), count: 1 });
     expect(one.note).toBe('of 1 application');

@@ -1,14 +1,14 @@
 /**
  * @module sidepanel/components/apps/profiles/CoveredSection
- * @description *Already covered by a group*: the people whose individual
- * assignment holds exactly the profile the groups they are already in would
- * give them — per group (or set of groups), with the hand-off to convert.
+ * @description *Already covered by a group*: the people whose individual assignment holds
+ * exactly the profile the groups they are already in would give them, per group (or set of
+ * groups), with the hand-off to convert.
  *
- * **Convert is a hand-off, not a write.** Okta documents no API that turns a
- * direct assignment into a group one; the Admin Console's *Convert assignments*
- * does it. So the action is an `OpenInOktaLink` to the app's Assignments tab,
- * built from the validated origin, app id and app type key, and nothing is
- * written from here.
+ * @remarks
+ * - Convert is a hand-off, not a write. Okta documents no API that turns a direct assignment
+ *   into a group one, and the Admin Console's *Convert assignments* does it.
+ * - The action is an `OpenInOktaLink` to the app's Assignments tab, built from the validated
+ *   origin, app id and app type key. Nothing is written from here.
  */
 import React from 'react';
 import { DetailSection, ListRow, OpenInOktaLink } from '../../shared';
@@ -27,7 +27,7 @@ export interface ConvertTarget {
   appName: string | null | undefined;
 }
 
-/** A covered set's list label — the groups' names, never their ids. */
+/** A covered set's list label: the groups' names, never their ids. */
 function coveredLabel(
   groupIds: readonly string[],
   resolveGroupName: (groupId: string) => string | undefined,
@@ -54,8 +54,6 @@ export interface CoveredSectionProps {
 
 /**
  * The covered people, per group.
- *
- * @param props - See {@link CoveredSectionProps}.
  */
 const CoveredSection: React.FC<CoveredSectionProps> = ({
   appLabel,

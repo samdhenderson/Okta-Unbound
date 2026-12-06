@@ -1,17 +1,18 @@
 /**
  * @module sidepanel/cache/keys
- * @description The single place {@link module:sidepanel/cache/entityCache} key
- * literals are written. A writer and an invalidator that disagree by one character
- * do not error — they address different entries, and the stale one is served
- * forever.
+ * @description The single place {@link module:sidepanel/cache/entityCache} key literals are
+ * written, with the TTL constants they are held at.
  *
- * Grammar: `[domain, ...scope]`. Composite keys are what make prefix invalidation
- * work — dropping `['memberSource']` drops every group's breakdown.
+ * @remarks
+ * - A writer and an invalidator that disagree by one character do not error. They address
+ *   different entries, and the stale one is served forever.
+ * - Grammar: `[domain, ...scope]`. Composite keys are what make prefix invalidation work:
+ *   dropping `['memberSource']` drops every group's breakdown.
+ * - An org-wide read scopes by `oktaOrigin`, never by tab id. Two Chrome tabs on one org must
+ *   share an entry and two orgs must never share one, and a tab-id scope gets both wrong.
+ * - An entity-scoped read keys on the entity id alone, since Okta ids are globally unique.
  *
- * An org-wide read scopes by `oktaOrigin`, never by tab id: two Chrome tabs on one
- * org must share an entry, two orgs must never share one, and a tab-id scope gets
- * both wrong. An entity-scoped read keys on the entity id alone, since Okta ids are
- * globally unique.
+ * @see docs/state-management.md
  */
 import type { EntityKey } from './entityCache';
 
@@ -43,7 +44,7 @@ export const cacheKeys = {
   groupMembers: (groupId: string): EntityKey => ['groupMembers', groupId],
 
   /**
-   * A group's direct-vs-rule member breakdown — derived from
+   * A group's direct-vs-rule member breakdown, derived from
    * {@link cacheKeys.groupMembers} and far more expensive to rebuild.
    */
   memberSource: (groupId: string): EntityKey => ['memberSource', groupId],
@@ -64,14 +65,14 @@ export const cacheKeys = {
   appAssignmentCounts: (appId: string): EntityKey => ['appAssignmentCounts', appId],
 
   /**
-   * One application's app user schema, normalised (`appProfiles/appUserSchema`)
-   * — `GET /api/v1/meta/schemas/apps/{id}/default`. Attribute metadata, no
+   * One application's app user schema, normalised (`appProfiles/appUserSchema`):
+   * `GET /api/v1/meta/schemas/apps/{id}/default`. Attribute metadata, no
    * values. {@link TTL_SHORT}.
    */
   appUserSchema: (appId: string): EntityKey => ['appUserSchema', appId],
 
   /**
-   * Every Okta→App profile mapping targeting one application, normalised —
+   * Every Okta→App profile mapping targeting one application, normalised:
    * the `/api/v1/mappings` list plus a read per mapping. Expressions, no
    * values. {@link TTL_SHORT}.
    */
@@ -79,7 +80,7 @@ export const cacheKeys = {
 
   /**
    * One application's completed assignment-profile scan, reduced to user ids,
-   * scopes, the comparable attribute values and assigned-group member ids —
+   * scopes, the comparable attribute values and assigned-group member ids,
    * never a full profile. In memory only, {@link TTL_SHORT}; a cancelled or
    * failed scan is never written.
    */
@@ -97,7 +98,7 @@ export const cacheKeys = {
   ],
 
   /**
-   * The org's user-profile schema — every base and custom attribute definition
+   * The org's user-profile schema: every base and custom attribute definition
    * from `GET /api/v1/meta/schemas/user/default`. Org-wide, so scoped by origin.
    * Held at {@link TTL_LONG}: schema changes are rare and every user detail view
    * reads it.
@@ -105,13 +106,13 @@ export const cacheKeys = {
   userSchema: (oktaOrigin?: string | null): EntityKey => ['userSchema', oktaOrigin ?? 'unknown'],
 
   /**
-   * One policy's rules — `GET /api/v1/policies/{id}/rules`. An entity read, so
+   * One policy's rules: `GET /api/v1/policies/{id}/rules`. An entity read, so
    * keyed by the policy id alone. Read when a policy card is first expanded.
    */
   policyRules: (policyId: string): EntityKey => ['policyRules', policyId],
 
   /**
-   * The id of the org's default user type — the one type `GET /api/v1/meta/types/user`
+   * The id of the org's default user type: the one type `GET /api/v1/meta/types/user`
    * flags `default: true`. Org-wide, so scoped by origin. Held at {@link TTL_LONG}: the
    * default type is set at org creation and does not change. The rule preview's
    * custom-type count reads it.
@@ -130,7 +131,7 @@ export const cacheKeys = {
   appGroups: (appId: string): EntityKey => ['appGroups', appId],
 
   /**
-   * One group's display name, resolved by id — the backstop behind
+   * One group's display name, resolved by id, the backstop behind
    * `useGroupNameResolver` for the groups the org snapshot has not walked. Held at
    * {@link TTL_LONG}: a group name changes rarely, and the entry exists to make
    * the fallback fetch happen once rather than once per surface.
@@ -162,7 +163,7 @@ export const cacheKeys = {
   mfaScan: (groupId: string): EntityKey => ['mfaScan', groupId],
 
   /**
-   * What Home states about one entity — the group pulled in as its subject — read
+   * What Home states about one entity (the group pulled in as its subject), read
    * once by id (`entityFacts/entityFacts`). Scoped by origin, unlike the other
    * entity reads: the entry is an answer *from one org*, and a `missing` cached
    * while connected to another org must never be served for a pin from the
@@ -177,7 +178,7 @@ export const cacheKeys = {
 
   /**
    * One org's group rules, joined for display (rules, raw rows, stats,
-   * conflicts) — the panel's single org-rules source, read through
+   * conflicts), the panel's single org-rules source, read through
    * `fetchGroupRulesRequest.loadOrgRules`. Scoped by origin so two orgs never
    * share an inventory. `null`/`undefined` is never written: an origin-less read
    * walks uncached. Every rule write drops the whole family
@@ -201,7 +202,7 @@ export const cacheKeys = {
 
   /**
    * One application's group assignments with their `priority` and app-attribute
-   * `profile` — the plain walk of `/api/v1/apps/{id}/groups` the app detail rung
+   * `profile`: the plain walk of `/api/v1/apps/{id}/groups` the app detail rung
    * reads when the org snapshot did not walk this app (the snapshot's
    * `appGroups` covers group-push apps only). Separate from
    * {@link cacheKeys.appGroups}, which holds the bare ids. A refusal is never
@@ -210,7 +211,7 @@ export const cacheKeys = {
   appGroupAssignments: (appId: string): EntityKey => ['appGroupAssignments', appId],
 
   /**
-   * One application's key credentials, reduced to `kid` and `expiresAt` —
+   * One application's key credentials, reduced to `kid` and `expiresAt`:
    * `GET /api/v1/apps/{id}/credentials/keys`, read for the signing certificate's
    * expiry on the app detail rung's header. The certificate chain is never held.
    */
@@ -218,7 +219,7 @@ export const cacheKeys = {
 
   /**
    * How many people one application is assigned to, and how many of them hold
-   * an individual (`scope: USER`) assignment — the counts of the app detail
+   * an individual (`scope: USER`) assignment: the counts of the app detail
    * rung's *Count people* walk. Counts only: no user id or profile is kept.
    */
   appAssignmentScopes: (appId: string): EntityKey => ['appAssignmentScopes', appId],

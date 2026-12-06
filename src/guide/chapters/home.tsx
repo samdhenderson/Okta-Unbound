@@ -2,30 +2,29 @@
  * @module guide/chapters/home
  * @description The Home chapter: what can the panel do here, and where does it.
  *
- * The show takes one subject from offer to use, on the page of the demo org's
- * new hire, Priya Achterberg: Home opens on its kinds with the Okta tab's chip
- * offering her, Use here makes her Home's subject and every Users row takes her
- * name, and on Groups the tasks that involve her come first, under her name.
+ * @remarks
+ * - The show takes one subject from offer to use, on the page of the demo org's new hire, Priya
+ *   Achterberg: Home opens on its kinds with the Okta tab's chip offering her, Use here makes her
+ *   Home's subject and every Users row takes her name, and on Groups the tasks that involve her
+ *   come first, under her name.
+ * - Three scenes, in the order a reader meets the tab: the search field at the top, the tasks
+ *   under it (Spine, with a group offered by the Okta tab), and the pins (titled Pins, because a
+ *   scene called Pinned would be a second landmark named like the card).
+ * - Every frame is a real leaf component under the frame rule (`docs/guide.md`): nothing here,
+ *   or anything it imports, reaches the API, storage, or `chrome`. The hooks that drive Home
+ *   (`useHomeSubject`, `useHomePinned`) read Okta or storage, so the frames are fed the values
+ *   those hooks would hand over, built from the demo org by the same pure functions: the task
+ *   rows from the task registry (`parts/homeSpine`).
+ * - Each scene ties its markers to its legend rows, one marker per row: rest on a marked element
+ *   and its sentence tints, rest on the sentence and the element rings. Where one leaf owns
+ *   everything a scene explains (Spine, the Pinned card), the scene keeps one row, because a row
+ *   with no element to ring breaks the tie.
+ * - The tie is local state in this file, so the shell's `Marker` and `Legend` contracts stay as
+ *   they are. Nothing moves: a ring and a tint on the instant duration, and the dot keeps its
+ *   place.
+ * - Every frame carries the chrome the panel carries there and no more.
  *
- * Three scenes, in the order a reader meets the tab: the search field at the
- * top, the tasks under it (Spine, with a group offered by the Okta tab), and
- * the pins (titled Pins, because a scene called Pinned would be a second
- * landmark named like the card). Every frame is a real leaf component under the
- * frame rule (`docs/guide.md`): nothing here, or anything it imports, reaches
- * the API, storage, or `chrome`. The hooks that drive Home (`useHomeSubject`,
- * `useHomePinned`) read Okta or storage, so the frames are fed the values those
- * hooks would hand over, built from the demo org by the same pure functions:
- * the task rows from the task registry (`parts/homeSpine`).
- *
- * Each scene ties its markers to its legend rows, one marker per row: rest on
- * a marked element and its sentence tints, rest on the sentence and the element
- * rings. Where one leaf owns everything a scene explains (Spine, the Pinned
- * card), the scene keeps one row, because a row with no element to
- * ring breaks the tie. The tie is local state in this file, so the shell's
- * `Marker` and `Legend` contracts stay as they are, and nothing in it moves: a
- * ring and a tint on the instant duration, and the dot keeps its place.
- *
- * Every frame carries the chrome the panel carries there and no more.
+ * @see docs/guide.md
  */
 import React, { createContext, useContext, useMemo, useState } from 'react';
 import ChapterPage, { type ShowSpec } from '../shell/ChapterPage';

@@ -1,12 +1,12 @@
 /**
  * @module sidepanel/components/rules/builder/expression/expressionModel
- * @description The sentence editor's shared pure model, kept from the block
- * editor it replaced: how many group levels indent, the parameter a call's
- * argument fills, which calls are memberships, a node's accessible-name text,
- * and the unset note a boolean comparison carries.
+ * @description The sentence editor's shared pure model: how many group levels indent, the
+ * parameter a call's argument fills, which calls are memberships, a node's accessible-name
+ * text, and the unset note a boolean comparison carries.
  *
- * Every answer is read off the tree's node kinds and types and the catalog's
- * signatures — never off copy.
+ * @remarks
+ * - Every answer is read off the tree's node kinds and types and the catalog's signatures,
+ *   never off copy.
  */
 import { FUNCTION_CATALOG, type CatalogParam } from '../../../../../shared/rules/dialect/catalog';
 import type { CallNode, TreeNode } from '../../../../../shared/rules/builder/tree/types';

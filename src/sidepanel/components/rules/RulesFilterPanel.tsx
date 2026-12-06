@@ -1,16 +1,17 @@
 /**
  * @module sidepanel/components/rules/RulesFilterPanel
- * @description The Rules rung's disclosed filter panel: the `Status` and `Show`
- * axes, which combine, and the list sort order.
+ * @description The Rules rung's disclosed filter panel: the `Status` and `Show` axes, which
+ * combine, and the list sort order.
  *
- * The other half of the rung's filtering is `RulesSearchRow`, which docks inside
- * the action strip's `subRow`; everything here sits behind that row's
- * `FilterToggle`, whose count is what stays visible once this panel closes.
+ * @remarks
+ * - The other half of the rung's filtering is `RulesSearchRow`, which docks inside the action
+ *   strip's `subRow`. Everything here sits behind that row's `FilterToggle`, whose count is what
+ *   stays visible once this panel closes.
+ * - Axes route through the shared {@link FilterPill} and the sort row through {@link SortPill}, in
+ *   the same container recipe the Groups and Apps panels use.
+ * - The status words are the row badge's: Active, Inactive, Broken.
  *
- * Axes route through the shared {@link FilterPill} and the sort row through
- * {@link SortPill}, in the same container recipe the Groups and Apps panels use,
- * so the three rungs read as one pattern (`docs/component-primitives.md`). The status
- * words are the row badge's — Active, Inactive, Broken (`docs/claims.md`).
+ * @see docs/component-primitives.md
  */
 import React from 'react';
 import { FilterPill, SortPill } from '../shared';
@@ -31,16 +32,17 @@ export interface RuleFilterAxes {
 }
 
 /**
- * How many axes the reader has moved off their default — the number on the
- * strip's {@link sidepanel/components/shared/FilterToggle} badge, and the only
- * statement of this panel's state once it is closed.
+ * How many axes the reader has moved off their default: the number on the strip's
+ * {@link sidepanel/components/shared/FilterToggle} badge, and the only statement of this panel's
+ * state once it is closed.
  *
- * One per axis, never one per pill. A non-default sort counts: `Group similar`
- * is the whole affordance for the fuzzy near-duplicate detector, and a reader
- * who left it on has a list whose order they cannot otherwise explain.
+ * @remarks
+ * One per axis, never one per pill. A non-default sort counts: `Group similar` is the whole
+ * affordance for the fuzzy near-duplicate detector, and a reader who left it on has a list whose
+ * order they cannot otherwise explain.
  *
  * @param axes - The panel's three axes.
- * @returns The badge count, 0–3.
+ * @returns The badge count, 0 to 3.
  */
 export const countActiveRuleFilters = ({
   statusFilter,

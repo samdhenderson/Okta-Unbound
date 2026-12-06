@@ -1,26 +1,26 @@
 /**
  * @module shared/rules/ruleParser
- * @description The one parser for Okta group-rule expressions: jsep configured
- * for Okta's dialect, plus an opt-in span plugin that records where every node
- * sits in the source text.
+ * @description The one parser for Okta group-rule expressions: jsep configured for Okta's
+ * dialect, plus an opt-in span plugin that records where every node sits in the source text.
  *
- * Syntax is parsed by [`jsep`](https://github.com/EricSmekens/jsep) — an
- * AST-only expression parser that performs no evaluation and generates no code.
- * This module owns all of jsep's configuration (Okta's word operators and its
- * backslash-literal strings) so that the evaluator, the explainer and the rule
- * builder read one grammar. `shared/ruleEvaluator` parses through
- * {@link parseOktaExpression} behind its bounded memo; the builder parses
- * through {@link parseRuleSource}, which is never memoised and stamps spans.
+ * @remarks
+ * - Syntax is parsed by [`jsep`](https://github.com/EricSmekens/jsep), an AST-only
+ *   expression parser that performs no evaluation and generates no code.
+ * - This module owns all of jsep's configuration (Okta's word operators and its
+ *   backslash-literal strings) so that the evaluator, the explainer and the rule builder
+ *   read one grammar.
+ * - `shared/ruleEvaluator` parses through {@link parseOktaExpression} behind its bounded
+ *   memo; the builder parses through {@link parseRuleSource}, which is never memoised and
+ *   stamps spans.
+ * - jsep is pinned exactly (1.4.0). The span plugin leans on that version's hook order:
+ *   `gobble-token` runs after the leading whitespace skip and before the numeric path,
+ *   `after-token` runs for every other token, and binary, ternary and compound nodes are
+ *   built with no token hook at all. A guard test fails when the installed version moves.
+ * - Rule expressions come from the Okta API (or the reader's keyboard) and are untrusted:
+ *   nothing here logs expression text, and both entry points share the
+ *   {@link MAX_EXPRESSION_LENGTH} cap.
  *
- * jsep is pinned exactly (1.4.0). The span plugin leans on that version's hook
- * order — `gobble-token` runs after the leading whitespace skip and before the
- * numeric path, `after-token` runs for every other token, and binary, ternary
- * and compound nodes are built with no token hook at all — and a guard test
- * fails when the installed version moves.
- *
- * Rule expressions come from the Okta API (or the reader's keyboard) and are
- * untrusted: nothing here logs expression text, and both entry points share the
- * {@link MAX_EXPRESSION_LENGTH} cap.
+ * @see docs/rule-expression.md
  */
 
 import jsep from 'jsep';
@@ -133,7 +133,7 @@ export type Span = readonly [start: number, end: number];
 
 /**
  * A node from {@link parseRuleSource}: a plain jsep node carrying where it sits
- * in the source text. Every node in the tree carries these, children included —
+ * in the source text. Every node in the tree carries these, children included;
  * jsep's own child types just do not say so, so read them with {@link spanOf}.
  */
 export type SpannedExpression = jsep.Expression & {
@@ -168,7 +168,7 @@ function isJsepSpace(code: number): boolean {
   return code === 32 || code === 9 || code === 10 || code === 13;
 }
 
-/** Whether a character code is an ASCII digit — jsep's numeric-literal test. */
+/** Whether a character code is an ASCII digit: jsep's numeric-literal test. */
 function isDigit(code: number): boolean {
   return code >= 48 && code <= 57;
 }
@@ -204,7 +204,7 @@ function fieldsOf(node: jsep.Expression): SpanFields {
  * jsep has already skipped leading whitespace, so `this.index` is the token's
  * first character. jsep's own numeric path returns without running
  * `after-token`, which would leave this start on the stack with no node to
- * stamp, so digits and a leading `.` are gobbled here — through jsep's own
+ * stamp, so digits and a leading `.` are gobbled here, through jsep's own
  * `gobbleNumericLiteral`, the same call its native path makes.
  */
 jsep.hooks.add('gobble-token', function pushTokenStart(env) {
@@ -279,7 +279,7 @@ jsep.hooks.add('gobble-token', function gobbleOktaString(env) {
 });
 
 /**
- * A list literal as Okta writes it — `{1, 2, 3}`, `{}` — and the field that
+ * A list literal as Okta writes it (`{1, 2, 3}`, `{}`), and the field that
  * records which bracket was written.
  *
  * Okta EL is SpEL-based, and SpEL's inline list is braced; Okta's reference
@@ -308,7 +308,7 @@ export function isBraceList(node: jsep.Expression): node is BraceList {
 export const MAP_EXPRESSION = 'MapExpression';
 
 /**
- * SpEL's inline map, `{key: value, …}` — the shape Identity Engine EL's
+ * SpEL's inline map, `{key: value, …}`: the shape Identity Engine EL's
  * `user.isMemberOf({'group.profile.name': 'Sales', 'operator': 'EXACT'})`
  * criteria take. Keys and values are parallel arrays, so every generic walk
  * over child nodes (span shifting, the evaluator's decline) sees them.
@@ -350,7 +350,7 @@ function isMapKey(node: jsep.Expression): boolean {
  * The first entry decides which: a `:` after it makes the whole literal a map,
  * as in SpEL. Elements are full expressions separated by single commas; a hole
  * (`{1,,2}`), a trailing comma (`{1,}`), a missing close (`{1,`), a stray
- * closer (`{]`), or mixing list items and map entries is a syntax error — the
+ * closer (`{]`), or mixing list items and map entries is a syntax error. This is the
  * strict reading, since neither Okta nor SpEL documents a looser one. A
  * property chain after the literal (`{1, 2}[0]`, `{1, 2}.contains(x)`) keeps
  * jsep's own handling.
@@ -424,7 +424,7 @@ export const COLLECTION_EXPRESSION = 'CollectionExpression';
  *
  * The bracketed expression is SpEL's own sub-language (`#this`, a member read
  * relative to each element), which no reader here models, so it is kept as
- * written in {@link CollectionExpression.selection} and never parsed — the
+ * written in {@link CollectionExpression.selection} and never parsed. The
  * operation is one node the projection keeps as written, and the rest of the
  * expression still reads.
  */
@@ -575,7 +575,7 @@ export const ELVIS_EXPRESSION = 'ElvisExpression';
  *
  * jsep has no such node, so the parse produces this one. The shape follows
  * SpEL's grammar, which Okta EL is based on: the left side is everything
- * before the `?:` (an `||` chain at most — a ternary or another Elvis on the
+ * before the `?:` (an `||` chain at most; a ternary or another Elvis on the
  * left needs parentheses), and the right side is a whole expression, so
  * `a ?: b ?: c` is `a ?: (b ?: c)` and `a ?: b ? c : d` is `a ?: (b ? c : d)`.
  */
@@ -602,7 +602,7 @@ const QUESTION_CODE = 63;
 
 /**
  * The Elvis operator, as an `after-expression` hook placed ahead of jsep's
- * ternary hook — which would otherwise read `a ?: b` as a ternary missing its
+ * ternary hook, which would otherwise read `a ?: b` as a ternary missing its
  * consequent and throw. Only the two-character token `?:` is the operator,
  * as in SpEL's tokenizer; `a ? : b` stays a malformed ternary.
  */
@@ -646,7 +646,7 @@ jsep.hooks.add('after-token', function stampTokenSpan(env) {
  * syntax error.
  *
  * This is the evaluator's raw parse: it applies no trim and is not memoised
- * here — `shared/ruleEvaluator` does both, and caps the length, in front of it.
+ * here; `shared/ruleEvaluator` does both, and caps the length, in front of it.
  * The cap is re-checked here and throws, so no caller can parse past it.
  *
  * @param expression - Already trimmed and length-checked expression text.
@@ -848,7 +848,7 @@ function isExpressionNode(value: unknown): value is jsep.Expression {
   );
 }
 
-/** Why {@link parseRuleSource} produced no tree — a subset of the evaluator's reason codes. */
+/** Why {@link parseRuleSource} produced no tree: a subset of the evaluator's reason codes. */
 export type RuleParseFailureReason = 'empty' | 'too-long' | 'parse-error';
 
 /** Outcome of {@link parseRuleSource}. Discriminated on `ok`. */

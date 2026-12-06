@@ -1,22 +1,21 @@
 /**
  * @module sidepanel/hooks/useEntitySearchSources
- * @description The searchers and fetchers {@link module:sidepanel/hooks/useJumpResolver}
- * runs on — built once, in one place, for every surface that resolves an entity.
+ * @description The searchers and fetchers {@link module:sidepanel/hooks/useJumpResolver} runs
+ * on, built once in one place for every surface that resolves an entity.
  *
- * {@link UseEntitySearchSourcesOptions.kinds} is an allow-list: each surface states
- * what it searches, so adding a kind for the launchpad does not silently widen the Home
- * jump bar's fan-out.
- *
- * Rules and apps are matched locally against the org snapshot at zero requests. Apps
- * fall back to Okta's `q=` search while their collection's walk is unfinished, because
- * a partial snapshot must never read as an absence. Users are never in the snapshot, so
- * a user search is always live. Policies walk the whole `ACCESS_POLICY` list once,
- * behind the Policies tab's cache key.
- *
- * `searchers` is memoized because `useJumpResolver` depends on its identity. **Callers
- * must pass a module-level constant for `kinds`**; an inline array literal defeats the
- * memo and turns one search per settle into one per render. `fetchers` needs no such
- * guarantee — it is only reached from `submit`, an event handler.
+ * @remarks
+ * - {@link UseEntitySearchSourcesOptions.kinds} is an allow-list. Each surface states what it
+ *   searches, so adding a kind for the launchpad does not silently widen the Home jump bar's
+ *   fan-out.
+ * - Rules and apps are matched locally against the org snapshot at zero requests. Apps fall
+ *   back to Okta's `q=` search while their collection's walk is unfinished, because a partial
+ *   snapshot must never read as an absence.
+ * - Users are never in the snapshot, so a user search is always live.
+ * - Policies walk the whole `ACCESS_POLICY` list once, behind the Policies tab's cache key.
+ * - `searchers` is memoized because `useJumpResolver` depends on its identity. Callers must
+ *   pass a module-level constant for `kinds`: an inline array literal defeats the memo and
+ *   turns one search per settle into one per render.
+ * - `fetchers` needs no such guarantee. It is only reached from `submit`, an event handler.
  */
 import { useMemo, useState } from 'react';
 import { useEntityNavigation } from '../contexts/NavigationContext';
@@ -51,7 +50,7 @@ export interface EntitySearchApi {
   >;
   /**
    * Type-ahead app search (`q=`), used only when the snapshot cannot answer. `name` is
-   * the app *type* key, not the label — the Admin Console route is
+   * the app *type* key, not the label. The Admin Console route is
    * `/admin/app/{name}/instance/{id}`.
    */
   searchApps: (query: string) => Promise<Array<{ id: string; label: string; name?: string }>>;
@@ -83,7 +82,7 @@ export interface EntitySearchApi {
   /**
    * By-id rule lookup. `status` is required and typed to the union: the one supplier
    * parses the response with `oktaGroupRuleSchema`, so the row's label can be decided
-   * by an exhaustive switch with no "unknown status" arm (D-085).
+   * by an exhaustive switch with no "unknown status" arm.
    */
   getRawGroupRule: (
     id: string,
@@ -94,11 +93,11 @@ export interface EntitySearchApi {
 export interface UseEntitySearchSourcesOptions {
   /** The Okta client slice. See {@link EntitySearchApi}. */
   api: EntitySearchApi;
-  /** The local org snapshot index — the zero-request half of every answer. */
+  /** The local org snapshot index: the zero-request half of every answer. */
   index: OrgEntityIndex;
   /**
    * Which kinds this surface searches. **Must be a module-level constant**, or
-   * the `searchers` memo is defeated — see the module header.
+   * an inline array literal defeats the `searchers` memo.
    */
   kinds: ReadonlyArray<JumpKind>;
   /** The connected org, which scopes the cached policy list. */
@@ -107,7 +106,7 @@ export interface UseEntitySearchSourcesOptions {
 
 /**
  * A source that contributed no rows because Okta refused it or the read did not
- * complete. Typed — `outcome` is the evidence, so no surface reads a sentence to
+ * complete. Typed: `outcome` is the evidence, so no surface reads a sentence to
  * decide anything. A source that answered (even with nothing) has no note.
  */
 export interface SearchSourceNote {
@@ -163,7 +162,7 @@ function userName(user: { firstName?: string; lastName?: string; login: string }
  *
  * @example
  * ```ts
- * // Module scope — an inline literal here would defeat the memo.
+ * // Module scope: an inline literal here would defeat the memo.
  * const HOME_JUMP_KINDS = ['group', 'user'] as const;
  *
  * const { searchers, fetchers } = useEntitySearchSources({ api, index, kinds: HOME_JUMP_KINDS });
@@ -300,7 +299,7 @@ export function useEntitySearchSources({
         : null;
     },
     // The only fetcher that tells "Okta says no such app" apart from "we never got an
-    // answer" (`AppLookup`, D-007a). `null` is an authoritative absence, so only a real
+    // answer" (`AppLookup`). `null` is an authoritative absence, so only a real
     // 404 returns it; a throttled or unauthenticated lookup throws instead.
     app: async (id) => {
       const lookup = await getAppById(id);
@@ -332,7 +331,7 @@ export function useEntitySearchSources({
             id: rule.id,
             name: rule.name || rule.id,
             // Exhaustive over the status union, so an INVALID rule reads *Broken*
-            // rather than defaulting into *Active* (D-085).
+            // rather than defaulting into *Active*.
             secondary: ruleSearchSecondary(rule.status),
           }
         : null;

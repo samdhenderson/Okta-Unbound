@@ -1,9 +1,8 @@
 /**
  * @module sidepanel/components/groups/groupFilters
- * @description Pure filter/sort helpers for the cached-mode groups list.
- *
- * Bucket predicates, the sort comparator, the combined {@link filterAndSortGroups}
- * pipeline, and the {@link computeActiveFilterCount} badge helper — all side-effect free.
+ * @description Pure filter and sort helpers for the cached-mode groups list: the bucket
+ * predicates, the sort comparator, the combined {@link filterAndSortGroups} pipeline and the
+ * {@link computeActiveFilterCount} badge helper. All are side-effect free.
  */
 import type { GroupSummary } from '../../../shared/types';
 import { parseRegexQuery } from '../../../shared/utils/regexQuery';
@@ -77,7 +76,7 @@ export function matchesSearchQuery(group: GroupSummary, query: string): boolean 
 /**
  * Member-count bucket predicate. `default` (unrecognised filter) matches everything.
  *
- * An unread count (`null`) matches no bucket — not even `empty`. Placing it in any
+ * An unread count (`null`) matches no bucket, not even `empty`. Placing it in any
  * bucket would assert a size the app never read (`docs/claims.md`, absent is not
  * zero); it stays visible only while no size filter is set.
  */
@@ -186,7 +185,7 @@ export function filterAndSortGroups(
 /**
  * Badge count for the Filters toggle: the 4 scalar filters (counted via
  * `.filter(Boolean)`) plus 1 if any push-target app is selected. `searchQuery` is
- * deliberately NOT counted — do not "harmonize" this with `handleClearFilters`,
+ * deliberately NOT counted. Do not "harmonize" this with `handleClearFilters`,
  * which DOES clear the search query.
  */
 export function computeActiveFilterCount(
@@ -202,7 +201,7 @@ export function computeActiveFilterCount(
 }
 
 /**
- * How many of the filter panel's axes the reader has moved off their default —
+ * How many of the filter panel's axes the reader has moved off their default:
  * the number on the strip's `FilterToggle` badge. The five filter axes, plus one
  * for a non-default sort: a reader who left `Size, descending` on has a list
  * whose order they cannot otherwise explain with the panel shut
@@ -230,7 +229,7 @@ export function countDisclosedGroupAxes(
 export interface GroupFilterOption<T extends string> {
   /** The value the filter state stores (`''` is the axis's `All`). */
   value: T;
-  /** The pill's words — also the chip's, once the axis is applied. */
+  /** The pill's words, also the chip's once the axis is applied. */
   label: string;
 }
 
@@ -285,7 +284,7 @@ export interface GroupFilterChip {
 
 /**
  * The chips for every applied axis, in the panel's order. Each says what its pill
- * said — `Type: Okta`, `Size: 1-50`, `Push: Not pushed` — and never the stored
+ * said (`Type: Okta`, `Size: 1-50`, `Push: Not pushed`) and never the stored
  * value (`OKTA_GROUP`, `small`, `not_pushed`). A value no pill offers (a stale
  * state) gets no chip rather than a raw one; the badge still counts its axis.
  *

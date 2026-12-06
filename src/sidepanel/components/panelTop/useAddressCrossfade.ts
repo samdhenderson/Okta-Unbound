@@ -1,13 +1,15 @@
 /**
  * @module sidepanel/components/panelTop/useAddressCrossfade
- * @description Hold the outgoing address through its fade-out, then swap.
+ * @description Holds the outgoing address through its fade-out, then swaps.
  *
- * A changed key means the panel went somewhere else: the old value stays on
- * screen while it fades to nothing, then the new one replaces it and fades in.
- * An unchanged key is the same place refreshed, and swaps with no fade. Under
- * reduced motion, `[data-motion='off']` or a missing stylesheet the swap is
- * immediate. `PageHeader`'s identity swap is the same
- * pattern at a longer duration.
+ * @remarks
+ * - A changed key means the panel went somewhere else. The old value stays on screen while it
+ *   fades to nothing, then the new one replaces it and fades in.
+ * - An unchanged key is the same place refreshed, and it swaps with no fade.
+ * - Under reduced motion, `[data-motion='off']` or a missing stylesheet, the swap is immediate.
+ * - `PageHeader`'s identity swap follows the same pattern at a longer duration.
+ *
+ * @see docs/motion.md
  */
 import { useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -15,7 +17,7 @@ import { motionAvailable, readDurationMs } from '../../theme/motion';
 
 /** Return shape of {@link useAddressCrossfade}. */
 export interface AddressCrossfade<T> {
-  /** The value to render — the held outgoing one while fading, the live one otherwise. */
+  /** The value to render: the held outgoing one while fading, the live one otherwise. */
   shown: T;
   /** True while the outgoing value fades out. */
   fading: boolean;

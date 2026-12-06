@@ -1,20 +1,20 @@
 /**
  * @module sidepanel/components/rules/RuleTargetsEditor
- * @description The rule detail rung's *Then add to groups* card, read-only and
- * in edit mode.
+ * @description The rule detail rung's *Then add to groups* card, read-only and in edit mode.
  *
- * **Direction A** of the target-groups handoff: groups are edited inside the
- * card that lists them, not from the strip. The card's `actions` slot holds
- * **Edit groups**, which becomes **Done editing**; the verb is scoped to this
- * section's data, so it lives in the section (`docs/action-bars.md`). It is
- * omitted — never disabled — when the rule is Broken, when no Okta tab can
- * serve the write, or when the rung has no reload to follow it with.
+ * @remarks
+ * - Groups are edited inside the card that lists them, not from the strip. The card's `actions`
+ *   slot holds **Edit groups**, which becomes **Done editing**, because the verb is scoped to this
+ *   section's data.
+ * - **Edit groups** is omitted, never disabled, when the rule is Broken, when no Okta tab can serve
+ *   the write, or when the rung has no reload to follow it with.
+ * - In edit mode each target is a {@link RuleTargetRow}, an inline picker stages additions, and the
+ *   footer states the net change and offers **Review change**. When nothing could be saved, the
+ *   footer gives the one sentence that says why and no review control.
+ * - The draft is `hooks/useRuleTargetEdit`'s and the run is the rung's (`useRuleTargetRun`), so
+ *   this component writes nothing.
  *
- * In edit mode each target is a {@link RuleTargetRow}, an inline picker stages
- * additions, and the footer states the net change and offers **Review change**
- * — or, when there is nothing that could be saved, the one sentence that says
- * why, and no review control at all. The draft is `hooks/useRuleTargetEdit`'s;
- * the run is the rung's (`useRuleTargetRun`), so this component writes nothing.
+ * @see docs/action-bars.md
  */
 import React from 'react';
 import { Button, DetailSection, EntityLink, ListRow } from '../shared';
@@ -39,8 +39,7 @@ export interface RuleTargetsEditorProps {
   /** Search the org's groups by name, for the picker. */
   searchGroups: (query: string) => Promise<GroupHit[]>;
   /**
-   * Move a target group to another rule. Omitted, the rows offer no move — the
-   * seam the move flow plugs into.
+   * Move a target group to another rule. Omitted, the rows offer no move.
    */
   onMove?: (group: TargetGroup) => void;
   /** Play the one-shot `affirm-flash` on the read-only groups, after a save. */
@@ -72,7 +71,7 @@ const RuleTargetChips: React.FC<{ rule: FormattedRule }> = ({ rule }) => (
       // "unresolved" marker, not a name.
       const resolvedName = groupName !== groupId ? groupName : undefined;
       // Only the producer knows whether the group inventory was complete enough
-      // to read an absence as a deletion, so this reads its verdict (D-061).
+      // to read an absence as a deletion, so this reads its verdict.
       if (rule.missingGroupIds?.includes(groupId)) {
         return <MissingGroupChip key={groupId} groupId={groupId} />;
       }
@@ -87,7 +86,7 @@ const RuleTargetChips: React.FC<{ rule: FormattedRule }> = ({ rule }) => (
         />
       ) : (
         // Known only by id: `EntityLink` states the absence and still opens the
-        // group, because a valid id is a valid destination (I-017).
+        // group, because a valid id is a valid destination.
         <EntityLink
           key={groupId}
           type="group"
@@ -99,11 +98,7 @@ const RuleTargetChips: React.FC<{ rule: FormattedRule }> = ({ rule }) => (
   </div>
 );
 
-/**
- * The *Then add to groups* card.
- *
- * @param props - See {@link RuleTargetsEditorProps}.
- */
+/** The *Then add to groups* card. */
 const RuleTargetsEditor: React.FC<RuleTargetsEditorProps> = ({
   rule,
   edit,

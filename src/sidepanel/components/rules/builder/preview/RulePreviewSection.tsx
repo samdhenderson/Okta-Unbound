@@ -1,13 +1,16 @@
 /**
  * @module sidepanel/components/rules/builder/preview/RulePreviewSection
- * @description The builder rung's "Who this catches" section: the preview of
- * the condition in the editor, read from Okta and decided by the rule evaluator,
- * before anything is written.
+ * @description The builder rung's "Who this catches" section: the preview of the condition
+ * in the editor, read from Okta and decided by the rule evaluator, before anything is
+ * written.
  *
- * A container: {@link useBuilderPreview} owns the preview and the group scope,
- * {@link usePreviewImpact} reads the one-hop impact off the org snapshot, and
- * {@link usePinnedUserCheck} holds the user open in the Okta tab. The render is
- * {@link RulePreviewBody}'s, which the stories exercise state by state.
+ * @remarks
+ * - A container: {@link useBuilderPreview} owns the preview and the group scope,
+ *   {@link usePreviewImpact} reads the one-hop impact off the org snapshot, and
+ *   {@link usePinnedUserCheck} holds the user open in the Okta tab.
+ * - The render is {@link RulePreviewBody}'s, which the stories exercise state by state.
+ *
+ * @see docs/rule-builder.md
  */
 import React, { useEffect, useMemo } from 'react';
 import { useOktaApi } from '../../../../hooks/useOktaApi';
@@ -57,8 +60,6 @@ export interface RulePreviewSectionProps extends RulePreviewHost {
 
 /**
  * The preview section of the builder rung.
- *
- * @param props - See {@link RulePreviewSectionProps}.
  */
 const RulePreviewSection: React.FC<RulePreviewSectionProps> = ({
   source,

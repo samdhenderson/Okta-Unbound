@@ -1,8 +1,10 @@
 /**
  * @module sidepanel/components/entityActivity/doneBy/doneByLanes
- * @description The Done-by picture's lanes: the person's changes to people,
- * groups, apps, and everything else (rules, policies, settings), each drawn on
- * the most specific thing it changed and named in words.
+ * @description Builds the Done-by picture's lanes: the person's changes to people, groups,
+ * apps, and everything else (rules, policies, settings). Each change is drawn on the most
+ * specific thing it changed and named in words.
+ *
+ * @see docs/activity.md
  */
 import type { ActivityItem } from '../../../activity/activityItems';
 import { sentenceText } from '../../../activity/activitySentences';

@@ -1,36 +1,32 @@
 /**
  * @module sidepanel/components/panelTop/PanelTop
- * @description The panel's top chrome: two rows on one white surface, 96px in
- * all — 8px, a 40px row, 8px, a 32px row, 8px — padded to the gutter.
+ * @description The panel's top chrome: two rows on one white surface, 96px in all (8px, a
+ * 40px row, 8px, a 32px row, 8px), padded to the gutter.
  *
- * - **Row one** — `[path field] [Menu]`: what the panel is browsing and the way
- *   back, then the Menu button at the right end. Nothing about the Okta tab.
- * - **Row two** — `[Okta context] … [Selection] [Refresh]`: the live Okta tab on
- *   the left, growing into the free width, and the session's controls at the right
- *   end, Refresh under the Menu button. It never names what you are browsing
- *   (Refresh names it in its accessible label only).
+ * @remarks
+ * - Layout only. Every live piece arrives as a slot or plain data, so this file knows nothing
+ *   about Okta, sessions, the view stack or the history. There are no horizontal rules: the
+ *   only edge is where the white chrome meets the canvas.
+ * - Row one is `[path field] [Menu]`: what the panel is browsing and the way back, then the
+ *   Menu button at the right end. Nothing about the Okta tab.
+ * - Row two is `[Okta context] ... [Selection] [Refresh]`: the live Okta tab on the left,
+ *   growing into the free width, and the session's controls at the right end, Refresh under the
+ *   Menu button. It never names what you are browsing (Refresh names it in its accessible label
+ *   only).
+ * - The Menu button and the spine it grows into (the `trigger` slot) sit absolutely over row
+ *   one's right end, above the menu overlay, so the button stays put and clickable while the
+ *   menu covers both rows. The surface sits above the scroller's sticky bands, so the menu and
+ *   the path's hidden-levels menu can overlay them.
+ * - The surface is fixed chrome, outside the scroller and never sticky, so it publishes no
+ *   height: the scroller's own top edge begins beneath it. The `banner` slot
+ *   (`ConnectionBanner`) sits under row two on the same surface and grows it by its own height
+ *   and one more 8px step while showing.
+ * - The first-run intro is keyed on `intro`. The surface carries it as `data-intro`, the
+ *   `IntroStrip` plays across row one out of the Menu button until the reveal, and the context,
+ *   the path and Refresh fade in at the reveal (`.intro-reveal`). A tap anywhere on the surface
+ *   calls `onSkipIntro`, and does nothing else, while it plays.
  *
- * Layout only. The Menu button and the spine it grows into (the `trigger` slot)
- * sit absolutely over row one's right end, above the menu overlay, so the button
- * stays put — and clickable — while the menu covers both rows. The surface sits
- * above the scroller's sticky bands, so the menu (and the path's hidden-levels
- * menu) can overlay them. When the menu opens, both rows go `inert`. A changed
- * `addressKey` crossfades the path.
- *
- * The surface is fixed chrome — outside the scroller, never sticky — so it publishes
- * no height: the scroller's own top edge begins beneath it. The `banner` slot (the
- * {@link ConnectionBanner}) sits under row two on the same surface and grows it by
- * its own height and one more 8px step while showing.
- *
- * The first-run intro is keyed on `intro`: the surface carries it as `data-intro`,
- * the {@link IntroStrip} plays across row one out of the Menu button until the
- * reveal, the context, the path and Refresh fade in at the reveal (`.intro-reveal`),
- * and a tap anywhere on the surface calls `onSkipIntro` — and does nothing else —
- * while it plays.
- *
- * Every live piece arrives as a slot or plain data, so this file knows nothing about
- * Okta, sessions, the view stack or the history. There are no horizontal rules: the
- * only edge is where the white chrome meets the canvas.
+ * @see docs/page-shell.md
  */
 import React from 'react';
 import { IconButton } from '../shared';
@@ -51,29 +47,29 @@ const STRIP_PHASES: ReadonlySet<PanelTopIntroPhase> = new Set([
 /** A stagger index for an `.intro-reveal` item. */
 const revealStep = (i: number) => ({ '--i': i }) as React.CSSProperties;
 
-/** The address's own data — the path, the entity and its id. */
+/** The address's own data: the path, the entity and its id. */
 export type PanelTopAddress = Pick<
   PathLineProps,
   'section' | 'onSectionClick' | 'crumbs' | 'name' | 'id' | 'label'
 >;
 
-/** Props for {@link PanelTop}. */
+/** Props for the panel top. */
 export interface PanelTopProps {
   /**
-   * The Menu button and the spine it grows into — the launchpad's trigger.
-   * Positioned by this component, over row one's right end.
+   * The Menu button and the spine it grows into, the launchpad's trigger. Positioned by this
+   * component, over row one's right end.
    */
   trigger: React.ReactNode;
   /** Where the panel is. Held through the crossfade when {@link PanelTopProps.addressKey} changes. */
   address: PanelTopAddress;
   /**
-   * Identity of the place shown — the entity id, or the section key at a root. A
-   * change crossfades the path; an unchanged key swaps silently (a refresh).
+   * Identity of the place shown: the entity id, or the section key at a root. A change
+   * crossfades the path, and an unchanged key swaps silently (a refresh).
    */
   addressKey: string;
   /** The panel's Back, leading the path field. Omitted when there is nowhere to go. */
   back?: PathBack | null;
-  /** The Okta context — the live Okta tab's status and offer, leading row two. */
+  /** The Okta context, the live Okta tab's status and offer, leading row two. */
   context: React.ReactNode;
   /** The selection control, before Refresh. Omitted at zero. */
   selection?: React.ReactNode;
@@ -86,17 +82,17 @@ export interface PanelTopProps {
    * this surface and sits below the Menu button.
    */
   menu?: React.ReactNode;
-  /** Whether {@link PanelTopProps.menu} is open — both rows go inert under it. */
+  /** Whether {@link PanelTopProps.menu} is open. Both rows go inert under it. */
   menuOpen?: boolean;
   /**
-   * Pointer handlers for the whole surface — the region the menu's pointer-leave
-   * close measures.
+   * Pointer handlers for the whole surface, the region the menu's pointer-leave close
+   * measures.
    */
   surfaceHandlers?: {
     onPointerEnter: () => void;
     onPointerLeave: () => void;
   };
-  /** The first-run intro's phase. Defaults to `done` — the chrome at rest. */
+  /** The first-run intro's phase. Defaults to `done`, the chrome at rest. */
   intro?: PanelTopIntroPhase;
   /** Finish the intro at once. A tap on the surface while it plays calls this and only this. */
   onSkipIntro?: () => void;
@@ -104,7 +100,7 @@ export interface PanelTopProps {
   banner?: React.ReactNode;
 }
 
-/** The panel's top chrome — see the module description. */
+/** The panel's top chrome. */
 const PanelTop: React.FC<PanelTopProps> = ({
   trigger,
   address,

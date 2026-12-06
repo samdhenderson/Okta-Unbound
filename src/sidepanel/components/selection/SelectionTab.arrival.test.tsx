@@ -2,7 +2,7 @@
  * @module sidepanel/components/selection/SelectionTab.arrival.test
  * @description Which pane the Selection tab opens on. An empty selection opens on
  * Collections — the one thing there to act on, and how Go to reaches a saved
- * collection with nothing ticked (ADR-0027); a non-empty one opens on its roster.
+ * collection with nothing ticked; a non-empty one opens on its roster.
  * The tab stays mounted, so the choice is made again on each arrival.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';

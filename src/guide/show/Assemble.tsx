@@ -2,15 +2,17 @@
  * @module guide/show/Assemble
  * @description Pieces landing one at a time inside a stage.
  *
- * Wraps a part of a beat and gives each matched element an index in
- * `--guide-i`; `guide.css` turns that into a cascade once `data-live` is set.
- * The default selector is the wrapper's direct children, which covers a list
- * of rows. A component that renders its pieces deeper (the rail's tabs sit
- * inside a tablist) passes a selector, since CSS cannot index descendants.
+ * @remarks
+ * - Wraps a part of a beat and gives each matched element an index in `--guide-i`.
+ *   `guide.css` turns that into a cascade once `data-live` is set.
+ * - The default selector is the wrapper's direct children, which covers a list of rows. A
+ *   component that renders its pieces deeper (the rail's tabs sit inside a tablist) passes
+ *   a selector, since CSS cannot index descendants.
+ * - Nothing is held invisible before `live`: the wrapper is mounted by the beat that needs
+ *   it, so `live` is usually just `true`. The prop exists so a beat can mount the pieces
+ *   early and pour them in later.
  *
- * Nothing is held invisible before `live`: the wrapper is mounted by the beat
- * that needs it, so `live` is usually just `true`. The prop exists so a beat
- * can mount the pieces early and pour them in later.
+ * @see docs/guide.md
  */
 import React, { useLayoutEffect, useRef } from 'react';
 

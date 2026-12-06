@@ -1,9 +1,11 @@
 /**
  * @module sidepanel/components/rules/builder/preview/PreviewStepDown
- * @description The preview's step-down: who the condition matches, minus who the
- * rule's status scope does not reach, minus who it excludes, equals who it would
- * place. Each row states its number or names why there is none; the user-type
- * row is information beside the arithmetic, never a subtraction.
+ * @description The preview's step-down: who the condition matches, minus who the rule's
+ * status scope does not reach, minus who it excludes, equals who it would place.
+ *
+ * @remarks
+ * - Each row states its number or names why there is none.
+ * - The user-type row is information beside the arithmetic, never a subtraction.
  */
 import React from 'react';
 import type { CountWithheldReason, PreviewOutcome, Shown } from './previewOutcome';
@@ -57,11 +59,7 @@ const StepRow: React.FC<{
   </div>
 );
 
-/**
- * The step-down from matches to would-be members.
- *
- * @param props - See {@link PreviewStepDownProps}.
- */
+/** The step-down from matches to would-be members. */
 const PreviewStepDown: React.FC<PreviewStepDownProps> = ({ outcome }) => {
   const { stepDown: steps, coverage } = outcome;
   const unevaluable = steps.unevaluable;

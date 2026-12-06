@@ -1,43 +1,28 @@
 /**
  * @module sidepanel/selection/useRungSelection
- * @description Back a rung's checkbox column with the shared basket instead of
- * component-local state.
+ * @description Backs a rung's checkbox column with the shared basket instead of
+ * component-local state. Reach for it when converting a list rung from
+ * {@link module:sidepanel/hooks/useEntitySelection}.
  *
- * Every list in this panel already draws its rows against the same small
- * contract — a set of selected ids, a toggle, an add, a remove — which
- * {@link module:sidepanel/hooks/useEntitySelection} has served with `useState`.
- * This is the same contract answered by
- * {@link module:sidepanel/selection/selectionStore}, so converting a rung is one
- * hook swap rather than a rewrite of its rows.
+ * @remarks
+ * - It answers the same contract as `useEntitySelection` (a set of selected ids, a toggle, an
+ *   add, a remove) from {@link module:sidepanel/selection/selectionStore}, so converting a
+ *   rung is one hook swap rather than a rewrite of its rows.
+ * - Picks survive a tab switch and are not private to the list that made them. The basket is
+ *   keyed by `{kind, id}`, so `selectedIds` reports **every** entry of this kind, including
+ *   ones ticked on another surface, and a row draws itself ticked whenever the entity is in
+ *   the basket.
+ * - `selectShown` **adds** the ids it is handed and `deselectShown` **removes** them. Neither
+ *   touches an entry it was not handed, so a reader who ticked three people on the Users rung
+ *   and then pressed *Select all shown* in a group keeps those three. The caller hands the
+ *   filtered view's ids, so "shown" means the current search and filters.
+ * - `selectShown` returns its {@link AddOutcome} rather than `void`. A Select-all that crosses
+ *   {@link SELECTION_LIMIT} adds **nothing**, and the rung is the only thing that can say so on
+ *   screen. Swallowing the return would leave a reader looking at an unchanged count with no
+ *   explanation.
+ * - Ids resolve against the **full** list, never the filtered view, so picks survive filtering.
  *
- * ## What changes when a rung swaps
- *
- * The picks stop dying on a tab switch, and they stop being private to the list
- * that made them. A group ticked on the Groups rung is the same basket entry as
- * the same group ticked inside a user's memberships, because the basket is keyed
- * by `{kind, id}` — so `selectedIds` here reports **every** entry of this kind,
- * including ones ticked somewhere else. That is deliberate: a row must draw
- * itself ticked if the entity is in the basket, whatever surface put it there.
- *
- * ## Select all adds, Deselect removes, and both act on what is shown
- *
- * `selectShown` **adds** the ids it is handed and `deselectShown` **removes**
- * them; neither touches an entry it was not handed. A reader who ticked three
- * people on the Users rung, then opened a group and pressed *Select all shown*,
- * still has those three: the list's control is about the rows in front of them,
- * and a Select-all that silently replaced the partition used to throw away a
- * cohort assembled on another screen. The caller hands the filtered view's ids,
- * so "shown" means the current search and filters.
- *
- * `selectShown` returns its {@link AddOutcome} rather than `void`. A Select-all
- * that crosses {@link SELECTION_LIMIT} adds **nothing** and changes nothing — the
- * add is all-or-nothing — and the rung is the only thing that can say so on
- * screen. Swallowing that return would leave a reader looking at an unchanged
- * count with no explanation, which is the failure the all-or-nothing rule exists
- * to make visible.
- *
- * The invariant `useEntitySelection` documents is preserved exactly: ids resolve
- * against the **full** list, never the filtered view, so picks survive filtering.
+ * @see docs/selection-verbs.md
  */
 import { useCallback, useMemo } from 'react';
 import { useSelection } from './useSelection';
@@ -46,7 +31,7 @@ import type { AddOutcome, SelectionKind } from './selectionStore';
 /** What {@link useRungSelection} hands a list rung. */
 export interface RungSelection<T extends { id: string }> {
   /**
-   * Every basket id of this kind — including entities ticked on another surface
+   * Every basket id of this kind, including entities ticked on another surface
    * and not present in `entities`.
    */
   selectedIds: Set<string>;
@@ -55,14 +40,14 @@ export interface RungSelection<T extends { id: string }> {
   /** Tick or untick one row. */
   toggleSelect: (id: string) => void;
   /**
-   * Tick every id given — *Select all shown*. Additive: entries already held,
+   * Tick every id given, as *Select all shown*. Additive: entries already held,
    * including ones ticked on another screen, are kept.
    *
    * @returns What the basket did. A refusal adds nothing and must be reported.
    */
   selectShown: (ids: readonly string[]) => AddOutcome;
   /**
-   * Untick every id given — *Deselect shown*. Entries of this kind that were not
+   * Untick every id given, as *Deselect shown*. Entries of this kind that were not
    * handed in, including ones ticked on another screen, are kept.
    */
   deselectShown: (ids: readonly string[]) => void;

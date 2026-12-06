@@ -1,7 +1,9 @@
 /**
  * @module sidepanel/components/qualification/storyFixtures
- * @description Shared, obviously fake subjects and rules for the qualification
- * stories. No real org data ever ships in a story.
+ * @description Shared, obviously fake subjects and rules for the qualification stories.
+ *
+ * @remarks
+ * - No real org data ships in a story.
  */
 import type { MembershipRule, OktaUser } from '../../../shared/types';
 import type { RuleGroupContext } from '../../../shared/ruleEvaluator';

@@ -1,15 +1,14 @@
 /**
  * @module sidepanel/components/users/cascadeLines
- * @description Joins {@link BlastRadiusReport.cascades} to the rule rows it
- * references, so a row can render "which rules read this group, and what they
- * assign" without re-deriving anything.
+ * @description Joins {@link BlastRadiusReport.cascades} to the rule rows they reference, so a row
+ * can render which rules read a group and what they assign.
  *
- * Pure and I/O-free. `GroupCascadeRule` carries only a `ruleId` — the report's
- * `rules` array already holds every rule's name and target groups — and this is
- * where the two halves meet.
- *
- * Rule and group names are untrusted tenant data: rendered through React's
- * escaping only, never logged.
+ * @remarks
+ * - Pure and I/O-free.
+ * - `GroupCascadeRule` carries only a `ruleId`; the report's `rules` array holds each rule's name
+ *   and target groups, and this module is where the two halves meet.
+ * - Rule and group names are untrusted tenant data: render them through React's escaping only,
+ *   and never log them.
  */
 
 import type {
@@ -28,13 +27,13 @@ export interface CascadeLine {
   readonly ruleName: string;
   /** Which way this edit turns the rule's test of the group. */
   readonly direction: CascadeDirection;
-  /** How the condition named the group — drives the "matched by pattern" note. */
+  /** How the condition named the group: drives the "matched by pattern" note. */
   readonly matchedBy: ClauseGroupMatch;
   /** The groups this rule assigns matched users into. **Untrusted.** */
   readonly targetGroupNames: readonly string[];
 }
 
-/** The literal `match` kinds — a condition naming a group outright. */
+/** The literal `match` kinds: a condition naming a group outright. */
 const LITERAL_MATCHES: ReadonlySet<ClauseGroupMatch> = new Set<ClauseGroupMatch>(['id', 'name']);
 
 /**
@@ -55,8 +54,8 @@ export function isPatternMatch(line: CascadeLine): boolean {
  *
  * @param report - The report to read. Any status; a non-`computed` one has no cascades.
  * @returns Affected group id → its cascade lines, in the engine's order. Groups
- *   with no cascade are absent, never present-and-empty — the scan
- *   under-reports, so an empty entry would invite an unbackable absence claim.
+ *   with no cascade are absent, never present-and-empty: the scan under-reports, so an
+ *   empty entry would invite an absence claim nothing can back.
  */
 export function cascadeLinesByGroupId(
   report: BlastRadiusReport,

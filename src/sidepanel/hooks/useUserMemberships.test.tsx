@@ -12,7 +12,7 @@ import { peek, setEntry, resetEntityCache } from '../cache/entityCache';
 import { getUserGroupsRequest } from './getUserGroupsRequest';
 import type { OktaUser } from '../../shared/types';
 
-// D-051: the load's catch must log a narrowed string, never the raw caught
+// The load's catch must log a narrowed string, never the raw caught
 // error object — `logger.error` always emits, including in production.
 vi.mock('./getUserGroupsRequest', () => ({
   getUserGroupsRequest: vi.fn().mockRejectedValue(new Error('boundary validation failed')),
@@ -55,7 +55,7 @@ describe('useUserMemberships cache-hit loading lifecycle', () => {
   });
 });
 
-describe('useUserMemberships load failure logging (D-051)', () => {
+describe('useUserMemberships load failure logging', () => {
   it('logs a fixed string, never the caught message or error object', async () => {
     const { result } = renderHook(() => useUserMemberships({ targetTabId: 1 }));
 
@@ -119,7 +119,7 @@ describe('a membership list nobody read is not an empty one', () => {
   });
 });
 
-describe('membership rows are validated before they are analysed or cached (D-169)', () => {
+describe('membership rows are validated before they are analysed or cached', () => {
   it('fails the load on a row that does not parse, and caches nothing', async () => {
     vi.mocked(getUserGroupsRequest).mockResolvedValueOnce({
       success: true,

@@ -1,16 +1,16 @@
 /**
  * @module sidepanel/export/snapshot
- * @description The read-only view of the org snapshot a snapshot-sourced
- * descriptor is handed.
+ * @description The read-only view of the org snapshot a snapshot-sourced descriptor is
+ * handed.
  *
- * A snapshot source reads; it never syncs. The view exposes no `sync`, so an
- * export cannot issue a request, mount a listener, or trigger a top-up —
- * {@link module:sidepanel/hooks/useSnapshotTopUp} keeps sole ownership of the
- * one top-up a Home mount may spend.
- *
- * Rows are typed `unknown` on purpose: they are cached Okta responses from
- * plaintext IndexedDB, so a descriptor validates them with `parseOktaList`
- * before reading a field. This module logs nothing.
+ * @remarks
+ * - A snapshot source reads; it never syncs. The view exposes no `sync`, so an export
+ *   cannot issue a request, mount a listener, or trigger a top-up.
+ *   {@link module:sidepanel/hooks/useSnapshotTopUp} keeps sole ownership of the one top-up
+ *   a Home mount may spend.
+ * - Rows are typed `unknown`: they are cached Okta responses from plaintext IndexedDB, so a
+ *   descriptor validates them with `parseOktaList` before reading a field.
+ * - This module logs nothing.
  */
 
 import type { FigureSource } from './countResolution';

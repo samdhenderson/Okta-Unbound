@@ -1,13 +1,14 @@
 /**
  * @module sidepanel/components/policies/customExpressionLines
- * @description Reads an app sign-in rule's custom expression as indented lines
- * for the Policies tab's read view: the sentence lens's structure (all of / any
- * of / none of, conditions, memberships) in the sentence editor's own words,
- * with every value shown as its exact source text.
+ * @description Reads an app sign-in rule's custom expression as indented lines for the
+ * Policies tab's read view: the sentence lens's structure (all of / any of / none of,
+ * conditions, memberships) in the sentence editor's own words, with every value shown as its
+ * exact source text.
  *
- * Values are never paraphrased: `user.profile.department` reads as written, so
- * the line states what the expression says and nothing the panel inferred.
- * Text the lens keeps as written carries its reason code.
+ * @remarks
+ * - Values are never paraphrased: `user.profile.department` reads as written, so the line
+ *   states what the expression says and nothing the panel inferred.
+ * - Text the lens keeps as written carries its reason code.
  */
 
 import { createDoc, sliceOf } from '../../../shared/rules/builder/document';
@@ -182,8 +183,8 @@ function capitalise(text: string): string {
  * The read view's lines for a custom expression.
  *
  * @param source - The expression. **Untrusted.**
- * @param schema - The user profile's types, when loaded: `contains` on a
- *   profile attribute reads by its type, and stays kept as written without it.
+ * @param schema - The user profile's types, when loaded: `contains` on a profile attribute
+ *   reads by its type, and stays kept as written without it.
  * @param surface - The policy's surface: app sign-in, or account management.
  * @param phrase - The root line's words; the surface's own by default.
  * @returns The lines, root first.

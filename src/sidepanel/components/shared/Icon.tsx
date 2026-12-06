@@ -1,11 +1,10 @@
 /**
  * @module sidepanel/components/shared/Icon
- * @description Inline SVG icon registry shared across the Overview tab components.
+ * @description The inline SVG icon registry. A single stateless component maps an
+ * {@link IconType} name to a Tailwind-sized, `currentColor` stroked SVG, so stat cards, quick
+ * actions and facets reference icons by name without importing an external icon library.
  *
- * A single stateless component that maps an {@link IconType} name to a
- * Tailwind-sized, `currentColor` stroked SVG. Keeping the set here lets stat
- * cards, quick actions, and facets reference icons by name without importing an
- * external icon library.
+ * @see docs/components.md
  */
 import React from 'react';
 import { MARK_VIEWBOX, stillMarkKeys } from './unboundGeometry';
@@ -14,7 +13,7 @@ import { MARK_VIEWBOX, stillMarkKeys } from './unboundGeometry';
 const RING_KEYS = stillMarkKeys('ring');
 
 /**
- * Every icon name this registry can render — the single list the `Icon` catalog
+ * Every icon name this registry can render: the single list the `Icon` catalog
  * story maps over, so a new glyph cannot be missing from it. Add a name here and a
  * matching entry in the `icons` map inside {@link Icon}; the map is typed
  * `Record<IconType, …>`, so the compiler rejects a name with no glyph.

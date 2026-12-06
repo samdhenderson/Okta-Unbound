@@ -3,16 +3,17 @@
  * @description The Export configure view's sticky footer: the count, or the one
  * reason Download is off, beside Preview and Download CSV.
  *
- * A band at the scroller's bottom edge, in flow: `sticky` above the docked
- * activity bar, so it consumes `--activity-h` for its offset. It measures itself
- * and publishes `--export-footer-h` on its `TabPanel` (`[data-header-scope]`),
- * which the configure view consumes as a scroll margin so a focused control is
- * never scrolled underneath it. Nothing hard-codes its height
- * (`docs/page-shell.md`).
+ * @remarks
+ * - A band at the scroller's bottom edge, in flow: `sticky` above the docked activity bar,
+ *   so it consumes `--activity-h` for its offset.
+ * - It measures itself and publishes `--export-footer-h` on its `TabPanel`
+ *   (`[data-header-scope]`), which the configure view consumes as a scroll margin so a
+ *   focused control is never scrolled underneath it. Nothing hard-codes its height.
+ * - The message is one sentence derived from a typed code: an {@link ExportBlock} when
+ *   Preview and Download are off, else the {@link ExportCountState}. Its copy lives in
+ *   `exportCopy.ts`; nothing here reads it back.
  *
- * The message is one sentence derived from a typed code: an {@link ExportBlock}
- * when Preview and Download are off, else the {@link ExportCountState}. Its copy
- * lives in `exportCopy.ts`; nothing here reads it back.
+ * @see docs/page-shell.md
  */
 import React, { useRef } from 'react';
 import { Button } from '../shared';
@@ -35,7 +36,7 @@ export interface ExportFooterProps {
   onDownload: () => void;
   /** Whether the Export tab is the visible one; a hidden tab publishes no height. */
   isActive: boolean;
-  /** Keep the band in flow rather than sticky — for a frame that does not scroll. */
+  /** Keep the band in flow rather than sticky, for a frame that does not scroll. */
   sticky?: boolean;
 }
 

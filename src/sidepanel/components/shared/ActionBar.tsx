@@ -1,51 +1,42 @@
 /**
  * @module sidepanel/components/shared/ActionBar
- * @description The page-level action strip of a detail view: a verb whose object
- * is the whole page belongs here, a verb scoped to one section belongs in that
- * section's `DetailSection.actions` slot.
+ * @description The page-level action strip of a detail view. A verb whose object is the whole
+ * page belongs here; a verb scoped to one section belongs in that section's
+ * `DetailSection.actions` slot.
  *
- * Actions are passed as {@link ActionDescriptor} data rather than children so the
- * strip can measure them and re-split the row as the panel resizes — everything,
- * then icons dropped, then the tail moved behind **More**. The arithmetic is
- * {@link sidepanel/components/shared/actionBarFit.fitActions} and the measuring is
- * {@link sidepanel/components/shared/useActionOverflow.useActionOverflow}. A
- * descriptor therefore carries no JSX; arbitrary UI goes in
- * {@link ActionBarProps.expansion}.
+ * @remarks
+ * - Actions are passed as {@link ActionDescriptor} data, not children, so the strip can measure
+ *   them and re-split the row as the panel resizes: everything, then icons dropped, then the tail
+ *   moved behind **More**. The arithmetic is `actionBarFit.fitActions` and the measuring is
+ *   `useActionOverflow`. A descriptor carries no JSX; arbitrary UI goes in
+ *   {@link ActionBarProps.expansion}.
+ * - The band is the second sticky band: `top` resolves to `--header-h` (default `0px`) and it
+ *   sits at `z-30`, above the page header, so the docking merge paints over the seam where the two
+ *   meet. The merge is a CSS scroll-driven animation driven by the zero-size view-timeline
+ *   sentinel this component renders beside the band (`.dock-band` / `.dock-sentinel` in
+ *   `tailwind.css`). `sticky={false}` renders no sentinel and never docks.
+ * - Docked, the verbs travel onto the column's edge on the same timeline, by a distance
+ *   `tailwind.css` derives from the measured bleed. The classes here only say which way each
+ *   piece goes: `.dock-row` (leading items move toward the start), `.dock-trail` and
+ *   `.dock-row-end` (**More** and the register move toward the end), and `.dock-reach` (the
+ *   full-width sub-row widens). Every row's inline padding is `--dock-pad`, the variable the
+ *   travel is computed from, so the two cannot drift.
+ * - Sticky, the band publishes its measured height as `--strip-h` on its tab's
+ *   `[data-header-scope]`, the way `PageHeader` publishes `--header-h`, so a row can be scrolled
+ *   to land just below the docked strip: `var(--header-h, 0px) + var(--strip-h, 0px)`. A tab
+ *   keeps every rung's strip mounted, so only the strip on screen holds it; on a rung with no
+ *   strip it is unset and reads as `0px`.
+ * - Rows render in a fixed order: action row, {@link ActionBarProps.subRow},
+ *   {@link ActionBarProps.register}, then the disclosure tier. The action row and the register
+ *   overflow into that one tier behind the one **More** control. Tier children stay mounted while
+ *   closed, held out of the accessible tree with `inert`, so closing it resets nothing.
+ * - {@link ActionBarProps.selectionBar} lets the action row turn into a selection bar while rows
+ *   on the page are ticked (`ActionBarSelection`). The two share one grid cell and crossfade in
+ *   place, so nothing below the strip moves. While the selection bar shows, the page's tier is
+ *   closed and its row is `inert`; when the bar leaves, its own tier closes with it. Focus that
+ *   was inside the row going `inert` moves to the first control of the row arriving.
  *
- * The band is the second sticky band: `top` resolves to `--header-h` (default
- * `0px`) and it sits at `z-30`, above the page header, so the docking merge
- * paints over the seam where the two meet. The merge itself is a CSS scroll-driven
- * animation driven by the zero-size view-timeline sentinel this component renders
- * beside the band; the geometry lives in `.dock-band` / `.dock-sentinel` in
- * `tailwind.css`. `sticky={false}` renders no sentinel and never docks.
- *
- * Docked, the verbs travel onto the column's edge on the same timeline, by a
- * distance `tailwind.css` derives from the measured bleed. The classes here only say
- * which way each piece goes: `.dock-row` (leading items move toward the start),
- * `.dock-trail` and `.dock-row-end` (**More** and the register move toward the end), and
- * `.dock-reach` (the full-width sub-row widens). Every row's inline padding is
- * `--dock-pad`, the variable the travel is computed from, so the two cannot drift.
- *
- * Sticky, the band publishes its measured height as `--strip-h` on its tab's
- * `[data-header-scope]`, the way `PageHeader` publishes `--header-h`, so a row can be
- * scrolled to land just below the docked strip: `var(--header-h, 0px) +
- * var(--strip-h, 0px)`. A tab keeps every rung's strip mounted, so only the strip on
- * screen holds it; on a rung with no strip it is unset and reads as `0px`.
- *
- * Rows render in a fixed order: action row, {@link ActionBarProps.subRow},
- * {@link ActionBarProps.register}, then the disclosure tier. Both the action row
- * and the register overflow into that one tier behind the one **More** control.
- * Tier children stay mounted while closed, held out of the accessible tree with
- * `inert`, so closing it resets nothing.
- *
- * {@link ActionBarProps.selectionBar} lets the action row turn into a selection
- * bar while rows on the page are ticked — the two share one grid cell and
- * crossfade in place, so nothing below the strip moves
- * ({@link sidepanel/components/shared/ActionBarSelection}). While the selection
- * bar shows, the page's tier is closed and its row is `inert`; when the bar
- * leaves, its own tier closes with it. Focus that was inside the row going
- * `inert` moves to the first control of the row arriving, so a keyboard user is
- * never left on a control that has stopped existing.
+ * @see docs/action-bars.md
  */
 import React, { useCallback, useId, useLayoutEffect, useRef, useState } from 'react';
 import Button, { type ButtonSize } from './Button';
@@ -81,15 +72,15 @@ export interface ActionRegister {
    * `ListCountRow`, beside the figures they act on. What is left here is verbs
    * whose object is the ticked rows.
    *
-   * The leading position is still a safety property. Everything here appears and
+   * The leading position is a safety property. Everything here appears and
    * disappears with the selection size, so position one must hold the verb whose
-   * worst outcome is another click — never a destructive one, which would land
+   * worst outcome is another click, never a destructive one, which would land
    * under the pixel a harmless verb occupied a tick earlier.
    *
    * **No label here carries a count.** How many rows the filter matched and how
    * many are ticked are the rung's `ListCountRow`'s to state, once, above the
-   * list. A number written in two places is one that can disagree with itself,
-   * and a label that grows a digit re-measures the row it sits in.
+   * list. A number written in two places can disagree with itself, and a label
+   * that grows a digit re-measures the row it sits in.
    */
   actions: readonly ActionDescriptor[];
 }
@@ -112,7 +103,7 @@ export interface ActionBarProps {
   sticky?: boolean;
   /**
    * Always-visible caller UI rendered inside the band, directly beneath the action
-   * row — a list rung's search field is the case it exists for. It rides the merge
+   * row. A list rung's search field is the case it exists for. It rides the merge
    * with the rest of the band, so keep it to one row: a tall sub-row makes a tall
    * pinned band in a 360px panel. It may carry JSX because it is never measured.
    */
@@ -137,7 +128,7 @@ export interface ActionBarProps {
   onTierOpenChange?: (open: boolean) => void;
   /**
    * The selection bar the action row crossfades into while rows on the page are
-   * ticked. Pass it on a rung whose page lists tickable rows, in every state —
+   * ticked. Pass it on a rung whose page lists tickable rows, in every state:
    * `active` decides which row shows, and the shared cell holds its height in
    * both, so the swap never pushes the page down.
    */
@@ -168,7 +159,7 @@ const splitByPriority = (
 /**
  * The register renders one size below the action row (24px against 36px), which
  * is what marks it subordinate to the page's own verbs. Declared once because the
- * visible row and its measurement probe must agree; see {@link MeasureProbe}.
+ * visible row and its measurement probe must agree; see `MeasureProbe`.
  */
 const REGISTER_BUTTON_SIZE = 'xs' as const;
 

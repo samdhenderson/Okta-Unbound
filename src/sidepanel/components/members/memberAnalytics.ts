@@ -1,8 +1,11 @@
 /**
  * @module sidepanel/components/members/memberAnalytics
  * @description Pure, memoizable helpers for the group Member Explorer: composition
- * breakdowns, MFA facet breakdowns, and member filtering. Kept free of React so the
- * heavy work over large groups (up to ~64k members) is easy to test and reason about.
+ * breakdowns, MFA facet breakdowns, and member filtering.
+ *
+ * @remarks
+ * - Free of React, so the heavy work over large groups (up to ~64k members) is easy to test
+ *   and reason about.
  */
 
 import type { OktaUser, MemberMfaResult } from '../../../shared/types';
@@ -466,7 +469,7 @@ export function getObservedFactorLabels(mfaResults: Map<string, MemberMfaResult>
  *
  * Unlike {@link computeMfaBreakdown}, whose rows overlap and sum past the group,
  * these three buckets are mutually exclusive and sum to
- * {@link MfaEnrollmentSummary.scanned} — so a proportion bar may be drawn over them.
+ * {@link MfaEnrollmentSummary.scanned}, so a proportion bar may be drawn over them.
  */
 export interface MfaEnrollmentSummary {
   /** Members a scan result exists for. The denominator every `pct` here uses. */
@@ -474,7 +477,7 @@ export interface MfaEnrollmentSummary {
   /** Members in the roster. Equal to `scanned` after a scan that ran to completion. */
   total: number;
   /**
-   * The buckets — `none`, `single`, `multiple` — in that order. Percentages are
+   * The buckets (`none`, `single`, `multiple`) in that order. Percentages are
    * over {@link MfaEnrollmentSummary.scanned}, never over the roster: a cancelled
    * scan learned nothing about the members it never reached.
    */
@@ -486,7 +489,7 @@ export interface MfaEnrollmentSummary {
  *
  * @param members - The group's roster.
  * @param mfaResults - Per-member scan results, or `null` before a scan has run.
- * @returns The partition, or `null` when no scan has run — **absent, not zeroed**.
+ * @returns The partition, or `null` when no scan has run: absent, not zeroed.
  *   Rendering `0 unprotected` for a group nobody has scanned states a fact that
  *   was never established.
  */
@@ -534,7 +537,7 @@ export type MfaSignalKind = 'unprotected' | 'single-factor' | 'partial-scan';
 export interface MfaSignal {
   /** Which signal this is. Mapped to a badge variant at the call site. */
   kind: MfaSignalKind;
-  /** Badge text — a self-contained phrase. */
+  /** Badge text, a self-contained phrase. */
   label: string;
   /** The longer sentence, for the badge's tooltip. */
   description: string;
@@ -544,7 +547,7 @@ export interface MfaSignal {
  * The signals an enrollment partition carries. `partial-scan` makes the card's
  * denominator visible: every figure is over `scanned`, not the roster.
  *
- * @returns The signals, strongest first. Empty is an answer — a fully scanned,
+ * @returns The signals, strongest first. Empty is an answer: a fully scanned,
  *   fully multi-factor group has nothing flagged.
  */
 export function mfaSignals(summary: MfaEnrollmentSummary): MfaSignal[] {
@@ -776,7 +779,7 @@ export function sortMembers(
 
 /**
  * Share of the dominant value at or above which an attribute is treated as
- * having a house style worth diverging from. Below it there is no standard —
+ * having a house style worth diverging from. Below it there is no standard:
  * a 40/35/25 split is a legitimate spread, not an outlier.
  */
 export const OUTLIER_DOMINANT_SHARE = 60;
@@ -789,14 +792,14 @@ export const OUTLIER_MAX_SHARE = 10;
 
 /**
  * The values in one attribute's distribution that look like drift rather than
- * spread — `Engineering` in 94 rows and `engineering` in 3.
+ * spread, such as `Engineering` in 94 rows and `engineering` in 3.
  *
  * Conservative by design: a dominant value must exist
  * ({@link OUTLIER_DOMINANT_SHARE}), and blanks, the `Other` aggregate, and the
  * dominant value itself are never flagged.
  *
  * @returns The canonical values that look like drift, in report order. Empty
- * when nothing qualifies — the common case.
+ * when nothing qualifies, which is the common case.
  */
 export function outlierValues(summary: AttributeSummary): string[] {
   const real = summary.rows.filter((row) => row.value !== NONE_VALUE && row.value !== OTHER_VALUE);
@@ -819,7 +822,7 @@ export function outlierValues(summary: AttributeSummary): string[] {
 
 /**
  * Weight of the drift signal: two or more values differing only in case or
- * whitespace. The heaviest of the three — it is the only one that names
+ * whitespace. The heaviest of the three, because it is the only one that names
  * something wrong, and it silently splits a rule's population.
  */
 export const DRIFT_WEIGHT = 4;
@@ -839,18 +842,18 @@ export const RULE_WEIGHT = 1;
 
 /**
  * Share of the roster (percent) at or above which the folded-away tail is a
- * signal rather than a footnote — the point where the named rows stop
+ * signal rather than a footnote: the point where the named rows stop
  * describing the group.
  */
 export const TAIL_SHARE_THRESHOLD = 20;
 
 /**
  * Fold a raw attribute value to the form near-duplicate detection compares on:
- * trimmed, lower-cased, whitespace runs collapsed. Nothing else — punctuation,
+ * trimmed, lower-cased, whitespace runs collapsed. Nothing else: punctuation,
  * abbreviation and spelling are not normalized, because only a human can say
  * whether `Eng` and `Engineering` are the same team.
  *
- * @returns The comparison key. Never shown to a reader — the original spelling is.
+ * @returns The comparison key. Never shown to a reader; the original spelling is.
  */
 export function normalizeAttributeValue(raw: string): string {
   return raw.trim().toLowerCase().replace(/\s+/g, ' ');
@@ -858,7 +861,7 @@ export function normalizeAttributeValue(raw: string): string {
 
 /**
  * The values in a set that differ from another value **only** in case or
- * whitespace — `Engineering`, `engineering` and `ENGINEERING` in one group.
+ * whitespace, such as `Engineering`, `engineering` and `ENGINEERING` in one group.
  *
  * Unlike {@link outlierValues} this needs no dominant value and holds at any
  * distribution shape, but makes no claim about which spelling is right. Blanks
@@ -896,7 +899,7 @@ export type AttributeSignalKind = AttributeSignal['kind'];
 interface AttributeSignalBase {
   /** This signal's contribution to the attribute's score. */
   weight: number;
-  /** Badge text — a self-contained phrase, derived from the evidence. */
+  /** Badge text, a self-contained phrase derived from the evidence. */
   label: string;
   /** The longer sentence, for the badge's tooltip, derived from the evidence. */
   description: string;
@@ -943,7 +946,7 @@ export function attributeTailCount(summary: AttributeSummary): number {
 /**
  * An attribute's near-duplicate values, preferring the set
  * {@link discoverAttributeBreakdowns} computed over the full value map. Falls
- * back to the named rows for a hand-built summary — weaker, since it cannot see
+ * back to the named rows for a hand-built summary, which is weaker since it cannot see
  * the tail, but never wrong.
  */
 export function attributeDriftValues(summary: AttributeSummary): string[] {
@@ -961,7 +964,7 @@ export function attributeDriftValues(summary: AttributeSummary): string[] {
  *
  * @param summary - One attribute's precomputed distribution.
  * @param ruleCount - How many feeding rules reference the attribute.
- * @returns The signals that hold. Empty means the attribute is quiet — a real
+ * @returns The signals that hold. Empty means the attribute is quiet, which is a real
  * answer, not a missing one.
  */
 export function attributeSignals(summary: AttributeSummary, ruleCount: number): AttributeSignal[] {
@@ -1012,7 +1015,7 @@ export interface RankedAttribute {
   signals: AttributeSignal[];
   /** Sum of the signals' weights. */
   score: number;
-  /** `true` when at least one signal holds — the flagged/quiet split. */
+  /** `true` when at least one signal holds: the flagged/quiet split. */
   flagged: boolean;
 }
 

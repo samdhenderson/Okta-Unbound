@@ -1,10 +1,12 @@
 /**
  * @module sidepanel/components/members/AttributeFacet
- * @description Compact card visualizing one profile attribute's value distribution as clickable filters.
+ * @description Compact card visualizing one profile attribute's value distribution as clickable
+ * filters.
  *
- * Shows a segmented "spread bar" plus a short legend of the leading values; every
- * segment/legend entry toggles a member-list filter, and "View all" opens the
- * full distribution. Named values use an indigo ramp; "(none)"/"Other" use neutrals.
+ * @remarks
+ * - It shows a segmented "spread bar" plus a short legend of the leading values. Every segment
+ *   and legend entry toggles a member-list filter, and "View all" opens the full distribution.
+ * - Named values use an indigo ramp. "(none)" and "Other" use neutrals.
  */
 import React from 'react';
 import type { AttributeSummary, BreakdownRow } from './memberAnalytics';

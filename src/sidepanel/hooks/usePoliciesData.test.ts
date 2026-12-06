@@ -56,7 +56,7 @@ describe('usePoliciesData', () => {
     expect(api.listPolicies).not.toHaveBeenCalled();
   });
 
-  it('never serves one org’s cached list to another org (D-168)', async () => {
+  it('never serves one org’s cached list to another org', async () => {
     setEntry(policiesCacheKey(ORIGIN), policies);
     api.listPolicies.mockResolvedValue({ outcome: 'listed', policies: [] });
 

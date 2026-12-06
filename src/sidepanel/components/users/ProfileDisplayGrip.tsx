@@ -1,18 +1,16 @@
 /**
  * @module sidepanel/components/users/ProfileDisplayGrip
- * @description The reorder handle used by both halves of customize mode — one on
- * every attribute row, one on every section.
+ * @description The reorder handle used by both halves of customize mode: one on every
+ * attribute row, one on every section.
  *
- * The same control starts a pointer drag on `pointerdown` and runs a
- * lift-step-drop conversation on its own key events: **Space or Enter** lifts
- * then drops; **arrow keys** move — up/down within and across sections,
- * left/right a whole section at a time; **Escape** puts it back. `aria-pressed`
- * carries the lifted state.
- *
- * The handle takes focus back after every keyboard move, because a move
- * re-parents (and so remounts) the row and the lift must keep its steering.
- *
- * The label is a tenant-authored name; nothing here logs it.
+ * @remarks
+ * - One control starts a pointer drag on `pointerdown` and runs a lift-step-drop conversation on
+ *   its own key events. Space or Enter lifts, then drops. Arrow keys move: up/down within and
+ *   across sections, left/right a whole section at a time. Escape puts it back.
+ *   `aria-pressed` carries the lifted state.
+ * - The handle takes focus back after every keyboard move, because a move re-parents (and so
+ *   remounts) the row and the lift must keep its steering.
+ * - The label is a tenant-authored name; nothing here logs it.
  */
 import React, { useEffect, useRef } from 'react';
 import { IconButton } from '../shared';
@@ -21,7 +19,7 @@ import type { AttributeStep } from './profileDisplayOps';
 
 /** Props for {@link ProfileDisplayGrip}. */
 export interface ProfileDisplayGripProps {
-  /** What this handle moves — an attribute's label or a category's name. */
+  /** What this handle moves: an attribute's label or a category's name. */
   label: string;
   /** `true` while this handle's item is lifted; reflected as `aria-pressed`. */
   lifted: boolean;

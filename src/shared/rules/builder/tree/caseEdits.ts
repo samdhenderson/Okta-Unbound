@@ -1,21 +1,21 @@
 /**
  * @module shared/rules/builder/tree/caseEdits
- * @description "Ignore case" as a tree edit: whether a text test is in the
- * case-folded shape, and the edit that puts it there or takes it out.
+ * @description "Ignore case" as a tree edit: whether a text test is in the case-folded shape,
+ * and the edit that puts it there or takes it out.
  *
- * Two shapes fold: an equality of text with a string literal (`==`/`!=`,
- * either side order), and a string test call whose first argument is the text
- * and whose second is a string literal (`String.startsWith`,
- * `String.stringContains`, `String.endsWith`). The folded shape wraps the text
- * in `String.toLowerCase` and holds the literal in lower case:
- * `String.toLowerCase(user.x) == "lowercase"`.
- *
- * Turning it on wraps the text and lowercases the literal; turning it off
- * unwraps the text and leaves it and the literal exactly as written. Either
- * way a comparison is re-written text first. Turning it on re-prints an
- * attribute read canonically, keeping a computed key (`user["x"]`) computed.
- * The result is printed through the proved printer (`replaceNode`), so it
- * reads back as the draft or is refused.
+ * @remarks
+ * - Two shapes fold: an equality of text with a string literal (`==`/`!=`, either side
+ *   order), and a string test call whose first argument is the text and whose second is a
+ *   string literal (`String.startsWith`, `String.stringContains`, `String.endsWith`).
+ * - The folded shape wraps the text in `String.toLowerCase` and holds the literal in lower
+ *   case: `String.toLowerCase(user.x) == "lowercase"`.
+ * - Turning it on wraps the text and lowercases the literal. Turning it off unwraps the text
+ *   and leaves it and the literal exactly as written. Either way a comparison is re-written
+ *   text first.
+ * - Turning it on re-prints an attribute read canonically, keeping a computed key
+ *   (`user["x"]`) computed.
+ * - The result is printed through the proved printer (`replaceNode`), so it reads back as the
+ *   draft or is refused.
  */
 
 import type { CatalogName } from '../../dialect/catalog';
@@ -104,8 +104,8 @@ function caseShape(node: TreeNode): CaseShape | undefined {
 }
 
 /**
- * Whether a text test ignores case: `on` in the folded shape — the text
- * wrapped in `String.toLowerCase` and a literal already in lower case — `off`
+ * Whether a text test ignores case: `on` in the folded shape (the text
+ * wrapped in `String.toLowerCase` and a literal already in lower case), `off`
  * for any other foldable test, and `undefined` when it cannot fold (a number,
  * a boolean, `<`, `null`, a test this edit does not know).
  *

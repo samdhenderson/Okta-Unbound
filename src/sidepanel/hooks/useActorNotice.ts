@@ -3,14 +3,13 @@
  * @description Tells the admin, once and non-blockingly, that an audited operation could
  * not name them.
  *
- * An operation whose `getCurrentUser()` lookup comes back `kind: 'unavailable'` is
- * recorded as `performedBy: null` / `actorResolution: 'unavailable'` (`D-013a`/`D-013b`);
- * this says so at the time, rather than leaving the gap to be found months later in a CSV
- * export (`D-013c`).
- *
- * The notice never blocks, confirms, or aborts the write — refusing a legitimate admin
- * action over a failed metadata lookup is worse than a labelled gap (`D-013`). It renders
- * through the shared `AlertMessage` as a `warning`.
+ * @remarks
+ * - An operation whose `getCurrentUser()` lookup comes back `kind: 'unavailable'` is
+ *   recorded as `performedBy: null` / `actorResolution: 'unavailable'`. This hook says so
+ *   at the time, rather than leaving the gap to be found months later in a CSV export.
+ * - The notice never blocks, confirms, or aborts the write. Refusing a legitimate admin
+ *   action over a failed metadata lookup is worse than a labelled gap.
+ * - It renders through the shared `AlertMessage` as a `warning`.
  */
 
 import { useCallback, useState } from 'react';
@@ -19,7 +18,7 @@ import type { Actor } from './useOktaApi/core';
 
 /**
  * The exact copy shown when the acting admin could not be resolved. Shared by
- * every audited flow so all three say the same thing (`D-013c`).
+ * every audited flow so all three say the same thing.
  */
 export const ACTOR_UNAVAILABLE_TEXT =
   "Couldn't confirm your signed-in identity. This action will be recorded without an actor.";

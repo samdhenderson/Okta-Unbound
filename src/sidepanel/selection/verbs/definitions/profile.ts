@@ -1,95 +1,34 @@
 /**
  * @module sidepanel/selection/verbs/definitions/profile
- * @description The bulk profile verb: set one profile attribute to one value
- * across every ticked user.
+ * @description The bulk profile verb: set one profile attribute to one value across every ticked
+ * user. It is the first verb that writes to a person rather than to a membership.
  *
- * This is the cohort case the basket exists for — everyone in Marketing whose
- * department becomes Advertising — and it is the first verb that writes to a
- * person rather than to a membership.
+ * @remarks
+ * - Only attributes this client may write are offered. Each candidate is judged per ticked user
+ *   by the same `components/users/profileEditability` gate the single-user editor uses, so the two
+ *   surfaces cannot disagree. An attribute that gate locks is omitted, not offered and then
+ *   rejected (`docs/claims.md`). The choices come from
+ *   {@link setUserProfileAttribute.prepareFields}, because which attributes an org defines is a
+ *   schema read.
+ * - An attribute is offered when it is writable on at least one ticked user, and the row says so
+ *   when that is not all of them. The users it is not writable on are excluded from the run and
+ *   counted in the confirm, never written and rejected.
+ * - The value question is built from the attribute already picked (`VerbField.refreshesFields`):
+ *   an enumerated attribute is answered from its real values, a numeric one by a numeric field,
+ *   a boolean by a two-option picker. A checkbox has no state for unanswered, so it is not used.
+ *   The answer is turned back into the schema's type by `coerceDraftValue`, the same function the
+ *   single-user editor uses.
+ * - Every ticked user's profile and app assignments are read once, as the dialog opens, and
+ *   parked in `VerbContext.memo`. The attribute list (each attribute's spread comes from
+ *   `memberAnalytics`, as on the group Insights tab), the value form and the preflight all work
+ *   from that read. A user already holding the value contributes no write.
+ * - The read is not served from the entity cache: these values seed the undo capture and decide
+ *   which users the write skips, so they must be what Okta said during this run.
+ * - A cohort past `MAX_CAPTURED_COHORT` (`shared/undoManager`) refuses whole, before a single
+ *   request, because the size of the selection settles it. The run is undoable only insofar as
+ *   its prior values were captured, so it is never truncated to fit.
  *
- * ## Only attributes this client may actually write are offered
- *
- * Which attributes an org defines is a schema read, not a constant, so the
- * choices are resolved by {@link setUserProfileAttribute.prepareFields} rather
- * than hard-coded. Each candidate is judged by the same
- * `components/users/profileEditability` gate the single-user editor uses, so the
- * two surfaces cannot disagree about the same attribute — and an attribute that
- * gate locks is **omitted** from the list rather than offered and then rejected
- * (`docs/claims.md`).
- *
- * The gate is asked about a cohort, not about one person, so it is asked without
- * a user: no `credentials.provider`. That absence is deny-by-default there,
- * which is right here — `login` stays out, and a cohort cannot share one
- * sign-in name anyway.
- *
- * ## Mastering is asked per user, because that is the only true answer
- *
- * Okta stamps `master: { type: 'PROFILE_MASTER' }` on nearly every base
- * attribute a real org defines, and that gate only opens for a user **no
- * profile source reaches**. Asking it with no app list at all locks every one of
- * them, which left this verb with nothing to offer in any org that had not
- * opted out of the default.
- *
- * An org-wide answer was tried next — does *any* app here master profiles — and
- * is not good enough either. An org with one profile-source app still has most
- * of its users nowhere near it, and the org-wide answer withheld those
- * attributes for all of them. The single-user editor, asking per user, offered
- * the same attributes on the same people.
- *
- * So this asks what the editor asks: `getUserApps` per ticked user, through the
- * same `profileMastering` and the same `attributeEditability`. The two surfaces
- * cannot disagree about the same attribute on the same person, which is the
- * reason that gate is a shared module.
- *
- * An attribute is offered when it is writable on **at least one** ticked user,
- * and the row says so when that is not all of them. The users it is not writable
- * on are excluded from the run and counted in the confirm — left alone, never
- * written and rejected.
- *
- * Every attribute that gate calls editable is offered, whatever its type. The
- * *value* question is asked second and built from the attribute already picked,
- * so an enumerated attribute is answered by choosing one of its real values, a
- * numeric one by a numeric field, and a boolean by true or false — never by a
- * typed string that would be discovered to be wrong one rejected write at a
- * time. That is what `VerbField.refreshesFields` exists for.
- *
- * A boolean is offered as a two-option picker rather than a checkbox: a
- * checkbox has no state for *unanswered*, and a bulk write that defaulted
- * silently to `false` would change people nobody chose to change.
- *
- * The typed answer is turned back into the schema's own type by the same
- * `coerceDraftValue` the single-user editor uses, so the two surfaces cannot
- * write the same attribute as two different types.
- *
- * ## One read of the cohort, before the question is even asked
- *
- * Every ticked user's profile and app assignments are read once, as the dialog
- * opens, and parked in the run's `VerbContext.memo`. Everything after it is
- * local:
- *
- * - **the attribute list** states which attributes are writable on whom, and
- *   each attribute's spread across the cohort —
- *   the same `memberAnalytics` breakdown the group Insights tab draws — so the
- *   reader picks what to overwrite while looking at what is there;
- * - **trying another attribute** costs nothing, though it rebuilds the form;
- * - **the preflight** measures who actually changes from that same read. How
- *   many already hold the value is not a fact the basket holds and it decides
- *   the run's whole cost, since a user already holding it contributes **no
- *   write**.
- *
- * The read is deliberately not served from the entity cache: these values seed
- * the undo capture and decide which users the write skips, so they must be what
- * Okta said during this run.
- *
- * ## The cohort cap, and why it refuses rather than shrinks
- *
- * A run is undoable only insofar as its prior values were captured, and that
- * capture is bounded by `MAX_CAPTURED_COHORT` (`shared/undoManager`). A cohort
- * past it refuses whole — before a single request, since the size of the
- * selection settles it and reading a hundred profiles to confirm what is
- * already known would be spending on nothing. Writing un-undoably while
- * the history row offers an undo is the confidently-wrong claim this app exists
- * not to make; truncating to fit would be worse still.
+ * @see docs/selection-verbs.md
  */
 import {
   MAX_CAPTURED_COHORT,
@@ -177,7 +116,7 @@ interface BulkProfilePayload {
   attributeLabel: string;
   /** The value every target will be set to, in the schema's own type. */
   newRaw: unknown;
-  /** That same value as it reads — an enumerated attribute's label, not its code. */
+  /** That same value as it reads: an enumerated attribute's label, not its code. */
   newDisplay: string;
   /** The users that will change, in basket order. */
   targets: ProfileTarget[];
@@ -216,7 +155,7 @@ interface OfferableAttribute {
   /** Ids of the ticked users this attribute may be written on, in basket order. */
   writable: readonly string[];
   /**
-   * Why the rest are excluded, named by the system that owns them — e.g.
+   * Why the rest are excluded, named by the system that owns them, such as
    * `Workday`. Absent when nothing external owns it for anyone, or when Okta
    * named no source.
    */
@@ -228,8 +167,8 @@ interface AttributeOffer {
   /** Every attribute writable on at least one ticked user, in schema order. */
   offerable: OfferableAttribute[];
   /**
-   * How many the schema defines that are writable on **no** ticked user — the
-   * count the field states so an absence is never silent.
+   * How many the schema defines that are writable on **no** ticked user. The
+   * field states the count so an absence is never silent.
    */
   withheld: number;
   /** The systems that own the withheld ones, named. */
@@ -248,13 +187,11 @@ const BOOLEAN_OPTIONS: readonly EditOption[] = [
  * Mastering is a per-user fact and this asks it as one, exactly as the
  * single-user editor does: the same `attributeEditability` gate, over the same
  * `profileMastering` built from the same `getUserApps` walk. The two surfaces
- * therefore cannot disagree about the same attribute on the same person — which
- * is the whole reason the gate is a shared module.
+ * therefore cannot disagree about the same attribute on the same person.
+ * Okta stamps `master: { type: 'PROFILE_MASTER' }` on nearly every base
+ * attribute, and that gate only opens for a user no profile source reaches.
  *
- * An org-wide answer was tried first and is not good enough. Okta stamps
- * `master: { type: 'PROFILE_MASTER' }` on nearly every base attribute, and an
- * org with *any* profile-mastering app would have had all of them withheld —
- * including for the many users that app never touches.
+ * `login` is never offered, whatever the gate says (`NEVER_BULK_SET`).
  *
  * An attribute is offered when it is writable on **at least one** ticked user.
  * The ones it is not writable on are excluded from the run and counted, never
@@ -335,7 +272,7 @@ function offerableAttributes(
  *
  * An absence is stated rather than left to be noticed. A reader who knows this
  * org defines `costCenter` and cannot find it is owed the reason, and the reason
- * is not a fault — it is that something else owns it for these people.
+ * is not a fault: something else owns it for these people.
  */
 function withheldHelp(offer: AttributeOffer): string {
   const lead = 'Each attribute shows what these users hold for it now.';
@@ -368,7 +305,7 @@ const SCHEMA_KEY = 'bulk-profile:schema';
 const RULES_KEY = 'bulk-profile:rules';
 
 /**
- * The org's group-rule inventory — read **once** per run, and cache-first.
+ * The org's group-rule inventory, read **once** per run and cache-first.
  *
  * This is what makes the confirm able to say whether the write moves anyone
  * between groups. `ensureGroupRulesLoaded` serves `RulesCache` when it is warm
@@ -391,7 +328,7 @@ async function readRuleInventory(context: VerbContext): Promise<RuleInventorySta
 }
 
 /**
- * The org's profile schema — read **once** per run.
+ * The org's profile schema, read **once** per run.
  *
  * It is asked twice: once to build the attribute list, and again at measure
  * time, because the confirm is about to quote what an attribute costs and an
@@ -418,7 +355,7 @@ interface CohortRead {
    * User id → the profile sources attached to that user, as
    * `profileMastering` builds them for the single-user editor. A user whose app
    * walk did not finish maps to `{}`, which keeps every `PROFILE_MASTER`
-   * attribute locked for them — an incomplete list cannot prove an absence.
+   * attribute locked for them, because an incomplete list cannot prove an absence.
    */
   mastering: Map<string, ProfileMastering>;
   /** Ids Okta would not return, which the run leaves alone. */
@@ -431,13 +368,13 @@ function isCohortRead(value: unknown): value is CohortRead {
 }
 
 /**
- * Every ticked user's current profile — read **once** per run.
+ * Every ticked user's current profile, read **once** per run.
  *
  * The read is the verb's whole cost, and three stages want it: the attribute
  * list, to state each attribute's spread; the re-composed value question, on
  * every attribute the reader tries; and the preflight, to measure who actually
  * changes. Parked in {@link VerbContext.memo}, so it is spent once rather than
- * once per stage — and read fresh each run rather than served from a cache
+ * once per stage. It is read fresh each run rather than served from a cache
  * another surface filled, because these values seed the undo capture.
  *
  * @throws {@link VerbRefusal} when the reader cancels the read, since a cohort
@@ -500,7 +437,7 @@ function spreadSummary(rows: readonly BreakdownRow[]): string {
  * ticked users hold for it now.
  *
  * The spread is why this is a list and not a dropdown. Which attribute to
- * overwrite across a cohort is a decision about the values already there — that
+ * overwrite across a cohort is a decision about the values already there. That
  * eleven of twelve users share a department and one is blank is the fact the
  * reader is choosing on, and a picker showing labels alone would hide it.
  */
@@ -538,7 +475,7 @@ function attributeField(
   };
 }
 
-/** The value field for one attribute — the question its type actually asks. */
+/** The value field for one attribute: the question its type actually asks. */
 function valueField(attribute: OfferableAttribute, members: readonly OktaUser[]): VerbField {
   const shared = {
     id: VALUE_FIELD,
@@ -560,7 +497,7 @@ function valueField(attribute: OfferableAttribute, members: readonly OktaUser[])
   }
 }
 
-/** What the reader's answer reads as once written — the option's label, or the text itself. */
+/** What the reader's answer reads as once written: the option's label, or the text itself. */
 function answerDisplay(attribute: OfferableAttribute, answer: string): string {
   const options = attribute.control === 'checkbox' ? BOOLEAN_OPTIONS : attribute.options;
   return options?.find((option) => option.value === answer)?.label ?? answer;
@@ -587,7 +524,7 @@ function refuse(
 
 /**
  * A rule's target groups, named from the inventory the impact was computed
- * against. Ids where the formatter had no name for them — never invented.
+ * against. Ids where the formatter had no name for them, never invented.
  */
 function targetGroupLabel(
   rules: RuleInventoryState,
@@ -655,7 +592,7 @@ function ruleImpactLines(impact: CohortRuleImpact, rules: RuleInventoryState): s
   return lines;
 }
 
-/** `Marketing (7), Sales (5), and 2 other values (3 users)` — what the run overwrites. */
+/** What the run overwrites, e.g. `Marketing (7), Sales (5), and 2 other values (3 users)`. */
 function overwriteLine(targets: readonly ProfileTarget[]): string {
   const counts = new Map<string, number>();
   for (const target of targets) {
@@ -712,7 +649,7 @@ export const setUserProfileAttribute: BasketVerb = {
         // however large the cohort, and none at all when `RulesCache` is warm —
         // quoted unconditionally because `cost` is synchronous and cannot ask
         // the cache. Generous rather than exact, in the direction that never
-        // surprises a reader with spend they did not agree to (D-147).
+        // surprises a reader with spend they did not agree to.
         { count: 1, kind: 'group-rule' },
       ],
       writes: 0,

@@ -1,19 +1,20 @@
 /**
  * @module shared/scheduler/requestResult
- * @description The runtime half of {@link RequestResult}: the no-HTTP-response
- * sentinel, the boundary normalizer that guarantees it, and the one predicate
- * allowed to decide that a failure means "the Okta session is gone".
+ * @description The runtime half of {@link RequestResult}: the no-HTTP-response sentinel, the
+ * boundary normalizer that guarantees it, the predicates that read a settled result, and the
+ * typed errors a failed read leaves behind.
  *
- * `RequestResult` (`shared/scheduler/types`) is a discriminated union whose
- * failure arm carries a **non-optional** `status`. A failure that never saw a
- * response — a `fetch` that throws, or a boundary guard that rejects before
- * sending — carries {@link NO_HTTP_STATUS} rather than omitting the field.
+ * @remarks
+ * - `RequestResult` (`shared/scheduler/types`) is a discriminated union whose failure arm
+ *   carries a non-optional `status`. A failure that never saw a response, such as a `fetch`
+ *   that throws or a boundary guard that rejects before sending, carries
+ *   {@link NO_HTTP_STATUS} rather than omitting the field.
+ * - {@link isSessionExpired} is the one predicate allowed to decide that a failure means
+ *   "the Okta session is gone".
+ * - A surface that catches {@link OktaRequestError} or {@link NotConnectedError} decides on
+ *   the type and the status it carries, never on its message.
  *
- * It also holds the two typed errors a failure leaves a read as, so a surface that
- * catches one decides on the type and the status it carries, never on its message
- * (`docs/claims.md`): {@link OktaRequestError} and {@link NotConnectedError}.
- *
- * @see `shared/scheduler/types` for the union itself.
+ * @see docs/claims.md
  */
 
 import type { RequestResult } from './types';
@@ -24,7 +25,7 @@ import type { RequestResult } from './types';
  * content-script boundary guard rejected the request before sending it.
  *
  * `0` matches the platform's own convention and cannot collide with a real
- * status, since HTTP defines none below 100. **It is falsy** — compare it
+ * status, since HTTP defines none below 100. **It is falsy**, so compare it
  * explicitly (`status === NO_HTTP_STATUS`), never for truthiness.
  */
 export const NO_HTTP_STATUS = 0;
@@ -51,7 +52,7 @@ export function isSessionExpired(result: RequestResult): boolean {
  * Did the scheduler settle this request without sending it, because the Okta
  * session had ended?
  *
- * The one predicate for "not sent" (ADR-0028). `true` only for a failure the
+ * The one predicate for "not sent". `true` only for a failure the
  * scheduler marked: a request that reached Okta and came back 401 is not "not
  * sent", and a write left in flight at the 401 is an unknown outcome, never
  * offered again.
@@ -63,8 +64,8 @@ export function wasNotSent(result: RequestResult): boolean {
 }
 
 /**
- * Was this request stopped by the scheduler rather than answered — its
- * operation cancelled from the activity bar, or the queue cleared?
+ * Was this request stopped by the scheduler rather than answered, because its
+ * operation was cancelled from the activity bar or the queue was cleared?
  *
  * The one predicate for "stopped", so a walk reports a stop as a stop and never
  * as a failure (`docs/claims.md`: say what happened).
@@ -83,7 +84,7 @@ export function wasCancelled(result: RequestResult): boolean {
  * honest: every failure leaves here with a status, the one it arrived with or
  * {@link NO_HTTP_STATUS}.
  *
- * Nothing else is inspected or reshaped — the Okta JSON is validated at the
+ * Nothing else is inspected or reshaped; the Okta JSON is validated at the
  * content-script zod boundary.
  *
  * @param raw - The message payload returned by the content script.
@@ -105,7 +106,7 @@ export function normalizeRequestResult(raw: unknown): RequestResult {
  * A read or write that Okta answered with a failure, thrown with the status that
  * answer carried. A caller that needs to know *why* reads {@link status}.
  *
- * The message is fixed — the status and nothing else — so a logger handed the
+ * The message is fixed (the status and nothing else), so a logger handed the
  * error never carries Okta's own `errorSummary` (identifiers and outcomes only).
  */
 export class OktaRequestError extends Error {

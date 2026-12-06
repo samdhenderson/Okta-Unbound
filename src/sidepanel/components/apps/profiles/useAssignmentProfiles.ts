@@ -3,18 +3,17 @@
  * @description The Profiles pane's state: the before-scan preflight, the paced
  * scan, and the analysed result.
  *
- * Held by the app rung rather than the pane, so a scan started on Profiles keeps
- * reporting — and its result stays — while the reader looks at Access. The
- * preflight (schema, mappings, assignment counts; no `/api/v1/apps` request)
- * runs only once Profiles is the pane on screen and the Apps tab is visible.
- * The scan runs only when asked.
- *
- * **A partial scan shows nothing.** A stopped or failed scan lands in a state
- * that carries no data at all, because a fit claim needs every membership read.
- *
- * **A write makes the result stale.** After *Add N users* lands, the scan's
- * memberships no longer describe Okta, so the result is kept on screen but
- * marked stale, and the pane withholds every verb until a rescan.
+ * @remarks
+ * - The app rung holds it, not the pane, so a scan started on Profiles keeps reporting, and
+ *   its result stays, while the reader looks at Access.
+ * - The preflight (schema, mappings, assignment counts; no `/api/v1/apps` request) runs only
+ *   once Profiles is the pane on screen and the Apps tab is visible. The scan runs only when
+ *   asked.
+ * - A partial scan shows nothing. A stopped or failed scan lands in a state that carries no
+ *   data at all, because a fit claim needs every membership read.
+ * - A write makes the result stale. After *Add N users* lands, the scan's memberships no
+ *   longer describe Okta, so the result stays on screen marked stale and the pane withholds
+ *   every verb until a rescan.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { GroupType } from '@/shared/types';
@@ -33,7 +32,7 @@ import type { AssignmentScanPreflightRead } from '../../../hooks/useOktaApi/appP
 import { analyzeAssignmentProfiles, type AssignmentProfileAnalysis } from './assignmentProfiles';
 import { profileResults, type ProfileResults } from './profilesModel';
 
-/** The reads this hook issues — a slice of the `useOktaApi` facade. */
+/** The reads this hook issues: a slice of the `useOktaApi` facade. */
 export type AssignmentProfilesApi = Pick<
   ReturnType<typeof useOktaApi>,
   'prepareAssignmentScan' | 'scanAssignmentProfiles'
@@ -63,7 +62,7 @@ export type ProfilesState =
   | ({
       readonly kind: 'scanning';
       readonly progress: AssignmentScanProgress | null;
-      /** Epoch millis the scan started — the elapsed clock counts from here. */
+      /** Epoch millis the scan started; the elapsed clock counts from here. */
       readonly startedAt: number;
     } & Offered)
   /** Stopped from the activity bar. Carries no data. */
@@ -97,7 +96,7 @@ export interface UseAssignmentProfilesOptions {
 export interface UseAssignmentProfilesResult {
   readonly state: ProfilesState;
   /**
-   * The result arranged by the group that fits — `null` until a scan completes.
+   * The result arranged by the group that fits; `null` until a scan completes.
    * Re-arranged when the snapshot learns a group's type, never re-scanned.
    */
   readonly results: ProfileResults | null;
@@ -120,8 +119,6 @@ function offeredOf(state: ProfilesState): Offered | null {
 
 /**
  * Own the Profiles pane's preflight, scan and result.
- *
- * @param options - See {@link UseAssignmentProfilesOptions}.
  */
 export function useAssignmentProfiles({
   appId,

@@ -1,26 +1,23 @@
 /**
  * @module sidepanel/selection/verbs/groupCleanupVerb
- * @description The group page's **Remove deprovisioned members**, as a verb on
- * the shared write flow — measure, confirm, running, outcome — rather than a
- * self-closing modal of its own.
+ * @description The group page's **Remove deprovisioned members**, as a verb on the shared write
+ * flow (measure, confirm, running, outcome) rather than a self-closing modal of its own.
  *
- * A factory, not a registry entry: its object is the one group on screen, which
- * no basket holds, so the rung builds it per group and runs it against
- * `EMPTY_BASKET` (the same shape as the rule rung's verbs).
+ * @remarks
+ * - A factory, not a registry entry: its object is the one group on screen, which no basket
+ *   holds. The rung builds it per group and runs it against `EMPTY_BASKET`, the same shape as the
+ *   rule rung's verbs.
+ * - An `APP_GROUP` is refused (`not-allowed`), because the app masters its membership.
+ * - The confirm quotes what the measurement counted, never the roster's count from earlier.
+ * - Every DELETE goes through `runOperation`, and the run stops at the first 403. The members
+ *   after it are listed as not sent and are not offered again, because they would hit the same
+ *   permissions wall.
+ * - One aggregate History entry and one audit entry are written per run.
+ * - The rung's roster refresh is the host's `settled` callback, called once the run has an
+ *   outcome whatever it is. A run that stopped at a 403 leaves only Okta knowing who is still a
+ *   member, so the page re-reads rather than filtering.
  *
- * What it keeps from the operation it replaces, every one of them a guard:
- *
- * - an `APP_GROUP` is refused (`not-allowed`) — the app masters its membership;
- * - the confirm quotes what the **measurement** counted, never the roster's
- *   count from earlier;
- * - every DELETE goes through `runOperation`, and the run **stops at the first
- *   403**: the members after it are listed as not sent, and are not offered
- *   again, because they would hit the same permissions wall;
- * - one aggregate History entry and one audit entry per run.
- *
- * The rung's roster refresh is the host's `settled` callback, called once the
- * run has an outcome whatever it is — a run that stopped at a 403 leaves only
- * Okta knowing who is still a member, so the page re-reads rather than filtering.
+ * @see docs/selection-verbs.md
  */
 import { pluralize, type NounForms } from '@/shared/utils/plural';
 import { userDisplayName } from '@/shared/utils/userDisplay';
@@ -75,8 +72,6 @@ function memberMiss(user: OktaUser, reason: MissReason): VerbMiss {
 /**
  * Remove the measured members and report each one.
  *
- * @param context - The run's context.
- * @param group - The group.
  * @param payload - What the measurement found.
  * @param host - The rung's callback.
  */
@@ -152,7 +147,6 @@ async function performCleanup(
 /**
  * The run again over only the members a stop left unsent.
  *
- * @param group - The group.
  * @param payload - The first run's measurement, narrowed to the unsent members.
  * @param host - The rung's callback.
  */
@@ -190,7 +184,6 @@ function removeDeprovisionedRetryVerb(
 /**
  * Remove every deprovisioned member of one group, on the shared write flow.
  *
- * @param group - The group on screen.
  * @param host - The rung's callback, for the roster refresh.
  */
 export function removeDeprovisionedVerb(group: CleanupGroup, host: GroupCleanupHost): BasketVerb {

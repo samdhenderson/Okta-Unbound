@@ -1,10 +1,12 @@
 /**
  * @module sidepanel/export/descriptors/groupRules
- * @description The Group Rules export descriptor — every group rule in the org.
+ * @description The Group Rules export descriptor: every group rule in the org.
  *
- * Exports each rule from `GET /api/v1/groups/rules` with its identity, status,
- * condition expression, and the groups it assigns users to. Whole-org scope; the
- * rules list endpoint exposes no useful search parameter, so no raw filter box.
+ * @remarks
+ * - Exports each rule from `GET /api/v1/groups/rules` with its identity, status, condition
+ *   expression, and the groups it assigns users to.
+ * - The export is whole-org. The rules list endpoint exposes no useful search parameter, so
+ *   there is no raw filter box.
  */
 
 import { z } from 'zod';

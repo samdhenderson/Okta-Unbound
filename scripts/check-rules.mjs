@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Checks four house rules that ESLint cannot see. The rules themselves are in
+ * Checks five house rules that ESLint cannot see. The rules themselves are in
  * CLAUDE.md and CONTRIBUTING.md; the exception list is scripts/rule-exceptions.json.
  *
  * 1. Component size. A component file (a `.tsx` under src/, tests and stories
@@ -13,6 +13,9 @@
  * 4. Doc length. A doc in docs/ stays under its word limit, counted as `wc -w`
  *    counts. ADRs are not counted, and neither is the backlog, which is moving
  *    to issues.
+ *
+ * 5. No ticket ids. Source carries no `D-123` / `I-045` ticket id and no ADR
+ *    number. A comment states the fact or points at the doc that owns it.
  *
  *   node scripts/check-rules.mjs          check
  *   node scripts/check-rules.mjs --list   also print every file over 400 lines
@@ -73,6 +76,23 @@ for (const file of tracked) {
     const story = file.replace(/\.tsx$/, '.stories.tsx');
     if (!existsSync(story)) failures.push(`${file}: no story beside it (${story}).`);
   }
+}
+
+const TICKET_ID = /(^|[^A-Za-z0-9_-])[DI]-[0-9]{2,3}([^0-9]|$)|ADR-?[0-9]{3,4}/;
+const sources = execFileSync('git', ['ls-files', 'src', '.storybook', 'scripts'], {
+  encoding: 'utf8',
+})
+  .split('\n')
+  .filter((file) => /\.(tsx?|mjs|css)$/.test(file) && existsSync(file))
+  .filter((file) => file !== 'scripts/check-rules.mjs');
+for (const file of sources) {
+  readFileSync(file, 'utf8')
+    .split('\n')
+    .forEach((line, index) => {
+      if (TICKET_ID.test(line)) {
+        failures.push(`${file}:${index + 1}: ticket id or ADR number. State the fact instead.`);
+      }
+    });
 }
 
 const docs = execFileSync('git', ['ls-files', 'docs/*.md'], { encoding: 'utf8' })

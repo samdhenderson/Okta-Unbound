@@ -1,12 +1,12 @@
 /**
  * @module content/indicator
- * @description Transient "extension active" badge: injected onto the Okta page on
- * attach, then faded out and removed a few seconds later.
+ * @description The transient "Unbound for Okta Active" badge, shown on the Okta page when
+ * the content script attaches.
  */
 
 /**
- * Inject the "Unbound for Okta Active" badge into the page, then fade and remove it
- * after a short delay.
+ * Inject the badge into the page. It fades out after 3 seconds and is removed 0.3 seconds
+ * later.
  */
 export function injectIndicator(): void {
   const indicator = document.createElement('div');

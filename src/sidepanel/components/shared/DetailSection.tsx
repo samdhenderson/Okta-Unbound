@@ -2,20 +2,22 @@
  * @module sidepanel/components/shared/DetailSection
  * @description White card wrapper for one section of a detail view.
  *
- * A section is an optional eyebrow heading, an optional one-line explanation, an
- * optional trailing header slot, an optional full-bleed band, and a body.
- * Elevation comes from the 1px border alone — no drop shadow on cards.
+ * @remarks
+ * - A section is an optional eyebrow heading, an optional one-line explanation, an optional
+ *   trailing header slot, an optional full-bleed band, and a body. Elevation comes from the 1px
+ *   border alone: no drop shadow on cards.
+ * - `actions` holds a verb scoped to this section's data; a verb whose object is the whole page
+ *   belongs in `ActionBar`.
+ * - `title` is optional because a tab already names its pane, so a tab whose whole content is one
+ *   section renders it untitled.
+ * - `band` is a slot rather than call-site markup because filter chrome has to reach the card's
+ *   edges, which a padded body cannot do. The card applies `overflow-hidden` only when a band is
+ *   present.
+ * - `collapsible` folds the body into the shared `.disclose` wrapper while leaving
+ *   `description`/`actions` outside the trigger, which `CollapsibleSection`, whose whole header is
+ *   one button, cannot do. `summary` is the section's headline fact, shown only while closed.
  *
- * `actions` holds a verb scoped to *this section's data*; a verb whose object is
- * the whole page belongs in `ActionBar`. `title` is optional because a tab
- * already names its pane, so a tab whose whole content is one section renders it
- * untitled. `band` is a slot rather than call-site markup because filter chrome
- * has to reach the card's edges, which a padded body cannot do; the card applies
- * `overflow-hidden` only when a band is present. `collapsible` folds the body
- * into the shared `.disclose` wrapper while leaving `description`/`actions`
- * outside the trigger, which `CollapsibleSection` — whose whole header is one
- * button — cannot do. `summary` is the section's headline fact, shown only while
- * closed.
+ * @see docs/components.md
  */
 import React, { useId, useState } from 'react';
 import Badge from './Badge';
@@ -34,14 +36,14 @@ export interface DetailSectionProps {
    */
   actions?: React.ReactNode;
   /**
-   * Optional full-bleed band above the body — the home for a section's filter
+   * Optional full-bleed band above the body, the home for a section's filter
    * chrome. Supply its contents only; padding, background and border are this
    * component's.
    */
   band?: React.ReactNode;
   /**
    * Id for the heading element, so a body region can point at it with
-   * `aria-labelledby`. Optional — omit when the body needs no explicit label.
+   * `aria-labelledby`. Optional: omit when the body needs no explicit label.
    * Ignored when there is no `title` to hang it on.
    */
   headingId?: string;
@@ -50,7 +52,7 @@ export interface DetailSectionProps {
    * trigger's accessible name); without one, renders the ordinary section.
    *
    * The body stays **mounted** while collapsed, held out of the tab order with
-   * `inert` — a folded section keeps its own state.
+   * `inert`, so a folded section keeps its own state.
    */
   collapsible?: boolean;
   /** Whether a `collapsible` section starts expanded. Defaults to `true`. */

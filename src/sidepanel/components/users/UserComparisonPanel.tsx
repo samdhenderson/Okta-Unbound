@@ -1,30 +1,24 @@
 /**
  * @module sidepanel/components/users/UserComparisonPanel
- * @description View-stack host for the two-user comparison — the Users tab's mount site.
+ * @description View-stack host for the two-user comparison, the Users tab's mount site.
  *
- * It owns the {@link sidepanel/hooks/useUserComparison.useUserComparison} instance
- * and renders the shared {@link UserComparisonView} with no dialog chrome: the tab
- * shows the comparison as a **pushed view**, under one `PageHeader`.
- *
- * It stays mounted while the tab is at the root of its view stack, so the
- * comparison's state is cleared by `useUserComparison`'s reset effect rather than
- * an unmount, and the element focus returns to on `pop` is still in the document.
- * Two props meet the obligations that creates:
- *
- * - {@link UserComparisonPanelProps.isActive} — false while popped, which drives
- *   the reset.
- * - {@link UserComparisonPanelProps.searchEnabled} — false while popped *or* while
- *   the tab is hidden, so a mounted comparison never becomes a background caller
- *   of the Okta user-search API.
- *
- * Staying mounted preserves React state but not scroll offset. The comparison owns
- * no scroll box — it scrolls the app root scroller every root-scrolling tab shares
- * — so this panel runs its own
- * {@link sidepanel/hooks/useScrollPreservation} against that scroller, as
- * {@link TabPanel} does for a top-level tab. The hook's `capture()` escape hatch is
- * unused: the state update that hides this panel is the Users tab's `nav.pop()`,
- * which this component is not told about, and the passive mirror is the hook's
- * answer for that case. A first push opens at the top.
+ * @remarks
+ * - It owns the {@link sidepanel/hooks/useUserComparison.useUserComparison} instance and renders
+ *   the shared {@link UserComparisonView} with no dialog chrome. The tab shows the comparison as
+ *   a pushed view, under one `PageHeader`.
+ * - It stays mounted while the tab is at the root of its view stack, so the comparison's state is
+ *   cleared by `useUserComparison`'s reset effect rather than an unmount, and the element focus
+ *   returns to on `pop` is still in the document. {@link UserComparisonPanelProps.isActive} is
+ *   false while popped and drives the reset. {@link UserComparisonPanelProps.searchEnabled} is
+ *   false while popped or while the tab is hidden, so a mounted comparison never becomes a
+ *   background caller of the Okta user-search API.
+ * - Staying mounted preserves React state but not scroll offset. The comparison owns no scroll
+ *   box; it scrolls the app root scroller every root-scrolling tab shares. This panel runs its
+ *   own {@link sidepanel/hooks/useScrollPreservation} against that scroller, as {@link TabPanel}
+ *   does for a top-level tab, and a first push opens at the top.
+ * - The hook's `capture()` escape hatch is unused. The state update that hides this panel is the
+ *   Users tab's `nav.pop()`, which this component is not told about, and the passive mirror is
+ *   the hook's answer for that case.
  */
 import React, { useLayoutEffect, useRef } from 'react';
 import UserComparisonView from './UserComparisonView';
@@ -56,7 +50,7 @@ export interface UserComparisonPanelProps {
    */
   isActive: boolean;
   /**
-   * Whether the debounced user search may reach Okta — the comparison is pushed
+   * Whether the debounced user search may reach Okta: the comparison is pushed
    * *and* the Users tab is selected. That is also exactly "the comparison is on
    * screen", so it gates the scroll mirror too: the root scroller is shared, and a
    * mirror left attached while the tab is hidden would bank another tab's offset.
@@ -64,11 +58,10 @@ export interface UserComparisonPanelProps {
   searchEnabled: boolean;
   /** The "context" user being compared from (the tab's selected user). */
   contextUser: OktaUser;
-  /** The context user's group memberships, used as the left-hand comparison baseline. */
   /**
-   * The context user's memberships, or `undefined` when the read failed. The
-   * comparison blocks on the absence rather than diffing against an empty list —
-   * see {@link useUserComparison}'s `contextGroups`.
+   * The context user's memberships, the left-hand comparison baseline, or `undefined` when the
+   * read failed. The comparison blocks on the absence rather than diffing against an empty list.
+   * See {@link useUserComparison}'s `contextGroups`.
    */
   contextGroups: GroupMembership[] | undefined;
   /**

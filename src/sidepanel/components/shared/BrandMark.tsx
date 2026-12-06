@@ -1,20 +1,18 @@
 /**
  * @module sidepanel/components/shared/BrandMark
- * @description The Unbound mark, bound to its rules: 18 keys that rest as a
- * **U** and roll into a ring whenever the mark is in motion (design handoff
- * `design_handoff_unbound_mark`).
+ * @description The Unbound mark, bound to its rules: 18 keys that rest as a **U** and roll into
+ * a ring whenever the mark is in motion. Product code renders this rather than `KeyMark`.
  *
- * Give it a `role` and a `state`; the rules (`brandMarkRules`) pick the
- * formation and colour. At rest it is the U. Syncing, loading, processing,
- * detecting and throttled are the ring, rolling or rippling. No Okta tab is
- * the dot, pulled in from the ring. Determinate progress is the ring with lit
- * keys. `shape="ring"` makes the still ring the rest shape instead — the small
- * icon on an action that opens an Okta tab.
- *
- * Motion is withheld below 24px, under `prefers-reduced-motion`, under an
- * ancestor's `data-motion="off"`, and when `still` is set. A still mark shows
- * the still form of its shape (the U, the ring, or the dot) and keeps its
- * colour.
+ * @remarks
+ * - Give it a `role` and a `state`; the rules (`brandMarkRules`) pick the formation and colour.
+ *   At rest it is the U. Syncing, loading, processing, detecting and throttled are the ring,
+ *   rolling or rippling. No Okta tab is the dot, pulled in from the ring. Determinate progress is
+ *   the ring with lit keys.
+ * - `shape="ring"` makes the still ring the rest shape instead: the small icon on an action that
+ *   opens an Okta tab.
+ * - Motion is withheld below 24px, under `prefers-reduced-motion`, under an ancestor's
+ *   `data-motion="off"`, and when `still` is set. A still mark shows the still form of its shape
+ *   (the U, the ring, or the dot) and keeps its colour.
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import IconButton from './IconButton';
@@ -54,7 +52,7 @@ interface BrandMarkCommonProps {
   /** Forces the still mark: colour, shape and the dot only, no motion. */
   still?: boolean;
   /**
-   * Hides the mark from assistive technology — for a mark beside text that
+   * Hides the mark from assistive technology, for a mark beside text that
    * already says what it means (an icon in a labelled control).
    */
   decorative?: boolean;
@@ -67,7 +65,10 @@ type BrandMarkClickProps =
   | {
       /** Makes the mark a button. */
       onClick?: undefined;
-      /** Accessible name. Without `onClick` the mark is an image named "Unbound" unless this is set. */
+      /**
+       * Accessible name. Without `onClick` the mark is an image named "Unbound" unless this is
+       * set.
+       */
       ariaLabel?: string;
     }
   | {
@@ -135,7 +136,7 @@ const nudgeClasses: Record<BrandMarkNudge, string> = {
   1: 'translate-x-px',
 };
 
-/** Below this size the mark never animates (handoff: minimum animated size). */
+/** Below this size the mark never animates. */
 const MIN_ANIMATED_PX = 24;
 
 /** How long `synced` shows green before the rest colour, ms. A dwell, not a transition. */

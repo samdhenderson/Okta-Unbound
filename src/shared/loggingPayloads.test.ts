@@ -1,5 +1,5 @@
 /**
- * Source guard for D-187: no module on the list hands a caught error to the
+ * Source guard: no module on the list hands a caught error to the
  * logger.
  *
  * A caught error can carry a message or stack derived from an Okta response
@@ -8,14 +8,14 @@
  * outcomes only", so each `log.error`/`log.warn` in these modules logs an
  * app-controlled payload. The behavioral pins live beside the modules that
  * have a cheap seam (`apiRequest`, `welcomeStore`, `useFirstRun`,
- * `useSearchWithDropdown`); this guard covers every module on the D-187 list,
+ * `useSearchWithDropdown`); this guard covers every module on the list,
  * including the ones whose catch is only reachable through a browser API.
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-/** The modules D-187 swept; a module is added here as its sites are fixed. */
+/** The modules swept; a module is added here as its sites are fixed. */
 const MODULES = [
   'src/background/reinjectContentScripts.ts',
   'src/content/apiRequest.ts',
@@ -194,7 +194,7 @@ describe('callsReferencingCaughtError (the guard itself)', () => {
   });
 });
 
-describe('modules swept by D-187', () => {
+describe('modules swept', () => {
   it.each(MODULES)('%s logs no caught error object', (path) => {
     const source = readFileSync(resolve(process.cwd(), path), 'utf8');
     expect(callsReferencingCaughtError(source)).toEqual([]);

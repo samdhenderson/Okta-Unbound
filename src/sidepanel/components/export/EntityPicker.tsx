@@ -1,15 +1,15 @@
 /**
  * @module sidepanel/components/export/EntityPicker
- * @description The Export tab's entity hub — every exportable entity, grouped by kind.
+ * @description The Export tab's entity hub: every exportable entity, grouped by kind. It
+ * renders one compact {@link ListRow} button (icon, name and description) per
+ * {@link module:sidepanel/export/types.EntityExport}, under a section heading.
  *
- * Purely descriptor-driven: renders one compact {@link ListRow} button (icon +
- * name + description) per {@link module:sidepanel/export/types.EntityExport},
- * under a section heading. The section is decided by structure —
- * {@link module:sidepanel/export/registry.groupDescriptors} reads `context.kind`
- * and `source.kind`, never the name — so a renamed report cannot move. "From
- * your selection" leads, and appears only while the basket feeds a selection
- * export. Selecting a row hands its id back to the tab, which enters the
- * `configure` phase.
+ * @remarks
+ * - Purely descriptor-driven. The section comes from
+ *   {@link module:sidepanel/export/registry.groupDescriptors}, which reads `context.kind` and
+ *   `source.kind`, never the name, so a renamed report cannot move.
+ * - "From your selection" leads, and appears only while the basket feeds a selection export.
+ * - Selecting a row hands its id back to the tab, which enters the `configure` phase.
  */
 import React from 'react';
 import { EmptyState, Eyebrow, ListRow } from '../shared';
@@ -33,10 +33,7 @@ const SECTION_HEADING: Record<ExportHubSection, string> = {
   report: 'Reports',
 };
 
-/**
- * Renders the grouped list of exportable entities. Shows an {@link EmptyState}
- * when no descriptors are registered.
- */
+/** The grouped list of exportable entities. Shows an {@link EmptyState} when there are none. */
 const EntityPicker: React.FC<EntityPickerProps> = ({ descriptors, onSelect }) => {
   if (descriptors.length === 0) {
     return (

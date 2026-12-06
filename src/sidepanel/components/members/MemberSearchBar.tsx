@@ -2,11 +2,12 @@
  * @module sidepanel/components/members/MemberSearchBar
  * @description Search input for the member list, with a leading icon and a clear button.
  *
- * A thin controlled wrapper over the shared Input; the parent
- * (`MemberExplorer`) owns the value and debounces it before filtering. The clear
- * button goes through `Input`'s `trailing`/`trailingInteractive` slot, which is
- * what lets the primitive suppress the browser's own `type="search"` cancel
- * button and avoid a double clear affordance.
+ * @remarks
+ * - A thin controlled wrapper over the shared Input. The parent (`MemberExplorer`) owns the
+ *   value and debounces it before filtering.
+ * - The clear button goes through `Input`'s `trailing` and `trailingInteractive` slot. That is
+ *   what lets the primitive suppress the browser's own `type="search"` cancel button, so there
+ *   is no double clear affordance.
  */
 import React from 'react';
 import Input from '../shared/Input';

@@ -2,9 +2,11 @@
  * @module sidepanel/hooks/useGroupFilters
  * @description Owns the Groups tab filter/sort state and derives the visible group list.
  *
- * Holds the six filter axes (search, type, size, push, push-app, rule) plus sort
- * field/direction, and produces `filteredGroups` — either the live-search results
- * (live mode) or the locally filtered+sorted cached list (cached mode).
+ * @remarks
+ * - Holds the six filter axes (search, type, size, push, push-app, rule) plus sort
+ *   field and direction.
+ * - Produces `filteredGroups`: the live-search results in live mode, or the locally
+ *   filtered and sorted cached list in cached mode.
  */
 
 import { useState, useMemo, useCallback } from 'react';
@@ -30,11 +32,11 @@ interface UseGroupFiltersOptions {
 /**
  * Owns the six-axis filter/sort state and derives `filteredGroups`.
  *
+ * @remarks
  * CHARACTERIZED: the live-mode branch returns `liveSearchResults` BY REFERENCE
- * (uncopied) — only the cached path copies before sorting. `activeFilterCount`
- * counts the 4 scalar filters + any push-app selection but NOT `searchQuery`, while
- * `clearFilters` DOES clear `searchQuery`. This inconsistency is intentional; do not
- * harmonize it.
+ * (uncopied). Only the cached path copies before sorting. `activeFilterCount` counts the
+ * 4 scalar filters plus any push-app selection, but NOT `searchQuery`. `clearFilters`
+ * DOES clear `searchQuery`. This inconsistency is intentional; do not harmonize it.
  *
  * @returns The filter/sort state and setters, plus derived `filteredGroups`,
  * `activeFilterCount`, `availablePushApps`, `clearFilters`, and `toggleSort`.

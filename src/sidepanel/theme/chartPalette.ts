@@ -2,10 +2,13 @@
  * @module sidepanel/theme/chartPalette
  * @description Named data-visualization palettes for member-analytics charts.
  *
- * The one sanctioned home for multi-stop chart colors (see `docs/design-system.md`).
- * Stops reference Odyssey tokens via CSS custom properties wherever an equivalent
- * token exists; the remaining ramp stops are genuinely chart-only tints and are
- * documented here rather than inlined as hex in a component.
+ * @remarks
+ * - The one sanctioned home for multi-stop chart colors.
+ * - Stops reference Odyssey tokens via CSS custom properties wherever an equivalent token
+ *   exists. The remaining ramp stops are chart-only tints, documented here rather than
+ *   inlined as hex in a component.
+ *
+ * @see docs/design-system.md
  */
 
 /**
@@ -41,8 +44,8 @@ export const CHART_TAIL_HATCH =
 /**
  * Paint for the MFA enrollment partition, keyed by bucket rather than by position
  * in the row list. Enrollment rows arrive worst-first, so the positional ramp
- * above would paint "no factors enrolled" in the deepest indigo whatever its size
- * — encoding nothing but row order. Keyed by bucket, the gap is warning-toned, the
+ * above would paint "no factors enrolled" in the deepest indigo whatever its size,
+ * encoding nothing but row order. Keyed by bucket, the gap is warning-toned, the
  * thin cover neutral, and full coverage takes the primary. The card states all
  * three in words too, so nothing is load-bearing on colour alone.
  */

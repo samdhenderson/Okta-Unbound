@@ -195,7 +195,7 @@ describe('membership-change reporting', () => {
     expect(onMembershipChanged).toHaveBeenCalledWith('00gFAKE1');
   });
 
-  it('suppresses the add entry under skipUndoLog yet still reports the group (D-183)', async () => {
+  it('suppresses the add entry under skipUndoLog yet still reports the group', async () => {
     const onMembershipChanged = vi.fn();
     const core = makeCore({ makeApiRequest: vi.fn().mockResolvedValue({ success: true }) });
     const { addUserToGroup } = createGroupMemberOperations(core, onMembershipChanged);
@@ -322,10 +322,10 @@ describe('getMembershipRuleProof', () => {
 });
 
 /**
- * An id is untrusted input (D-167): one holding `/` must stay a single encoded
+ * An id is untrusted input: one holding `/` must stay a single encoded
  * segment, or it addresses a different endpoint than the operation names.
  */
-describe('hostile ids reach the transport as one encoded segment (D-167)', () => {
+describe('hostile ids reach the transport as one encoded segment', () => {
   it('encodes both the group and the user id on every membership endpoint', async () => {
     const hostile = 'x/lifecycle/deactivate';
     const makeApiRequest = vi.fn().mockResolvedValue({ success: true, data: [], headers: {} });

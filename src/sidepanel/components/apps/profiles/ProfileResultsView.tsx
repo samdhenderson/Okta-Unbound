@@ -1,14 +1,15 @@
 /**
  * @module sidepanel/components/apps/profiles/ProfileResultsView
- * @description A completed scan: when it ran with *Rescan*, one sentence of
- * where the individually assigned people stand, then the two sections an admin
- * can act on — *Already covered by a group* and *One group away* — and the
- * collapsed rest, *Can't move as-is*.
+ * @description A completed scan: when it ran with *Rescan*, one sentence of where the
+ * individually assigned people stand, then the two sections an admin can act on (*Already
+ * covered by a group* and *One group away*) and the collapsed rest, *Can't move as-is*.
  *
- * When no one may be matched to a group (the resolution model disagreed with
- * Okta, or no group-assigned user could check it), the reason is said and only
- * the configurations — read, not modelled — are listed. A section with nobody
- * in it is not drawn; the opening sentence already counts every outcome.
+ * @remarks
+ * - When no one may be matched to a group (the resolution model disagreed with Okta, or no
+ *   group-assigned user could check it), the reason is said and only the configurations, read
+ *   and not modelled, are listed.
+ * - A section with nobody in it is not drawn. The opening sentence already counts every
+ *   outcome.
  */
 import React, { useEffect, useState } from 'react';
 import { AlertMessage, DetailSection, TextLink } from '../../shared';
@@ -66,8 +67,6 @@ function standingText(results: Extract<ProfileResults, { kind: 'asserted' }>): s
 
 /**
  * A completed scan's result.
- *
- * @param props - See {@link ProfileResultsViewProps}.
  */
 const ProfileResultsView: React.FC<ProfileResultsViewProps> = ({
   appLabel,

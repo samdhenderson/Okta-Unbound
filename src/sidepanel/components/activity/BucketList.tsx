@@ -1,17 +1,18 @@
 /**
  * @module sidepanel/components/activity/BucketList
- * @description The bucket **rack** of the expanded activity bar: every Okta
- * rate-limit family the scheduler is tracking, as parallel lanes of identical
- * geometry.
+ * @description The bucket rack of the expanded activity bar: every Okta rate-limit
+ * family the scheduler is tracking, as parallel lanes of identical geometry.
  *
- * **The rack does not filter.** The scheduler's published set is already the
- * answer to "which buckets matter" — it emits a lane only for a family that has
- * been observed, has work against it, is planned for, or settled inside the
- * memory window, bounded by LRU eviction. A lane appears when the scheduler
- * starts tracking a bucket and disappears when it forgets it, on one clock.
+ * @remarks
+ * - The rack does not filter. The scheduler's published set already answers "which
+ *   buckets matter": it emits a lane only for a family that has been observed, has work
+ *   against it, is planned for, or settled inside the memory window, bounded by LRU
+ *   eviction.
+ * - A lane appears when the scheduler starts tracking a bucket and disappears when it
+ *   forgets it, on one clock.
+ * - The rack is scrollable rather than truncated, so every lane stays reachable.
  *
- * The rack is scrollable rather than truncated, so every lane stays reachable
- * without reintroducing that filter a layer down.
+ * @see docs/activity.md
  */
 import React from 'react';
 import type { BucketState } from '@/shared/scheduler/types';
@@ -34,8 +35,6 @@ export interface BucketListProps {
  * The empty case is `null`, not an empty-state message: a scheduler that has not
  * touched Okta yet is not a condition to report, and a placeholder would grow
  * the bar for no information.
- *
- * @param props - See {@link BucketListProps}.
  */
 const BucketList: React.FC<BucketListProps> = ({ buckets, lowThresholdPercent, now }) => {
   if (buckets.length === 0) return null;

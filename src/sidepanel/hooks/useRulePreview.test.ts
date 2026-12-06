@@ -250,7 +250,7 @@ describe('useRulePreview', () => {
     expect(requested).toEqual([]);
   });
 
-  it('counts matches whose type is not the org default once the default type is passed, and withholds when it is not (I-058)', async () => {
+  it('counts matches whose type is not the org default once the default type is passed, and withholds when it is not', async () => {
     const typed = (n: number, department: string, typeId: string) => ({
       ...user(n, department),
       type: { id: typeId },

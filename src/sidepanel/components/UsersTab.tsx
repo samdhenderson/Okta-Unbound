@@ -1,55 +1,47 @@
 /**
  * @module sidepanel/components/UsersTab
- * @description Users tab: search users and analyse their group memberships.
+ * @description The Users tab: search users and analyse their group memberships. A debounced
+ * live search over Okta users (or an auto-load of the user detected on the page) leads to a
+ * detail rung of three tabbed panes (the groups the user is in, the apps they can reach and
+ * the profile attributes the rules read), with an "Add to Group" flow and per-group membership
+ * attribution (rule-based vs. direct) computed by `analyzeMemberships`. Security-sensitive
+ * profile fields are never shown.
  *
- * Debounced live search over Okta users (or auto-loading the user detected on the
- * page), then a detail rung of three tabbed panes — the groups the user is in,
- * the apps they can reach and the profile attributes the rules read — with an
- * "Add to Group" flow and per-group membership attribution (rule-based vs.
- * direct) computed by `analyzeMemberships`. Security-sensitive profile fields are
- * never shown.
- *
- * The tab itself is composition only: all state and hook wiring live in
- * {@link sidepanel/hooks/useUsersTabState.useUsersTabState}, the header in
- * {@link UserRungHeader}, the action strip in {@link UserActionBar}, the search
- * rung in `UsersSearchRung`, the report rung in `UsersReportRung` and the
- * selected-user surface in {@link UserDetailPanel}. The Add-to-Group modal confirms through that hook's
- * `confirmAddToGroup` wrapper rather than `addToGroup.confirmAddToGroup`, so the
- * group being added is captured for the membership list's one-shot success flash
- * before the modal resets itself.
- *
- * **Sub-navigation.** A {@link sidepanel/hooks/useViewStack.useViewStack} stack —
- * search → a user's detail → their comparison, or search → the org-wide report of who
- * was refused or locked out today — instantiated inside `useUsersTabState` with this
- * component's `compareViewRef` passed in. Every region is hidden rather than
- * unmounted, so the search box, the selected user, their analysed memberships and each
- * pane's filter, pills and open disclosures survive a push→pop round trip — except the
- * report, mounted only while it is in the stack, since what it reads is kept only
- * while its page is open; what clears a finished comparison is `useUserComparison`'s
- * reset effect, not an unmount. One `PageHeader` stays mounted throughout and swaps
- * its contents.
- *
- * The report is opened by the search rung's strip verb and by Home's one-shot
- * `report` request, both through
- * {@link sidepanel/hooks/useUsersReportRung.useUsersReportRung}.
- *
- * `compareViewRef` rides whichever rung is on screen, because `useViewStack` focuses
- * the first focusable descendant of that ref: one container wrapping both rungs would
- * send focus into the hidden one.
- *
- * **The action strips.** The search rung's strip is `UsersListActionBar`, rendered by
- * `UserSearchPanel` with the search box as its sub-row. Every page-level verb of a
- * user lives in {@link UserActionBar} on the detail rung. The account-state verbs sit
- * one press away behind the strip's **More** disclosure; the tier's open state is
- * owned here rather than in the strip, so it collapses whenever the rung changes. There is no Export button — the Export
- * tab has no user-scoped descriptor to open.
- *
- * This tab owns no scroll box of its own: its body scrolls the app root scroller
- * (`scrollRootRef`), so the search rung's offset is banked before a push and put
- * back when the search is on screen again. `App` hides this tab rather than
- * unmounting it, so it must be inert while hidden: `isActive` suspends live user-page
- * detection, the user-search debounce, the Add-to-Group type-ahead and the
- * comparison's own user search — the four things here that reach Okta without a click.
+ * @remarks
+ * - Composition only. All state and hook wiring live in
+ *   {@link sidepanel/hooks/useUsersTabState.useUsersTabState}, the header in
+ *   {@link UserRungHeader}, the action strip in {@link UserActionBar}, the search rung in
+ *   `UsersSearchRung`, the report rung in `UsersReportRung` and the selected-user surface in
+ *   {@link UserDetailPanel}. The Add-to-Group modal confirms through that hook's
+ *   `confirmAddToGroup` wrapper rather than `addToGroup.confirmAddToGroup`, so the group being
+ *   added is captured for the membership list's one-shot success flash before the modal resets
+ *   itself.
+ * - A {@link sidepanel/hooks/useViewStack.useViewStack} stack runs search, then a user's
+ *   detail, then their comparison; or search, then the org-wide report of who was refused or
+ *   locked out today. It is instantiated inside `useUsersTabState` with this component's
+ *   `compareViewRef` passed in. Every region is hidden rather than unmounted, so the search
+ *   box, the selected user, their analysed memberships and each pane's filter, pills and open
+ *   disclosures survive a push and pop, except the report, mounted only while it is in the
+ *   stack, since what it reads is kept only while its page is open. What clears a finished
+ *   comparison is `useUserComparison`'s reset effect, not an unmount. One `PageHeader` stays
+ *   mounted throughout and swaps its contents. The report is opened by the search rung's strip
+ *   verb and by Home's one-shot `report` request, both through
+ *   {@link sidepanel/hooks/useUsersReportRung.useUsersReportRung}.
+ * - `compareViewRef` rides whichever rung is on screen, because `useViewStack` focuses the
+ *   first focusable descendant of that ref: one container wrapping both rungs would send focus
+ *   into the hidden one.
+ * - The search rung's strip is `UsersListActionBar`, rendered by `UserSearchPanel` with the
+ *   search box as its sub-row. Every page-level verb of a user lives in {@link UserActionBar}
+ *   on the detail rung. The account-state verbs sit one press away behind the strip's **More**
+ *   disclosure; the tier's open state is owned here rather than in the strip, so it collapses
+ *   whenever the rung changes. There is no Export button: the Export tab has no user-scoped
+ *   descriptor to open.
+ * - This tab owns no scroll box of its own. Its body scrolls the app root scroller
+ *   (`scrollRootRef`), so the search rung's offset is banked before a push and put back when
+ *   the search is on screen again. `App` hides this tab rather than unmounting it, so it must
+ *   be inert while hidden: `isActive` suspends live user-page detection, the user-search
+ *   debounce, the Add-to-Group type-ahead and the comparison's own user search, the four
+ *   things here that reach Okta without a click.
  */
 import React, { useCallback, useRef, useState } from 'react';
 import type { RefObject } from 'react';
@@ -252,7 +244,7 @@ const UsersTab: React.FC<UsersTabProps> = ({
 
               {/* A rung-level verb's answer sits at rung level, above the panes: a
                   group the user is not in does not belong inside the list of groups
-                  they are in (ADR-0010). */}
+                  they are in. */}
               {qualification.check.kind !== 'none' && (
                 <UserQualificationSurface
                   check={qualification.check}

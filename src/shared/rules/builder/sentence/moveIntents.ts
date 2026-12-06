@@ -1,14 +1,14 @@
 /**
  * @module shared/rules/builder/sentence/moveIntents
- * @description Moving rows: a drag's drop (`relocateRow`), and Alt+↑/↓
- * (`moveTargets`, `moveRow`) — swap with the neighbouring row; into a
- * neighbouring group (at its end moving up, its start moving down); out of
- * the group at its edge.
+ * @description Moving rows: a drag's drop (`relocateRow`), and Alt+↑/↓ (`moveTargets`,
+ * `moveRow`), which swap with the neighbouring row, move into a neighbouring group (at its end
+ * moving up, its start moving down), or move out of the group at its edge.
  *
- * Every move carries the row's text exactly as written. Within one group the
- * texts are re-ordered in place; otherwise the row is inserted at its
- * destination and then removed from where it was, so a group it leaves with
- * one row collapses, and a `none` group it leaves empty goes too.
+ * @remarks
+ * - Every move carries the row's text exactly as written.
+ * - Within one group the texts are re-ordered in place. Otherwise the row is inserted at its
+ *   destination and then removed from where it was, so a group it leaves with one row
+ *   collapses, and a `none` group it leaves empty goes too.
  */
 
 import type { RuleDoc } from '../document';
@@ -35,7 +35,7 @@ import type { Sentence, SentenceGroup } from './types';
 
 /**
  * Where a row's path points once another row has been inserted into `group`
- * at `index` — for a group of one lone child, that child becomes the first or
+ * at `index`. For a group of one lone child, that child becomes the first or
  * second of a new group in its place.
  */
 function shifted(path: NodePath, group: SentenceGroup, index: number): NodePath {
@@ -46,7 +46,7 @@ function shifted(path: NodePath, group: SentenceGroup, index: number): NodePath 
 }
 
 /**
- * Move a row to a position in any group — what a drag drops.
+ * Move a row to a position in any group, as a drag drops it.
  *
  * @param doc - The document.
  * @param ctx - The context.

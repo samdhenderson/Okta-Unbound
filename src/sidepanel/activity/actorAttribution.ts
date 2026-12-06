@@ -1,22 +1,22 @@
 /**
  * @module sidepanel/activity/actorAttribution
- * @description Who or what performed a System Log event, as a typed class with
- * the machine field that proves it.
+ * @description Who or what performed a System Log event, as a typed class with the machine
+ * field that proves it. It is pure.
  *
- * Pure, and never reads `displayMessage` or any other copy: every class is
- * decided from a structured field, and the field travels with the answer as a
- * reason code so the panel can show its evidence and copy can be rewritten
- * without moving a gate (`docs/claims.md`, evidence is structural).
+ * @remarks
+ * - It never reads `displayMessage` or any other copy. Every class is decided from a
+ *   structured field, and the field travels with the answer as a reason code, so the panel
+ *   can show its evidence and copy can be rewritten without moving a gate.
+ * - Classes are tried in a fixed precedence; the first whose evidence is present wins.
+ * - An Okta Workflows event's actor is a user (the account that authorised the Workflows Okta
+ *   connection), so Workflows must rank above Person or every flow would read as that person
+ *   acting by hand.
+ * - Sources (Okta Support): Workflows actions carry `client.userAgent.rawUserAgent`
+ *   `"Azuqua"`; group-rule membership changes carry actor `SystemPrincipal` and
+ *   `debugContext.debugData.triggeredByGroupRuleId`; API-token writes carry
+ *   `transaction.detail.requestApiTokenId`.
  *
- * Classes are tried in a fixed precedence; the first whose evidence is present
- * wins. The order matters: an Okta Workflows event's actor *is* a user — the
- * account that authorised the Workflows Okta connection — so without Workflows
- * ranking above Person every flow would read as that person acting by hand.
- *
- * Sources (Okta Support): Workflows actions carry
- * `client.userAgent.rawUserAgent` `"Azuqua"`; group-rule membership changes
- * carry actor `SystemPrincipal` and `debugContext.debugData.triggeredByGroupRuleId`;
- * API-token writes carry `transaction.detail.requestApiTokenId`.
+ * @see docs/claims.md
  */
 import type { SystemLogEvent } from '../../shared/schemas/okta';
 
@@ -48,7 +48,7 @@ export type AttributionEvidence =
   /** `actor.type` is one the panel does not map, or absent. */
   | { code: 'actor-type-unmapped'; actorType: string | null };
 
-/** Who the log names as the actor — shown beside the class, never replaced by it. */
+/** Who the log names as the actor, shown beside the class and never replaced by it. */
 export interface LoggedActor {
   id: string | null;
   type: string | null;
@@ -74,7 +74,7 @@ export const OKTA_SYSTEM_ACTOR_TYPE = 'SystemPrincipal';
 /** A person's account. */
 const USER_ACTOR_TYPE = 'User';
 
-/** A rule id as it appears in `debugData` — alphanumeric, like every Okta id. */
+/** A rule id as it appears in `debugData`: alphanumeric, like every Okta id. */
 const RULE_ID_PATTERN = /^[A-Za-z0-9]+$/;
 
 /** What attribution needs to know besides the event. */

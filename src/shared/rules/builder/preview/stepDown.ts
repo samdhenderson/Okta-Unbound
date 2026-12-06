@@ -1,35 +1,28 @@
 /**
  * @module shared/rules/builder/preview/stepDown
- * @description The rule builder preview's arithmetic: from evaluated candidates to
- * "would be members", and from there to who joins and who leaves a target group.
+ * @description The rule builder preview's arithmetic: from evaluated candidates to "would be
+ * members", and from there to who joins and who leaves a target group.
  *
- * The step-down reads, top to bottom:
- *
- * 1. **Matches** — candidates the evaluator called `match`. Candidates it could
- *    not decide are counted beside it as **unevaluable**, with their reason
- *    codes, and they poison every row below: one undecided user is a user who
- *    may or may not be a member, so no total under it is stated.
- * 2. **− not in status scope** — matches whose status the rule does not reach.
- *    Which statuses that is rests on `defaultStatusScope` in
- *    `ruleConditionFacts`; while that fact is pending this row and everything
- *    under it is withheld, never guessed.
- * 3. **− excluded** — in-scope matches the rule's exclusion list names.
- * 4. **= would be members.**
- *
- * Users of a non-default user type are an **info** count over the matches, not
- * a subtraction: a rule reaches them like anyone else.
- *
- * Absent is not zero: every count is a {@link PreviewCount}, `known` with a
- * number or `withheld` with a reason code, and an incomplete candidate walk
- * withholds the population counts outright — a page is not a total. `checked`
- * (rows actually evaluated) is the one number always stated.
- *
- * {@link gainLose} compares the would-be members with the target group's current
- * roster. Joiners are asserted. Leavers are withheld unless Okta's removal
- * behaviour (`conditionEditRemovesNonMatching`) is verified as
- * `removed-on-reactivate`; even then a member leaves only when Okta's own
- * embed credits the membership to this rule and no other active rule on the
- * group matches them.
+ * @remarks
+ * - The step-down reads, top to bottom: matches (candidates the evaluator called `match`),
+ *   minus matches not in status scope, minus in-scope matches the rule's exclusion list
+ *   names, equals would-be members.
+ * - Candidates the evaluator could not decide are counted beside matches as unevaluable,
+ *   with their reason codes, and they poison every row below: one undecided user may or may
+ *   not be a member, so no total under it is stated.
+ * - Which statuses the rule reaches rests on `defaultStatusScope` in `ruleConditionFacts`.
+ *   While that fact is pending, the status-scope row and everything under it is withheld,
+ *   never guessed.
+ * - Users of a non-default user type are an info count over the matches, not a subtraction:
+ *   a rule reaches them like anyone else.
+ * - Every count is a {@link PreviewCount}, `known` with a number or `withheld` with a reason
+ *   code. An incomplete candidate walk withholds the population counts outright, because a
+ *   page is not a total. `checked` (rows actually evaluated) is the one number always stated.
+ * - {@link gainLose} compares the would-be members with the target group's current roster.
+ *   Joiners are asserted. Leavers are withheld unless Okta's removal behaviour
+ *   (`conditionEditRemovesNonMatching`) is verified as `removed-on-reactivate`; even then a
+ *   member leaves only when Okta's own embed credits the membership to this rule and no other
+ *   active rule on the group matches them.
  *
  * Pure: reason codes only, no copy, no logging. User ids are tenant data.
  */
@@ -93,7 +86,7 @@ export interface PreviewRow {
 export interface StepDownInput {
   /** The evaluated candidates. A user listed twice is counted once. */
   readonly rows: readonly PreviewRow[];
-  /** Whether `rows` is every candidate — the walk finished and no row was dropped. */
+  /** Whether `rows` is every candidate: the walk finished and no row was dropped. */
   readonly complete: boolean;
   /** `RULE_CONDITION_FACTS.defaultStatusScope.state`, or a test's variant of it. */
   readonly statusScope: FactState<readonly UserStatus[]>;
@@ -109,7 +102,7 @@ export interface UnevaluableTally {
   readonly n: number;
 }
 
-/** The unevaluable row: how many, and why — or withheld when the walk was partial. */
+/** The unevaluable row: how many, and why, or withheld when the walk was partial. */
 export type UnevaluableCount =
   | { readonly state: 'known'; readonly n: number; readonly reasons: readonly UnevaluableTally[] }
   | { readonly state: 'withheld'; readonly reason: 'population-incomplete' };

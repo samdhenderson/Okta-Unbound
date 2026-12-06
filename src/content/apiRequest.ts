@@ -1,12 +1,15 @@
 /**
  * @module content/apiRequest
- * @description Same-origin authenticated fetch primitive for the Okta content
- * script, and the single choke point every content-script API call flows through.
+ * @description The same-origin authenticated fetch primitive for the Okta content script, and the
+ * single choke point every content-script API call flows through.
  *
- * Enforces the two boundary guards: the endpoint must be a same-origin single-`/`
- * path (no absolute or protocol-relative URLs) and the method must be
- * allow-listed. The XSRF token is scraped from the page DOM per request and is
- * never persisted, messaged, or logged.
+ * @remarks
+ * - The endpoint must be a same-origin single-`/` path (no absolute or protocol-relative URLs)
+ *   that survives path normalisation, and the method must be allow-listed. A request that fails
+ *   a check is answered with a failure carrying `NO_HTTP_STATUS`.
+ * - The XSRF token is scraped from the page DOM per request and is never persisted, messaged,
+ *   or logged.
+ * - Only the response headers in an allow-list leave this script.
  *
  * @see `content/index` for the message routing that consumes this primitive.
  */
@@ -23,15 +26,15 @@ const log = createLogger('Content');
 const ALLOWED_METHODS = new Set(['GET', 'POST', 'PUT', 'PATCH', 'DELETE']);
 
 /**
- * The only response headers that cross the message boundary to the background —
- * an allow-list, not the whole bag (D-087). Every entry has a named consumer, and
- * adding one means naming its consumer here:
+ * The only response headers that cross the message boundary to the background: an
+ * allow-list, not the whole bag. Every entry has a named consumer, and adding one means
+ * naming its consumer here.
  *
- * - `x-rate-limit-limit` / `-remaining` / `-reset` — `rateLimitDetector.parseHeaders`.
- * - `link` — every paginated walk.
- * - `x-total-count` — `syncMeta.readTotalCount` and the app-users count probe.
- * - `x-okta-request-id` — `coreApi.makeApiRequest` records it for this panel's
- *   own writes, so Activity can mark those System Log events as Unbound's
+ * - `x-rate-limit-limit` / `-remaining` / `-reset`: `rateLimitDetector.parseHeaders`.
+ * - `link`: every paginated walk.
+ * - `x-total-count`: `syncMeta.readTotalCount` and the app-users count probe.
+ * - `x-okta-request-id`: `coreApi.makeApiRequest` records it for this panel's own writes,
+ *   so Activity can mark those System Log events as Unbound's
  *   (`sidepanel/activity/recordedRequestIds`, memory only).
  *
  * Lowercase is load-bearing: `RateLimitDetector` reads lowercase keys.
@@ -62,7 +65,7 @@ function collectForwardedHeaders(source: Response['headers']): Record<string, st
 
 /**
  * Build a failure response. `status` is required rather than defaulted so this
- * file cannot grow a status-less failure by omission — the scheduler's
+ * file cannot grow a status-less failure by omission: the scheduler's
  * `RequestFailure` arm promises every failure carries one.
  *
  * @param error - Human-readable summary. Never a response body, token, or PII.
@@ -105,7 +108,7 @@ export function isSameOriginPath(endpoint: string): boolean {
  *
  * @param endpoint - Same-origin API path (must start with a single `/`).
  * @param body - Optional JSON body (ignored for `GET`).
- * @returns A normalized response. Every failure carries a `status` — the real one
+ * @returns A normalized response. Every failure carries a `status`: the real one
  * when Okta answered, else {@link NO_HTTP_STATUS}.
  */
 export async function handleMakeApiRequest(
@@ -176,7 +179,7 @@ export async function handleMakeApiRequest(
       { endpoint: endpoint.split('?')[0], status: response.status, ok: response.ok },
     ]);
 
-    // Only the headers a consumer actually reads leave this script (D-087).
+    // Only the headers a consumer actually reads leave this script.
     const headers = collectForwardedHeaders(response.headers);
 
     // DELETE answers with an empty body.
@@ -215,7 +218,7 @@ export async function handleMakeApiRequest(
         data,
         // Carried on the failure arm too: a 429 is a non-ok response, and its
         // `x-rate-limit-reset` / `-remaining` are the only statement of when the
-        // scheduler may come back (D-064).
+        // scheduler may come back.
         headers,
       };
     }
@@ -227,7 +230,7 @@ export async function handleMakeApiRequest(
       status: response.status,
     };
   } catch (error) {
-    // Throws: a fetch rejection or a body read/parse failure; the message can echo the response, so none of it is logged. Fixed string only (D-187).
+    // Throws: a fetch rejection or a body read/parse failure; the message can echo the response, so none of it is logged. Fixed string only.
     log.error('makeApiRequest error');
     // The fetch never produced a response (offline, DNS, reset, CORS refusal),
     // so there is no HTTP status to report — stated explicitly, not omitted.

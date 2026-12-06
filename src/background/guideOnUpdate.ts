@@ -1,11 +1,12 @@
 /**
  * @module background/guideOnUpdate
- * @description Decides whether an extension update is worth opening the user
- * guide for.
+ * @description Decides whether an extension update is worth opening the user guide for.
  *
- * The roadmap chapter changes when a feature lands, and features land on minor
- * releases. A patch release fixes something without adding anything to read,
- * so it opens nothing: nobody wants a new tab every time a bug is fixed.
+ * @remarks
+ * - The roadmap chapter changes when a feature lands, and features land on minor
+ *   releases. A patch release opens nothing.
+ *
+ * @see docs/guide.md
  */
 
 /** The `major.minor` prefix of a semver string, or `null` when it has no such prefix. */

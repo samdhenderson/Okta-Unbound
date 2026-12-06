@@ -1,25 +1,26 @@
 /**
  * @module sidepanel/components/rules/useRuleGroupSearch
- * @description The group searcher every rule picker runs on — the builder's
- * envelope targets, its membership blocks and preview scope, and the rule detail
- * page's target editor.
+ * @description The group searcher every rule picker runs on: the builder's envelope
+ * targets, its membership blocks and preview scope, and the rule detail page's target
+ * editor.
  *
- * Okta's `GET /api/v1/groups?q=` matches only the **start** of a group's name, so
- * "atology" never finds "Dermatology". When the org snapshot's groups collection
- * has finished its walk, this searcher answers from it instead: anywhere in the
- * name, case-insensitively, at zero requests, from one character. While that walk
- * is unfinished — or there is no snapshot for the connected org — it hands the
- * query to the live `q=` search unchanged, because a partial snapshot must never
- * read as an absence.
- *
- * Reads the panel's one {@link OrgEntityIndex}; it builds no index of its own.
+ * @remarks
+ * - Okta's `GET /api/v1/groups?q=` matches only the **start** of a group's name, so
+ *   "atology" never finds "Dermatology".
+ * - When the org snapshot's groups collection has finished its walk, the searcher answers
+ *   from it instead: anywhere in the name, case-insensitively, at zero requests, from one
+ *   character.
+ * - While that walk is unfinished, or there is no snapshot for the connected org, the query
+ *   goes to the live `q=` search unchanged, because a partial snapshot must never read as
+ *   an absence.
+ * - Reads the panel's one {@link OrgEntityIndex}; it builds no index of its own.
  */
 import { useMemo } from 'react';
 import type { OrgEntityIndex } from '../../hooks/useOrgEntityIndex';
 import type { RawOktaGroup } from '../groups/groupSummary';
 import type { GroupHit, GroupSearch } from './RuleTargetPicker';
 
-/** Most hits one search returns — the cap Okta's own `q=` search uses. */
+/** Most hits one search returns: the cap Okta's own `q=` search uses. */
 export const GROUP_SEARCH_LIMIT = 20;
 
 /** The shortest query the local matcher answers. */
@@ -37,7 +38,7 @@ function fold(text: string): string {
   return text.normalize('NFC').toLowerCase();
 }
 
-/** Whether a character is part of a word — a letter or a digit, in any script. */
+/** Whether a character is part of a word: a letter or a digit, in any script. */
 const WORD_CHAR = /[\p{L}\p{N}]/u;
 
 /**

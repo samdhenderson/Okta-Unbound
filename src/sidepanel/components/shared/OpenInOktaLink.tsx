@@ -1,15 +1,16 @@
 /**
  * @module sidepanel/components/shared/OpenInOktaLink
- * @description Shared "Open in Okta" deep link into the Admin Console for an entity.
+ * @description The shared "Open in Okta" deep link into the Admin Console for an entity.
  *
- * Renders nothing when the org origin (or any part of the target) is unknown, so
- * callers can drop it in unconditionally. The target is an
- * {@link module:shared/utils/oktaUrl.OktaAdminTarget}, which is what forces an
- * app link to carry the app type key its Admin Console route is built from.
+ * @remarks
+ * - Renders nothing when the org origin or any part of the target is unknown, so callers
+ *   can drop it in unconditionally.
+ * - The target is an `OktaAdminTarget`. That type forces an app link to carry the app type
+ *   key its Admin Console route is built from.
+ * - It opens an Okta tab, so it wears the Unbound mark's still ring (`okta-ring`). Hover or
+ *   focus lifts the ring in the panel top's Okta context, through `OktaIntentContext`.
  *
- * It opens an Okta tab, so it wears the Unbound mark's still ring
- * (`okta-ring`), and hover or focus lifts the ring in the panel top's Okta
- * context through `OktaIntentContext`.
+ * @see docs/page-shell.md
  */
 import React from 'react';
 import Icon from '../shared/Icon';
@@ -21,9 +22,8 @@ interface OpenInOktaLinkProps {
   /** Okta org origin used to build the admin URL; the link hides when absent. */
   oktaOrigin?: string | null;
   /**
-   * What to link to. A union rather than a `(type, id)` pair, so an app target
-   * cannot be declared without the app type key its route is built from — see
-   * {@link module:shared/utils/oktaUrl.OktaAdminTarget}.
+   * What to link to. A union rather than a `(type, id)` pair, so an app target cannot be
+   * declared without the app type key its route is built from.
    */
   target: OktaAdminTarget;
   /** Link text. Defaults to `Open in Okta`. */
@@ -40,9 +40,9 @@ const sizeClasses: Record<'sm' | 'md', string> = {
 };
 
 /**
- * Renders a bordered "Open in Okta" link that opens the entity's Admin Console
- * page in a new tab. Returns `null` when the target URL cannot be built — a
- * missing origin or id, or, for an app, a missing app type key.
+ * Renders a bordered "Open in Okta" link that opens the entity's Admin Console page in a new
+ * tab. Returns `null` when the target URL cannot be built: a missing origin or id, or, for an
+ * app, a missing app type key.
  */
 const OpenInOktaLink: React.FC<OpenInOktaLinkProps> = ({
   oktaOrigin,

@@ -2,16 +2,18 @@
  * @module guide/show/useShowPlayer
  * @description Plays a show's beats once, when its stage comes into view.
  *
- * A show is a short sequence of poses. The hook holds beat 0 until the stage
- * is half visible (or fully visible, whichever comes first, so a stage taller
- * than the viewport still starts), then steps through the beats on a timer.
- * Each beat rests for `hold` times `--dur-tell`; the last beat holds forever.
- * Scrolling away and back does not replay: a show is watched once.
+ * @remarks
+ * - A show is a short sequence of poses. The hook holds beat 0 until half the stage is on
+ *   screen, or half the viewport when the stage is taller than the viewport. Then it steps
+ *   through the beats on a timer.
+ * - Each beat rests for `hold` times `--dur-tell`. The last beat holds forever.
+ * - Scrolling away and back does not replay: a show is watched once.
+ * - Every no-motion path (`motionAvailable` false, the OS preference, no
+ *   `IntersectionObserver`) lands on the last beat at once with `state: 'done'`. A reader who
+ *   does not get the show still gets the finished picture, and a story under
+ *   `data-motion="off"` renders deterministically.
  *
- * Every no-motion path (`motionAvailable` false, the OS preference, no
- * `IntersectionObserver`) lands on the last beat at once with `state: 'done'`,
- * so a reader who does not get the show still gets the finished picture and
- * a story under `data-motion="off"` renders deterministically.
+ * @see docs/motion.md
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from '../../sidepanel/hooks/useReducedMotion';

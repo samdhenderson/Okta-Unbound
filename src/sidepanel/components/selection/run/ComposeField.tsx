@@ -1,11 +1,13 @@
 /**
  * @module sidepanel/components/selection/run/ComposeField
- * @description One input a basket verb declared, rendered with the shared
- * controls in the run surface's `compose` stage.
+ * @description One input a basket verb declared, drawn with the shared controls in the
+ * run surface's `compose` stage.
  *
- * Split out of {@link module:sidepanel/components/selection/run/VerbRunner} so
- * the run surface stays one screen of stages; its rendering is pinned by the
- * `VerbRunner` compose stories.
+ * @remarks
+ * - Split out of `VerbRunner` so the run surface stays one screen of stages. The
+ *   `VerbRunner` compose stories pin its rendering.
+ *
+ * @see docs/selection-verbs.md
  */
 import React from 'react';
 import { Input, ListRow, Select } from '../../shared';
@@ -33,20 +35,15 @@ export interface ComposeFieldProps {
 /**
  * One declared input, rendered with the shared controls.
  *
- * Three shapes, decided by the field rather than by the verb: a picker whose
- * options carry a spread renders as rows, because a `<select>` can show a label
- * and nothing else and a spread inside one would be data the reader cannot see
- * while choosing; a plain fixed set renders as a `Select`; anything else is an
- * `Input`.
+ * The field decides the shape, not the verb. A field with `optionLayout: 'list'` renders as
+ * rows, because a `<select>` can show a label and nothing else. Any other field with options
+ * renders as a `Select`, and a field without options renders as an `Input`.
  *
- * A field's own {@link VerbField.distribution} renders above its control and is
- * **inert** — it states what the ticked entities hold now, which is the thing the
- * answer is being chosen against. It is deliberately not clickable-to-fill: the
- * `(none)` row stands for the absence of a value, so a set of rows where one of
- * them cannot be chosen would ship an affordance that does nothing
- * (`docs/claims.md`).
- *
- * @param props - See {@link ComposeFieldProps}.
+ * @remarks
+ * - A field's {@link VerbField.distribution} renders above its control and is **inert**. It
+ *   states what the ticked entities hold now, which is what the answer is chosen against.
+ * - It is not clickable to fill. The `(none)` row stands for no value, so a row that could
+ *   not be chosen would be an affordance that does nothing (`docs/claims.md`).
  */
 const ComposeField: React.FC<ComposeFieldProps> = ({ field, value, onChange }) => {
   const spread = field.distribution;

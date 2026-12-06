@@ -2,28 +2,23 @@
  * @module sidepanel/components/members/MemberList
  * @description Windowed, auto-paging scrollable list of member rows.
  *
- * Mounts only the first `visibleCount` rows and grows via a "Load more" footer and
- * an IntersectionObserver sentinel, capping DOM size for very large groups.
- *
- * Rows enter through the shared `.rise-in-stagger` wrapper, driven by
- * `useStaggerReveal`: rows hold until they scroll into view, then cascade with the
- * batch they arrived in, stepping `min(24ms, 320ms / gaps)` so the whole cascade
- * fits one `--dur-travel` however tall the viewport. The entrance is wired through
- * the wrapper rather than a per-row index prop, so {@link MemberRow} needs no index
- * and its memo comparator is untouched. A reload swaps the rows for
- * `Skeleton variant="row"` placeholders — the shape is known, so there is nothing
- * for a spinner to explain — and the hook re-arms on the container that comes back.
- *
- * While a member walk is still streaming pages in (`loadingMore`), the rows stay
- * live and the count row says how many have loaded — against the group's member
- * count when the caller knows it, and against nothing when it does not.
- *
- * Selection passes straight through: this list owns none of it. `selectedIds`
- * comes from the panel-wide basket via
- * {@link module:sidepanel/selection/useRungSelection}, which resolves ids against
- * the group's **full** roster rather than the filtered slice handed here — so a
- * pick survives every filter change that re-renders this component, and a member
- * ticked on another surface arrives already ticked.
+ * @remarks
+ * - Mounts only the first `visibleCount` rows and grows through a "Load more" footer and an
+ *   IntersectionObserver sentinel, capping DOM size for very large groups.
+ * - Rows enter through the shared `.rise-in-stagger` wrapper, driven by `useStaggerReveal`.
+ *   Rows hold until they scroll into view, then cascade with the batch they arrived in,
+ *   stepping `min(24ms, 320ms / gaps)` so the whole cascade fits one `--dur-travel`. The
+ *   entrance is wired through the wrapper rather than a per-row index prop, so `MemberRow`
+ *   needs no index and its memo comparator is untouched.
+ * - A reload swaps the rows for `Skeleton variant="row"` placeholders, and the hook re-arms
+ *   on the container that comes back.
+ * - While a member walk is still streaming pages in (`loadingMore`), the rows stay live and
+ *   the count row says how many have loaded, against the group's member count when the
+ *   caller knows it and against nothing when it does not.
+ * - Selection passes straight through: this list owns none of it. `selectedIds` comes from
+ *   the panel-wide basket via `useRungSelection`, which resolves ids against the group's full
+ *   roster rather than the filtered slice handed here. A pick survives every filter change,
+ *   and a member ticked on another surface arrives already ticked.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useStaggerReveal } from '../../hooks/useStaggerReveal';
@@ -34,7 +29,7 @@ import ScrollableList from '../shared/ScrollableList';
 import { Button, LoadingSpinner, Skeleton } from '../shared';
 import MemberRow from './MemberRow';
 
-/** Props for {@link MemberList}. */
+/** Props for the member list. */
 interface MemberListProps {
   /** Members to display, already filtered and sorted by the caller. */
   members: OktaUser[];
@@ -72,8 +67,8 @@ interface MemberListProps {
   /** Okta org origin for per-member Admin Console links (null when unknown). */
   oktaOrigin?: string | null;
   /**
-   * Request removal of a member. Passed straight through to
-   * {@link MemberRow.onRemove} — omitted means no row renders a remove control.
+   * Request removal of a member. Passed straight through to each row's `onRemove`. Omitted
+   * means no row renders a remove control.
    */
   onRemoveMember?: (user: OktaUser) => void;
   /**
@@ -92,7 +87,7 @@ interface MemberListProps {
   selectedIds?: ReadonlySet<string>;
   /**
    * Tick or untick one member, called with their id. Absent ⇒ no row renders a
-   * checkbox — see {@link MemberRow}.
+   * checkbox.
    */
   onToggleSelect?: (userId: string) => void;
 }

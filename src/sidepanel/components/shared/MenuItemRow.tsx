@@ -1,36 +1,35 @@
 /**
  * @module sidepanel/components/shared/MenuItemRow
- * @description One row of a `Menu`: the label on the left, a hint on the right
- * ("Alt ↑", "Del", "adds lower case"), and — for a disabled item — the reason
- * underneath.
+ * @description One row of a `Menu`: the label on the left, a hint on the right ("Alt ↑", "Del",
+ * "adds lower case"), and, for a disabled item, the reason underneath.
  *
- * The row is a `<div role="menuitem">` with `tabIndex={-1}`, the WAI-ARIA menu
- * pattern: the menu moves real focus between its items itself, so an item is a
- * focus target rather than a free-standing control. `Button` (centred, its own
- * type scale) and `ListRow` (a bordered card) both carry chrome a menu row does
- * not have, and neither speaks `menuitemcheckbox`/`aria-checked` or keeps a
- * disabled item focusable-but-inert; growing either for this would bend a
- * primitive for one consumer. The launchpad's rows are `ListRow`s because they
- * are cards; these are lines.
+ * @remarks
+ * - The row is a `<div role="menuitem">` with `tabIndex={-1}`, per the WAI-ARIA menu pattern.
+ *   The menu moves real focus between its items itself, so an item is a focus target rather
+ *   than a free-standing control.
+ * - It is not built on `Button` or `ListRow`. Neither speaks `menuitemcheckbox` /
+ *   `aria-checked` or keeps a disabled item focusable but inert.
+ *
+ * @see docs/components.md
  */
 import React from 'react';
 import Icon from './Icon';
 
 /** One action in a {@link MenuEntry} list. */
 export interface MenuItem {
-  /** Discriminant. Omit — an entry without `kind` is an item. */
+  /** Discriminant. Omit it: an entry without `kind` is an item. */
   kind?: 'item';
   /** Stable key, unique within the menu. Never rendered. */
   id: string;
   /** What the item does. Rendered as React text. */
   label: string;
-  /** A short note on the right edge — a shortcut ("Alt ↑") or a consequence ("adds lower case"). */
+  /** A short note on the right edge: a shortcut ("Alt ↑") or a consequence ("adds lower case"). */
   hint?: string;
   /** `danger` for a destructive verb (Delete). Status vocabulary: never `error`. */
   tone?: 'danger';
   /**
-   * Makes the item a `menuitemcheckbox` showing a ✓ when `true` — a toggle such
-   * as "Ignore case". Omit on an ordinary action.
+   * Makes the item a `menuitemcheckbox` showing a ✓ when `true`, for a toggle such as
+   * "Ignore case". Omit on an ordinary action.
    */
   checked?: boolean;
   /**

@@ -1,19 +1,21 @@
 /**
  * @module sidepanel/selection/verbs/ruleConditionOutcome
- * @description The sentences a rule-condition save and a rule create state: the
- * confirm's predicted impact and membership consequence, the running stage's
- * step labels, and what the results say happened.
+ * @description The sentences a rule-condition save and a rule create state: the confirm's
+ * predicted impact and membership consequence, the running stage's step labels, and what the
+ * results say happened.
  *
- * Pure. Every function here reads a **code** — a {@link RuleEditResult}, a
- * {@link RuleCreateResult}, a preview's withheld reason, a fact's state — and
- * returns copy. Nothing reads a sentence back (`docs/claims.md`).
+ * @remarks
+ * - Pure. Every function here reads a code (a {@link RuleEditResult}, a {@link RuleCreateResult},
+ *   a preview's withheld reason, a fact's state) and returns copy. Nothing reads a sentence back
+ *   (`docs/claims.md`).
+ * - The confirm's impact comes only from a preview the reader ran on the very condition being
+ *   saved. With no preview, or one run on different text, it says so and predicts nothing.
+ * - Who leaves rests on `conditionEditRemovesNonMatching` in `shared/rules/ruleConditionFacts`.
+ *   While that fact is pending, the line names the absence.
+ * - An unconfirmed write is said as unconfirmed, never as failed.
+ * - Step labels carry ids and counts only, never a name or an expression.
  *
- * The confirm's impact comes only from a preview the reader ran on the very
- * condition being saved. With no preview, or one run on different text, it says
- * so and predicts nothing. Who leaves rests on `conditionEditRemovesNonMatching`
- * in `shared/rules/ruleConditionFacts`: while that fact is pending the line
- * names the absence. An unconfirmed write is said as unconfirmed, never as
- * failed. Step labels carry ids and counts only — never a name or an expression.
+ * @see docs/rule-builder.md
  */
 import { pluralize, type NounForms } from '@/shared/utils/plural';
 import type { RuleRejection } from '../../hooks/useOktaApi/ruleWrites';
@@ -49,12 +51,12 @@ const MEMBER: NounForms = { one: 'member', other: 'members' };
  * A next step the results may offer. A code; the label lives in
  * {@link CONDITION_FOLLOW_UP_COPY}.
  *
- * - `undo` — write the previous definition back (a recorded history entry).
- * - `resume` — turn the rule back on after a resume that did not land.
- * - `activate` — turn on a rule that was asked to turn on and did not.
- * - `review` — reload the rule (or the rule list) and look at what Okta holds.
- * - `back-to-edit` — close the results; the draft is still in the builder.
- * - `open-rule` — open the rule a create made.
+ * - `undo`: write the previous definition back (a recorded history entry).
+ * - `resume`: turn the rule back on after a resume that did not land.
+ * - `activate`: turn on a rule that was asked to turn on and did not.
+ * - `review`: reload the rule (or the rule list) and look at what Okta holds.
+ * - `back-to-edit`: close the results; the draft is still in the builder.
+ * - `open-rule`: open the rule a create made.
  */
 export type RuleConditionFollowUpKind =
   'undo' | 'resume' | 'activate' | 'review' | 'back-to-edit' | 'open-rule';
@@ -168,7 +170,6 @@ export interface PredictionInput {
  * one run on different text, a single line says nothing is predicted and why.
  *
  * @param prediction - The preview, if one was run.
- * @param input - See {@link PredictionInput}.
  */
 export function predictionLines(
   prediction: PreviewSummary | null | undefined,
@@ -226,7 +227,7 @@ export function predictionLines(
 /**
  * What a condition change does to people the rule already added. Counted only
  * when the preview predicted every target's leavers; otherwise the fact's
- * count-free sentence — which, while the fact is pending, names the absence.
+ * count-free sentence, which, while the fact is pending, names the absence.
  *
  * @param prediction - The preview, if one was run.
  * @param expression - The condition being saved.
@@ -261,7 +262,7 @@ export function membershipLine(
  *
  * @param step - Which write.
  * @param status - Where it stands.
- * @param ruleId - The rule's id — identifiers only.
+ * @param ruleId - The rule's id. Identifiers only.
  */
 export function editStepLabel(step: RuleEditStep, status: StepStatus, ruleId: string): string {
   switch (step) {
@@ -420,7 +421,6 @@ function changedLines(
  * What an edit's results say.
  *
  * @param result - What `executeRuleEdit` reported.
- * @param input - See {@link DescribeConditionEditInput}.
  */
 export function describeConditionEdit(
   result: RuleEditResult,
@@ -548,7 +548,6 @@ export interface DescribeRuleCreateInput {
  * What a create's results say.
  *
  * @param result - What `executeRuleCreate` reported.
- * @param input - See {@link DescribeRuleCreateInput}.
  */
 export function describeRuleCreate(
   result: RuleCreateResult,

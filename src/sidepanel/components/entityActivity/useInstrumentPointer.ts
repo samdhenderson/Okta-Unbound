@@ -2,24 +2,25 @@
  * @module sidepanel/components/entityActivity/useInstrumentPointer
  * @description What the pointer does on the Activity instrument's plot.
  *
- * - **Hover** (a mouse): the stop under it, or the time under it, for the peek
- *   line. The playhead does not move and nothing is read.
- * - **Press and drag**: the playhead follows the pointer, snapping to a stop
- *   within reach (magnetic) and to five minutes elsewhere. Moment lists follow
- *   it live; the selection commits only on release — the stop under the
- *   release, or none — so the list below does not churn.
+ * @remarks
+ * - **Hover** (a mouse): the stop under it, or the time under it, for the peek line. The
+ *   playhead does not move and nothing is read.
+ * - **Press and drag**: the playhead follows the pointer, snapping to a stop within reach
+ *   (magnetic) and to five minutes elsewhere. Moment lists follow it live; the selection
+ *   commits only on release (the stop under the release, or none), so the list below does
+ *   not churn.
  * - **A drag the browser takes back** (a touch that turns into a scroll fires
- *   `pointercancel`; a capture lost to another element fires
- *   `lostpointercapture`) commits nothing: the playhead returns to the
- *   selection's and the hover clears, so the slider's value never freezes on
- *   a scrub the reader abandoned.
- * - Only the primary button presses: a right click opens the context menu and
- *   a second finger is not a second scrub.
- * - A touch's vertical drag still scrolls the panel (`touch-pan-y` on the plot),
- *   and the wheel is never captured.
+ *   `pointercancel`; a capture lost to another element fires `lostpointercapture`)
+ *   commits nothing: the playhead returns to the selection's and the hover clears, so the
+ *   slider's value never freezes on a scrub the reader abandoned.
+ * - Only the primary button presses: a right click opens the context menu and a second
+ *   finger is not a second scrub.
+ * - A touch's vertical drag still scrolls the panel (`touch-pan-y` on the plot), and the
+ *   wheel is never captured.
+ * - The reach is 12px past a glyph for a mouse and 20px for a finger or a pen
+ *   (`INSTRUMENT_HIT_PX`), measured by `hitStop` in the lane under the pointer.
  *
- * The reach is 12px past a glyph for a mouse and 20px for a finger or a pen
- * (`INSTRUMENT_HIT_PX`), measured by `hitStop` in the lane under the pointer.
+ * @see docs/activity.md
  */
 import { useRef, useState, type HTMLAttributes, type PointerEvent, type RefObject } from 'react';
 import {
@@ -66,11 +67,7 @@ export interface InstrumentPointer {
 const precisionOf = (pointerType: string): PointerPrecision =>
   pointerType === 'touch' || pointerType === 'pen' ? 'coarse' : 'fine';
 
-/**
- * The plot's pointer behaviour.
- *
- * @param options - See {@link InstrumentPointerOptions}.
- */
+/** The plot's pointer behaviour. */
 export function useInstrumentPointer({
   stops,
   laneCount,

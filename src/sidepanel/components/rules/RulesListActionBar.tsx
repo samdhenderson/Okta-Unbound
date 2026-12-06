@@ -2,39 +2,30 @@
  * @module sidepanel/components/rules/RulesListActionBar
  * @description The rules-list rung's action strip.
  *
- * Two analysis surfaces — the current group's relations and the stat tiles —
- * are inline panels this strip toggles; the search field is its `subRow`, and
- * the filter chips live behind that field's `FilterToggle`. Duplicate rules are
- * not a panel: **View duplicates** pushes the Duplicates rung, where a set can
- * be merged, so it navigates rather than toggles and sits in the row as a
- * `secondary` verb.
+ * @remarks
+ * - Two analysis surfaces, the current group's relations and the stat tiles, are inline panels
+ *   this strip toggles. The search field is its `subRow`, and the filter chips live behind that
+ *   field's `FilterToggle`.
+ * - **View duplicates** is not a panel: it pushes the Duplicates rung, where a set can be merged,
+ *   so it navigates rather than toggles and sits in the row as a `secondary` verb. It is `flex`
+ *   (in the row while it fits) and only offered when a duplicate set exists.
+ * - `primary` is constant. This rung has no acting verb (the enumeration is spelled out above the
+ *   descriptor array), so its one whole-rung export, *Export rules*, holds `primary` and stays in
+ *   the row. A host that does not wire the export gets no `primary` at all. Emphasis never moves
+ *   with which panel is open, because an `ActionDescriptor` carries no `aria-pressed`.
+ * - Both panel toggles start in the tier on frequency: reading rules is the common act.
+ * - **New rule** pushes the condition builder on a new rule. It writes nothing itself, so it is a
+ *   `secondary` verb, never `primary`. The builder sets a new rule's name and targets and offers
+ *   **Create**, so the label promises a rule (`ruleBuilderSave.newRuleEntry`).
+ * - A verb whose object would be empty is omitted, not disabled: **View duplicates** at zero sets,
+ *   or a panel toggle whose panel would be empty. The object of *This group* is the detected group,
+ *   not the relations, because "no loaded rule assigns users to this group" is an answer the panel
+ *   gives. *Export rules* fetches its own rows, so it is live whether or not anything loaded here.
  *
- * **`primary` is constant.** This rung has no acting verb (the enumeration is
- * spelled out above the descriptor array), so its one whole-rung export —
- * *Export rules* — holds `primary` and stays in the row, and a host that does
- * not wire the export gets no `primary` at all. Emphasis never moves with which
- * panel is open: an `ActionDescriptor` carries no `aria-pressed`, so a colour
- * wash would state the panel's state to nobody.
+ * The initial load lives in `RulesListPanel`'s empty state, which still offers **Load Rules** when
+ * the on-open fetch failed or never ran.
  *
- * Both panel toggles start in the tier on **frequency**: reading rules is the
- * common act. **View duplicates** is `flex` — in the row while it fits — because
- * a duplicate set is a finding the reader can act on, and it is only offered
- * when one exists.
- *
- * **New rule** pushes the condition builder on a new rule. It writes nothing
- * itself — it navigates, so it is a `secondary` verb, never `primary`. The builder
- * sets a new rule's name and targets and offers **Create**, so the label promises a
- * rule (`ruleBuilderSave.newRuleEntry`).
- *
- * **No verb without an object.** A verb whose object would be empty is omitted,
- * not disabled: **View duplicates** at zero sets, a panel toggle whose panel
- * would be empty. *This group* is the careful case: its object is the
- * detected group, not the relations, because *"no loaded rule assigns users to
- * this group"* is the most interesting answer the panel gives. *Export rules*
- * fetches its own rows, so it is live whether or not anything loaded here.
- *
- * The initial load lives in `RulesListPanel`'s empty state, which still offers
- * **Load Rules** when the on-open fetch failed or never ran.
+ * @see docs/action-bars.md
  */
 import React from 'react';
 import { ActionBar, type ActionDescriptor } from '../shared';
@@ -65,7 +56,7 @@ interface RulesListActionBarProps {
   /** Push the condition builder on a new rule. Omitted, the verb is omitted. */
   onNewRule?: () => void;
   /**
-   * Whether a group is detected on the Okta page. This — not the relation count — is what
+   * Whether a group is detected on the Okta page. This, not the relation count, is what
    * the *This group* verb acts on: with no group there is no question, and with one there
    * is always an answer, including the informative empty one.
    */

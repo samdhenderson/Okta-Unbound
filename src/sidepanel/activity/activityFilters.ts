@@ -3,8 +3,11 @@
  * @description The filters an Activity pane applies to the events it has read:
  * kind, actor group, failures only, and a brushed time window.
  *
- * Pure, and client-side only — none of these re-queries. A filter narrows what
- * was read; it never claims anything about what was not.
+ * @remarks
+ * - Pure and client-side. None of these filters re-queries Okta.
+ * - A filter narrows what was read. It never claims anything about what was not.
+ *
+ * @see docs/activity.md
  */
 import type { ActivityItem } from './activityItems';
 import type { ActivityKind } from './activitySentences';
@@ -43,11 +46,7 @@ export const NO_FILTERS: ActivityFilterState = {
   brush: null,
 };
 
-/**
- * How many filters are in force — the filter toggle's count.
- *
- * @param filters - The filters.
- */
+/** How many filters are in force: the filter toggle's count. */
 export function activeFilterCount(filters: ActivityFilterState): number {
   return (
     (filters.kind ? 1 : 0) +
@@ -58,10 +57,9 @@ export function activeFilterCount(filters: ActivityFilterState): number {
 }
 
 /**
- * The items every filter keeps.
+ * The items that pass every filter in force.
  *
  * @param items - Items, newest first.
- * @param filters - The filters.
  */
 export function applyFilters(
   items: readonly ActivityItem[],

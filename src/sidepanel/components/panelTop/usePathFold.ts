@@ -2,22 +2,28 @@
  * @module sidepanel/components/panelTop/usePathFold
  * @description How many intermediate levels the path field keeps on show.
  *
- * One, by default: past it, the rest fold into the "N more levels" control. When
- * the entity's name is still cut at its end with that one level showing, the level
- * folds too, so the name gets the room — measured, because whether it is cut
- * depends on the panel's width and the name's own length. Widening the panel
- * measures again from one. jsdom has no `ResizeObserver`, so there the path
- * keeps one level.
+ * @remarks
+ * - One level by default. Past it, the rest fold into the "N more levels" control.
+ * - When the entity's name is still cut at its end with that one level showing, the level folds
+ *   too, so the name gets the room. This is measured, because whether the name is cut depends on
+ *   the panel's width and the name's own length.
+ * - Widening the panel measures again, starting from one level.
+ * - jsdom has no `ResizeObserver`, so there the path keeps one level.
+ *
+ * @see docs/page-shell.md
  */
 import { useEffect, useRef, useState, type ComponentRef, type RefObject } from 'react';
 
 /** What {@link usePathFold} returns. */
 export interface PathFold {
-  /** How many intermediate levels to show before the fold: `1`, or `0` when the name needs the room. */
+  /**
+   * How many intermediate levels to show before the fold: `1`, or `0` when the name needs
+   * the room.
+   */
   keep: number;
-  /** The crumb list — its width is what is watched. */
+  /** The crumb list. Its width is what is watched. */
   listRef: RefObject<ComponentRef<'ol'> | null>;
-  /** The entity's name — measured for a cut. */
+  /** The entity's name, measured for a cut. */
   currentRef: RefObject<ComponentRef<'span'> | null>;
 }
 

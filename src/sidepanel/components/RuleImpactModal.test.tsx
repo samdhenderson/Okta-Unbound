@@ -145,7 +145,7 @@ describe('RuleImpactModal', () => {
     // Retargeted: the reason is a typed code rendered by the shared anatomy, never
     // the thrown text (which can quote Okta's own error).
     expect(screen.getByText('Your admin role does not allow this.')).toBeInTheDocument();
-    // D-081: the error is announced via the shared AlertMessage's role="alert",
+    // The error is announced via the shared AlertMessage's role="alert",
     // not silently swapped in as a plain <div> a screen reader never hears.
     expect(screen.getByRole('alert')).toHaveTextContent('The impact analysis failed.');
   });
@@ -160,7 +160,7 @@ describe('RuleImpactModal', () => {
   });
 
   /**
-   * D-052: Okta does not retract membership on deactivate. The modal must say so
+   * Okta does not retract membership on deactivate. The modal must say so
    * rather than reporting the solely-held population as an access loss.
    */
   it('deactivate mode says nobody is removed, never that members lose access', () => {

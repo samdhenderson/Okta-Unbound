@@ -1,23 +1,22 @@
 /**
  * @module sidepanel/components/rules/builder/sentence/RowTile
- * @description One sentence row: a focusable list item holding the row's tile
- * — ⋮⋮, its wrapping token run, its ⋯ — then the notes under it and whatever
- * picker it has open.
+ * @description One sentence row: a focusable list item holding the row's tile (⋮⋮, its
+ * wrapping token run, its ⋯), then the notes under it and whatever picker it has open.
  *
- * Not `ListRow`: that is the chrome for a row in a scrolling list of entities,
- * with a fixed density and the list typography contract (`docs/component-primitives.md`).
- * A sentence row is an editor: a token run of fields, selects and chips that
- * wraps to several lines, nested inside a group's rail, with pickers opening in
- * flow beneath it. Neither the density nor the typography fits, and `ListRow`
- * has no slot for a picker below the row.
+ * @remarks
+ * - Not `ListRow`: that is the chrome for a row in a scrolling list of entities, with a fixed
+ *   density and the list typography contract (`docs/component-primitives.md`). A sentence
+ *   row is an editor: a token run of fields, selects and chips that wraps to several lines,
+ *   nested inside a group's rail, with pickers opening in flow beneath it. Neither the
+ *   density nor the typography fits, and `ListRow` has no slot for a picker below the row.
+ * - A row with no group around it (the whole of an unparseable expression) has no ⋯ menu:
+ *   every verb on it would be refused.
+ * - The item is a tab stop named for the row (`rowName`). Alt+↑/↓ moves it (`moveRow`).
+ * - Delete or Backspace on the item itself, never inside a field, deletes it.
+ * - Focus follows the moved row, or goes to the row that took a deleted row's place
+ *   (`sentenceFocus`).
  *
- * A row with no group around it (the whole of an unparseable expression) has
- * no ⋯ menu: every verb on it would be refused.
- *
- * Keyboard: the item is a tab stop named for the row (`rowName`). Alt+↑/↓
- * moves it (`moveRow`); Delete or Backspace on the item itself — never inside
- * a field — deletes it. Focus follows the moved row, or goes to the row that
- * took a deleted row's place (`sentenceFocus`).
+ * @see docs/rule-builder.md
  */
 import React, { useRef } from 'react';
 import { DragHandle, MenuButton, type MenuEntry } from '../../../shared';
@@ -79,8 +78,6 @@ export const DropLine: React.FC<{ at: 'top' | 'bottom' }> = ({ at }) => (
 
 /**
  * A sentence row.
- *
- * @param props - See {@link RowTileProps}.
  */
 const RowTile: React.FC<RowTileProps> = ({
   placed,

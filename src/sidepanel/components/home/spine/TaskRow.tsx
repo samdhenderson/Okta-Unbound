@@ -2,14 +2,16 @@
  * @module sidepanel/components/home/spine/TaskRow
  * @description One task in Home's list: a verb-led label over its second line.
  *
- * A `ListRow` with `frame="flush"` — one of several rows in Spine's body, divided
- * by an inset rule. A row that can act is a button with a chevron; with no Okta
- * tab (or no live session) it is plain text, so nothing on Home promises what
- * cannot run. The label is one line whose subject name shortens first, and the
- * first row's **Start here** marker (only ever on a row without the subject's
- * name, so it never takes the name's room) sits beside it without wrapping or
- * growing the line, so a row with a one-line second line is one 56px unit, the spine's
- * own, whatever the subject's name. The full label is the row's accessible name.
+ * @remarks
+ * - A `ListRow` with `frame="flush"`: one of several rows in Spine's body, divided by an inset
+ *   rule.
+ * - A row that can act is a button with a chevron. With no Okta tab (or no live session) it is
+ *   plain text, so nothing on Home promises what cannot run.
+ * - The label is one line whose subject name shortens first. The first row's **Start here**
+ *   marker (only ever on a row without the subject's name, so it never takes the name's room)
+ *   sits beside it without wrapping or growing the line, so a row with a one-line second line
+ *   is one 56px unit, the spine's own, whatever the subject's name.
+ * - The full label is the row's accessible name.
  */
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import ListRow from '../../shared/ListRow';
@@ -39,9 +41,9 @@ const NAME_FLOOR_PX = 96;
  * The name gives way first, and only when the room runs out; it keeps its
  * possessive ("Platf…’s"); once the name is down to its floor (only near the
  * 360px panel width) the words after it give way, and the verb before it only
- * when nothing is left after the name. CSS ellipsis cannot do this
- * — it cuts at a glyph boundary and leaves the rest of the box empty, which
- * opens a gap beside the possessive — so the name is fitted here: the room left
+ * when nothing is left after the name. CSS ellipsis cannot do this, because it
+ * cuts at a glyph boundary and leaves the rest of the box empty, which opens a
+ * gap beside the possessive. So the name is fitted here: the room left
  * by the words around it is worked out in the label's own font, the longest
  * prefix that fits with "…" and the possessive is shown, and the name's box is
  * set to exactly that width. Where nothing can be measured (no `ResizeObserver`

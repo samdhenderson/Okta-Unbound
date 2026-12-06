@@ -2,13 +2,13 @@
  * @module sidepanel/hooks/useCommandPalette
  * @description Owns the side panel's single global ⌘K / Ctrl+K shortcut.
  *
- * Every tab stays mounted, so a `window` listener registered inside a tab component would
- * fire once per mounted tab for one keypress. Call this once, from the shell.
- *
- * The handler calls `preventDefault()` so Chrome's own ⌘K/Ctrl+K does not swallow it, and
- * ignores auto-repeat so holding the chord does not strobe the surface it drives. The shell
- * passes {@link UseCommandPaletteOptions.onChord}, which toggles the launchpad (the Menu button's
- * menu) with the caret in its search field.
+ * @remarks
+ * - Every tab stays mounted, so a `window` listener registered inside a tab component
+ *   would fire once per mounted tab for one keypress. Call this once, from the shell.
+ * - The handler calls `preventDefault()` so Chrome's own ⌘K/Ctrl+K does not swallow it, and
+ *   ignores auto-repeat so holding the chord does not strobe the surface it drives.
+ * - The shell passes {@link UseCommandPaletteOptions.onChord}, which toggles the launchpad
+ *   (the Menu button's menu) with the caret in its search field.
  */
 import { useEffect, useRef } from 'react';
 

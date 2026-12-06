@@ -1,22 +1,20 @@
 /**
  * @module sidepanel/components/AuditLogViewer
- * @description The History tab: what the extension has done, and — for a profile
- * write — the way back.
+ * @description The History tab: what the extension has done, and for a profile write the way
+ * back.
  *
- * The viewer owns what it reads from `chrome.storage`, which view is showing
- * (**Actions** or **Requests** — the request log is its own view, never mixed into
- * the actions), the search + filter over the actions, which row is open, and which
- * destructive action is awaiting confirmation. Actions are grouped into runs
- * (`history/historyRuns`): a run of one entry is an {@link AuditLogRow}, a run of
- * several is an {@link AuditLogRunRow} with its entries inside. An undo
- * confirmation is {@link AuditLogUndoModal}; the undo itself is `useUndoAction`.
- *
- * The history keeps the 50 most recent **runs** (`shared/undoManager`), and says
- * so above the list.
- *
- * Security: every string in this history — user names, emails, group and rule names,
- * attribute names and values — is tenant PII, rendered through React's escaping.
- * This component logs nothing.
+ * @remarks
+ * - The viewer owns what it reads from `chrome.storage`, which view is showing (**Actions** or
+ *   **Requests**; the request log is its own view, never mixed into the actions), the search
+ *   and filter over the actions, which row is open, and which destructive action is awaiting
+ *   confirmation.
+ * - Actions are grouped into runs (`history/historyRuns`). A run of one entry is an
+ *   {@link AuditLogRow}; a run of several is an {@link AuditLogRunRow} with its entries inside.
+ * - An undo confirmation is {@link AuditLogUndoModal}; the undo itself is `useUndoAction`.
+ * - The history keeps the 50 most recent runs (`shared/undoManager`), and says so above the
+ *   list.
+ * - Every string in this history (user names, emails, group and rule names, attribute names
+ *   and values) is tenant PII, rendered through React's escaping. This component logs nothing.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type { UndoAction } from '../../shared/undoTypes';
@@ -102,8 +100,6 @@ function noticeOf(outcome: SettledUndoOutcome): AlertMessageData {
 /**
  * The recorded action history: an expandable list, a confirm-gated Clear
  * History, and an Undo for the entries that have one.
- *
- * @param props - See {@link AuditLogViewerProps}.
  */
 const AuditLogViewer: React.FC<AuditLogViewerProps> = ({ targetTabId, isActive = true }) => {
   const [actions, setActions] = useState<UndoAction[]>([]);

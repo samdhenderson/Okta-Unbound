@@ -1,14 +1,14 @@
 /**
  * @module sidepanel/components/shared/useDismissable
- * @description The three ways a non-modal overlay (`Popover`, `Menu`) closes:
- * Escape, a pointer-down outside it, and focus leaving it.
+ * @description The three ways a non-modal overlay (`Popover`, `Menu`) closes: Escape, a
+ * pointer-down outside it, and focus leaving it.
  *
- * It owns closing only. Where focus goes afterwards is
- * {@link module:sidepanel/components/shared/useFocusReturn}'s job, so a close
- * from any of the three paths hands focus back by the same rule.
- *
- * The trigger counts as inside: a pointer-down on the button that toggles the
- * overlay must not close it a moment before the click reopens it.
+ * @remarks
+ * - It owns closing only. Where focus goes afterwards is
+ *   {@link module:sidepanel/components/shared/useFocusReturn}'s job, so a close from any of the
+ *   three paths hands focus back by the same rule.
+ * - The trigger counts as inside: a pointer-down on the button that toggles the overlay does
+ *   not close it a moment before the click reopens it.
  */
 import type React from 'react';
 import { useCallback, useEffect, useEffectEvent } from 'react';
@@ -44,12 +44,11 @@ function isInside(
 /**
  * Close a non-modal overlay on Escape, an outside pointer-down, or focus leaving.
  *
- * Focus moving to nothing (`relatedTarget` is `null` — the window lost focus, or
+ * Focus moving to nothing (`relatedTarget` is `null`: the window lost focus, or
  * a click landed on inert page) is not a dismissal; the pointer-down listener
  * already covers the click.
  *
  * @param open - Whether the overlay is open; the document listener exists only while it is.
- * @param options - See {@link UseDismissableOptions}.
  * @returns Handlers to spread on the overlay's container.
  */
 export function useDismissable(open: boolean, options: UseDismissableOptions): DismissableHandlers {

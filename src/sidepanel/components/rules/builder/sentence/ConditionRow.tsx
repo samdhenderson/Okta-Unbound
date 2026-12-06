@@ -1,9 +1,11 @@
 /**
  * @module sidepanel/components/rules/builder/sentence/ConditionRow
- * @description A comparison or test as a sentence: subject · operator · value
- * — "user.department [is ▾] Sales". The operator select offers the operators
- * that fit the subject's type and that the surface offers
- * (`offeredOperators`); "is one of" takes a list, "is set" none.
+ * @description A comparison or test as a sentence: subject, operator, value, as in
+ * "user.department [is ▾] Sales".
+ *
+ * @remarks
+ * - The operator select offers the operators that fit the subject's type and that the
+ *   surface offers (`offeredOperators`). "is one of" takes a list, and "is set" takes none.
  */
 import React from 'react';
 import { Select } from '../../../shared';
@@ -44,11 +46,7 @@ export function subjectTypeFor(operator: OperatorId): SentenceType {
   return types.length === 1 ? types[0] : 'unknown';
 }
 
-/**
- * A condition row.
- *
- * @param props - See {@link ConditionRowProps}.
- */
+/** A condition row. */
 const ConditionRow: React.FC<ConditionRowProps> = ({ placed }) => {
   const { item } = placed;
   const { actions, offer, choices } = useSentence();

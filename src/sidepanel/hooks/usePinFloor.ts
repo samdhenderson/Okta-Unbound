@@ -1,27 +1,23 @@
 /**
  * @module sidepanel/hooks/usePinFloor
- * @description Keep a pinned page header's collapse from shortening the page out from
- * under itself.
+ * @description Floors a pinned page header's scope so the header's collapse cannot shorten the
+ * page out from under itself.
  *
- * A sticky `PageHeader` collapses its facts when it pins, and the page loses that height.
- * On a page that overflows the scroller by less than the collapse, the scroller's range
- * shrinks below the line the header pinned at: the browser clamps `scrollTop` back above
- * that line, the header un-pins and re-expands, the page grows again, and the next wheel
- * tick repeats it. Measured in Chrome at 360px on a group's Rules pane (47px of overflow,
- * a 94px collapse): eight flips in one short scroll, after which the header stayed
- * expanded at `scrollTop: 0` and the page's last 47px could not be scrolled into view.
- *
- * So while the header is pinned its scope (the tab's `[data-header-scope]` panel) gets a
- * **floor**: at least one scrollport tall, plus the scroll distance the pinned state needs
- * — past the header's own pin line, and far enough for the action strip below it to park.
- * A page already that tall is untouched, so the floor only ever adds what the collapse
- * would otherwise have taken away. It is released the moment the header un-pins, and
- * when the rung changes under a pinned header (see {@link UsePinFloorOptions.rung}).
- *
- * The floor is `calc(100% + reach)`, where `100%` resolves against the root scroller's
- * content box — the scroller is a flex column and the panel its flex item — so it needs
- * no reference to the scroller and follows a resized panel for free. `flex-shrink: 0`
- * goes with it: a flex item with an explicit `min-height` would otherwise shrink to it.
+ * @remarks
+ * - A sticky `PageHeader` collapses its facts when it pins and the page loses that height. On
+ *   a page that overflows the scroller by less than the collapse, the browser clamps
+ *   `scrollTop` above the pin line, the header un-pins and re-expands, and the next wheel tick
+ *   repeats it.
+ * - While the header is pinned, its scope (the tab's `[data-header-scope]` panel) gets a floor:
+ *   at least one scrollport tall, plus the scroll distance the pinned state needs (past the
+ *   header's pin line, and far enough for the action strip below it to park). A page already
+ *   that tall is untouched.
+ * - The floor is released when the header un-pins and when the rung changes under a pinned
+ *   header (see {@link UsePinFloorOptions.rung}).
+ * - The floor is `calc(100% + reach)`. `100%` resolves against the root scroller's content box
+ *   (the scroller is a flex column and the panel its flex item), so the hook needs no
+ *   reference to the scroller and follows a resized panel. `flex-shrink: 0` goes with it,
+ *   because a flex item with an explicit `min-height` would otherwise shrink to it.
  */
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 
@@ -32,7 +28,7 @@ export interface PinGeometry {
   /** The header's height in the same frame. */
   headerHeight: number;
   /**
-   * The undocked top of each band that parks under the header — the action strip's
+   * The undocked top of each band that parks under the header: the action strip's
    * sentinel plus its `--dock-offset`. A band parks when its top meets the header's
    * bottom, so it needs the scroll to reach `top − headerHeight`.
    */
@@ -43,9 +39,9 @@ export interface PinGeometry {
  * How far past the top of its scope the page must be able to scroll while the header
  * is pinned: past the pin line, and to the docking line of every band below it.
  *
- * `top − headerHeight` is the same number before, during and after the collapse —
- * the band sits below the header, so it moves up by exactly what the header loses —
- * which is why it can be read in whatever frame the header pins on.
+ * `top − headerHeight` is the same number before, during and after the collapse: the band
+ * sits below the header, so it moves up by exactly what the header loses. That is why it can
+ * be read in whatever frame the header pins on.
  *
  * @returns Whole pixels, never less than one past the pin line.
  */

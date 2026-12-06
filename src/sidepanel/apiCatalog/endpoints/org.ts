@@ -1,16 +1,16 @@
 /**
  * @module sidepanel/apiCatalog/endpoints/org
- * @description Org-level surfaces — the settings and objects that policies,
- * rules and sign-ins refer to by id.
+ * @description Org-level surfaces: the settings and objects that policies, rules and
+ * sign-ins refer to by id.
  *
- * Transcribed from `.claude/skills/okta-api/references/admin-and-org-surfaces.md`
- * and `references/users-and-mfa.md`. **A change to either updates this file in the
- * same commit.**
+ * @remarks
+ * - Transcribed from `.claude/skills/okta-api/references/admin-and-org-surfaces.md` and
+ *   `references/users-and-mfa.md`. A change to either updates this file in the same commit.
+ * - These are the endpoints an admin reaches for when a policy rule names something they
+ *   cannot see: a zone id in a condition, a behaviour in a risk rule, or an IdP in a
+ *   routing rule. Each answers "what is that thing".
  *
- * These are the endpoints an admin reaches for when a policy rule names something
- * they cannot see — a zone id in a condition, a behaviour in a risk rule, an IdP
- * in a routing rule. Each answers "what is that thing", which is usually the
- * question in the way of the real one.
+ * @see docs/api-explorer.md
  */
 import type { CatalogEndpoint } from '../types';
 

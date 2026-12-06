@@ -1,12 +1,13 @@
 /**
  * @module sidepanel/components/rules/useRulesListState
- * @description The Rules list rung's view state — search, the two filter axes, sort — and its
- * TabState round trip: restore on mount, persist on change, and the visit mark on
- * every arrival.
+ * @description The Rules list rung's view state (search, the two filter axes, sort) and its
+ * TabState round trip: restore on mount, persist on change, and the visit mark on every
+ * arrival.
  *
- * Also derives the list the rung renders: each rule's current-group relation is
- * re-stamped from its own target `groupIds`, then search, the two axes and the sort
- * apply in that order.
+ * @remarks
+ * - Also derives the list the rung renders: each rule's current-group relation is
+ *   re-stamped from its own target `groupIds`, then search, the two axes and the sort apply
+ *   in that order.
  */
 import { useEffect, useMemo, useState } from 'react';
 import type { FormattedRule, RuleStats } from '../../../shared/types';
@@ -118,7 +119,7 @@ export function useRulesListState({
           if (savedState.sortMode) setSortMode(savedState.sortMode);
         }
       } catch {
-        // Throws: a TabStateManager read (chrome.storage.local); no Okta text. Fixed string only (D-187).
+        // Throws: a TabStateManager read (chrome.storage.local); no Okta text. Fixed string only.
         log.error('Failed to load persisted state');
       } finally {
         setRestoreAttempted(true);
@@ -138,7 +139,7 @@ export function useRulesListState({
   // Persist rules + UI state whenever they change.
   useEffect(() => {
     if (rules.length > 0) {
-      // Throws: a TabStateManager write (chrome.storage.local); no Okta text. Fixed string only (D-187).
+      // Throws: a TabStateManager write (chrome.storage.local); no Okta text. Fixed string only.
       saveRulesTabState({
         cachedRules: rules,
         cachedStats: stats,

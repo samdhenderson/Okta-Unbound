@@ -2,46 +2,35 @@
  * @module guide/chapters/groups
  * @description The Groups chapter: who is in a group, and why.
  *
- * The show runs the chapter's arc in two poses: three rows land, and a row
- * opens its group onto Members, where the source bar
- * wipes in while its pills and the rule they are attributed to count one split
- * together. Every pose is the same leaf component the reader
- * scenes below use, fed the same fixtures; a beat only changes which props are
- * live.
+ * @remarks
+ * - The show runs the chapter's arc in two poses: three rows land, and a row opens its group
+ *   onto Members, where the source bar wipes in while its pills and the rule they are
+ *   attributed to count one split together. Every pose is the same leaf component the reader
+ *   scenes use, fed the same fixtures; a beat only changes which props are live.
+ * - Six scenes: the list, where a group's members came from, the verbs on the detail rung, and
+ *   the three that read the population's health (`parts/groupHealth`). Each scene is a real
+ *   leaf component fed fixtures from the demo org, under the frame rule (`docs/guide.md`):
+ *   nothing here, or anything it imports, reaches the API, storage, or `chrome`.
+ * - One scene keeps a frame, Verbs, because Add opens a `Modal` and a modal needs a box to be
+ *   centred in (`Stage`). The rest stand bare on the page. `Add` opens its dialog inside the
+ *   frame, and handlers that would write go to a `noop`.
+ * - Two of the panel's own wrappers cannot be framed, so their pure parts are composed here
+ *   instead. `GroupListItem` subscribes to the member-source cache, so the list rows are its
+ *   own pieces (`ListRow` and the signal line) fed a static breakdown. `GroupActionBar` reaches
+ *   `chrome.storage` through the undo ledger, so the verbs are the same descriptors handed to
+ *   the shared `ActionBar`.
+ * - Every surface is the one the panel draws at that spot, down to its chrome. The list rows
+ *   sit straight on the canvas, `--sp-rung` apart, as `GroupsListPanel` stacks them. The source
+ *   readout is the Members tab's filter drawer card (`MemberFilterDrawer`): one white card, a
+ *   `Source` heading, `MemberSourceFilterBar` for the split, and `MemberSourceNotes` for this
+ *   group's commentary under it, both on the card itself.
+ * - Each scene ties its markers to their legend rows: hovering (or tabbing into) a marked
+ *   element tints its sentence and halos its dot, and hovering the sentence rings the element.
+ *   The tie is local state in this file, so the shell's `Marker` and `Legend` contracts stay as
+ *   they are. Nothing moves: a ring and a tint on the instant duration, and the dot keeps its
+ *   place.
  *
- * Six scenes: the list, where a group's members came from, the verbs on the detail rung, and then the three that read the
- * population's health (`parts/groupHealth`), which were a chapter of their own
- * until the contents went flat. Each scene is a real leaf component fed
- * fixtures from the demo org, under the frame rule (`docs/guide.md`): nothing
- * here, or anything it imports, reaches the API, storage, or `chrome`.
- *
- * One scene keeps a frame, Verbs, because Add opens a `Modal` and a modal
- * needs a box to be centred in (`Stage`). The rest stand bare on the page.
- *
- * Two of the panel's own wrappers cannot be framed, so their pure parts are
- * composed here instead. `GroupListItem` subscribes to the member-source
- * cache, so the list rows are its own pieces (`ListRow` and the signal line)
- * fed a static breakdown. `GroupActionBar` reaches `chrome.storage`
- * through the undo ledger, so the verbs are the same descriptors handed to
- * the shared `ActionBar`.
- *
- * Every surface here is the one the panel draws at that spot, down to its
- * chrome. The list rows sit straight on the canvas, `--sp-rung` apart, as
- * `GroupsListPanel` stacks them. The source readout is the Members tab's
- * filter drawer card (`MemberFilterDrawer`): one white card, a `Source`
- * heading, `MemberSourceFilterBar` for the split, and `MemberSourceNotes` for
- * this group's commentary under it, both on the card itself. Nothing here adds
- * a box the panel does not have, and nothing here draws a readout the panel
- * draws somewhere else.
- *
- * Poke-able: `Add` opens its dialog inside the frame. Handlers that would write go to a `noop`.
- *
- * Each scene ties its markers to their legend rows: hovering (or tabbing into)
- * a marked element tints its sentence and halos its dot, and hovering the
- * sentence rings the element. The tie is local state in this file, so the
- * shell's `Marker` and `Legend` contracts stay as they are. Nothing in it
- * moves: a ring and a tint on the instant duration, and the dot keeps its
- * place.
+ * @see docs/guide.md
  */
 import React, { createContext, useContext, useMemo, useState } from 'react';
 import ChapterPage, { type ShowSpec } from '../shell/ChapterPage';
@@ -230,7 +219,7 @@ interface GroupRowProps {
 /**
  * One list row, composed from the pieces `GroupListItem` renders: the shared
  * card, the type badge and the signal line. The row's one action is to open the
- * group (ADR-0024); nothing on it expands in place.
+ * group; nothing on it expands in place.
  */
 const GroupRow: React.FC<GroupRowProps> = ({ group, breakdown }) => {
   const model = useMemo(() => summarizeGroupRow(group, breakdown), [group, breakdown]);

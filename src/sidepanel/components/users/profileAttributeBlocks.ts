@@ -1,23 +1,22 @@
 /**
  * @module sidepanel/components/users/profileAttributeBlocks
- * @description Projects a user's attribute inventory onto the admin's display
- * configuration and the Profile pane's live filters — the derivation half of
- * `UserProfilePane`.
+ * @description Projects a user's attribute inventory onto the admin's display configuration and
+ * the Profile pane's live filters. It is the derivation half of `UserProfilePane`.
  *
- * Pure and I/O-free. **The Uncategorized block can never silently vanish:** an
- * attribute the config has not placed, and an attribute filed under a category the
- * admin has since deleted, both land there rather than dropping out of the list,
- * which is what makes deleting a category reversible.
- *
- * Attribute labels, names and values are untrusted tenant data and frequently PII.
- * Nothing here logs, and values are only compared, never emitted.
+ * @remarks
+ * - Pure and I/O-free.
+ * - The Uncategorized block never silently vanishes. An attribute the config has not placed, and
+ *   an attribute filed under a category the admin has since deleted, both land there rather than
+ *   dropping out of the list, which is what makes deleting a category reversible.
+ * - Attribute labels, names and values are untrusted tenant data and frequently PII. Nothing here
+ *   logs, and values are only compared, never emitted.
  */
 import type { ProfileDisplayConfig } from '../../../shared/storage/profileDisplayStore';
 import type { AttributeDescriptor } from './profileAttributes';
 import type { ProfileRuleReads } from './profileRuleReads';
 
 /**
- * The category key an attribute lands in when it has none — also the key of the
+ * The category key an attribute lands in when it has none: also the key of the
  * trailing block. `''` is the value `ProfileDisplayConfig.assign` already uses
  * for "uncategorized", so nothing has to be translated.
  */
@@ -32,7 +31,7 @@ export interface AttributeBlock {
   key: string;
   /** The category's admin-authored name, or "Uncategorized". */
   name: string;
-  /** Attributes in the configured order. Never empty — an empty block is dropped. */
+  /** Attributes in the configured order. Never empty: an empty block is dropped. */
   attributes: AttributeDescriptor[];
 }
 
@@ -70,7 +69,7 @@ function matchesFilter(attribute: AttributeDescriptor, needle: string): boolean 
  *   per-attribute placement, `hidden` and `showEmpty`.
  * @param ruleReads - Attribute name to granting-rule names, from
  *   `profileRuleReads`; consulted only by the `onlyRuleRead` filter. `undefined`
- *   is "no rule was consulted", and that filter cannot run against it — see
+ *   is "no rule was consulted", and that filter cannot run against it; see
  *   {@link AttributeBlockFilters.onlyRuleRead}.
  * @param filters - The pane's live filter state.
  * @returns Non-empty blocks in `config.categories` order, with the Uncategorized

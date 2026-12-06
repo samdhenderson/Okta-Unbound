@@ -1,12 +1,14 @@
 /**
  * @module sidepanel/activity/digest/appUse
- * @description Who has an app and who uses it: the people it is assigned to
- * today, set against the people the sign-ins read show opening it or being
- * refused.
+ * @description Who has an app and who uses it: the people it is assigned to today, set against
+ * the people the sign-ins read show opening it or being refused.
  *
- * "Not seen opening it" is stated against the stretch the sign-ins read
- * covered, never as "never used": a person who opened it before that stretch,
- * or through a path Okta does not log as an app sign-in, is not seen.
+ * @remarks
+ * - "Not seen opening it" is stated against the stretch the sign-ins read covered, never as
+ *   "never used". A person who opened it before that stretch, or through a path Okta does not
+ *   log as an app sign-in, is not seen.
+ *
+ * @see docs/activity.md
  */
 import type { SystemLogEvent } from '../../../shared/schemas/okta';
 import { entityLabel } from './eventFacts';

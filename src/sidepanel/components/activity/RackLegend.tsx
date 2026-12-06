@@ -1,24 +1,25 @@
 /**
  * @module sidepanel/components/activity/RackLegend
- * @description The key to the bucket rack's lanes: what each fill, dash and
- * hatch on a track means.
+ * @description The key to the bucket rack's lanes: what each fill, dash and hatch on a
+ * track means.
  *
- * A lane's label line names the state of *that* lane; the legend names the
- * vocabulary once, so six lanes can be read by shape in one look. It also
- * carries the one thing no single lane can say — that a pale tail is headroom,
- * not absence.
+ * @remarks
+ * - A lane's label line names the state of that lane. The legend names the vocabulary
+ *   once, so six lanes can be read by shape in one look.
+ * - The legend also carries the one thing no single lane can say: a pale tail is headroom,
+ *   not absence.
+ * - Each swatch is `aria-hidden`. The text beside it carries the meaning, since every
+ *   magnitude it keys is already in each lane's accessible name.
+ * - The patterns it names are defined in `./hatches`.
  *
- * Each swatch is `aria-hidden` and the text beside it carries the meaning, since
- * every magnitude it keys is already in each lane's accessible name.
- *
- * @see `./hatches` — the patterns this names.
+ * @see docs/activity.md
  */
 import React from 'react';
 import { COOLDOWN_HATCH, QUEUED_DASHES, UNKNOWN_HATCH } from './hatches';
 
 /** One swatch-and-label pair. */
 const Key: React.FC<{
-  /** What the swatch says. Two words at most — this is a key, not a sentence. */
+  /** What the swatch says. Two words at most. This is a key, not a sentence. */
   label: string;
   /** Tailwind classes for the swatch's ground. */
   className?: string;

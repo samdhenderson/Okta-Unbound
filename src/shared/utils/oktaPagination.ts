@@ -1,18 +1,19 @@
 /**
  * @module shared/utils/oktaPagination
- * @description The canonical Okta `Link`-header pagination module:
- * {@link parseNextLink}, the loop-guarded {@link nextPageUrl}, the standard
- * {@link OKTA_PAGE_SIZE}, and the {@link fetchAllPages} walk helper.
+ * @description Okta `Link`-header pagination: {@link parseNextLink}, the loop-guarded
+ * {@link nextPageUrl}, the standard {@link OKTA_PAGE_SIZE}, and the {@link fetchAllPages}
+ * walk helper.
  *
- * Every pagination loop in the extension builds on this rather than
- * re-implementing the header parse or the `while (nextUrl)` walk.
+ * @remarks
+ * - Every pagination loop in the extension builds on this rather than re-implementing the
+ *   header parse or the `while (nextUrl)` walk.
  */
 
 import type { z } from 'zod';
 import { parseOktaList } from '../schemas/okta';
 
 /**
- * The standard page size for Okta list endpoints (`?limit=200`) — the maximum
+ * The standard page size for Okta list endpoints (`?limit=200`), the maximum
  * most collection endpoints accept, so a full walk issues the fewest requests.
  */
 export const OKTA_PAGE_SIZE = 200;
@@ -92,7 +93,7 @@ function rawQueryParamAll(url: string, name: string): string[] {
 
 /**
  * Re-apply named query parameters that the first page carried but Okta dropped
- * from its `rel="next"` link — the admin console's private
+ * from its `rel="next"` link. The admin console's private
  * `expand=group-rules`, for one, does not survive.
  *
  * Purely additive: a value already on `nextUrl` is left byte for byte, and a
@@ -119,7 +120,7 @@ function preserveQueryParams(nextUrl: string, firstUrl: string, names: string[])
 }
 
 /**
- * The per-page transport result {@link fetchAllPages} consumes — a structural
+ * The per-page transport result {@link fetchAllPages} consumes: a structural
  * subset of the scheduler's `RequestResult` (`shared/scheduler/types`) and the
  * content script's `ApiResponse`, so both transports plug in unchanged.
  */
@@ -165,7 +166,7 @@ export interface FetchAllPagesOptions<T> {
   /** Called before each page request with the 1-based page number (progress messaging). */
   onBeforePage?: (pageNumber: number) => void;
   /**
-   * Per-item zod schema applied to each page via `parseOktaList` — lenient, so
+   * Per-item zod schema applied to each page via `parseOktaList`. Lenient, so
    * malformed rows are dropped and counted in a log warning, never thrown on.
    */
   schema?: z.ZodType<T, z.ZodTypeDef, unknown>;
@@ -177,14 +178,14 @@ export interface FetchAllPagesOptions<T> {
   preserveParams?: string[];
   /**
    * Called after each page with the URL the walk will fetch next, or `null` when
-   * the page just handled was the last — so a caller that persists progress can
+   * the page just handled was the last, so a caller that persists progress can
    * record a resume point without re-implementing the walk.
    */
   onCursor?: (nextUrl: string | null, pageNumber: number) => void;
   /**
    * Where {@link preserveParams} reads its values from, when that is not
    * `firstUrl`. A resumed walk starts at a cursor URL, so its parameters must
-   * come from the canonical first URL — reading them from the cursor would
+   * come from the canonical first URL, because reading them from the cursor would
    * re-apply only what Okta already echoed. Defaults to `firstUrl`.
    */
   paramSource?: string;

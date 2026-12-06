@@ -67,7 +67,7 @@ describe('groups descriptor', () => {
 
 /*
   Retargeted from groupsListCsv.test: the Groups list's *Export list* now forwards
-  its filtered ids to this descriptor (ADR-0024's single export path), so the
+  its filtered ids to this descriptor (the single export path), so the
   file's cells are this catalog's, projected the way `runExport` projects them
   (a nullish value is an empty cell) and escaped by `generateCSV`.
 */
@@ -162,10 +162,10 @@ describe('selectedGroupsDescriptor', () => {
 });
 
 /**
- * An id is untrusted input (D-167): one holding `/` must stay a single encoded
+ * An id is untrusted input: one holding `/` must stay a single encoded
  * segment, or it addresses a different endpoint than the export names.
  */
-describe('hostile ids reach the request as one encoded segment (D-167)', () => {
+describe('hostile ids reach the request as one encoded segment', () => {
   it('encodes the ticked group id', () => {
     expect(
       buildExportEndpoint(selectedGroupsDescriptor, {

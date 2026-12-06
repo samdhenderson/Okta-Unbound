@@ -1,12 +1,15 @@
 /**
  * @module sidepanel/hooks/groupAdminRoles
- * @description The one read of a group's admin roles — `GET /api/v1/groups/{id}/roles`
- * — shared by the group detail's access section (`useGroupAccessGrants`) and the rule
- * builder's admin-target preflight, so the two never validate the response differently.
+ * @description The one read of a group's admin roles, `GET /api/v1/groups/{id}/roles`,
+ * shared by the group detail's access section (`useGroupAccessGrants`) and the rule
+ * builder's admin-target preflight.
  *
- * Rows are validated leniently: only `id` is required and unknown fields pass through.
- * A failed read throws `PaginatedFetchError`, whose `status` tells a `403` (the session
- * may not read roles) from any other failure. Nothing here logs.
+ * @remarks
+ * - Both callers use this one read, so the two never validate the response differently.
+ * - Rows are validated leniently: only `id` is required and unknown fields pass through.
+ * - A failed read throws `PaginatedFetchError`, whose `status` tells a `403` (the session
+ *   may not read roles) from any other failure.
+ * - Nothing here logs.
  */
 import { z } from 'zod';
 import { fetchAllPages } from '../../shared/utils/oktaPagination';
@@ -16,12 +19,13 @@ import type { MakeApiRequestOptions } from './useOktaApi/core';
 /**
  * One admin role granted to every member of a group.
  *
- * Carries no resource scope: `GET /api/v1/groups/{id}/roles` reports the role
- * type but not which apps or groups it applies to. Render this as "a role is
- * granted", never as a fully-resolved permission.
+ * @remarks
+ * - Carries no resource scope: `GET /api/v1/groups/{id}/roles` reports the role type but
+ *   not which apps or groups it applies to.
+ * - Render this as "a role is granted", never as a fully-resolved permission.
  */
 export interface RoleGrant {
-  /** Okta role assignment id. Not a navigable entity — roles have no detail view. */
+  /** Okta role assignment id. Roles are not a navigable entity: they have no detail view. */
   id: string;
   /** Role type label (e.g. "Application Administrator"). */
   label: string;

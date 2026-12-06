@@ -2,9 +2,12 @@
  * @module sidepanel/components/export/exportCopy
  * @description Every sentence the Export tab derives from a typed reason code.
  *
- * Gates read codes (`ExportBlock`, `ConditionIssue`, `ParseRefusal`,
- * `ExportCountState`); this module is the one place those codes become words, so
- * the copy can be rewritten without moving a gate (`docs/claims.md`).
+ * @remarks
+ * - Gates read codes (`ExportBlock`, `ConditionIssue`, `ParseRefusal`, `ExportCountState`).
+ *   This module is the one place those codes become words, so the copy can be rewritten
+ *   without moving a gate.
+ *
+ * @see docs/claims.md
  */
 import type { ExportBlock } from '../../export/exportBlock';
 import type { ExportCountState } from '../../export/exportCount';

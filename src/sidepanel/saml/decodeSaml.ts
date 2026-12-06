@@ -1,31 +1,28 @@
 /**
  * @module sidepanel/saml/decodeSaml
- * @description Turn a base64 `SAMLResponse` into the handful of facts a sign-on
- * problem is actually about.
+ * @description Turn a base64 `SAMLResponse` into the handful of facts a sign-on problem is
+ * actually about.
  *
- * Nothing in the extension parsed XML before this, so the stance is stated once
- * here and followed everywhere below — it is the same stance `shared/ruleEvaluator`
- * takes toward Okta expressions:
+ * @remarks
+ * - Parsing uses a real parser, never a regular expression and never `eval`. `DOMParser` reads
+ *   the document, and no part of the assertion is executed, interpolated into markup, or
+ *   handed to `innerHTML`. This is the same stance `shared/ruleEvaluator` takes toward Okta
+ *   expressions.
+ * - Every value is untrusted. An assertion is written by an identity provider and carries
+ *   end-user-controlled strings, so it is rendered through React's escaping as text and never
+ *   used to decide anything.
+ * - Input is bounded: a pasted value over {@link MAX_INPUT_LENGTH} is refused rather than
+ *   parsed, and so is a decoded document over {@link MAX_DOCUMENT_LENGTH}.
+ * - There is no entity resolution and no network. `DOMParser` in a browser resolves no external
+ *   entities, which makes this safe against the classic XXE shape. Nothing here fetches.
+ * - A decoded assertion is a bearer credential inside its validity window, and PII throughout.
+ *   It is never persisted, never logged and never sent anywhere. The caller holds it while the
+ *   reader is looking at it and drops it.
+ * - It reports what the assertion *contains* and does not diagnose. "This is why the login
+ *   failed" needs the app's own configuration to compare against, and this has only one side
+ *   of that.
  *
- * - **A real parser, never a regular expression and never `eval`.** `DOMParser`
- *   reads the document; no part of the assertion is ever executed, interpolated
- *   into markup, or handed to `innerHTML`.
- * - **Every value is untrusted.** An assertion is written by an identity provider
- *   and carries end-user-controlled strings. It is rendered through React's
- *   escaping as text, and it is never used to decide anything.
- * - **Bounded input.** A pasted value over {@link MAX_INPUT_LENGTH} is refused
- *   rather than parsed; a decoded document over {@link MAX_DOCUMENT_LENGTH} is too.
- * - **No entity resolution and no network.** `DOMParser` in a browser resolves no
- *   external entities, which is what makes this safe against the classic XXE
- *   shape. Nothing here fetches.
- *
- * **A decoded assertion is a bearer credential inside its validity window, and
- * PII throughout.** It is never persisted, never logged, and never sent anywhere.
- * The caller holds it while the reader is looking at it and drops it.
- *
- * What this module will not do is diagnose. It reports what the assertion
- * *contains*. "This is why the login failed" needs the app's own configuration to
- * compare against, and this has only one side of that (`docs/claims.md`).
+ * @see docs/claims.md
  */
 
 /** Longest base64 input accepted. Real assertions are a few kilobytes. */
@@ -59,7 +56,7 @@ export interface SamlAttribute {
 export interface SamlFacts {
   /** Who issued it. */
   readonly issuer: string | null;
-  /** Where it was addressed — the ACS URL it is valid at. */
+  /** Where it was addressed: the ACS URL it is valid at. */
   readonly destination: string | null;
   /** Who it is for. A mismatch here is the classic audience error. */
   readonly audiences: readonly string[];
@@ -77,7 +74,7 @@ export interface SamlFacts {
    * Whether a `Signature` element is present.
    *
    * Present is not valid. This says the assertion carries a signature, and says
-   * nothing about whether it verifies — checking that needs the IdP's certificate,
+   * nothing about whether it verifies, because checking that needs the IdP's certificate,
    * which the panel does not have.
    */
   readonly hasSignature: boolean;

@@ -1,17 +1,19 @@
 /**
  * @module sidepanel/components/members/CompositionReports
- * @description Collapsible "Composition" panel: attribute distribution + MFA factor breakdown.
+ * @description Collapsible "Composition" panel: attribute distribution and MFA factor breakdown.
  *
- * One section with a tab strip toggling between **Attributes** (one
- * {@link AttributeFacet} per discovered profile attribute) and **MFA factors**.
- * Value clicks bubble up as member-list facet toggles; "View all" requests the
- * full-distribution modal for an attribute.
+ * @remarks
+ * - One section with a tab strip toggling between Attributes (one `AttributeFacet` per
+ *   discovered profile attribute) and MFA factors.
+ * - Value clicks bubble up as member-list facet toggles. "View all" requests the
+ *   full-distribution modal for an attribute.
+ * - Mounted on the Insights tab, not on Members: it is a distribution of the roster rather
+ *   than a control over it. A value click there leaves, applying the filter on the Members
+ *   tab, and the copy says so before anybody clicks.
+ * - The pane omits this section entirely when it cannot honour that, since the section is
+ *   made of nothing but value clicks.
  *
- * Mounted on the Insights tab, not on Members: it is a distribution *of* the
- * roster rather than a control *over* it. A value click there **leaves** — it
- * applies the filter on the Members tab and moves, which the copy states before
- * anybody clicks. The pane omits this section entirely when it cannot honour
- * that, since the section is made of nothing but value clicks.
+ * @see docs/component-primitives.md
  */
 import React, { useMemo, useState } from 'react';
 import type { MemberMfaResult, MfaScanStatus } from '../../../shared/types';
@@ -28,7 +30,7 @@ import {
   type MemberFilter,
 } from './memberAnalytics';
 
-/** Props for {@link CompositionReports}. */
+/** Props for the composition panel. */
 interface CompositionReportsProps {
   /** Discovered profile attributes with their value distributions. */
   attributes: AttributeSummary[];

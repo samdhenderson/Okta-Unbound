@@ -1,17 +1,17 @@
 /**
  * @module shared/rules/builder/sentence/availability
- * @description What the sentence editor offers on a surface: which operators,
- * steps and membership kinds, and the operator a condition resets to when its
- * subject changes type.
+ * @description What the sentence editor offers on a surface: which operators, steps and
+ * membership kinds, and the operator a condition resets to when its subject changes type.
  *
- * **Reading is never gated; offering is.** A condition already written with a
- * function the surface does not offer still reads as its operator — the lens
- * shows what the text says — but the operator is not in the list a picker
- * shows. A function is offered when the surface allows it
- * (`SURFACES[surface].allowed`, not `refused`) and, if Okta's reference does
- * not list it (`UNDOCUMENTED_FUNCTION_FACTS`), only once its fact is verified
- * true. Those facts are about group rules, so on any other surface an
- * undocumented function is never offered.
+ * @remarks
+ * - Reading is never gated; offering is. A condition already written with a function the
+ *   surface does not offer still reads as its operator (the lens shows what the text says),
+ *   but the operator is not in the list a picker shows.
+ * - A function is offered when the surface allows it (`SURFACES[surface].allowed`, not
+ *   `refused`) and, if Okta's reference does not list it (`UNDOCUMENTED_FUNCTION_FACTS`), only
+ *   once its fact is verified true.
+ * - Those facts are about group rules, so on any other surface an undocumented function is
+ *   never offered.
  */
 
 import {
@@ -41,7 +41,7 @@ export interface OfferContext {
 const FACT_SURFACES: ReadonlySet<Surface> = new Set(['groupRule']);
 
 /**
- * Whether a surface offers a catalog function (see the module notes).
+ * Whether a surface offers a catalog function (see the module remarks).
  *
  * @param name - The function.
  * @param ctx - The surface and facts.
@@ -81,7 +81,7 @@ export function operatorFits(operator: OperatorId, type: SentenceType): boolean 
 
 /**
  * Whether a surface offers an operator: its function, when it calls one, is
- * offered — and on an Identity Engine surface, the fact it rests on
+ * offered, and on an Identity Engine surface the fact it rests on
  * (`OIE_OPERATOR_FACTS`), if any, is verified true.
  *
  * @param operator - The operator.
@@ -126,7 +126,7 @@ export function resetOperator(type: OperandType, ctx: OfferContext): OperatorId 
 
 /**
  * Whether a step is offered on a surface: its function is offered, or it is
- * `item` (`L[n]`) on a surface whose dialect documents indexing — Identity
+ * `item` (`L[n]`) on a surface whose dialect documents indexing. Identity
  * Engine EL's reference does not, so there it is read and never offered.
  *
  * @param id - The step.

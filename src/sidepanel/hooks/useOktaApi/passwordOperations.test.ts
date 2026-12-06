@@ -219,10 +219,10 @@ describe('expirePasswordWithTempPassword', () => {
 });
 
 /**
- * An id is untrusted input (D-167): one holding `/` must stay a single encoded
+ * An id is untrusted input: one holding `/` must stay a single encoded
  * segment, or it addresses a different endpoint than the operation names.
  */
-describe('hostile ids reach the transport as one encoded segment (D-167)', () => {
+describe('hostile ids reach the transport as one encoded segment', () => {
   it('encodes the user id on all three password writes', async () => {
     const hostile = 'x/lifecycle/deactivate';
     const core = makeCore();

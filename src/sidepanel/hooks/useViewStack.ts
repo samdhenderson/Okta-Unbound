@@ -1,30 +1,27 @@
 /**
  * @module sidepanel/hooks/useViewStack
  * @description Generic push/pop sub-navigation stack for a tab shell, with a breadcrumb trail
- * and focus management.
+ * and focus management. A tab shell instantiates it once, renders its list at the root and a
+ * detail view for the current entry.
  *
- * A tab shell instantiates this once, renders its list at the root and a detail view
- * for the current entry. Render the detail view as a **sibling** of the list and hide
- * the list (`hidden`) rather than unmounting it: the hook preserves navigation state
- * only, so any component-local list state — and the trigger element focus is restored
- * to — dies if the list unmounts. `display: none` still destroys `scrollTop`, so
- * capture and restore scroll position separately.
- *
- * The container ref is the consumer's own and is passed **in** as an option rather
- * than returned: React Compiler's `react-hooks/refs` rule treats any object carrying
- * a ref as a ref, and would reject every `nav.<field>` read during render.
- *
- * Focus mirrors {@link Modal} — recorded at `push`, moved into the pushed view, restored
- * on `pop` — but there is no focus trap, because a pushed view sits in the page flow
- * and the surrounding chrome must stay keyboard-reachable. {@link ViewStack.transition}
- * is a decorative CSS hint that gates nothing; focus lands before the first animation
- * frame.
- *
- * The current crumb also carries {@link ViewStackCrumb.restore}: a closure over the
- * stack exactly as it stands, which puts it back from anywhere later. That is how the
- * panel's Back returns to a rung after the reader has moved on — the panel's history
- * keeps the closure, never the entries. A restore moves no focus: the reader pressed
- * Back, and focus stays where they pressed it.
+ * @remarks
+ * - Render the detail view as a **sibling** of the list and hide the list (`hidden`) rather
+ *   than unmounting it. The hook preserves navigation state only, so any component-local list
+ *   state, and the trigger element focus is restored to, dies if the list unmounts.
+ *   `display: none` still destroys `scrollTop`, so capture and restore scroll position
+ *   separately.
+ * - The container ref is the consumer's own and is passed **in** as an option rather than
+ *   returned: React Compiler's `react-hooks/refs` rule treats any object carrying a ref as a
+ *   ref, and would reject every `nav.<field>` read during render.
+ * - Focus mirrors {@link Modal}: recorded at `push`, moved into the pushed view, restored on
+ *   `pop`. There is no focus trap, because a pushed view sits in the page flow and the
+ *   surrounding chrome must stay keyboard-reachable. {@link ViewStack.transition} is a
+ *   decorative CSS hint that gates nothing, and focus lands before the first animation frame.
+ * - The current crumb also carries {@link ViewStackCrumb.restore}: a closure over the stack
+ *   exactly as it stands, which puts it back from anywhere later. That is how the panel's Back
+ *   returns to a rung after the reader has moved on, because the panel's history keeps the
+ *   closure, never the entries. A restore moves no focus: the reader pressed Back, and focus
+ *   stays where they pressed it.
  */
 
 import type React from 'react';
@@ -39,7 +36,7 @@ const FOCUSABLE =
 
 /**
  * Move focus to the first tabbable element inside `node`, or to `node` itself when it
- * holds none — what a push does to its view. Exported for a view that mounts after its
+ * holds none, which is what a push does to its view. Exported for a view that mounts after its
  * push already ran (a lazily loaded rung), so it can take focus on arrival instead.
  *
  * @param node - The pushed view's root.
@@ -53,7 +50,7 @@ export function focusIntoView(node: HTMLElement): void {
 export interface ViewStackCrumb {
   /** Stable React key for the crumb. */
   key: string;
-  /** Human-readable label — `rootLabel` for the root, `getLabel(entry)` otherwise. */
+  /** Human-readable label: `rootLabel` for the root, `getLabel(entry)` otherwise. */
   label: string;
   /** Stack depth this crumb represents; `0` is the root (list) view. */
   depth: number;
@@ -61,7 +58,7 @@ export interface ViewStackCrumb {
   isCurrent: boolean;
   /**
    * Navigates back to this crumb. `undefined` on the current crumb, which is not
-   * actionable — render it as plain text with `aria-current="page"`.
+   * actionable, so render it as plain text with `aria-current="page"`.
    */
   onSelect?: () => void;
   /**
@@ -74,7 +71,7 @@ export interface ViewStackCrumb {
 
 /** Configuration for {@link useViewStack}. */
 export interface UseViewStackOptions<TEntry> {
-  /** Label for the root (list) view — the first crumb of the trail. */
+  /** Label for the root (list) view, the first crumb of the trail. */
   rootLabel: string;
   /** Projects a pushed entry to its breadcrumb label. */
   getLabel: (entry: TEntry) => string;
@@ -104,7 +101,7 @@ export interface ViewStack<TEntry> {
   currentEntry: TEntry | undefined;
   /** Number of pushed entries; `0` at the root. */
   depth: number;
-  /** Convenience for `depth === 0` — render the list when true. */
+  /** Convenience for `depth === 0`: render the list when true. */
   isRoot: boolean;
   /** Root crumb plus one crumb per pushed entry, in order. */
   trail: ViewStackCrumb[];
@@ -131,7 +128,7 @@ export interface ViewStack<TEntry> {
  * trail, and focus move/restore across a push and pop.
  *
  * Instantiate it once per tab shell, and render the detail view as a sibling of the
- * list rather than in place of it (see the module docs).
+ * list rather than in place of it (see the module remarks).
  *
  * @typeParam TEntry - A small descriptor identifying a pushed view (`{ id, name }`)
  * rather than a whole loaded entity, so the detail view owns its own fetching.

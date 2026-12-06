@@ -1,13 +1,16 @@
 /**
  * @module shared/rules/builder/tree/schema
- * @description Attribute types for the expression tree, read from an org's
- * profile schema.
+ * @description Attribute types for the expression tree, read from an org's profile schema.
  *
- * `projectTree` takes an {@link AttributeTypeLookup} rather than a schema, so a
- * surface reading other sources (a mapping's `appuser`) can supply its own.
- * This module builds the lookup for the one schema the panel loads today: the
- * default user profile. A schema type the tree has no value type for
- * (`object`, a missing `type`) is left untyped, never mapped by resemblance.
+ * @remarks
+ * - `projectTree` takes an {@link AttributeTypeLookup} rather than a schema, so a surface
+ *   that reads other sources (a mapping's `appuser`) can supply its own.
+ * - This module builds the lookup for the one schema the panel loads today: the default user
+ *   profile.
+ * - A schema type the tree has no value type for (`object`, a missing `type`) is left
+ *   untyped, never mapped by resemblance.
+ *
+ * @see docs/rule-builder.md
  */
 
 import type { ValueType } from '../../dialect/catalog';

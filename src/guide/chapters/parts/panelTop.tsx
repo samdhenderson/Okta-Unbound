@@ -3,24 +3,24 @@
  * @description The top of the panel as the guide shows it: the real `PanelTop`,
  * its Menu button, its Okta context and the `Launchpad`, fed the demo org's fixtures.
  *
- * Two shapes. `PanelTopFrame` is presentational: every pose is a prop, so a
- * show beat can hold the launchpad shut, open, mid search or settled.
- * `GuidePanelTop` is the poke-able one: the panel's own `useLaunchpad` owns
- * opening, closing, the query and the highlight, and the frame keeps where the
- * panel is, so choosing a section or a row moves the path line the way the panel
- * does, and Back returns along the way the reader came. The one thing it leaves out is the close on pointer leave: in a page a
- * reader moves the pointer away to read the legend, and a frame that shut every
- * time they did could not be read.
+ * @remarks
+ * - `PanelTopFrame` is presentational: every pose is a prop, so a show beat can hold the
+ *   launchpad shut, open, mid search or settled.
+ * - `GuidePanelTop` is the poke-able shape: the panel's own `useLaunchpad` owns opening, closing,
+ *   the query and the highlight, and the frame keeps where the panel is, so choosing a section
+ *   or a row moves the path line the way the panel does, and Back returns along the way the
+ *   reader came. It leaves out the close on pointer leave, because in a page a reader moves the
+ *   pointer away to read the legend, and a frame that shut every time they did could not be
+ *   read.
+ * - The org search is a stand-in (`useStandInSearch`): three characters or more and it holds the
+ *   "searching" status for one `--dur-tell` beat, then settles on the same four rows whatever
+ *   was typed. The grouping and the status line are the panel's own pure functions
+ *   (`launchpadSearch`), so the frame groups and words its answer exactly as the panel does.
+ * - Fixtures and pure helpers live in `parts/panelTopFixtures`.
+ * - Everything here sits under the frame rule (`docs/guide.md`): nothing it imports reaches the
+ *   API, storage, or `chrome`.
  *
- * The org search is a stand-in (`useStandInSearch`): three characters or more
- * and it holds the "searching" status for one `--dur-tell` beat, then settles
- * on the same four rows whatever was typed. The grouping and the status line
- * are the panel's own pure functions (`launchpadSearch`), so the frame groups
- * and words its answer exactly as the panel does. Fixtures and pure helpers
- * live in `parts/panelTopFixtures`.
- *
- * Everything here sits under the frame rule (`docs/guide.md`): nothing it
- * imports reaches the API, storage, or `chrome`.
+ * @see docs/guide.md
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import PanelTop from '../../../sidepanel/components/panelTop/PanelTop';

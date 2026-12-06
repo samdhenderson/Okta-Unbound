@@ -1,41 +1,29 @@
 /**
  * @module sidepanel/components/rules/builder/ConditionEditor
- * @description The builder rung's **Condition** section: the condition as text or
- * as sentence rows ({@link SentenceEditor}), switched by a Visual | Text
- * toggle at the section's top right.
+ * @description The builder rung's **Condition** section: the condition as text or as sentence
+ * rows ({@link SentenceEditor}), switched by a Visual | Text toggle at the section's top right.
  *
- * Both editors edit one source text — text is the source of truth — so switching
- * never loses or rewrites a byte. The mode is held in the tab's draft store
- * ({@link useConditionMode}). Beneath either editor sit the lint findings
- * ({@link RuleLintList}); a finding's location, like kept text's **Edit in Text**,
- * opens the text editor with its span selected. In visual mode a finding whose
- * span lies in a row shows under that row instead, so the list holds the rest.
+ * @remarks
+ * - Both editors edit one source text, and text is the source of truth, so switching never loses
+ *   or rewrites a byte. The mode is held in the tab's draft store ({@link useConditionMode}).
+ * - The lint findings ({@link RuleLintList}) sit beneath either editor. A finding's location, like
+ *   kept text's **Edit in Text**, opens the text editor with its span selected. In visual mode a
+ *   finding whose span lies in a row shows under that row instead, so the list holds the rest.
+ * - Text mode is the `Textarea` alone, with its completions and the lint list: no read-back and no
+ *   length line. A parse status shows only on failure, as the field's error with its line and
+ *   character. While the text does not parse, **Restore the last version that parsed** and the line
+ *   "Visual comes back once the text parses." sit under the field, and the Visual tab stands down.
+ * - The Visual tab is `aria-disabled`, not `disabled`, so it stays focusable and its reason ("Fix
+ *   the text first. Visual can only show text that parses.") is reachable by keyboard and screen
+ *   reader. `Tabs` supports this through `TabItem.unavailableReason`: the tab keeps its place in
+ *   the tab order, carries the reason as its description, and selecting it does nothing. The gate
+ *   is {@link useConditionMode}'s, so no path other than the tab strip can switch to Visual on text
+ *   that does not parse.
+ * - Every edit lands in the draft's undo history ({@link useDraftHistoryControls}). Cmd/Ctrl+Z and
+ *   Shift+Cmd/Ctrl+Z (or Ctrl+Y) step through it in either mode ({@link useUndoShortcuts}). The
+ *   Undo, Redo and Discard verbs live in the rung's action bar, not here.
  *
- * The card's header is an `Eyebrow` "Condition" on the left and the shared `Tabs`
- * (Visual | Text) on the right; keyboard and ARIA are the tablist's.
- *
- * Text mode is the `Textarea` alone, with its completions and the lint list: no
- * read-back and no length line. A parse status shows only on failure, as the
- * field's error with its line and character. While the text does not parse,
- * **Restore the last version that parsed** and the line "Visual comes back once the
- * text parses." sit under the field, and the Visual tab stands down.
- *
- * **Why the Visual tab is `aria-disabled`, not `disabled`.** It stands down with a
- * reason ("Fix the text first. Visual can only show text that parses."), and the
- * house rule is that such a control stays focusable so the reason is reachable by
- * keyboard and screen reader (`docs/ux-guidelines.md`). `Tabs` supports this through
- * `TabItem.unavailableReason`: the tab keeps its place in the tab order, carries the
- * reason as its description, and selecting it does nothing. The gate itself is
- * {@link useConditionMode}'s, so no path other than the tab strip can switch to
- * Visual on text that does not parse.
- *
- * Visual mode's footer is a disclosure, **Expression · N chars**, that shows the
- * raw text read-only, with its validity word.
- *
- * Every edit lands in the draft's undo history ({@link useDraftHistoryControls}).
- * Cmd/Ctrl+Z and Shift+Cmd/Ctrl+Z (or Ctrl+Y) step through it in either mode
- * ({@link useUndoShortcuts}). The Undo, Redo and Discard verbs live in the rung's
- * action bar, not here.
+ * @see docs/ux-guidelines.md
  */
 import React, { useId, useMemo, useRef, useState } from 'react';
 import {
@@ -68,7 +56,7 @@ import { anchorFindings } from './sentence/lintAnchors';
 
 /** Props for {@link ConditionEditor}. */
 export interface ConditionEditorProps {
-  /** The section's description — what the condition is, and why Save is withheld when it is. */
+  /** The section's description: what the condition is, and why Save is withheld when it is. */
   description: string;
   /** The editor mode and its hand-offs. */
   mode: ConditionMode;
@@ -158,11 +146,7 @@ const ExpressionFooter: React.FC<{ builder: RuleBuilder }> = ({ builder }) => {
   );
 };
 
-/**
- * The Condition section, in text or visual mode.
- *
- * @param props - See {@link ConditionEditorProps}.
- */
+/** The Condition section, in text or visual mode. */
 const ConditionEditor: React.FC<ConditionEditorProps> = ({
   description,
   mode,

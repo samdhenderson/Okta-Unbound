@@ -1,9 +1,13 @@
 /**
  * @module sidepanel/components/shared/EmptyState
- * @description Centered "no content" placeholder — icon, title, description, and optional action buttons.
+ * @description Centered placeholder for a view with no content: an icon, a title, a
+ * description and optional action buttons.
  *
- * Use for empty lists, no-search-results, and first-run states. Each action
- * renders as a shared {@link Button}.
+ * @remarks
+ * - Use it for empty lists, no search results and first-run states.
+ * - Each action renders as a shared `Button`.
+ *
+ * @see docs/ux-guidelines.md
  */
 import React from 'react';
 import Icon, { type IconType } from '../shared/Icon';

@@ -1,23 +1,21 @@
 /**
  * @module sidepanel/components/rules/builder/preview/impactModel
- * @description What rides on each target group, one hop out, from the org
- * snapshot: the Group Push apps assigned the group, and the other rules that
- * also assign into it. Costs no request.
+ * @description What rides on each target group, one hop out, from the org snapshot: the
+ * Group Push apps assigned the group, and the other rules that also assign into it.
  *
- * **What the snapshot can say, and no more.** The snapshot walks app-group
- * assignments only for apps Okta flags `GROUP_PUSH` (`cache/appGroupSnapshot`),
- * so the app list is exactly "Group Push apps assigned this group"; assignments
- * to any other app are not in it and are never implied absent. A collection
- * whose last walk did not finish answers nothing: a miss in a partial walk is
- * not an absence.
+ * @remarks
+ * - Pure: no I/O, no logging, no copy. It costs no request.
+ * - The snapshot walks app-group assignments only for apps Okta flags `GROUP_PUSH`
+ *   (`cache/appGroupSnapshot`), so the app list is exactly "Group Push apps assigned this
+ *   group". Assignments to any other app are not in it and are never implied absent.
+ * - A collection whose last walk did not finish answers nothing: a miss in a partial walk is
+ *   not an absence.
+ * - Once the reader has asked (`usePreviewAppsRead`), a group's {@link GroupImpact.assignedApps}
+ *   is every app assigned to it, read from `GET /api/v1/groups/{id}/apps`, and
+ *   {@link withAssignedApps} folds that in. Until then the Group Push list is the free
+ *   answer, and it is never presented as the whole list.
  *
- * **Once the reader has asked** (`usePreviewAppsRead`), a group's
- * {@link GroupImpact.assignedApps} is every app assigned to it, read from
- * `GET /api/v1/groups/{id}/apps`; {@link withAssignedApps} folds that in. Until
- * then the Group Push list above is the free answer, and it is never presented as
- * the whole list.
- *
- * Pure: no I/O, no logging, no copy.
+ * @see docs/rule-builder.md
  */
 import type { GroupRuleStatus, OktaGroupRule } from '../../../../../shared/types';
 import { splitShardedId } from '../../../../../shared/snapshot/types';

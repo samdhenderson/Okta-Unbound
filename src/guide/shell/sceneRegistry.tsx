@@ -1,12 +1,16 @@
 /**
  * @module guide/shell/sceneRegistry
- * @description The scenes on the page, in order, and which one the reader is
- * on. The dock lists them under the current chapter and follows the scroll.
+ * @description The scenes on the page, in order, and which one the reader is on. The dock lists
+ * them under the current chapter and follows the scroll.
  *
- * `Scene` and `Band` register themselves on mount (id, title, element) and
- * the provider keeps one `IntersectionObserver` over every registered
- * element; the section covering the most of the viewport is the active one. Nothing here is a
- * correctness decision: it only decides which row in the dock is lit.
+ * @remarks
+ * - `Scene` and `Band` register themselves on mount (id, title, element). The provider keeps
+ *   one `IntersectionObserver` over every registered element, and the section covering the
+ *   most of the viewport is the active one.
+ * - Below a fifth of the viewport nothing is active, which is the show at the top.
+ * - Nothing here is a correctness decision: it only decides which row in the dock is lit.
+ *
+ * @see docs/guide.md
  */
 import React, {
   createContext,

@@ -1,51 +1,15 @@
 /**
  * @module sidepanel/components/shared/ListRow
- * @description The card a list row sits in — border, radius, hover, padding, state.
+ * @description The card a list row sits in: border, radius, hover, padding and state. Use it for every list row, so no list hand-rolls a row container.
  *
- * It owns the box and never the interior: the interiors genuinely differ from
- * row to row, while the box is what drifts. The interior's typography contract
- * lives in `docs/design-system.md`. The radius, resting border, hover border and
- * transition are fixed, with no prop to override them.
+ * @remarks
+ * - It owns the box and never the interior. The interior's typography contract lives in `docs/component-primitives.md`.
+ * - The radius, resting border, hover border and transition are fixed, with no prop to override them.
+ * - `density` padding resolves against the `--sp-*` spacing roles, so it tightens and relaxes with the panel width.
+ * - A row whose `as` or `onClick` makes it the click target carries `.press .press-subtle`. A row activated by an internal {@link sidepanel/components/shared/StretchedButton} does not, since the overlay has no visible box to depress and carries its own focus ring.
+ * - `tone` marks a staged change, `selection` makes the row tickable, and `frame="flush"` puts it inside a shared container. Each is described on its prop.
  *
- * A row whose `as`/`onClick` makes it the click target carries `.press
- * .press-subtle`; a row activated by an internal
- * {@link sidepanel/components/shared/StretchedButton} does not, since the
- * overlay has no visible box to depress and carries its own focus ring. `flash`
- * is a one-shot confirmation for a row that just committed a change
- * optimistically. `density`'s padding resolves against the `--sp-*` spacing
- * roles, so it tightens and relaxes with the panel width.
- *
- * `tone` marks a row as part of a staged change — `added` or `removed` — in an
- * editor, a confirm or a diff. The row cannot know which element of its
- * interior is the name, so a `removed` row strikes through the element the
- * feature marks with `data-row-primary`, and nothing else: the meta line, the
- * badge and an Undo control stay legible.
- *
- * `selection` makes the row tickable, and the row then draws its own selection
- * mark — one mechanism for every list, so no row hand-rolls a checkbox. The mark
- * is a real checkbox ({@link sidepanel/components/shared/Checkbox}'s `mark`
- * appearance) leading the header. How a tap behaves follows the nearest
- * {@link sidepanel/components/shared/selectMode.SelectModeScope}:
- *
- * - **Outside Select mode** a tap does what the row does. An unticked row's mark
- *   is collapsed to zero width and held `inert`, so it costs neither space nor a
- *   tab stop; a ticked row keeps its mark, which is how a pick stays visible
- *   while scrolling and how it is unticked without re-entering the mode.
- * - **In Select mode** every mark opens (`grid-template-columns` 0fr → 1fr, so the
- *   interior slides over rather than jumping), the row's own controls go
- *   `inert`, and a `<label>` for the checkbox covers the whole card — so a tap
- *   anywhere ticks, and the keyboard moves checkbox to checkbox. The label is
- *   `aria-hidden`: the checkbox already carries the name.
- *
- * The ticked look is the `selected` frame plus the mark's tick, never colour
- * alone; a ticked row's `state` is `selected` whatever the caller passed.
- *
- * `frame="flush"` is the same row inside one bordered container rather than a
- * card of its own — the `divide-y` surface `docs/component-primitives.md` sanctions, owned
- * here so no list hand-rolls it. The row drops its border and radius, draws a
- * `neutral-100` divider inset to its text edge (none under the last row), paints
- * its hover as a colour, and draws its focus ring inside itself so the
- * container's edge never cuts it.
+ * @see docs/component-primitives.md
  */
 import React, { useId } from 'react';
 import Checkbox from './Checkbox';
@@ -73,7 +37,7 @@ export type ListRowDensity = 'compact' | 'comfortable';
 export type ListRowState = 'default' | 'selected' | 'highlighted';
 
 /**
- * A staged change the row belongs to. Paint only — a strikethrough is not
+ * A staged change the row belongs to. Paint only: a strikethrough is not
  * spoken, so the interior must also *say* it (a `Removed` badge), which is how
  * the edit, merge and move surfaces use it.
  */
@@ -89,7 +53,7 @@ export type ListRowAs = 'div' | 'li' | 'a' | 'button';
 export type ListRowFrame = 'card' | 'flush';
 
 /**
- * What makes a row tickable. Pass it only where the row can be ticked — no
+ * What makes a row tickable. Pass it only where the row can be ticked. No
  * `selection`, no mark, the same rule a row's optional verbs follow.
  */
 export interface ListRowSelection {
@@ -97,7 +61,7 @@ export interface ListRowSelection {
   checked: boolean;
   /** Tick or untick it. */
   onToggle: () => void;
-  /** The checkbox's accessible name — `Select Ada Lovelace`, naming the row. */
+  /** The checkbox's accessible name, naming the row: `Select Ada Lovelace`. */
   label: string;
   /**
    * Overrides the nearest scope's Select mode. For a story or a test that pins
@@ -129,7 +93,7 @@ const toneClasses: Record<ListRowTone, string> = {
   removed: 'border-danger bg-danger-light [&_[data-row-primary]]:line-through',
 };
 
-/** The chrome every carded row shares — radius and border only; the transition is picked below. */
+/** The chrome every carded row shares (radius and border only); the transition is picked below. */
 const baseClasses = 'rounded-md border';
 
 /**
@@ -158,7 +122,7 @@ const flushInteractiveClasses =
   'focus-visible:-outline-offset-5 focus-visible:outline-primary';
 
 /**
- * A static row's hover-border transition — `transition-colors`, so nothing but
+ * A static row's hover-border transition, `transition-colors`, so nothing but
  * the border animates.
  *
  * Interactive rows use `.press` instead, never both: a Tailwind `transition-*`
@@ -168,7 +132,7 @@ const flushInteractiveClasses =
 const restingTransitionClass = 'transition-colors duration-(--dur-instant)';
 
 /**
- * Response motion for a whole-row activation — `.press-subtle` flattens the
+ * Response motion for a whole-row activation: `.press-subtle` flattens the
  * depress scale to `.995`, since a row is a much wider target than a button.
  * Applied only when the row is itself the click target.
  */
@@ -197,7 +161,7 @@ const elementClasses: Partial<Record<ListRowAs, string>> = {
 
 /** Props for {@link ListRow}. */
 export interface ListRowProps {
-  /** The row's content — owned by the feature, not by this component. */
+  /** The row's content, owned by the feature, not by this component. */
   children: React.ReactNode;
   /** Padding scale. Defaults to `comfortable`. */
   density?: ListRowDensity;
@@ -205,20 +169,25 @@ export interface ListRowProps {
    * `card` (default): the row is its own bordered card. `flush`: one of several
    * rows inside a single bordered container, divided by an inset rule. A flush row
    * takes no `body` or `selection`.
+   *
+   * A flush row drops its border and radius, draws a `neutral-100` divider inset to
+   * its text edge (none under the last row), paints its hover as a colour, and draws
+   * its focus ring inside itself so the container's edge never cuts it.
    */
   frame?: ListRowFrame;
   /** Resting appearance. Defaults to `default`. Ignored while {@link ListRowProps.tone} is set. */
   state?: ListRowState;
   /**
-   * A staged change this row belongs to — `added` paints a success fill and
-   * border, `removed` a danger fill and border and strikes through the
-   * interior element marked `data-row-primary`. Overrides `state`'s paint.
-   * Omitted for a row that is not part of a change.
+   * A staged change this row belongs to, in an editor, a confirm or a diff.
+   * `added` paints a success fill and border. `removed` paints a danger fill and
+   * border and strikes through the interior element marked `data-row-primary`
+   * and nothing else, so the meta line, the badge and an Undo control stay
+   * legible. Overrides `state`'s paint. Omitted for a row that is not part of a change.
    */
   tone?: ListRowTone;
   /**
-   * One-shot success confirmation (`animate-affirm-flash`) — a row that was just
-   * added or changed. Transient by nature; pair it with a timer that clears the
+   * One-shot success confirmation (`animate-affirm-flash`) for a row that just
+   * committed a change optimistically. Pair it with a timer that clears the
    * flag, or the row keeps its confirmation forever.
    */
   flash?: boolean;
@@ -233,7 +202,7 @@ export interface ListRowProps {
    */
   as?: ListRowAs;
   /**
-   * A region below the header — inside the row's border, outside its padding, as
+   * A region below the header, inside the row's border and outside its padding, as
    * an expandable row needs.
    *
    * Passing it moves the density padding off the container and onto an inner
@@ -243,10 +212,10 @@ export interface ListRowProps {
   body?: React.ReactNode;
   /**
    * Extra classes on the header wrapper `body` creates. Layout and interaction
-   * only — the padding is already supplied by `density`.
+   * only; the padding is already supplied by `density`.
    *
    * With {@link ListRowProps.selection} it styles the interior box beside the
-   * selection mark instead, with or without `body` — so a row's layout classes
+   * selection mark instead, with or without `body`, so a row's layout classes
    * belong here, not on `className`, once the row is tickable. Otherwise ignored
    * without `body`, since there is no separate header to style.
    */
@@ -259,8 +228,8 @@ export interface ListRowProps {
    */
   onHeaderClick?: (event: React.MouseEvent<HTMLElement>) => void;
   /**
-   * Activation handler. Supplying it makes the row interactive — it gains a
-   * pointer cursor and a focus ring — so pass an interactive `as` with it.
+   * Activation handler. Supplying it makes the row interactive: it gains a
+   * pointer cursor and a focus ring, so pass an interactive `as` with it.
    */
   onClick?: () => void;
   /** `href` for `as="a"`. Ignored otherwise. */
@@ -271,7 +240,7 @@ export interface ListRowProps {
   ariaLabel?: string;
   /**
    * ARIA role, when the row is a member of a composite widget rather than a
-   * plain list item — `radio` inside a `radiogroup`, for one.
+   * plain list item: `radio` inside a `radiogroup`, for one.
    *
    * Pair it with {@link ListRowProps.ariaChecked}: a `radio` that never reports
    * its state paints a selection a screen reader cannot hear, and
@@ -280,7 +249,7 @@ export interface ListRowProps {
   role?: string;
   /**
    * `-1` takes an interactive row out of the tab order, for a row inside a
-   * composite widget that moves focus itself — a `menuitem` in the launchpad.
+   * composite widget that moves focus itself: a `menuitem` in the launchpad.
    * Omit for an ordinary row.
    */
   tabIndex?: -1;
@@ -298,7 +267,7 @@ export interface ListRowProps {
   id?: string;
   /**
    * Pointer-down handler that receives the event, so it can call
-   * `preventDefault()` and keep focus in the field that owns the listbox — the
+   * `preventDefault()` and keep focus in the field that owns the listbox. The
    * click lands after the blur that would already have closed the list. It is
    * the mouse event, not a pointer event, because only `mousedown`'s default
    * action moves focus. Does not make the row interactive.
@@ -310,7 +279,7 @@ export interface ListRowProps {
    */
   ariaPressed?: boolean;
   /**
-   * `aria-expanded` for an `as="button"` row that opens something in place — a
+   * `aria-expanded` for an `as="button"` row that opens something in place, a
    * chooser below it. Pair it with {@link ListRowProps.ariaControls}.
    */
   ariaExpanded?: boolean;
@@ -329,7 +298,7 @@ export interface ListRowProps {
   title?: string;
   /** `id` of the element describing this row, for an interactive row in a list. */
   describedBy?: string;
-  /** Extra classes merged after the resolved chrome — layout only, never colour. */
+  /** Extra classes merged after the resolved chrome: layout only, never colour. */
   className?: string;
   /** Escape hatch for row-identity attributes (`data-group-id`, `data-rule-id`). */
   dataAttributes?: Record<string, string>;
@@ -341,15 +310,32 @@ export interface ListRowProps {
   /** Test id applied to the row element. */
   testId?: string;
   /**
-   * Makes the row tickable: a leading selection mark, and a whole-row tap target
-   * while the list is in Select mode. See the module docs. Requires a
-   * non-interactive `as` — a button or link cannot contain a checkbox.
+   * Makes the row tickable. The row draws its own selection mark, a real checkbox
+   * (`Checkbox`'s `mark` appearance) leading the header, so no row hand-rolls one.
+   * Requires a non-interactive `as`: a button or link cannot contain a checkbox.
+   *
+   * How a tap behaves follows the nearest `SelectModeScope`
+   * ({@link sidepanel/components/shared/selectMode.SelectModeScope}):
+   *
+   * - **Outside Select mode** a tap does what the row does. An unticked row's mark
+   *   is collapsed to zero width and held `inert`, so it costs neither space nor a
+   *   tab stop. A ticked row keeps its mark, so a pick stays visible while
+   *   scrolling and is unticked without re-entering the mode.
+   * - **In Select mode** every mark opens (`grid-template-columns` 0fr to 1fr, so
+   *   the interior slides over rather than jumping), the row's own controls go
+   *   `inert`, and a `<label>` for the checkbox covers the whole card. A tap
+   *   anywhere ticks, and the keyboard moves checkbox to checkbox. The label is
+   *   `aria-hidden`: the checkbox already carries the name.
+   *
+   * The ticked look is the `selected` frame plus the mark's tick, never colour
+   * alone. A ticked row's `state` is `selected` unless it is `highlighted`, which
+   * outranks a tick.
    */
   selection?: ListRowSelection;
 }
 
 /**
- * The ring a tickable row draws while its checkbox holds keyboard focus — on
+ * The ring a tickable row draws while its checkbox holds keyboard focus, on
  * the card rather than the 18px mark, because the card is what a tap ticks.
  */
 const selectionFocusClasses =

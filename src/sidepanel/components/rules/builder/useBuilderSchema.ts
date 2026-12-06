@@ -1,12 +1,13 @@
 /**
  * @module sidepanel/components/rules/builder/useBuilderSchema
- * @description The org's default user-profile schema, as the builder rung reads it:
- * fetched once per org (`cacheKeys.userSchema`, shared with the user Profile pane)
- * and only while the tab is on screen.
+ * @description The org's default user-profile schema, as the builder rung reads it. It is
+ * fetched once per org (`cacheKeys.userSchema`, shared with the user Profile pane), and only
+ * while the tab is on screen.
  *
- * One query for the whole rung: the completions ({@link useExpressionSuggestions})
- * and the lint ({@link useRuleLint}) both read what this returns, so the schema is
- * never fetched twice.
+ * @remarks
+ * - One query serves the whole rung. The completions ({@link useExpressionSuggestions}) and
+ *   the lint ({@link useRuleLint}) both read what this returns, so the schema is never
+ *   fetched twice.
  */
 import type { OktaUserProfileSchema } from '../../../../shared/schemas/okta';
 import { useEntityQuery } from '../../../cache/useEntityQuery';

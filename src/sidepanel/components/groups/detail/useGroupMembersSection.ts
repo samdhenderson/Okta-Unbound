@@ -1,27 +1,22 @@
 /**
  * @module sidepanel/components/groups/detail/useGroupMembersSection
- * @description Container state for the Group Detail view's Members section: remove,
- * plus the write-back an add lands through.
+ * @description Container state for the Group Detail view's Members section: remove, plus the
+ * write-back an add lands through.
  *
- * Reads the group's already-analyzed roster straight out of the shared entity
- * cache (`cacheKeys.groupMembers`) rather than issuing a second fetch:
- * `useGroupSource`'s gated analysis populates that key with the exact
- * `OktaUser[]` shape this section needs. Nothing here calls `getAllGroupMembers`.
- *
- * Owns the remove write behind a confirm (`skipUndoLog` left at its default, so
- * the per-user undo entry is written). It re-writes the shared cache entry
- * directly rather than invalidating and refetching, so every other reader of the
- * `groupMembers` key sees the change without paying to re-walk the group.
- *
- * The remove operation is handed in, not mounted here: the rung owns one
- * `useOktaApi` client, because a second would be a second `wrapOperation`
- * island and the ActivityBar's one cancel control could then target the wrong
- * operation.
- *
- * Adding a member belongs to the action bar's own `useAddGroupMember` instance.
- * {@link UseGroupMembersSectionReturn.onMemberAdded} is the roster/cache
- * write-back its `onAdded` folds through, so there is one copy of the
- * peek/setEntry/bump-tick logic below rather than two.
+ * @remarks
+ * - The roster is read from the shared entity cache (`cacheKeys.groupMembers`), which
+ *   `useGroupSource`'s gated analysis fills with the exact `OktaUser[]` shape this section
+ *   needs. Nothing here calls `getAllGroupMembers`.
+ * - The remove write runs behind a confirm with `skipUndoLog` at its default, so the per-user
+ *   undo entry is written. The hook re-writes the shared cache entry directly rather than
+ *   invalidating it, so every other reader of the `groupMembers` key sees the change without
+ *   re-walking the group.
+ * - The remove operation is handed in, not mounted here. The rung owns one `useOktaApi`
+ *   client, because a second would be a second `wrapOperation` island and the ActivityBar's one
+ *   cancel control could then target the wrong operation.
+ * - Adding a member belongs to the action bar's own `useAddGroupMember` instance.
+ *   {@link UseGroupMembersSectionReturn.onMemberAdded} is the roster/cache write-back its
+ *   `onAdded` folds through, so the peek/setEntry/bump-tick logic exists once.
  */
 import { useCallback, useMemo, useState } from 'react';
 import type { GroupSummary, OktaUser } from '../../../../shared/types';
@@ -58,15 +53,15 @@ export interface UseGroupMembersSectionReturn {
 
   /**
    * Folds a member added through the action bar's Add-member modal (a separate
-   * `useAddGroupMember` instance) into this hook's roster/cache state — see the
-   * module doc. Wire it as that instance's `onAdded`.
+   * `useAddGroupMember` instance) into this hook's roster/cache state. Wire it as that
+   * instance's `onAdded`.
    */
   onMemberAdded: (user: OktaUser) => void;
   /**
-   * Folds a batch of members a bulk add confirmed into the roster at once — the
-   * pasted-list add, whose run reports each membership Okta accepted. One write,
-   * so no added member is lost to a stale roster between calls. Members already
-   * in the roster are not added twice.
+   * Folds a batch of members a bulk add confirmed into the roster at once, from the
+   * pasted-list add, whose run reports each membership Okta accepted. One write, so no
+   * added member is lost to a stale roster between calls. Members already in the roster
+   * are not added twice.
    */
   onMembersAdded: (users: readonly OktaUser[]) => void;
 }
@@ -80,8 +75,8 @@ export interface UseGroupMembersSectionReturn {
  * @param api - The rung's one Okta client, narrowed to the operation this hook
  *   runs. The tab id is already baked into it, so none is passed here; the write
  *   no-ops when no tab is connected.
- * @param memberStatus - `useGroupSource`'s member-analysis status for this group —
- *   gates when the cached roster is read (see module doc). Passing anything but
+ * @param memberStatus - `useGroupSource`'s member-analysis status for this group.
+ *   It gates when the cached roster is read (see the module remarks). Passing anything but
  *   `'done'` clears `members` back to `null`.
  * @param onRosterChanged - Called with the post-write roster after a successful
  *   remove or a folded-in add. Wired to `useGroupSource.resummarize`: the
@@ -169,7 +164,7 @@ export function useGroupMembersSection(
         setRemoveStatus('idle');
       })
       .catch((err: unknown) => {
-        // Throws: removeUserFromGroup's scheduler path; its message can be Okta's errorSummary. Fixed string only (D-187).
+        // Throws: removeUserFromGroup's scheduler path; its message can be Okta's errorSummary. Fixed string only.
         log.error('Failed to remove member');
         setRemoveStatus('error');
         setRemoveFailure(readFailureOf(err));

@@ -1,24 +1,24 @@
 /**
  * @module sidepanel/components/rules/builder/useUndoShortcuts
- * @description The condition editor's undo keys: Cmd/Ctrl+Z undoes, Shift+Cmd/Ctrl+Z
- * and Ctrl+Y redo, anywhere inside the editor — the text area and the visual rows
- * alike — through the draft history ({@link useDraftHistoryControls}).
+ * @description The condition editor's undo keys: Cmd/Ctrl+Z undoes, Shift+Cmd/Ctrl+Z and
+ * Ctrl+Y redo, anywhere inside the editor (the text area and the visual rows alike),
+ * through the draft history ({@link useDraftHistoryControls}).
  *
- * **The draft history replaces the browser's own undo in the text area.** The field
- * is controlled: every keystroke is written to the draft store and React writes the
- * value back, and visual edits, lint fixes and accepted suggestions replace the value
- * wholesale. The browser's stack sees none of those as its own and would undo into a
- * text the draft never held — so the keys, and the Edit menu's Undo (`beforeinput`
- * `historyUndo`), are taken over, and both modes undo the same entries.
- *
- * A field with its own local text — the attribute menu's search — keeps the
- * browser's undo: anything inside an element marked {@link NATIVE_UNDO_ATTRIBUTE} is
- * left alone.
- *
- * A row's own control goes when it is used — **Delete** takes its row — and focus
- * falls to the page. While the editor is the one on screen (`claimUnfocused`), a
- * key pressed with nothing focused is the editor's too, so undoing a delete does
- * not first need a click back into the editor.
+ * @remarks
+ * - The draft history replaces the browser's own undo in the text area. The field is
+ *   controlled: every keystroke is written to the draft store and React writes the value
+ *   back, and visual edits, lint fixes and accepted suggestions replace the value
+ *   wholesale. The browser's stack sees none of those as its own and would undo into a
+ *   text the draft never held.
+ * - The keys, and the Edit menu's Undo (`beforeinput` `historyUndo`), are taken over, so
+ *   both modes undo the same entries.
+ * - A field with its own local text, such as the attribute menu's search, keeps the
+ *   browser's undo: anything inside an element marked {@link NATIVE_UNDO_ATTRIBUTE} is
+ *   left alone.
+ * - A row's own control goes when it is used (Delete takes its row) and focus falls to the
+ *   page. While the editor is the one on screen (`claimUnfocused`), a key pressed with
+ *   nothing focused is the editor's too, so undoing a delete does not first need a click
+ *   back into the editor.
  */
 import { useEffect, useRef, type RefObject } from 'react';
 

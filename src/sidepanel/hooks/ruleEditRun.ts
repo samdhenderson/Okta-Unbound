@@ -1,39 +1,21 @@
 /**
  * @module sidepanel/hooks/ruleEditRun
- * @description Runs a write of a group rule's definition: an in-place edit of
- * its name, target groups and condition expression ({@link executeRuleEdit}),
- * or a new rule ({@link executeRuleCreate}).
+ * @description Runs a write of a group rule's definition: an in-place edit of its name, target
+ * groups and condition expression ({@link executeRuleEdit}), or a new rule
+ * ({@link executeRuleCreate}).
  *
- * The planning is pure and lives in `shared/rules/ruleEdit`. An edit's side
- * effects run in a fixed order:
- *
- * 1. **Re-read the rule.** The editor started from a copy that may be stale. If
- *    the rule's groups, its name (when given) or its condition expression (when
- *    given, compared byte for byte) no longer match what the editor started
- *    from, the run refuses as `changed-since` and writes nothing.
- * 2. **Plan** from that fresh read, so the `PUT` body carries the conditions
- *    Okta holds now — exclusions and unmodelled fields included.
- * 3. **Write** the plan's steps through `coreApi.runOperation`, one at a time.
- *    A pause that does not land halts the run. On a rule that was active, a save
- *    that does not land still resumes it, so a rejected edit leaves the rule as
- *    it was found rather than paused. On a rule that was inactive and asked to
- *    turn on, a save that does not land halts the run instead: resuming would
- *    turn on the old condition, which nobody asked for.
- * 4. **Record** it: an undo-history entry when the definition was saved or may
- *    have been — `UPDATE_RULE_CONDITION` when the expression changed,
- *    `UPDATE_RULE_TARGETS` for a name or target edit — and an audit-trail entry
- *    with the resolved actor whenever a write was attempted (`D-013`: a resolved
- *    admin's email, or `null` with `actorResolution: 'unavailable'`).
- *
- * A create plans, posts, and optionally turns the new rule on; it is recorded in
- * the audit trail only — it has no undo entry, as the create-a-feeding-rule
- * verb never had one.
- *
- * Every step answers in three states (`done` | `rejected` | `unknown`); an
- * `unknown` may have applied and is never reported as a rejection. The org-rules
- * source is invalidated by the write layer itself (`noteRuleWrite` in
- * `useOktaApi/ruleWrites`). The log carries rule ids and step outcomes only —
- * never a name, a group id or an expression.
+ * @remarks
+ * - The planning is pure and lives in `shared/rules/ruleEdit`. This module runs its side
+ *   effects.
+ * - An edit runs in a fixed order: re-read the rule, plan from that read, write the plan's
+ *   steps one at a time, record the outcome. A copy that has gone stale is refused as
+ *   `changed-since` and nothing is written.
+ * - Every step answers in three states (`done` | `rejected` | `unknown`). An `unknown` may
+ *   have applied and is never reported as a rejection.
+ * - A create is recorded in the audit trail only. It has no undo entry.
+ * - The org-rules source is invalidated by the write layer itself (`noteRuleWrite` in
+ *   `useOktaApi/ruleWrites`).
+ * - The log carries rule ids and step outcomes only, never a name, a group id or an expression.
  */
 
 import type { OktaGroupRule, AuditLogEntry } from '../../shared/types';
@@ -101,23 +83,23 @@ export interface RuleStepReport<S extends string> {
 }
 
 /**
- * What happened to the rule's definition — its name, groups and condition.
+ * What happened to the rule's definition: its name, groups and condition.
  *
- * - `saved`     — Okta confirmed the save.
- * - `unchanged` — the save was rejected or never sent; the rule is as found.
- * - `unknown`   — the save was sent and not confirmed; it may have applied.
+ * - `saved`: Okta confirmed the save.
+ * - `unchanged`: the save was rejected or never sent; the rule is as found.
+ * - `unknown`: the save was sent and not confirmed; it may have applied.
  */
 export type DefinitionOutcome = 'saved' | 'unchanged' | 'unknown';
 
 /**
  * Whether the rule is active or inactive as it was found.
  *
- * - `as-before` — the rule's status is what it was (it was never paused, or it
- *   was paused and resumed, or an asked-for activation did not land — the
+ * - `as-before`: the rule's status is what it was (it was never paused, or it
+ *   was paused and resumed, or an asked-for activation did not land; the
  *   `resume` step's report says which).
- * - `paused`    — it was paused and the resume was rejected or never sent; it
+ * - `paused`: it was paused and the resume was rejected or never sent; it
  *   adds no one until it is resumed.
- * - `unknown`   — the pause or the resume was not confirmed.
+ * - `unknown`: the pause or the resume was not confirmed.
  */
 export type RuleStatusOutcome = 'as-before' | 'paused' | 'unknown';
 
@@ -161,7 +143,7 @@ export interface RuleEditInput {
   takenNames?: readonly string[];
   /** Set when this write undoes an earlier history entry. */
   undoOfActionId?: string;
-  /** Called as each step starts (`active`) and settles — for the running stage's lines. */
+  /** Called as each step starts (`active`) and settles, for the running stage's lines. */
   onStep?: (step: RuleEditStep, status: StepStatus | 'active') => void;
 }
 
@@ -195,7 +177,7 @@ export type RuleEditResult<S extends RuleEditStatusOutcome = RuleEditStatusOutco
       definition: DefinitionOutcome;
       ruleStatus: S;
       before: RuleEditState;
-      /** The rule now — as Okta returned it when it confirmed the save. */
+      /** The rule now, as Okta returned it when it confirmed the save. */
       after: RuleEditState;
       /** Whether the plan changed the condition expression. */
       expressionChanged: boolean;
@@ -237,15 +219,15 @@ function stateOf(rule: OktaGroupRule): RuleEditState {
   };
 }
 
-/** The groups and name of a state — the `UPDATE_RULE_TARGETS` side. */
+/** The groups and name of a state: the `UPDATE_RULE_TARGETS` side. */
 function targetsOf(state: RuleEditState): RuleTargetsState {
   return { groupIds: state.groupIds, name: state.name };
 }
 
 /**
  * The `UPDATE_RULE_CONDITION` side of a state. A rule with no expression is
- * recorded as `''`, which a restore refuses as `expression-empty` — "the edit
- * recorded no previous condition".
+ * recorded as `''`, which a restore refuses as `expression-empty` ("the edit
+ * recorded no previous condition").
  */
 function definitionOf(state: RuleEditState): RuleDefinitionState {
   return { groupIds: state.groupIds, name: state.name, expression: state.expression ?? '' };
@@ -345,6 +327,24 @@ function recordAudit(entry: AuditLogEntry): void {
 /**
  * Re-read, check, plan, write and record one edit of a rule's definition.
  *
+ * The side effects run in a fixed order:
+ *
+ * 1. **Re-read the rule.** The editor started from a copy that may be stale. If the rule's
+ *    groups, its name (when given) or its condition expression (when given, compared byte
+ *    for byte) no longer match what the editor started from, the run refuses as
+ *    `changed-since` and writes nothing.
+ * 2. **Plan** from that fresh read, so the `PUT` body carries the conditions Okta holds now,
+ *    exclusions and unmodelled fields included.
+ * 3. **Write** the plan's steps through `coreApi.runOperation`, one at a time. A pause that
+ *    does not land halts the run. On a rule that was active, a save that does not land still
+ *    resumes it, so a rejected edit leaves the rule as it was found rather than paused. On a
+ *    rule that was inactive and asked to turn on, a save that does not land halts the run
+ *    instead: resuming would turn on the old condition, which nobody asked for.
+ * 4. **Record** it: an undo-history entry when the definition was saved or may have been
+ *    (`UPDATE_RULE_CONDITION` when the expression changed, `UPDATE_RULE_TARGETS` for a name or
+ *    target edit), and an audit-trail entry with the resolved actor whenever a write was
+ *    attempted (a resolved admin's email, or `null` with `actorResolution: 'unavailable'`).
+ *
  * @param api - The Okta client slice (see {@link RuleEditApi}).
  * @param input - See {@link RuleEditInput}.
  * @returns A {@link RuleEditResult}. Never throws for an Okta outcome.
@@ -409,7 +409,7 @@ export async function executeRuleEdit(
     return { kind: 'blocked', reason: plan.blocked };
   }
 
-  // Attribution never gates the write (`D-013`); `getCurrentUser` never throws.
+  // Attribution never gates the write; `getCurrentUser` never throws.
   const actor = await api.getCurrentUser();
 
   // 3. The writes, one at a time, through the tracked runner.
@@ -557,10 +557,10 @@ export interface RuleCreateInput {
 /**
  * Whether the rule exists.
  *
- * - `created`     — Okta confirmed it and returned the rule.
- * - `not-created` — Okta refused the create; nothing exists.
- * - `unknown`     — the create may have applied: the call threw, or Okta
- *   accepted it and returned a response that failed validation.
+ * - `created`: Okta confirmed it and returned the rule.
+ * - `not-created`: Okta refused the create; nothing exists.
+ * - `unknown`: the create may have applied. The call threw, or Okta accepted it and returned
+ *   a response that failed validation.
  */
 export type CreatedOutcome = 'created' | 'not-created' | 'unknown';
 

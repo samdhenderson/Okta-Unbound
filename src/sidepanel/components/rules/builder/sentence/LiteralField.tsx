@@ -1,17 +1,19 @@
 /**
  * @module sidepanel/components/rules/builder/sentence/LiteralField
- * @description A literal edited in place, typed by the value it holds: text
- * in a field, a number in a field that writes only once it reads as a finite
- * number, and true or false in a select. A field is as wide as its value, 8 to
- * 26 characters, so a token row wraps rather than scrolls.
+ * @description A literal edited in place, typed by the value it holds: text in a field, a
+ * number in a field, and true or false in a select.
  *
- * Text and numbers write each keystroke (`keystroke: true`), which the host's
- * draft history folds into one undo entry; the select writes one edit. A value
- * the printer refuses (text holding both quote kinds) changes nothing, and the
- * refusal shows under the row (`useSentenceEditing`).
+ * @remarks
+ * - A number field writes only once its text reads as a finite number.
+ * - A field is as wide as its value, 8 to 26 characters, so a token row wraps rather than
+ *   scrolls.
+ * - Text and numbers write each keystroke (`keystroke: true`), which the host's draft history
+ *   folds into one undo entry. The select writes one edit.
+ * - A value the printer refuses (text holding both quote kinds) changes nothing, and the
+ *   refusal shows under the row (`useSentenceEditing`).
+ * - `null` has no field: it is shown as written, and replaced through the value picker.
  *
- * `null` has no field: it is shown as written, and replaced through the value
- * picker.
+ * @see docs/rule-builder.md
  */
 import React, { useState } from 'react';
 import { Input, Select } from '../../../shared';
@@ -31,7 +33,7 @@ const BOOLEAN_OPTIONS = [
   { value: 'false', label: 'false' },
 ];
 
-/** A field's width by its content, 8 to 26 characters — static, so Tailwind sees each class. */
+/** A field's width by its content, 8 to 26 characters. Static, so Tailwind sees each class. */
 const WIDTH: readonly string[] = [
   'w-[8ch]',
   'w-[9ch]',
@@ -57,7 +59,6 @@ const WIDTH: readonly string[] = [
 /**
  * The width class for a field holding `text`: its length plus room for the caret.
  *
- * @param text - The field's text.
  * @returns A width class.
  */
 export function fieldWidth(text: string): string {
@@ -105,8 +106,6 @@ const NumberField: React.FC<{ value: number; label: string; onWrite: (n: number)
 
 /**
  * A literal, edited in place.
- *
- * @param props - See {@link LiteralFieldProps}.
  */
 const LiteralField: React.FC<LiteralFieldProps> = ({ value, label, onWrite }) => {
   if (typeof value === 'string') {

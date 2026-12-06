@@ -2,21 +2,20 @@
  * @module sidepanel/hooks/useMemberFilters
  * @description The member explorer's facet-filter set, and every way it changes.
  *
- * A {@link MemberFilter} is a `(dimension, value, label)` triple and the set is
- * flat: `filterMembers` reads OR within a dimension and AND across dimensions
- * (per-factor MFA constraints excepted; see `memberAnalytics`). Every mutator is
- * a projection onto that flat set — toggle, clear one dimension, or set one
- * factor's `off | has | missing` mode, where `has:` and `missing:` are mutually
- * exclusive so setting one drops the other. The last-login filter is
- * single-choice: setting it replaces whatever last-login entry was there.
- *
- * {@link UseMemberFiltersOptions.pendingFilter} is the seam another pane uses to
- * apply a filter to the already-mounted explorer.
- *
- * No derivation lives here: filtering, sorting and the breakdowns stay in the
- * pure `memberAnalytics` helpers. The hook adds the two read-side projections
- * consumers would otherwise recompute — {@link MemberFiltersApi.valuesFor} and
- * {@link MemberFiltersApi.key}.
+ * @remarks
+ * - A {@link MemberFilter} is a `(dimension, value, label)` triple and the set is flat:
+ *   `filterMembers` reads OR within a dimension and AND across dimensions (per-factor MFA
+ *   constraints excepted; see `memberAnalytics`).
+ * - Every mutator is a projection onto that flat set: toggle, clear one dimension, or set one
+ *   factor's `off | has | missing` mode. `has:` and `missing:` are mutually exclusive, so setting
+ *   one drops the other.
+ * - The last-login filter is single-choice: setting it replaces whatever last-login entry was
+ *   there.
+ * - {@link UseMemberFiltersOptions.pendingFilter} is the seam another pane uses to apply a
+ *   filter to the already-mounted explorer.
+ * - No derivation lives here: filtering, sorting and the breakdowns stay in the pure
+ *   `memberAnalytics` helpers. The hook adds only the two read-side projections
+ *   {@link MemberFiltersApi.valuesFor} and {@link MemberFiltersApi.key}.
  */
 import { useCallback, useMemo, useState } from 'react';
 import {
@@ -48,8 +47,8 @@ export interface UseMemberFiltersOptions {
    * **It is a request, not a value.** The hook applies it once, when the object
    * reference changes, and then forgets it: the reader may remove the chip it
    * produced, and the same object arriving again must not put it back. Applying
-   * is idempotent — a filter already in the set is left alone, never toggled
-   * off — because a jump means "show me this", never "flip this".
+   * is idempotent: a filter already in the set is left alone, never toggled
+   * off, because a jump means "show me this", never "flip this".
    */
   pendingFilter?: MemberFilter | null;
 }
@@ -58,7 +57,7 @@ export interface UseMemberFiltersOptions {
 export interface MemberFiltersApi {
   /** The active facet filters, in the order they were applied. */
   filters: MemberFilter[];
-  /** How many filters are applied — the count the Filters control badges. */
+  /** How many filters are applied, the count the Filters control badges. */
   activeCount: number;
   /**
    * Canonical values active for one dimension, for reflecting pressed states.
@@ -68,7 +67,7 @@ export interface MemberFiltersApi {
   /** The active membership-source bucket keys. */
   sourceKeys: Set<string>;
   /**
-   * A stable string identifying the current filter set — order-sensitive and
+   * A stable string identifying the current filter set, order-sensitive and
    * cheap to compare. The explorer folds it into the key that resets its paging
    * window during render.
    */
@@ -79,7 +78,7 @@ export interface MemberFiltersApi {
   toggleRow: (dimension: Dimension, row: BreakdownRow) => void;
   /** Toggle a status value (`Status: <value>`). */
   toggleStatus: (row: BreakdownRow) => void;
-  /** Drop every status filter — the status row's "All" pill. */
+  /** Drop every status filter, the status row's "All" pill. */
   clearStatus: () => void;
   /** Toggle a count-based MFA value (`none`, `multiple`), with its own label. */
   toggleMfaValue: (value: string, label: string) => void;
@@ -92,9 +91,9 @@ export interface MemberFiltersApi {
   setLastLogin: (filter: LastLoginFilter | null) => void;
   /** Toggle one membership-source bucket (`Source: <label>`). */
   toggleSource: (key: string, label: string) => void;
-  /** Drop every membership-source filter — the source row's "All" pill. */
+  /** Drop every membership-source filter, the source row's "All" pill. */
   clearSource: () => void;
-  /** Remove one filter, by identity — what a chip's remove control calls. */
+  /** Remove one filter, by identity, what a chip's remove control calls. */
   remove: (filter: MemberFilter) => void;
   /** Drop every filter in every dimension. */
   clearAll: () => void;

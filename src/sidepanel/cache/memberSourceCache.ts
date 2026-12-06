@@ -1,13 +1,16 @@
 /**
  * @module sidepanel/cache/memberSourceCache
- * @description Session-scoped storage for computed member-source breakdowns,
- * keyed by group id, so read-only consumers (each row's compact meter) show the
- * split without recomputing it — the analysis costs `ceil(N/200)` requests and is
- * only ever run on an explicit user action.
+ * @description Session-scoped storage for computed member-source breakdowns, keyed by
+ * group id. Read-only consumers, such as each row's compact meter, show the split
+ * without recomputing it.
  *
- * The split is one-way: {@link writeMemberSource} is called only by
- * {@link module:sidepanel/hooks/useGroupSource}, while the read helpers have no
- * API access at all, so no consumer here can trigger a fetch.
+ * @remarks
+ * - The analysis costs `ceil(N/200)` requests, so it runs only on an explicit user action.
+ * - The split is one-way. {@link writeMemberSource} is called only by
+ *   `sidepanel/hooks/useGroupSource`. The read helpers have no API access at all, so no
+ *   consumer here can trigger a fetch.
+ *
+ * @see docs/state-management.md
  */
 
 import { peek, registerDerived, setEntry, subscribe, type EntityKey } from './entityCache';

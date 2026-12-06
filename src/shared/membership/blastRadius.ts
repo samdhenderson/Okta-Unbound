@@ -1,44 +1,31 @@
 /**
  * @module shared/membership/blastRadius
- * @description **What does this profile edit do to this user's group access?**
+ * @description What a profile edit does to one user's group access. It takes the user as Okta
+ * holds them, a proposed patch, their complete membership list and the org's rule inventory, and
+ * returns a {@link BlastRadiusReport}: the groups the edit adds or removes, the rules whose
+ * verdict moves, and everything it declined to predict and why.
  *
- * A pure, synchronous, zero-API-call engine. It takes the user as Okta holds
- * them, a proposed patch, their complete membership list and the org's rule
- * inventory, and returns a {@link BlastRadiusReport}: the groups the edit adds
- * or removes, the rules whose verdict moves, and — with equal
- * standing — everything it declined to predict and why.
+ * @remarks
+ * - Pure and synchronous, with no API calls. It never logs and must not gain a logger import:
+ *   every string it touches is untrusted tenant data or PII.
+ * - The report carries reason codes (`WithheldReason`, `RuleUnevaluableReason`), not sentences.
+ *   The wording lives in `shared/rules/unevaluableReasonText`.
+ * - An addition needs a rule to start matching and the user not to hold the group already. A
+ *   removal must clear seven gates (`removalEffect`), so "we could not evaluate that other
+ *   rule" is never read as "that other rule does not hold them". `ruleImpact` is the
+ *   rule-centric mirror of the removal test.
+ * - Second-order effects are reported, not resolved. One pass, then a scan (`cascadeScan`) for
+ *   rules whose condition reads an affected group, with the direction taken from the clause's
+ *   own `member`/`non-member` sense. It does not iterate to a fixed point, because
+ *   `isMemberOf*` is two-valued over the list it is given and each extra round would compound
+ *   the last round's error.
+ * - The scan under-reports and no cascade rule is claimed to fire, so a surface may render what
+ *   a cascade holds but never its absence, including as a count.
+ * - Exclusion lists are consulted (`isUserExcluded`, both rule shapes): a rule that names this
+ *   user, or a group they are in, never placed them, so its verdict moving predicts nothing
+ *   about them.
  *
- * This module never logs, and must not gain a logger import: every string it
- * touches is untrusted tenant data or PII. The report carries reason codes
- * (`WithheldReason`, `RuleUnevaluableReason`), not sentences — those live in
- * `shared/rules/unevaluableReasonText`.
- *
- * An addition needs a rule to start matching and the user not to already hold
- * the group; a **removal** must clear seven gates ({@link removalEffect}), so that
- * "we could not evaluate that other rule" is never read as "that other rule does
- * not hold them".
- *
- * Second-order effects are reported, not resolved. The engine makes a single
- * pass and then scans ({@link cascadeScan}) for rules whose condition *reads* an
- * affected group, with the direction taken from the clause's own
- * `member`/`non-member` sense. It does not iterate to a fixed point: `isMemberOf*`
- * is two-valued over the list it is given, so each extra round would compound the
- * previous round's error. No cascade rule is claimed to fire, and because the scan
- * under-reports, a surface may render what a cascade holds but never its absence
- * — including as a count.
- *
- * Exclusion lists are consulted ({@link isUserExcluded}, both rule shapes): a
- * rule that names this user — or a group they are in — never placed them, so its
- * verdict moving predicts nothing about them (D-126).
- *
- * Two known gaps behind a prediction remain, both open product questions rather
- * than engine bugs: `ruleEvaluator` reimplements a documented subset of Okta EL,
- * not Okta EL; and rule application is asynchronous, so even a correct prediction
- * describes a state Okta has not reached yet.
- *
- * @see {@link module:shared/membership/ruleImpact} — the rule-centric mirror of the removal test.
- * @see {@link module:sidepanel/components/users/comparison/accessCause} — the "why does this user NOT have it" seam.
- * @see {@link module:sidepanel/components/users/membershipVerdict} — the single membership classifier reused here.
+ * @see docs/claims.md
  */
 
 import {
@@ -94,7 +81,7 @@ function targetGroupIdsOf(rule: MembershipRule): readonly string[] {
  * `OktaUser['profile']` pins required strings; `ruleEvaluator` type-checks every
  * operand at evaluation time and answers `operand-type` rather than throwing. A
  * key present with `undefined` clears the attribute and reads the same as an
- * absent one — both resolve to `null` (ADR-0004).
+ * absent one: both resolve to `null`.
  *
  * Exported so the Clause Ledger re-explains byte-identical input to what the
  * engine judged, and cannot contradict the badge above it.
@@ -118,11 +105,11 @@ function draftCouldMove(expression: string, draftKeys: ReadonlySet<string>): boo
   return false;
 }
 
-/** `user.<name>` reads in an expression — a display aid only. See {@link RuleEffect.touchedAttributes}. */
+/** `user.<name>` reads in an expression, a display aid only. See {@link RuleEffect.touchedAttributes}. */
 const USER_ATTRIBUTE_PATTERN = /\buser\.([A-Za-z_$][A-Za-z0-9_$]*)/g;
 
 /**
- * Which drafted attribute names this rule appears to read — approximate, and used
+ * Which drafted attribute names this rule appears to read. Approximate, and used
  * for display only. The engine never pre-filters rules on it, since a miss in the
  * derived `userAttributes` would drop a real effect.
  */
@@ -172,7 +159,7 @@ interface RuleEvaluation {
 }
 
 /**
- * Evaluate one rule twice against the **same** group context — the pre-draft
+ * Evaluate one rule twice against the **same** group context: the pre-draft
  * membership list on both sides, since a profile patch does not move the user
  * between groups and feeding a prediction back in would iterate.
  */
@@ -239,7 +226,7 @@ function baseEffect(
   };
 }
 
-/** A withheld verdict — `not-predicted` always names why. */
+/** A withheld verdict. `not-predicted` always names why. */
 function withheld(
   groupId: string,
   candidates: readonly RuleEvaluation[],
@@ -298,7 +285,7 @@ function additionEffect(
 }
 
 /**
- * What a set of `stops-matching` rules does to one group the user holds — the
+ * What a set of `stops-matching` rules does to one group the user holds, the
  * user-centric mirror of `ruleImpact.classifyGroupImpact`.
  *
  * `removed` requires all seven gates to clear, and each failure names its own
@@ -314,7 +301,7 @@ function additionEffect(
  *    gate 5 the membership is rule-bucketed, but `inferred`/`ambiguous` mean the
  *    rule was worked out rather than established, and a deduced cause cannot
  *    carry an asserted consequence. This gate asks the classifier a structural
- *    question and must keep doing so — never a badge label.
+ *    question and must keep doing so, never a badge label.
  * 7. Another ACTIVE rule targeting the group still matches the drafted user →
  *    `another-active-rule-still-matches`, naming it; or one is **unevaluable**
  *    against the drafted user → `rule-unevaluable-after`, since not knowing a
@@ -326,8 +313,8 @@ function additionEffect(
  *
  * The blocker scan at gate 7 deliberately does **not** filter excluding rules out:
  * an excluding-but-matching rule counted as a blocker only ever withholds a
- * removal, and withholding is the safe direction — dropping it would turn a
- * withhold into an asserted loss, which is the opposite of what D-126 is about.
+ * removal, and withholding is the safe direction. Dropping it would turn a
+ * withhold into an asserted loss, which is the opposite of what this gate is for.
  */
 function removalEffect(
   groupId: string,
@@ -373,7 +360,7 @@ function removalEffect(
 
 /**
  * The affected groups, as the `isMemberOf*` arguments would have to name them.
- * {@link AffectedGroup.kind} is load-bearing: the cascade direction is the XOR of
+ * `AffectedGroup.kind` is load-bearing: the cascade direction is the XOR of
  * it and the reading clause's `member`/`non-member` sense.
  */
 interface AffectedGroup {
@@ -387,7 +374,7 @@ interface AffectedGroup {
  * Whether one `isMemberOf*` argument names an affected group. Name comparisons are
  * case-sensitive: two groups differing only in case are two different groups.
  *
- * `nameRegex` runs the tenant pattern through the linear-time engine (ADR-0002),
+ * `nameRegex` runs the tenant pattern through the linear-time engine,
  * never a `RegExp`. A decline reads as "does not name this group", which
  * under-reports a possible cascade rather than inventing one.
  */
@@ -450,16 +437,16 @@ const SECOND_ORDER_TRANSITIONS: ReadonlySet<RuleTransition> = new Set<RuleTransi
 
 /**
  * The one-hop cascade: per affected group, the rules whose condition reads it.
- * Single pass — this names structure and resolves nothing.
+ * Single pass: this names structure and resolves nothing.
  *
  * Three exclusions: a rule already moving has its own report row
- * ({@link SECOND_ORDER_TRANSITIONS}); an inactive rule places nobody; and a group
+ * (`SECOND_ORDER_TRANSITIONS`); an inactive rule places nobody; and a group
  * we declined to predict never reaches here.
  *
  * Two blind spots under-report rather than invent: a negated **connective**
  * (`!(isMemberOfGroup("…") || …)`) carries no structured group references, and
  * neither does an `isMemberOfGroupNameRegex` pattern the linear-time engine
- * declines (ADR-0002). Both are why {@link BlastRadiusReport.cascades} may be
+ * declines. Both are why {@link BlastRadiusReport.cascades} may be
  * rendered only as what it holds, never as an absence.
  *
  * @param evaluations - Every rule's report row.
@@ -589,7 +576,7 @@ const NO_COUNTS: BlastRadiusCounts = {
   undetermined: 0,
 };
 
-/** A report that states nothing — the shape both non-`computed` statuses take. */
+/** A report that states nothing, the shape both non-`computed` statuses take. */
 function emptyReport(status: 'not-computed' | 'unavailable'): BlastRadiusReport {
   return {
     status,
@@ -611,8 +598,8 @@ function push<T>(index: Map<string, T[]>, key: string, value: T): void {
  * Predict what a profile edit does to one user's group access.
  *
  * Pure and synchronous: no API calls, no storage, no logging, no code execution.
- * Every rule in the inventory is evaluated twice — against the user and against
- * the user with the draft applied — using the same group context both times. The
+ * Every rule in the inventory is evaluated twice, against the user and against
+ * the user with the draft applied, using the same group context both times. The
  * inventory is never pre-filtered on `userAttributes`, which is derived and used
  * for `touchedAttributes` labelling only.
  *
@@ -622,6 +609,12 @@ function push<T>(index: Map<string, T[]>, key: string, value: T): void {
  *   every array is empty; only `computed` may be read as a finding. Every string
  *   in it is untrusted tenant data or PII: render escaped, escape for CSV, never
  *   log.
+ *
+ * @remarks
+ * Two gaps sit behind every prediction, both open product questions rather than engine bugs.
+ * `ruleEvaluator` reimplements a documented subset of Okta EL, not Okta EL itself. And rule
+ * application is asynchronous, so even a correct prediction describes a state Okta has not
+ * reached yet.
  *
  * @example
  * ```ts

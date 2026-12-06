@@ -3,6 +3,12 @@
  * @description Centralized progress tracking for bulk operations: operation name,
  * counts, API-call tally, and the shared cancellation token operation loops check
  * between iterations.
+ *
+ * @remarks
+ * - There is one cancellation token per provider. The control callbacks keep stable
+ *   identities, so `throwIfCancelled` can be threaded into a memoized transport.
+ * - {@link useProgress} throws outside a provider. {@link useProgressOptional} returns
+ *   `undefined` instead, for code that only optionally takes part in global progress.
  */
 
 import React, {
@@ -71,7 +77,7 @@ interface ProgressContextType {
   cancel: () => void;
   /**
    * Throw {@link OperationCancelledError} if the current operation was cancelled.
-   * Stable identity across renders — safe to thread into memoized transports.
+   * Stable identity across renders, so it is safe to thread into memoized transports.
    */
   throwIfCancelled: () => void;
   /**
@@ -232,8 +238,8 @@ export const useProgress = (): ProgressContextType => {
 
 /**
  * Access the progress context if one is mounted, else `undefined`. Never throws,
- * so utilities that only optionally participate in global progress — `useOktaApi`
- * falls back to a local cancellation token — can call it outside a provider.
+ * so utilities that only optionally participate in global progress can call it
+ * outside a provider. `useOktaApi` falls back to a local cancellation token.
  */
 export const useProgressOptional = (): ProgressContextType | undefined =>
   useContext(ProgressContext);

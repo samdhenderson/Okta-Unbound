@@ -1,13 +1,18 @@
 /**
  * @module sidepanel/activity/digest/signIns
- * @description A person's interactive sign-ins as facts: when, whether it
- * worked and Okta's reason if not, what they verified with, where and on what,
- * Okta's own verdicts (new device, new place), and the apps opened or refused in
- * that sign-in. Then the same facts turned around, one line per app.
+ * @description A person's interactive sign-ins as facts: when, whether it worked and Okta's
+ * reason if not, what they verified with, where and on what, Okta's own verdicts (new device,
+ * new place), and the apps opened or refused in that sign-in. Then the same facts turned
+ * around, one line per app.
  *
- * Pure. Events are joined by session or request (`sessionJoin`); background
- * checks are separated before this runs (`background`). Every field is read from
- * the events; anything they do not carry stays `null`, never guessed.
+ * @remarks
+ * - Pure.
+ * - Events are joined by session or request (`sessionJoin`). Background checks are separated
+ *   before this runs (`background`).
+ * - Every field is read from the events. Anything they do not carry stays `null`, never
+ *   guessed.
+ *
+ * @see docs/activity.md
  */
 import type { SystemLogEvent } from '../../../shared/schemas/okta';
 import { orderAttention, type Attention } from './attention';

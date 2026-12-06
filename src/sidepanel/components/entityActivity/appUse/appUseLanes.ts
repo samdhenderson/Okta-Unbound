@@ -3,6 +3,8 @@
  * @description An app picture's lanes: people opening it (gathered per five
  * minutes), people refused, and the changes to the app itself. The sign-in
  * lanes are hatched wherever the sign-ins have not been read.
+ *
+ * @see docs/activity.md
  */
 import type { ActivityItem } from '../../../activity/activityItems';
 import type { ActivityWindow } from '../../../activity/activityWindow';

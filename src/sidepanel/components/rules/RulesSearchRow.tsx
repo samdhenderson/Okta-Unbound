@@ -1,16 +1,14 @@
 /**
  * @module sidepanel/components/rules/RulesSearchRow
- * @description The Rules rung's search field and its filter disclosure, side by
- * side — the node the action strip renders in its `subRow`.
+ * @description The Rules rung's search field and its filter disclosure, side by side. This
+ * is the node the action strip renders in its `subRow`.
  *
- * Separate from {@link sidepanel/components/rules/RulesFilterPanel} because the
- * two live in different places: the field goes inside the strip's band, where it
- * docks with the verbs and stays reachable at any scroll offset, and the panel it
- * discloses renders below the band.
- *
- * The shape — `Input size="lg"` with a leading glyph, then a `FilterToggle` — is
- * the Groups rung's `searchRow`, so two list rungs that filter the same way do
- * not read as two different controls.
+ * @remarks
+ * - The field sits inside the strip's band, where it docks with the verbs and stays
+ *   reachable at any scroll offset. The `RulesFilterPanel` it discloses renders below the
+ *   band, not in this row.
+ * - The shape, `Input size="lg"` with a leading glyph and then a `FilterToggle`, is the
+ *   Groups rung's `searchRow`. Two list rungs that filter the same way read as one control.
  */
 import React from 'react';
 import Input from '../shared/Input';
@@ -25,7 +23,7 @@ interface RulesSearchRowProps {
   filtersOpen: boolean;
   /** Toggles that panel. */
   onToggleFilters: () => void;
-  /** Number of filters applied — the toggle's badge, and the panel's only trace once closed. */
+  /** Number of filters applied: the toggle's badge, and the panel's only trace once closed. */
   activeFilterCount: number;
 }
 

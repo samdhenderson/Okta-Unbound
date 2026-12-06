@@ -1,9 +1,11 @@
 /**
  * @module sidepanel/components/rules/builder/sentence/blockName
- * @description The accessible name of each sentence row: what kind of row it
- * is, then the row's own text, cut to a readable length — `Condition:
- * user.department == "Sales"`; a group by its mode and size, `Group: any of,
- * 3 rows`. Keyed off the node's kind and the catalog's category, never off copy.
+ * @description The accessible name of each sentence row: what kind of row it is, then the
+ * row's own text, cut to a readable length. For example, `Condition: user.department ==
+ * "Sales"`, or a group as `Group: any of, 3 rows`.
+ *
+ * @remarks
+ * - Keyed off the node's kind and the catalog's category, never off copy.
  */
 import type { SentenceItem } from '../../../../../shared/rules/builder/sentence/types';
 import { nodeAt } from '../../../../../shared/rules/builder/tree/navigate';
@@ -14,7 +16,7 @@ import { isMembershipCall, nameText } from '../expression/expressionModel';
 import { MODE_WORDS } from './sentenceCopy';
 
 /**
- * A block's accessible name — `Condition: user.department == "Sales"`,
+ * A block's accessible name: `Condition: user.department == "Sales"`,
  * `Group: Any of these conditions, 3 blocks`, `NOT Test: String.startsWith(…)`.
  *
  * @param node - The block's node.

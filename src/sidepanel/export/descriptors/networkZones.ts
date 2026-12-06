@@ -1,10 +1,11 @@
 /**
  * @module sidepanel/export/descriptors/networkZones
- * @description The Network Zones export descriptor — a whole-org descriptor.
+ * @description The Network Zones export descriptor: a whole-org export of every network zone
+ * (IP and dynamic zones), with base configuration columns.
  *
- * Exports every network zone in the org (IP and dynamic zones) with base
- * configuration columns. Self-contained: it defines a local, lenient zone schema
- * rather than depending on the shared Okta schema module.
+ * @remarks
+ * - Self-contained. It defines a local, lenient zone schema rather than depending on the
+ *   shared Okta schema module.
  */
 
 import { z } from 'zod';

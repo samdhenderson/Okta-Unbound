@@ -3,15 +3,18 @@
  * @description One selection for an Activity pane, shared by its picture and its
  * list, so choosing in either shows in both.
  *
- * The picture owns the selection: it publishes the events its selected stop was
- * drawn from, and every list row holding one is current (`aria-current`). A row
- * asks the picture to select it (a header press), and the picture answers by
- * selecting the stop that holds it; a row under the pointer or focus is
- * *pointed*, and the picture rings its stop. Nothing here reads: revealing a row
- * raises how many the list draws, among events already held.
+ * @remarks
+ * - The picture owns the selection: it publishes the events its selected stop was drawn from,
+ *   and every list row holding one is current (`aria-current`).
+ * - A row asks the picture to select it (a header press), and the picture answers by selecting
+ *   the stop that holds it. A row under the pointer or focus is *pointed*, and the picture
+ *   rings its stop.
+ * - Nothing here reads: revealing a row raises how many the list draws, among events already
+ *   held.
+ * - `EntityActivityPane` provides it. A picture drawn outside a pane (the Users tab's report)
+ *   finds none and offers no list links.
  *
- * {@link EntityActivityPane} provides it. A picture drawn outside a pane (the
- * Users tab's report) finds none and offers no list links.
+ * @see docs/activity.md
  */
 import { createContext, useContext } from 'react';
 import type { ActivityItem } from '../../activity/activityItems';

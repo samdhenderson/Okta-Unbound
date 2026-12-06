@@ -1,33 +1,26 @@
 /**
  * @module sidepanel/components/groups/detail/GroupInsightsPane
- * @description Group Detail's fifth tab — what this group's data actually looks
- * like, and where it has drifted.
+ * @description The Insights tab of Group Detail: what this group's data actually looks like,
+ * and where it has drifted.
  *
- * Three folded sections, all presentational: the caller owns every load and
- * hands its state through, so this pane can be storied in every state without a
- * network.
- *
- * Every section arrives **closed** and states its headline fact in its own
- * header, so the tab is an index a reader skims before deciding what to open.
- *
- * It is not called "Health" because it delivers material a reader draws a
- * verdict from, not the verdict — and it will hold more such material over time.
- *
- * 1. **Attribute spread** ({@link AttributeSpreadSection}) — a ranked card per
- *    discovered profile attribute over the already-loaded roster, with feeding
- *    rules layered on as an annotation and a ranking input, never as the filter
- *    deciding which cards exist. Gated behind the same roster load the Members
- *    tab uses; `getOrFetch` coalesces the two gates, so this is never a second
- *    fetch. A card discloses in three stages — collapsed, expanded in place, then
- *    {@link BreakdownDetailsModal} over the full distribution re-derived from the
- *    roster already in hand.
- * 2. **MFA coverage** — the opt-in MFA-enrollment scan. Never auto-runs, and
- *    disabled until the roster above has loaded, since it needs the same member
- *    set. The one section a caller can land on from outside
- *    ({@link MfaCoverageLanding}): it mounts open and is scrolled into view.
- * 3. **About this group** ({@link GroupMetadataSection}) — the group's own
- *    reference facts, folded away because they answer the rarest questions of
- *    the five tabs.
+ * @remarks
+ * - Three folded sections, all presentational: the caller owns every load and hands its state
+ *   through, so this pane can be storied in every state without a network.
+ * - Every section arrives closed and states its headline fact in its own header, so the tab
+ *   is an index a reader skims before deciding what to open.
+ * - **Attribute spread** ({@link AttributeSpreadSection}) is a ranked card per discovered
+ *   profile attribute over the already-loaded roster. Feeding rules are layered on as an
+ *   annotation and a ranking input, never as the filter deciding which cards exist. It is
+ *   gated behind the same roster load the Members tab uses, and `getOrFetch` coalesces the
+ *   two gates, so this is never a second fetch. A card's third disclosure stage is
+ *   {@link BreakdownDetailsModal} over the full distribution, re-derived from the roster
+ *   already in hand.
+ * - **MFA coverage** is the opt-in MFA-enrollment scan. It never auto-runs, and is disabled
+ *   until the roster above has loaded, since it needs the same member set. It is the one
+ *   section a caller can land on from outside ({@link MfaCoverageLanding}): it mounts open
+ *   and is scrolled into view.
+ * - **About this group** ({@link GroupMetadataSection}) holds the group's own reference
+ *   facts, folded away because they answer the rarest questions of the five tabs.
  */
 import React, { useCallback, useMemo, useState } from 'react';
 import type { ReadFailure } from '../../../../shared/readFailure';
@@ -50,23 +43,23 @@ import type { MfaCoverageLanding } from './useInsightsSectionArrival';
 
 /** Props for {@link GroupInsightsPane}. */
 interface GroupInsightsPaneProps {
-  /** The group's Okta id — used by the folded "About this group" section. */
+  /** The group's Okta id, used by the folded "About this group" section. */
   groupId: string;
   /** The group's member count, used for the attribute gate's cost estimate; `null` when unread. */
   memberCount: number | null;
-  /** The group's roster, once `useGroupSource`'s member analysis has populated it; `null` before then. */
+  /** The group's roster once `useGroupSource`'s member analysis has populated it; `null` before. */
   members: OktaUser[] | null;
   /** Status of the gated member analysis (shared with the Members tab). */
   memberStatus: SourceStatus;
   /** Why the member analysis failed, or `null`. */
   failure: ReadFailure | null;
-  /** Runs the gated member-source analysis — the exact function the Members tab calls. */
+  /** Runs the gated member-source analysis, the exact function the Members tab calls. */
   onAnalyzeMembers: () => void;
   /** `false` when no Okta tab is connected, which disables both gate buttons. */
   canAnalyze?: boolean;
   /**
    * The group's feeding rules. Layered onto the attribute cards as an annotation
-   * — which attributes currently grant access — never as the filter deciding
+   * (which attributes currently grant access), never as the filter deciding
    * which cards exist.
    */
   feedingRules: readonly AttributeReferencingRule[];
@@ -74,8 +67,8 @@ interface GroupInsightsPaneProps {
   onNavigateToRule?: (ruleId: string) => void;
   /**
    * Applies one value as a member filter and moves to the Members tab. Omit it
-   * and every value row stays read-only — this pane has no member list of its
-   * own, so the rows would otherwise offer a filter that goes nowhere.
+   * and every value row stays read-only, because this pane has no member list of its
+   * own for a filter to apply to.
    */
   onFilterMembers?: (filter: MemberFilter) => void;
 
@@ -108,7 +101,7 @@ interface GroupInsightsPaneProps {
   mfaCoverageLanding?: MfaCoverageLanding;
 }
 
-/** No value can be an active filter here — this pane has no member list. */
+/** No value can be an active filter here, because this pane has no member list. */
 const EMPTY_ACTIVE_VALUES: Set<string> = new Set();
 
 /**

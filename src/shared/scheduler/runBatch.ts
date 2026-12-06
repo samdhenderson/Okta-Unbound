@@ -1,14 +1,15 @@
 /**
  * @module shared/scheduler/runBatch
- * @description Concurrency-bounded batch runner for Okta API work.
+ * @description Runs a list of items through an async task with a concurrency cap. Reach for it when one action fans out into many Okta calls and the caller needs live progress and a Cancel.
  *
- * Given a list of items and a `task` that performs the API call, it runs at most
- * `concurrency` at once, reports `total / completed / active / failed` after
- * every state change, polls a cancellation guard so "Cancel" stops launching new
- * work (in-flight tasks settle), and can halt early on a fatal error.
+ * @remarks
+ * - At most `concurrency` tasks run at once (default 5, the scheduler's cap).
+ * - `onProgress` fires after every start and every settle, and once at the start with `0/total`.
+ * - Cancellation stops new work only: `throwIfCancelled` is polled before each start, and tasks already running settle.
+ * - `stopOnError` halts further starts on a fatal error. Items never started come back as `skipped`.
+ * - Pure and framework-free. `ProgressContext` and `useOktaApi` adapt it to React and the shared cancellation token.
  *
- * Pure and framework-free; `ProgressContext`/`useOktaApi` adapt it to React and
- * the shared cancellation token.
+ * @see docs/scheduler.md
  */
 
 /** Live counts for an in-flight batch. `pending = total - completed - failed - active`. */
@@ -67,9 +68,9 @@ export interface BatchOutcome<T, R> {
  * @param items - Work items.
  * @param task - Per-item async worker; typically issues one scheduler request.
  * @param options - See {@link RunBatchOptions}.
- * @returns A {@link BatchOutcome}. Never throws for control flow — cancellation and
+ * @returns A {@link BatchOutcome}. Never throws for control flow: cancellation and
  * error halts are reported via `cancelled` / `stoppedByError` and `skipped` items,
- * so callers keep the partial results (e.g. to log what did succeed).
+ * so callers keep the partial results.
  */
 export async function runBatch<T, R>(
   items: T[],

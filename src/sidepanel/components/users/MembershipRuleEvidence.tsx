@@ -1,18 +1,17 @@
 /**
  * @module sidepanel/components/users/MembershipRuleEvidence
- * @description One attributed rule inside a Groups-pane row's disclosure: the
- * rule, the profile attributes its condition reads, and the condition itself
- * explained clause by clause against the user.
+ * @description One attributed rule inside a Groups-pane row's disclosure: the rule, the profile
+ * attributes its condition reads, and the condition itself explained clause by clause against
+ * the user.
  *
- * With a user, the ledger's per-clause evidence lines state what the rule reads
- * (and omit reads the evaluator could not resolve); the "Reads" strip renders
- * only when there is no user and so no ledger.
- *
- * It carries **no caption**: the row's verdict badge already says how much the
- * attribution is worth, and repeating that once per rule stacks hedges.
- *
- * Rule names and condition text are untrusted Okta data — rendered as escaped
- * React text, and read by the shared rule parser rather than a regex or `eval`.
+ * @remarks
+ * - With a user, the ledger's per-clause evidence lines state what the rule reads (and omit
+ *   reads the evaluator could not resolve). The "Reads" strip renders only when there is no user
+ *   and so no ledger.
+ * - It carries no caption: the row's verdict badge already says how much the attribution is
+ *   worth, and repeating that once per rule stacks hedges.
+ * - Rule names and condition text are untrusted Okta data, rendered as escaped React text and
+ *   read by the shared rule parser rather than a regex or `eval`.
  */
 import React from 'react';
 import type jsep from 'jsep';
@@ -21,7 +20,7 @@ import { parseRuleExpression, type RuleGroupContext } from '../../../shared/rule
 import { conditionExpressionOf } from '../../../shared/membership/ruleExpression';
 import type { MembershipRule, OktaUser } from '../../../shared/types';
 
-/** Recursion guard for the attribute walk — conditions are untrusted input. */
+/** Recursion guard for the attribute walk: conditions are untrusted input. */
 const MAX_WALK_DEPTH = 64;
 
 /** Cap on the chips one rule card renders; a pathological condition cannot flood the row. */
@@ -112,7 +111,7 @@ export interface RuleEvidenceProps {
    */
   groupContext?: RuleGroupContext;
   /**
-   * Names the group ids {@link groupContext} cannot — the ones this user is not a
+   * Names the group ids {@link groupContext} cannot: the ones this user is not a
    * member of. Passed straight through to the ledger.
    */
   resolveGroupName?: GroupNameResolver;

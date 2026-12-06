@@ -1,31 +1,27 @@
 /**
  * @module sidepanel/hooks/useUserApps
- * @description Loads one user's app assignments for the Users tab's Apps pane, and names the group behind each one.
+ * @description Loads one user's app assignments for the Users tab's Apps pane, and names the
+ * group behind each one.
  *
- * The primary walk already names the grantor for free: `getUserApps` asks with
- * `expand=user/{id}`, and Okta puts the granting group in that embed's
- * `_links.group.href`, so every `grantGroupId` from it costs no extra request.
- *
- * Rows the embed leaves unnamed, and only those whose scope is `'GROUP'`, go to
- * a fallback that walks `appOperations.getAppGroupAssignments` and intersects
- * the app's groups with the user's memberships. That is one paginated walk per
- * unresolved app, so it runs through `coreApi.runOperation` and is visible in
- * the ActivityBar with live counts and a working Cancel. Each walk is cached
- * under `cacheKeys.appGroups(appId)` at {@link TTL_LONG}.
- *
- * The fallback first reads the org snapshot's `appGroups` collection and drops
- * every app it already has rows for. The snapshot covers `GROUP_PUSH` apps only,
- * so an app with no rows means nobody asked, never "no groups" — those apps
- * still walk, and only the snapshot-served ones are left out of the
- * ActivityBar's count.
- *
- * Three things it refuses to conclude: an intersection of more than one member
- * group leaves the row unresolved rather than picking a grantor; a failed walk
- * (`null`) is not an empty one (`[]`); and a partial primary walk surfaces as
- * `complete: false`, never as a shorter list.
- *
- * App labels, group names and `_links` hrefs are end-user-controllable Okta data
- * and are never logged — identifiers and counts only.
+ * @remarks
+ * - The primary walk names the grantor for free: `getUserApps` asks with `expand=user/{id}`,
+ *   and Okta puts the granting group in that embed's `_links.group.href`, so every
+ *   `grantGroupId` from it costs no extra request.
+ * - Rows the embed leaves unnamed, and only those whose scope is `'GROUP'`, go to a fallback
+ *   that walks `appOperations.getAppGroupAssignments` and intersects the app's groups with the
+ *   user's memberships. That is one paginated walk per unresolved app, so it runs through
+ *   `coreApi.runOperation` and is visible in the ActivityBar with live counts and a working
+ *   Cancel. Each walk is cached under `cacheKeys.appGroups(appId)` at {@link TTL_LONG}.
+ * - The fallback first reads the org snapshot's `appGroups` collection and drops every app it
+ *   already has rows for. The snapshot covers `GROUP_PUSH` apps only, so an app with no rows
+ *   means nobody asked, never "no groups". Those apps still walk, and only the snapshot-served
+ *   ones are left out of the ActivityBar's count.
+ * - Three things it refuses to conclude: an intersection of more than one member group leaves
+ *   the row unresolved rather than picking a grantor; a failed walk (`null`) is not an empty
+ *   one (`[]`); and a partial primary walk surfaces as `complete: false`, never as a shorter
+ *   list.
+ * - App labels, group names and `_links` hrefs are end-user-controllable Okta data and are
+ *   never logged. Identifiers and counts only.
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -79,8 +75,8 @@ export interface UseUserAppsOptions {
 /** What {@link useUserApps} returns. */
 export interface UseUserAppsResult {
   /**
-   * The user's assignments, with `grantGroupId` filled in wherever it is known —
-   * from the zero-cost embed, or from a fallback walk that has since resolved.
+   * The user's assignments, with `grantGroupId` filled in wherever it is known,
+   * from the zero-cost embed or from a fallback walk that has since resolved.
    */
   apps: UserAppAssignment[];
   /** `true` while the app list is loading with nothing cached to show. */
@@ -101,7 +97,7 @@ export interface UseUserAppsResult {
    */
   hasLoaded: boolean;
   /**
-   * Group id → the labels of the apps this user gets through that group — the
+   * Group id → the labels of the apps this user gets through that group: the
    * inverse of the pane, for the Groups pane's `Also grants:` line.
    *
    * Only groups Okta actually credited appear; a row whose source is unknown is
@@ -125,7 +121,7 @@ function unresolvedGroupApps(apps: UserAppAssignment[]): UserAppAssignment[] {
 
 /**
  * Name the grantor from an app's assigned groups, wherever those groups came
- * from — the snapshot or a walk.
+ * from (the snapshot or a walk).
  *
  * `null` groups is "the walk failed", `[]` is "Okta says no groups", and neither
  * becomes an answer about this user. Exactly one shared group names the grantor;
@@ -162,7 +158,7 @@ interface ResolveGrantingGroupsOptions {
 }
 
 /**
- * Resolve the granting group for each unresolved app — from the snapshot where
+ * Resolve the granting group for each unresolved app: from the snapshot where
  * it already knows, and from a walk only where it does not.
  *
  * At module scope rather than inside the effect: an inline `async` closure in a
@@ -170,7 +166,7 @@ interface ResolveGrantingGroupsOptions {
  * the `react-hooks/refs` analysis guarding the render-time ref assignments below.
  *
  * @returns Resolves when every app has been attributed or given up on. Never
- * rejects — a failure is an unnamed row, not a broken pane.
+ * rejects: a failure is an unnamed row, not a broken pane.
  */
 async function resolveGrantingGroups({
   appIds,
@@ -261,7 +257,6 @@ async function resolveGrantingGroups({
  * Load a user's apps and name the group behind each assignment.
  *
  * @param userId - The user whose apps to list, or `null` when no user is open.
- * @param options - See {@link UseUserAppsOptions}.
  * @returns See {@link UseUserAppsResult}.
  */
 export function useUserApps(

@@ -1,15 +1,16 @@
 /**
  * @module sidepanel/components/users/passwordModes
- * @description The four password operations as the confirm modal presents them:
- * their order, their labels, their consequences, and which need a value.
+ * @description The four password operations as the confirm modal presents them: their order,
+ * their labels, their consequences, and which need a value.
  *
- * Data, not a component, and in its own file for that reason — the confirm's
- * footer button and the field body both need the same answer to "can this run
- * yet", and two copies of that rule would drift apart.
+ * @remarks
+ * - This is data, not a component, and it has its own file for that reason. The confirm's
+ *   footer button and the field body both need the same answer to "can this run yet", and
+ *   two copies of that rule would drift apart.
+ * - Every string here is copy. Nothing branches on it, so it can be reworded freely. The type
+ *   `PasswordChangeMode` is what gates (`docs/claims.md`, Evidence is structural).
  *
- * Every string here is copy. Nothing branches on it, so it can be reworded
- * freely; {@link PasswordChangeMode} is the code that gates
- * (`docs/claims.md` § Evidence is structural).
+ * @see docs/claims.md
  */
 import type { PasswordChangeMode } from '../../hooks/useUserLifecycleActions';
 

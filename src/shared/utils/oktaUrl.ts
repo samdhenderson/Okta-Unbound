@@ -1,8 +1,13 @@
 /**
  * @module shared/utils/oktaUrl
- * @description Okta URL detection and Admin Console deep links — the single
- * source of truth. Every host check parses a hostname; substring matching on a
- * URL is banned.
+ * @description Okta URL detection and Admin Console deep links. Reach for it for any host
+ * check on a URL and any "Open in Okta" link.
+ *
+ * @remarks
+ * - Every host check parses a hostname. Substring matching on a URL is banned.
+ * - A deep link that cannot be built correctly is `null`, never a broken URL.
+ *
+ * @see docs/security.md
  */
 
 import { oktaIdKind } from './oktaId';
@@ -17,7 +22,7 @@ const OKTA_DOMAINS = ['okta.com', 'oktapreview.com', 'okta-emea.com'] as const;
  * Whether `url` points at an Okta org (commercial, preview, or EMEA).
  *
  * Matches the parsed **hostname** (exact or dot-separated subdomain) over HTTPS
- * only, so `https://okta.com.evil.com/` cannot pass — this check gates which tab
+ * only, so `https://okta.com.evil.com/` cannot pass. This check gates which tab
  * the extension treats as the authenticated Okta session. Nullish and
  * unparseable input are not Okta, so callers can pass `tab.url` directly.
  *
@@ -42,7 +47,7 @@ export function isOktaUrl(url: string | null | undefined): boolean {
 }
 
 /**
- * The Okta org origin a URL belongs to — the key the org snapshot is scoped by.
+ * The Okta org origin a URL belongs to, the key the org snapshot is scoped by.
  * Same parsing rules as {@link isOktaUrl}, so no caller slices an origin out of
  * a URL string by hand.
  *
@@ -62,7 +67,7 @@ export function oktaOriginOf(url: string | null | undefined): string | null {
 }
 
 /**
- * What to deep-link to — and, by its members, the only entity kinds that have an
+ * What to deep-link to. Its members are the only entity kinds that have an
  * Okta Admin Console deep link at all.
  *
  * A union rather than a `(type, id)` pair because an app's Admin Console route
@@ -76,13 +81,13 @@ export type OktaAdminTarget =
       type: 'app';
       id: string | null | undefined;
       /**
-       * The app's Okta `name` — the app type key, not its display label.
+       * The app's Okta `name`: the app type key, not its display label.
        * Nullish when the org did not report one (`oktaAppListItemSchema` catches
        * the field), in which case no link is built rather than a broken one.
        */
       name: string | null | undefined;
       /**
-       * Open the app on its **Assignments** tab — where the Admin Console's
+       * Open the app on its **Assignments** tab, where the Admin Console's
        * *Convert assignments* lives. Built only from a well-formed `0oa` id, an
        * app type key of word characters, and an origin that parses as an Okta
        * org; anything else builds no link.
@@ -96,7 +101,7 @@ export type OktaAdminTarget =
  *
  * @param origin - The Okta org origin (e.g. `https://acme.okta.com`), or nullish.
  * @returns The absolute admin URL, or `null` when any part of the target is
- * missing — a link that cannot be built correctly is not rendered at all.
+ * missing, since a link that cannot be built correctly is not rendered at all.
  *
  * @example
  * oktaAdminEntityUrl('https://acme.okta.com', { type: 'user', id: '00u1' });

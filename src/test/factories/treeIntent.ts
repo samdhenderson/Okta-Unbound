@@ -1,10 +1,12 @@
 /**
  * @module test/factories/treeIntent
- * @description Test helpers for the expression tree's edits: a projected tree
- * as an editable intent (a draft whose paths mirror the tree's), path
- * operations over it, and its conversion to a jsep AST so the evaluator can
- * answer for the intended tree directly — without going through the printer
- * under test.
+ * @description Test helpers for the expression tree's edits: a projected tree as an editable
+ * intent (a draft whose paths mirror the tree's), path operations over it, and its conversion to
+ * a jsep AST.
+ *
+ * @remarks
+ * - The AST lets the evaluator answer for the intended tree directly, without going through the
+ *   printer under test.
  */
 
 import type jsep from 'jsep';
@@ -26,7 +28,7 @@ import type { OktaUser } from '../../shared/types';
 /**
  * List intents read off a square-bracket list (`[a, b]`). The printer writes
  * every list it builds in braces, but an edit that leaves such a list alone
- * keeps its square brackets, so its AST must keep them too — the evaluator
+ * keeps its square brackets, so its AST must keep them too. The evaluator
  * declines a square-bracket list and answers for a braced one.
  */
 const squareLists = new WeakSet<DraftNode>();
@@ -191,8 +193,8 @@ const literal = (value: string | number | boolean | null): jsep.Literal => ({
 
 /**
  * The jsep AST an intent stands for. A group of one is its child; a group of
- * none is `null` (an empty condition). A concatenation of one is its part — what
- * removing a part from a two-part concatenation leaves.
+ * none is `null` (an empty condition). A concatenation of one is its part, which
+ * is what removing a part from a two-part concatenation leaves.
  *
  * @param draft - The intent.
  * @returns The AST, or `null`.

@@ -220,7 +220,7 @@ const meta = {
     // app registers every kind and the seeded rule builder.
     //
     // `OrgEntityIndexProvider` stands in for the shell: the snapshot index is
-    // mounted once there and read by both Home and the launchpad (`I-033`), so
+    // mounted once there and read by both Home and the launchpad, so
     // a story renders it with the same arguments `App` passes — including
     // `enabled`, which is what decides whether this tab spends a sync.
     (Story, { args }) => (

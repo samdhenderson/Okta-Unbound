@@ -1,24 +1,19 @@
 /**
  * @module sidepanel/components/groups/groupAppSource
- * @description Pure derivation of the Access tab's app rows: one display model
- * per assigned app.
+ * @description Pure derivation of the Access tab's app rows: one display model per assigned app.
  *
- * No React and no I/O, so scrolling this list cannot start work. Everything a
- * row shows comes from the app-assignment walk `useGroupAccessGrants` already
- * paid for, plus the push mappings the group load enriched.
- *
- * **Absent is not a value.** Every field past the id is optional in the schema
- * by design, so a row states a fact only when it has one: no status means no
- * badge, not an "Unknown" badge.
- *
- * **Push stays three-state.** {@link GroupAppPush} keeps `unknown` (the group
- * load's push enrichment never ran) apart from `not-pushed` (a loaded fact); an
- * `unknown` row says nothing about push at all.
- *
- * `GroupPushSection` is not replaced by this. A group can be pushed to an app it
- * is not assigned to, so that app never appears in this list — the join here is
- * an annotation on the apps that do appear; the section remains the complete
- * account.
+ * @remarks
+ * - No React and no I/O, so scrolling this list cannot start work. Everything a row shows comes
+ *   from the app-assignment walk `useGroupAccessGrants` already paid for, plus the push mappings
+ *   the group load enriched.
+ * - Absent is not a value. Every field past the id is optional in the schema, so a row states a
+ *   fact only when it has one: no status means no badge, not an "Unknown" badge.
+ * - Push stays three-state. {@link GroupAppPush} keeps `unknown` (the group load's push
+ *   enrichment never ran) apart from `not-pushed` (a loaded fact), and an `unknown` row says
+ *   nothing about push at all.
+ * - `GroupPushSection` is not replaced by this. A group can be pushed to an app it is not
+ *   assigned to, so that app never appears in this list. The join here annotates the apps that
+ *   do appear, and the section remains the complete account.
  */
 import { appStatusVariant, type AppStatusVariant } from '../apps/appFilters';
 import type { AppGrant } from '../../hooks/useGroupAccessGrants';
@@ -36,11 +31,11 @@ export type GroupAppPush =
       state: 'pushed';
       /**
        * The group the push writes into. Always carried, but Okta can return it
-       * empty — a consumer must treat an empty string as "not named" rather than
+       * empty, so a consumer must treat an empty string as "not named" rather than
        * rendering "Writes into .".
        */
       targetGroupName: string;
-      /** Okta's assignment priority. A priority, never a state — see `GroupPushSection`. */
+      /** Okta's assignment priority. A priority, never a state; see `GroupPushSection`. */
       priority?: number;
     };
 
@@ -51,7 +46,7 @@ export interface GroupAppRowModel {
   /** Display label. */
   label: string;
   /**
-   * The app's Okta `name` — the app type key the Admin Console route is built
+   * The app's Okta `name`: the app type key the Admin Console route is built
    * from. Absent ⇒ the row's "Open in Okta" link is withheld.
    */
   name?: string;

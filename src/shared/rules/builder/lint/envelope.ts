@@ -1,10 +1,15 @@
 /**
  * @module shared/rules/builder/lint/envelope
- * @description Lints on the rule around the condition: its name (blank, over
- * Okta's 50-character limit, already another rule's) and its target groups
- * (none, or over Okta's 100). The limits are the ones `ruleTargets` declares,
- * and the name is trimmed exactly as `planTargetEdit` trims it, so a draft the
- * lint passes is not refused by the planner for the same reason.
+ * @description Lints on the rule around the condition: its name (blank, over the length
+ * limit, or already another rule's) and its target groups (none, or over the limit).
+ *
+ * @remarks
+ * - The limits are Okta's: 50 characters for a rule name and 100 target groups. They are
+ *   declared in `shared/rules/ruleEdit`.
+ * - The name is trimmed exactly as `planTargetEdit` trims it, so a draft the lint passes is
+ *   not refused by the planner for the same reason.
+ *
+ * @see docs/rule-builder.md
  */
 
 import { RULE_TARGET_FACTS } from '../../ruleTargetFacts';

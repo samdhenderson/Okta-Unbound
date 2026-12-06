@@ -1,90 +1,44 @@
 /**
  * @module shared/rules/builder/preview/candidateSearch
- * @description Translate a parsed group-rule condition into the candidate set the
- * rule builder's preview fetches: a `GET /api/v1/users?search=` expression, a
- * set of group rosters, the union of the two, or a coded refusal.
+ * @description Translate a parsed group-rule condition into the candidate set the rule
+ * builder's preview fetches: a `GET /api/v1/users?search=` expression, a set of group rosters,
+ * the union of the two, or a coded refusal.
  *
- * **The candidates are a superset, never the answer.** Every candidate is
- * decided by `evaluateParsedRule`; the search only bounds who is asked. So the
- * one property this module must hold is soundness: every user the evaluator
- * would call `match` is a candidate. Precision is a cost, not a correctness
- * concern, and where soundness cannot be argued for a clause the clause
- * contributes no constraint (or the whole condition is refused).
- *
- * The translation, clause by clause:
- *
- * | Condition clause                                   | Candidate constraint              |
- * | -------------------------------------------------- | --------------------------------- |
- * | `a AND b AND …`                                    | the conjuncts that translate, ANDed (at least one); every roster conjunct kept as a choice |
- * | `a OR b OR …`                                      | every disjunct translated: searches ORed, rosters merged, a mix as a union — else refused |
- * | `!a`, `not a`, `!=`, `ne`                           | no constraint (`negation`)        |
- * | `user.attr == "s"` (string attribute)              | `profile.attr eq "s"`             |
- * | `user.attr == n` (number / integer attribute)      | `profile.attr eq n`               |
- * | `user.attr == true` (boolean attribute)            | `profile.attr eq true`            |
- * | `user.attr` alone (boolean attribute)              | `profile.attr eq true`            |
- * | `user.attr < n`, `<=`, `>`, `>=` (number attribute) | `profile.attr lt/le/gt/ge n`      |
- * | `String.startsWith(user.attr, "s")` (string attr)  | `profile.attr sw "s"`             |
- * | `String.stringContains(user.attr, "abc")` (string attr, 3+ characters) | `profile.attr co "abc"` |
- * | `user.attr != null` (number, integer, boolean)     | `profile.attr pr`, once `userSearchPresentZeroFalse` is verified |
- * | `user.attr != null` (string)                       | `profile.attr pr`, once `userSearchPresentEmptyString` is verified |
- * | `Arrays.contains(user.arr, "v")` (scalar items)    | `profile.arr eq "v"`, once `userSearchEqMatchesArrayElement` is verified |
- * | `user.status == "ACTIVE"` (no profile `status`)    | `status eq "ACTIVE"`              |
- * | `isMemberOfGroup("00g…")`, `isMemberOfAnyGroup(…)` | the rosters of those groups       |
- * | `isMemberOfGroupName("n")`, `isMemberOfAnyGroupName(…)` | the rosters of every group `profile.name eq "n"` finds, once `groupSearchCoversEveryType` is verified |
- * | `isMemberOfGroupNameStartsWith("n")`               | the rosters of every group `profile.name sw "n"` finds, likewise |
- * | `isMemberOfGroupNameContains("abc")` (3+ characters) | the rosters of every group `profile.name co "abc"` finds, likewise |
- *
- * A literal on the left is mirrored (`5 < user.x` is `user.x > 5`). Everything
- * else is refused with a {@link CandidateWithheldReason}: `String.endsWith`
- * (`ew` is System Log only), a `stringContains` or `…NameContains` literal under
- * three characters (Okta's `co` refuses it), any attribute under a transform
- * (`String.toLowerCase(user.x)` — whether `eq` folds case is unverified, and
- * other transforms have no search operator at all), the other `Arrays.*`
- * functions, and `isMemberOfGroupNameRegex` (no group search matches a regex).
- *
- * **Why `eq`, `sw` and `co` stay sound whatever Okta's case handling.** The
- * evaluator's `==`, `String.startsWith` and `String.stringContains` are
- * case-sensitive. A case-sensitive Okta operator returns exactly the users
- * holding the value; a case-insensitive one returns those plus their case
- * variants. Either set contains every evaluator match, so the translation never
- * consults `userSearchEqCaseSensitivity`. The fact matters only for the
- * *transformed* clauses refused above, where a case-insensitive `eq` would be
- * the superset and a case-sensitive one would not.
- *
- * **Why `pr` is gated.** The evaluator's `user.x != null` holds for every value
- * the user carries, `0`, `false` and `""` included. Okta documents `pr` only as
- * "has a non-empty value", which does not say which of those it counts. So `pr`
- * bounds an "is set" clause only once a live org has answered:
- * `userSearchPresentZeroFalse` for a number or boolean, and
- * `userSearchPresentEmptyString` for a string. Until then the clause is refused
- * (`presence-zero-false-unverified`, `presence-unverified`).
- *
- * **Name-based group functions resolve at read time.** This module cannot list
- * groups, so it emits each argument as a {@link GroupNameQuery}: the group
- * search (`GET /api/v1/groups?search=`) whose results include every group the
- * function can match. The read layer walks that search whole, then the rosters
- * of every group it found. A group search that folds case returns extra groups,
- * never fewer, so the roster union still holds every member of every matching
- * group; the evaluator then decides each user against the real names. The
- * function matches across every group source, so this holds only if the search
- * returns every group type; until `groupSearchCoversEveryType` is verified the
- * functions are refused (`group-search-scope-unverified`).
- *
- * **Status is never narrowed.** Every user search ends in `(status eq "ACTIVE"
- * or … every status)`, the `ask/engines/find` precedent, so the candidate set
- * does not depend on which statuses a bare `search` returns and the step-down
- * can split the matches by status itself. A status clause the condition states
- * is kept.
- *
- * Profile-first resolution is mirrored from the evaluator: `user.x` reads the
- * profile when the user carries `x`, and only otherwise a top-level field from
- * `USER_TOP_LEVEL_FIELDS`. A schema attribute that shares a top-level field's
- * name is therefore refused (`top-level-shadowed`) — no single search covers
- * both halves.
- *
- * Pure: no I/O, no logging. Literals, attribute names and group names are
- * tenant data; they leave here only inside a search string, JSON-quoted (the
- * form Okta's `search` takes for a string, as `ask/engines/find` sends it).
+ * @remarks
+ * - The candidates are a superset, never the answer. Every candidate is decided by
+ *   `evaluateParsedRule`; the search only bounds who is asked. The property this module must
+ *   hold is soundness: every user the evaluator would call `match` is a candidate. Precision
+ *   is a cost, not a correctness concern. Where soundness cannot be argued for a clause, the
+ *   clause contributes no constraint (or the whole condition is refused).
+ * - `eq`, `sw` and `co` stay sound whatever Okta's case handling. The evaluator's `==`,
+ *   `String.startsWith` and `String.stringContains` are case-sensitive. A case-sensitive Okta
+ *   operator returns exactly the users holding the value; a case-insensitive one returns those
+ *   plus their case variants. Either set contains every evaluator match, so the translation
+ *   never consults `userSearchEqCaseSensitivity`. The fact matters only for the transformed
+ *   clauses refused in {@link candidateSearch}, where a case-insensitive `eq` would be the
+ *   superset and a case-sensitive one would not.
+ * - `pr` is gated. The evaluator's `user.x != null` holds for every value the user carries,
+ *   `0`, `false` and `""` included. Okta documents `pr` only as "has a non-empty value", which
+ *   does not say which of those it counts. So `pr` bounds an "is set" clause only once a live
+ *   org has answered: `userSearchPresentZeroFalse` for a number or boolean, and
+ *   `userSearchPresentEmptyString` for a string. Until then the clause is refused
+ *   (`presence-zero-false-unverified`, `presence-unverified`).
+ * - Name-based group functions resolve at read time. This module cannot list groups, so it
+ *   emits each argument as a {@link GroupNameQuery}: the group search
+ *   (`GET /api/v1/groups?search=`) whose results include every group the function can match.
+ *   The read layer walks that search whole, then the rosters of every group it found. A group
+ *   search that folds case returns extra groups, never fewer, so the roster union still holds
+ *   every member of every matching group; the evaluator then decides each user against the
+ *   real names. The function matches across every group source, so this holds only if the
+ *   search returns every group type. Until `groupSearchCoversEveryType` is verified the
+ *   functions are refused (`group-search-scope-unverified`).
+ * - Status is never narrowed. Every user search ends in `(status eq "ACTIVE" or … every
+ *   status)`, so the candidate set does not depend on which statuses a bare `search` returns
+ *   and the step-down can split the matches by status itself. A status clause the condition
+ *   states is kept.
+ * - Pure: no I/O, no logging. Literals, attribute names and group names are tenant data; they
+ *   leave here only inside a search string, JSON-quoted (the form Okta's `search` takes for a
+ *   string).
  */
 
 import type jsep from 'jsep';
@@ -180,14 +134,14 @@ export type RosterUnion = readonly RosterSource[];
 /**
  * The candidate set for a condition.
  *
- * - `search` — every possible match satisfies this user `search=` expression
+ * - `search`: every possible match satisfies this user `search=` expression
  *   (unencoded; the caller URL-encodes it).
- * - `rosters` — every possible match is a member of at least one group of
+ * - `rosters`: every possible match is a member of at least one group of
  *   **every** option. Each option is a superset on its own, so a caller may
  *   read whichever it likes, or several and keep the smallest.
- * - `union` — every possible match satisfies `search` **or** is a member of a
+ * - `union`: every possible match satisfies `search` **or** is a member of a
  *   group in `rosters`. The caller reads both and unions the rows by user id.
- * - `none` — no superset could be argued; preview needs a group scope
+ * - `none`: no superset could be argued; preview needs a group scope
  *   (`useGroupScopedPreview`).
  */
 export type CandidateSearch =
@@ -338,9 +292,11 @@ function isTransformedRead(node: jsep.Expression): boolean {
 }
 
 /**
- * How a `user.*` read resolves, mirroring the evaluator: the profile first,
- * then — only for a user who does not carry the attribute — a top-level field.
- * The shadowing, unknown and unsafe-name checks every subject shares.
+ * How a `user.*` read resolves, mirroring the evaluator: the profile first, then, only for a
+ * user who does not carry the attribute, a top-level field from `USER_TOP_LEVEL_FIELDS`. A
+ * schema attribute that shares a top-level field's name is refused (`top-level-shadowed`),
+ * because no single search covers both halves. Also the unknown and unsafe-name checks every
+ * subject shares.
  */
 function declaredOf(name: string, schema: OktaUserProfileSchema): Declared {
   const declared = schemaTypeOf(schema, name);
@@ -439,8 +395,8 @@ function distinctSources(sources: readonly RosterSource[]): RosterUnion {
 }
 
 /**
- * `user.attr != null`: the attribute holds any value. See the module note for
- * why `pr` is sound for numbers and booleans and gated for strings.
+ * `user.attr != null`: the attribute holds any value. See the module remarks for why `pr` is
+ * gated.
  */
 function presence(name: string, { schema, facts }: Context): Constraint {
   const subject = subjectOf(name, schema);
@@ -651,13 +607,13 @@ function joinFragments(fragments: readonly Fragment[], connective: 'and' | 'or')
 
 /**
  * AND: the conjuncts that translate. The candidate set may be wider than the
- * condition — a dropped conjunct only widens it — but never narrower.
+ * condition (a dropped conjunct only widens it) but never narrower.
  *
  * Roster conjuncts win over search ones, and every roster conjunct is kept as
  * an option. The preview walks each referenced group's members anyway, to give
  * the evaluator its group context, so a roster costs no extra walk where a
  * search beside it would; and with every option read the caller keeps the one
- * that came back smallest — a measured count, not a forecast. Without a
+ * that came back smallest, a measured count and not a forecast. Without a
  * roster, the searches are ANDed; failing that, the first union stands.
  */
 function conjunction(operands: readonly Constraint[]): Constraint {
@@ -677,7 +633,7 @@ function conjunction(operands: readonly Constraint[]): Constraint {
   return translated[0] ?? none('unsupported-clause');
 }
 
-/** The option naming the fewest groups — the one a roster disjunct contributes to a union. */
+/** The option naming the fewest groups: the one a roster disjunct contributes to a union. */
 function fewestSources(options: readonly RosterUnion[]): RosterUnion {
   let best: RosterUnion = [];
   for (const option of options) {
@@ -742,7 +698,35 @@ function finish(fragment: Fragment): string {
 }
 
 /**
- * Build the candidate set for a parsed condition.
+ * Build the candidate set for a parsed condition, clause by clause:
+ *
+ * | Condition clause                                   | Candidate constraint              |
+ * | -------------------------------------------------- | --------------------------------- |
+ * | `a AND b AND …`                                    | the conjuncts that translate, ANDed (at least one); every roster conjunct kept as a choice |
+ * | `a OR b OR …`                                      | every disjunct translated: searches ORed, rosters merged, a mix as a union; else refused |
+ * | `!a`, `not a`, `!=`, `ne`                           | no constraint (`negation`)        |
+ * | `user.attr == "s"` (string attribute)              | `profile.attr eq "s"`             |
+ * | `user.attr == n` (number / integer attribute)      | `profile.attr eq n`               |
+ * | `user.attr == true` (boolean attribute)            | `profile.attr eq true`            |
+ * | `user.attr` alone (boolean attribute)              | `profile.attr eq true`            |
+ * | `user.attr < n`, `<=`, `>`, `>=` (number attribute) | `profile.attr lt/le/gt/ge n`      |
+ * | `String.startsWith(user.attr, "s")` (string attr)  | `profile.attr sw "s"`             |
+ * | `String.stringContains(user.attr, "abc")` (string attr, 3+ characters) | `profile.attr co "abc"` |
+ * | `user.attr != null` (number, integer, boolean)     | `profile.attr pr`, once `userSearchPresentZeroFalse` is verified |
+ * | `user.attr != null` (string)                       | `profile.attr pr`, once `userSearchPresentEmptyString` is verified |
+ * | `Arrays.contains(user.arr, "v")` (scalar items)    | `profile.arr eq "v"`, once `userSearchEqMatchesArrayElement` is verified |
+ * | `user.status == "ACTIVE"` (no profile `status`)    | `status eq "ACTIVE"`              |
+ * | `isMemberOfGroup("00g…")`, `isMemberOfAnyGroup(…)` | the rosters of those groups       |
+ * | `isMemberOfGroupName("n")`, `isMemberOfAnyGroupName(…)` | the rosters of every group `profile.name eq "n"` finds, once `groupSearchCoversEveryType` is verified |
+ * | `isMemberOfGroupNameStartsWith("n")`               | the rosters of every group `profile.name sw "n"` finds, likewise |
+ * | `isMemberOfGroupNameContains("abc")` (3+ characters) | the rosters of every group `profile.name co "abc"` finds, likewise |
+ *
+ * A literal on the left is mirrored (`5 < user.x` is `user.x > 5`). Everything else is refused
+ * with a {@link CandidateWithheldReason}: `String.endsWith` (`ew` is System Log only), a
+ * `stringContains` or `…NameContains` literal under three characters (Okta's `co` refuses it),
+ * any attribute under a transform (`String.toLowerCase(user.x)`: whether `eq` folds case is
+ * unverified, and other transforms have no search operator at all), the other `Arrays.*`
+ * functions, and `isMemberOfGroupNameRegex` (no group search matches a regex).
  *
  * @param ast - A tree from `parseRuleSource` or `parseRuleExpression`. Read-only.
  * @param schema - The org's user-profile schema (`getUserProfileSchema`), the

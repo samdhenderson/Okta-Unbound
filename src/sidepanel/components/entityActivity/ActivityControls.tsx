@@ -4,10 +4,13 @@
  * new read), the list/timeline view, and the filters on who acted and failures
  * (narrowing what was read), with a chip per filter in force.
  *
- * A range or kind change reads again and says so on its control, with its
- * cost; who acted and *Failed only* never do. A filter chip prints the label of
- * the pill that set it (`docs/claims.md`). Pill counts appear only when the
- * window is fully read — a page is not a total.
+ * @remarks
+ * - A range or kind change reads again and says so on its control, with its cost. Who acted
+ *   and *Failed only* never read again.
+ * - A filter chip prints the label of the pill that set it.
+ * - Pill counts appear only when the window is fully read, because a page is not a total.
+ *
+ * @see docs/activity.md
  */
 import React, { useId, useState } from 'react';
 import { FilterPill, FilterToggle, IconButton, Select } from '../shared';

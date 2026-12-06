@@ -224,7 +224,7 @@ const groupRow = (name: string) =>
 const tabHeading = (name: string) =>
   screen.findByRole('heading', { name }, { timeout: TAB_MOUNT_TIMEOUT });
 
-/** Drill into a group row: open its detail view, the row's one action (ADR-0024). */
+/** Drill into a group row: open its detail view, the row's one action. */
 async function drillInto(uev: ReturnType<typeof userEvent.setup>, name: string) {
   const row = screen.getByLabelText(`Select ${name}`).closest('[data-group-id]') as HTMLElement;
   await uev.click(within(row).getByRole('button', { name: 'View group details' }));

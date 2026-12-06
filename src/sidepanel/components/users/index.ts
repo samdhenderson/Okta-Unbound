@@ -1,6 +1,8 @@
 /**
  * @module sidepanel/components/users
  * @description Barrel for the Users feature components (search, profile, memberships, comparison).
+ *
+ * @see docs/components.md
  */
 
 export { default as UserSearchBar } from './UserSearchBar';

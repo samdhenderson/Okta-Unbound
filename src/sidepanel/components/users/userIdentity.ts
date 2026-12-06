@@ -1,12 +1,14 @@
 /**
  * @module sidepanel/components/users/userIdentity
- * @description Turns a user into the header's identity descriptor.
+ * @description Turns a user into the page header's identity descriptor.
  *
- * Pure by design: an `OktaUser` in, plain data out, no JSX and no `oktaOrigin`.
+ * @remarks
+ * - Pure by design: an `OktaUser` in, plain data out. No JSX and no `oktaOrigin`.
+ * - The status is always a dot-marked `status` fact labelled `Status`. The page header draws
+ *   facts and no badge, so `LOCKED_OUT` and `DEPROVISIONED` sit in the same place as `ACTIVE`,
+ *   told apart by their `danger` variant.
  *
- * The status is always a dot-marked `status` fact labelled `Status` — the page
- * header draws facts and no badge, so `LOCKED_OUT` and `DEPROVISIONED` read in
- * the same place as `ACTIVE`, distinguished by their `danger` variant.
+ * @see docs/page-shell.md
  */
 import type { OktaUser } from '../../../shared/types';
 import { userDisplayName } from '../../../shared/utils/userDisplay';
@@ -27,10 +29,10 @@ export interface UserIdentityOptions {
    */
   groupCount?: number;
   /**
-   * How many applications are assigned to the user, when the tab has already loaded
-   * them. Omitted while the apps request is outstanding — a user with no apps and a
-   * user whose apps have not been fetched are different answers. The count must come
-   * from the full assignment list, not a first-page count.
+   * How many applications are assigned to the user, when the tab has already loaded them.
+   * Omitted while the apps request is outstanding, since a user with no apps and a user
+   * whose apps have not been fetched are different answers. The count must come from the
+   * full assignment list, not a first-page count.
    */
   appCount?: number;
 }
@@ -52,14 +54,15 @@ const metric = (
 /**
  * Build the header identity descriptor for a user.
  *
- * Rows are identity, then counts, then timestamps. The counts row carries groups and then
- * apps. Facts Okta has not reported are omitted rather than zeroed: `managedBy.rules` is
- * absent until the membership analysis has run, and both counts are absent until their
- * payload lands. A `lastLogin` of `null` is the exception — that is a real answer
- * ("never"), not a missing one, so it is stated.
+ * @remarks
+ * - Rows are identity, then counts, then timestamps. The counts row carries groups, then
+ *   apps, then the rules that grant membership.
+ * - Facts Okta has not reported are omitted rather than zeroed. `managedBy.rules` is absent
+ *   until the membership analysis has run, and both counts are absent until their payload
+ *   lands.
+ * - A `lastLogin` of `null` is a real answer ("never"), not a missing one, so it is stated.
  *
  * @param user - The user being browsed.
- * @param options - See {@link UserIdentityOptions}.
  * @returns The descriptor the Users tab spreads onto `PageHeader`.
  *
  * @example

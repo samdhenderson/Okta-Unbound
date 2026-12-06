@@ -1,25 +1,23 @@
 /**
  * @module sidepanel/components/panelTop/PathLine
- * @description The path field on the panel top's first row: where the *panel*
- * is, and the way back.
+ * @description The path field on the panel top's first row: where the panel is, and the way
+ * back. It reads `[Back] Section › [crumbs ›] Entity [id]`.
  *
- * One 40px neutral field reading `[Back] Section › [crumbs ›] Entity [id]`. Back
- * sits flush on the field's left edge, a full arrow so it never reads as a crumb's
- * chevron, named for where it goes (`Back to Engineering`), and is omitted — not
- * disabled — when there is nowhere to go back to. The section label and every
- * crumb go back up to their level within the section; the entity takes whatever
- * width is left and is cut at its end.
+ * @remarks
+ * - Takes plain data. The caller resolves the view stack and the panel's history.
+ * - It describes what you are browsing, never the live Okta tab. The Okta context on the row
+ *   beneath describes the tab.
+ * - Back is omitted, not disabled, when there is nowhere to go back to. It is named for where
+ *   it goes (`Back to Engineering`).
+ * - The section label and every crumb go back up to their level. The entity takes the width
+ *   that is left and is cut at its end.
+ * - Past one intermediate level, the rest fold into an "N more levels" `Menu`, each entry going
+ *   back to its level. When the entity's name is still cut with one level showing, that level
+ *   folds too ({@link module:sidepanel/components/panelTop/usePathFold}).
+ * - The entity's id trails the field as the word "ID" and a copy glyph. Click copies the whole
+ *   id, which is never shown cut short.
  *
- * A deep path folds: past one intermediate level, the rest fold into an "N more
- * levels" control that opens a shared `Menu` of the hidden levels, each going
- * back to its level. When the entity's name is still cut with one level showing,
- * that level folds too ({@link module:sidepanel/components/panelTop/usePathFold}).
- * The entity's id trails the field as the word "ID" and a copy glyph, and copies the
- * whole id on click; the id itself is never shown cut short.
- *
- * It describes what you are browsing and never the live Okta tab — that is the
- * Okta context on the row beneath. Plain data in; the caller resolves the view
- * stack and the panel's history.
+ * @see docs/page-shell.md
  */
 import React, { useId, useRef, useState } from 'react';
 import { IconButton, Menu, MenuButton, TextLink } from '../shared';
@@ -39,7 +37,7 @@ export interface PathCrumb {
 
 /** Back, as the path field draws it. */
 export interface PathBack {
-  /** Where Back goes — the place's name. The control is named `Back to <label>`. */
+  /** Where Back goes, the place's name. The control is named `Back to <label>`. */
   label: string;
   /** Go there. */
   onBack: () => void;
@@ -47,7 +45,7 @@ export interface PathBack {
 
 /** Props for {@link PathLine}. */
 export interface PathLineProps {
-  /** The section's label — `Groups`, `Users`. Always shown. */
+  /** The section's label, such as `Groups` or `Users`. Always shown. */
   section: string;
   /**
    * Go back to the section's root. Wired only while an entity is open; at the
@@ -69,13 +67,13 @@ export interface PathLineProps {
    */
   label?: string;
   /**
-   * Fade the path and id out — the first half of a navigation crossfade. The
-   * field and Back stay put.
+   * Fade the path and id out, the first half of a navigation crossfade. The field and Back
+   * stay put.
    */
   fading?: boolean;
 }
 
-/** The chevron between path segments — decoration, so hidden from assistive tech. */
+/** The chevron between path segments. Decoration, so hidden from assistive tech. */
 const Separator: React.FC = () => (
   <Icon type="chevron-right" size="xs" className="shrink-0 text-neutral-500" />
 );
@@ -150,7 +148,7 @@ function visibleCrumbs(crumbs: PathCrumb[], keep: number): (PathCrumb | { hidden
   return [...crumbs.slice(0, keep), { hidden: crumbs.slice(keep) }];
 }
 
-/** The panel's path field — see the module description. */
+/** The panel's path field. */
 const PathLine: React.FC<PathLineProps> = ({
   section,
   onSectionClick,

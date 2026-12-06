@@ -34,15 +34,50 @@ contexts, cache, `shared/`, background, content) except `*.test`, `*.spec` and `
 files, and components are documented through their story autodocs (the Storybook tag that builds a docs page from a component's stories). When you add or move a
 module, document it in the same change.
 
-- **Every source file** keeps a short module header: `@module <path within src>`, a
-  `@description` of two lines at most, and a pointer to the doc in `docs/` that owns the area.
-- **Exported functions, hooks and components** get a summary sentence. Add `@param` and
-  `@returns` where they carry signal, and `@example` for non-obvious helpers.
-- **An exported field** gets a comment only when its name does not already say what it is.
-- **The reasoning behind a design lives in `docs/`.** A comment carries only what the code
-  cannot show, such as a `CHARACTERIZED:` or intentional-quirk note that stops the next reader
-  "fixing" a deliberate behaviour (see `useGroupLiveSearch.ts`, `useGroupFilters.ts` and
-  `useAddToGroup.ts` in `src/sidepanel/hooks/`).
+Every source file follows one shape, so a reader always knows where to look.
+
+**The module header** is the first thing in the file:
+
+```ts
+/**
+ * @module sidepanel/components/shared/Button
+ * @description The text button. Use it for any clickable action that has a label.
+ *
+ * @remarks
+ * - Icon-only: use `IconButton`. Filter toggle: use `FilterPill`.
+ * - `disabled` takes the button out of the tab order. Use `unavailableReason` when it
+ *   must stay focusable and say why.
+ *
+ * @see docs/components.md
+ */
+```
+
+- `@module` is the path within `src/`, without the extension.
+- `@description` is one or two sentences: what the module is, and when you reach for it.
+- `@remarks` is optional, and holds at most six bullets. Each is something a developer must
+  know to use or change the module: a rule for calling it, something that must stay true, a
+  behaviour that would surprise. Leave the tag out when there is nothing to say.
+- `@see` names the doc in `docs/` that owns the area. Leave it out when no doc does.
+
+**An export** (function, hook, component, type) gets:
+
+- A summary sentence, unless the name and type already say it.
+- `@param name - …` for a parameter whose name and type do not explain it.
+- `@returns` when the type does not tell the whole story. Say what `null`, `undefined` or an
+  empty result means.
+- `@throws` when it can throw, with the condition.
+- `@example` for a helper whose call shape is not obvious.
+- `@remarks` for a deliberate quirk the next reader might "fix". A `CHARACTERIZED:` note
+  belongs here.
+
+**A prop or a field** gets one line when its name does not already say what it is. Props on
+shared components are the text of their Storybook Controls table, so write them for someone
+choosing a value.
+
+**What never goes in a comment:** how the code came to be, an incident, a rejected option, a
+ticket id or ADR number, or a paragraph that repeats a doc. The reasoning behind a design
+lives in `docs/`. An inline comment says why, where the code cannot.
+
 - `.storybook/generated/` is generated output. Change the source comment and re-run
   `npm run docs`.
 

@@ -2,15 +2,16 @@
  * @module sidepanel/components/export/ExportConfigure
  * @description The Export tab's `configure` phase: scope, filter, columns, preview, footer.
  *
- * In the order an admin decides them: the export's name and what it reads, the
- * group or app it is scoped to (search-to-select), a saved preset, the filter
- * ({@link FilterBuilder} for an expression, {@link QueryFilterField} for a `q`),
- * the columns (collapsed, with a one-line summary), the preview, and the sticky
- * {@link ExportFooter} holding the count or the one reason Download is off.
  *
- * Presentational: every value and handler comes from `useExportTab`. The body
- * keeps focused controls clear of the footer through `scroll-margin-bottom`,
- * consuming the `--export-footer-h` the footer publishes.
+ * @remarks
+ * - Sections run in the order an admin decides them: the export's name and what it reads,
+ *   the group or app it is scoped to (search-to-select), a saved preset, the filter
+ *   ({@link FilterBuilder} for an expression, {@link QueryFilterField} for a `q`), the
+ *   columns (collapsed, with a one-line summary), the preview, and the sticky
+ *   {@link ExportFooter} holding the count or the one reason Download is off.
+ * - Presentational: every value and handler comes from `useExportTab`.
+ * - The body keeps focused controls clear of the footer through `scroll-margin-bottom`,
+ *   consuming the `--export-footer-h` the footer publishes.
  */
 import React from 'react';
 import { AlertMessage, Button } from '../shared';

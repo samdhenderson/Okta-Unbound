@@ -33,7 +33,7 @@ const meta = {
           'place, so like every export descriptor in the app it starts behind **More**. ' +
           '`Check user` is read-only too — it fetches one user whole and assesses every ' +
           'feeding rule against them — so it sits in the row, never `primary`, names its cost ' +
-          'in its tooltip, and is omitted without a tab (ADR-0010).\n\n' +
+          'in its tooltip, and is omitted without a tab.\n\n' +
           'The tier holds two verbs, one of each shape `ActionBar` offers: **Remove ' +
           'deprovisioned** as a descriptor that opens the shared write flow, and **Create feeding ' +
           'rule** in the `expansion` slot, where it can carry the line of prose stating what ' +

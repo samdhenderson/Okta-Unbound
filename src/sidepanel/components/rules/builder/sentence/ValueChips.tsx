@@ -1,10 +1,14 @@
 /**
  * @module sidepanel/components/rules/builder/sentence/ValueChips
- * @description The chips in a sentence row's token run, each a `ValueChip`
- * that opens its picker below the row: an attribute (warning tone when the
- * schema does not have it), a function step, a function call with its
- * arguments, an empty slot ("Choose an attribute"), and text kept as written,
- * which opens in Text.
+ * @description The chips in a sentence row's token run, each a `ValueChip` that opens its
+ * picker below the row.
+ *
+ * @remarks
+ * - The kinds are an attribute (warning tone when the schema does not have it), a function
+ *   step, a function call with its arguments, an empty slot ("Choose an attribute"), and text
+ *   kept as written, which opens in Text.
+ *
+ * @see docs/rule-builder.md
  */
 import React, { useRef } from 'react';
 import { ValueChip } from '../../../shared';

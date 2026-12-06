@@ -1,13 +1,13 @@
 /**
  * Tests for {@link useRuleLifecycle} — the security-sensitive audit path behind
- * rule activate/deactivate (D-004, D-013b).
+ * rule activate/deactivate.
  *
  * Four branches are pinned here:
  *
  * 1. Attribution comes from the facade's `getCurrentUser()`. A resolved admin is
  *    recorded verbatim; every `kind: 'unavailable'` answer is recorded as
  *    `performedBy: null` / `actorResolution: 'unavailable'` — never a
- *    placeholder identity — and the rule change still goes ahead (`D-013`).
+ *    placeholder identity — and the rule change still goes ahead.
  *    Which failure produced the non-answer (`threw` / `failed` / `no-email`) is
  *    the facade's business, pinned in `useOktaApi/core.getCurrentUser.test.ts`.
  * 2. A `kind: 'failed'` mutation surfaces an error to the caller and
@@ -15,7 +15,7 @@
  * 3. A thrown error surfaces its message and writes a `failed` audit entry with
  *    the placeholder group identifiers.
  * 4. An unresolved actor also raises the non-blocking `actorNotice` so the admin
- *    is told at the time — and the rule change still happens (`D-013c`).
+ *    is told at the time — and the rule change still happens.
  *
  * The Okta API (`useOktaApi`), the audit store, and the undo manager are fully
  * mocked; all identifiers are fake placeholders.
@@ -117,7 +117,7 @@ describe('useRuleLifecycle current-user attribution', () => {
 
     // The rule change still succeeds and is still audited — the entry says it
     // could not name the actor rather than inventing one, and a failed metadata
-    // lookup never blocks a legitimate admin action (D-013).
+    // lookup never blocks a legitimate admin action.
     const entry = onlyAuditEntry();
     expect(entry.result).toBe('success');
     expect(entry.performedBy).toBeNull();
@@ -162,7 +162,7 @@ describe('useRuleLifecycle current-user attribution', () => {
 
     // One lookup per run, through the cached facade path. The mocked facade exposes no
     // `makeApiRequest`, so a hook that hand-rolled `/api/v1/users/me` would throw here
-    // instead of auditing a success (D-013b/D-014).
+    // instead of auditing a success.
     expect(api.getCurrentUser).toHaveBeenCalledTimes(1);
     expect(onlyAuditEntry().result).toBe('success');
   });
@@ -334,7 +334,7 @@ describe('useRuleLifecycle thrown error', () => {
 });
 
 describe('useRuleLifecycle actor-unavailable notice', () => {
-  // D-013c: the admin is told at the time, once, and the telling never gates the write.
+  // The admin is told at the time, once, and the telling never gates the write.
   const NOTICE_TEXT =
     "Couldn't confirm your signed-in identity. This action will be recorded without an actor.";
 

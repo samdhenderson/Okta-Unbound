@@ -1,14 +1,19 @@
 /**
  * @module sidepanel/components/rules/builder/useRuleConditionUndo
  * @description The builder's **Undo** after a save: the history's own confirm
- * (`AuditLogUndoModal`) over the entry the save recorded, run through
- * `useUndoAction` exactly as the History tab runs it.
+ * (`AuditLogUndoModal`) over the entry the save recorded, run through `useUndoAction` exactly
+ * as the History tab runs it.
  *
- * One path for every undo of a rule definition, so the confirm the builder shows is
- * the one the History tab shows — it states the definition going back and that
- * memberships already granted are not recalled. A drift refusal keeps the dialog open
- * (the explanation is the dialog); a failure shows in it as `danger`; a finished undo
- * closes it, reloads the rules and states the outcome once. Logs nothing.
+ * @remarks
+ * - There is one path for every undo of a rule definition, so the confirm the builder shows is
+ *   the one the History tab shows. It states the definition going back and that memberships
+ *   already granted are not recalled.
+ * - A drift refusal keeps the dialog open, because the explanation is the dialog. A failure
+ *   shows in it as `danger`.
+ * - A finished undo closes the dialog, reloads the rules and states the outcome once.
+ * - It logs nothing.
+ *
+ * @see docs/rule-builder.md
  */
 import type { UndoAction } from '../../../../shared/undoTypes';
 import { useUndoAction } from '../../../hooks/useUndoAction';

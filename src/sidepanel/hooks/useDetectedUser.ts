@@ -2,11 +2,12 @@
  * @module sidepanel/hooks/useDetectedUser
  * @description On-demand loader for one Okta user, by id.
  *
- * The Users tab stays pinned to the user you explicitly selected and is never
- * hijacked by admin navigation. This hook does not fetch on its own: it exposes a
- * `loadUserById` action that fetches the user's details through the rate-limited
- * scheduler and then their memberships. Nothing hits Okta until you ask, so
- * navigating admin with the panel open costs nothing.
+ * @remarks
+ * - The hook does not fetch on its own. It exposes a `loadUserById` action that fetches the
+ *   user's details through the rate-limited scheduler, then their memberships.
+ * - Nothing hits Okta until the action is called, so navigating admin with the panel open
+ *   costs nothing. The Users tab stays pinned to the user explicitly selected and is never
+ *   hijacked by admin navigation.
  */
 
 import { useCallback, useRef } from 'react';

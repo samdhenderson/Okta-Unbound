@@ -1,8 +1,11 @@
 /**
  * @module sidepanel/components/rules/builder/RuleConditionFactsContext
- * @description Overrides the rule-condition facts for a subtree — the seam tests and
- * stories use to render the builder as it behaves once a fact is verified. Production
- * mounts none; readers fall back to `RULE_CONDITION_FACTS` (`useRuleConditionFacts`).
+ * @description Overrides the rule-condition facts for a subtree. This is the seam that tests
+ * and stories use to render the builder as it behaves once a fact is verified.
+ *
+ * @remarks
+ * - Production mounts no provider. Readers fall back to `RULE_CONDITION_FACTS`
+ *   (`useRuleConditionFacts`).
  */
 import React, { type ReactNode } from 'react';
 import type { RuleConditionFacts } from '../../../../shared/rules/ruleConditionFacts';
@@ -19,8 +22,6 @@ export interface RuleConditionFactsProviderProps {
 /**
  * Override the rule-condition facts for a subtree. Tests and stories only; see
  * `useRuleConditionFacts` for the reader.
- *
- * @param props - See {@link RuleConditionFactsProviderProps}.
  */
 const RuleConditionFactsProvider: React.FC<RuleConditionFactsProviderProps> = ({
   facts,

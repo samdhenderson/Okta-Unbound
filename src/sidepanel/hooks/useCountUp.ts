@@ -1,14 +1,17 @@
 /**
  * @module sidepanel/hooks/useCountUp
- * @description Interpolates a metric towards its new value over `--dur-tell`, so a
- * stat card counts to its number instead of snapping to it, and flags the brief
- * window right after so the card can tint the settled figure.
+ * @description Interpolates a metric towards its new value over `--dur-tell`, so a stat card
+ * counts to its number instead of snapping to it, and flags the brief window right after so the
+ * card can tint the settled figure.
  *
- * It animates only when the target actually changes (mount, first resolve, an
- * explicit refresh), never on an incidental re-render. When it does not animate it
- * is instant in the same render, not one commit later: the new figure is derived
- * during render rather than in an effect, so a synchronous assertion straight after
- * the data lands reads the final number.
+ * @remarks
+ * - It animates only when the target actually changes (mount, first resolve, an explicit
+ *   refresh), never on an incidental re-render.
+ * - When it does not animate it is instant in the same render, not one commit later. The new
+ *   figure is derived during render rather than in an effect, so a synchronous assertion
+ *   straight after the data lands reads the final number.
+ *
+ * @see docs/motion.md
  */
 import { useEffect, useRef, useState } from 'react';
 import { useReducedMotion } from './useReducedMotion';
@@ -21,7 +24,7 @@ import { motionAvailable } from '../theme/motion';
  */
 const COUNT_UP_MS = 500;
 
-/** Ease-out curve — the JS analogue of `--ease-standard`: fast start, gentle settle. */
+/** Ease-out curve, the JS analogue of `--ease-standard`: fast start, gentle settle. */
 function easeOut(t: number): number {
   return 1 - Math.pow(1 - t, 3);
 }
@@ -29,7 +32,7 @@ function easeOut(t: number): number {
 /** Options for {@link useCountUp}. */
 export interface UseCountUpOptions {
   /**
-   * Set `false` to bypass the animation entirely and mirror `target` exactly — for
+   * Set `false` to bypass the animation entirely and mirror `target` exactly, for
    * a metric that is not a resolved number yet (a placeholder em dash, a status
    * string), or a surface that should never animate. Defaults to `true`.
    */
@@ -54,7 +57,7 @@ export interface UseCountUpResult {
  * the brief window right after it lands.
  *
  * `value` is always an integer and always lands exactly on `target`. Render it with
- * `tabular-nums` — proportional digits change width as they count.
+ * `tabular-nums`, because proportional digits change width as they count.
  *
  * @param target - The value to count towards. Intermediate frames are rounded; the
  * final frame is the exact `target`.

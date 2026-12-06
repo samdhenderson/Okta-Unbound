@@ -1,52 +1,34 @@
 /**
  * @module sidepanel/selection/verbs/definitions/converters
- * @description The four converters — the verbs that spend the basket on
- * **itself**, walking one relationship and ticking whatever it lands on.
+ * @description The four converters: the verbs that spend the basket on **itself**, walking one
+ * relationship and ticking whatever it lands on. Each is one hop, expressed as *object then
+ * effect*, so the reader chooses a relationship rather than a mechanism.
  *
- * A cohort is rarely the thing an admin can name directly. What they can name is
- * a neighbour of it: the groups whose members they mean, the rules that feed
- * those groups, the groups a rule consults before it decides. Each converter
- * here is one hop along that graph, expressed as *object then effect* so the
- * reader chooses a relationship rather than a mechanism.
+ * @remarks
+ * - Converters are additive by construction. {@link VerbContext} hands a verb `addMany` and
+ *   nothing else, so a converter cannot untick what it read, and nothing here clears, replaces
+ *   or re-dates an entry. The ticked groups survive their own conversion, so the reader can
+ *   convert twice, or along two relationships, without reassembling anything.
+ * - Each converter quotes its cost as arithmetic over the basket, before a request is spent.
+ *   {@link groupMembersToUsers} costs one member walk per ticked group. {@link rulesToFedGroups}
+ *   and {@link rulesToConditionGroups} cost one rule read per ticked rule.
+ *   {@link rulesToUpstreamRules} costs one rule read per ticked rule plus the org-wide rules
+ *   listing.
+ * - The rule reads are `GET /api/v1/groups/rules/{id}`, a single-entity read with no pagination
+ *   behind it, so the quote is the whole spend and `walks` is omitted.
+ * - A member listing and the rules listing are *walks*: Okta pages at 200, so their length is a
+ *   fact about the org's data rather than arithmetic over the basket. Each is **named** in
+ *   {@link VerbCost.walks} and its opening page counted in `requests`, instead of a page count
+ *   being invented here. The rules listing is quoted whether or not `RulesCache` is warm,
+ *   because a quote may never understate and this module cannot read that cache synchronously.
+ * - A rule names the groups it touches by **id**, and a basket entry needs a display name. The
+ *   org snapshot already holds one for every group the background has walked, so the id to name
+ *   read is local and free (`loadCachedGroupIndex`). An id the snapshot cannot name is **not
+ *   ticked**, and the run says how many were left out and why. Ticking a raw id would put a row
+ *   in the basket that names nothing, and silently dropping it would report a complete
+ *   conversion that was not.
  *
- * ## Additive by construction, and the tests pin it
- *
- * {@link VerbContext} hands a verb `addMany` and nothing else, so a converter
- * cannot untick what it read: the ticked groups survive their own conversion and
- * the reader can convert twice, or along two relationships, without reassembling
- * anything. Nothing here clears, replaces, or re-dates an entry.
- *
- * ## What each hop costs, and why the numbers are the shape they are
- *
- * Every converter quotes its cost as arithmetic over the basket, before a
- * request is spent:
- *
- * | Verb | Requests |
- * | --- | --- |
- * | {@link groupMembersToUsers} | one member walk per ticked group |
- * | {@link rulesToFedGroups} | one rule read per ticked rule |
- * | {@link rulesToConditionGroups} | one rule read per ticked rule |
- * | {@link rulesToUpstreamRules} | one rule read per ticked rule, plus the org-wide rules listing |
- *
- * The rule reads are `GET /api/v1/groups/rules/{id}` — a single-entity read with
- * no pagination behind it, so the quote is the whole spend and `walks` is
- * omitted. A member listing and the rules listing are *walks*: Okta pages at
- * 200, so their length is a fact about the org's data rather than arithmetic
- * over the basket. Each is therefore **named** in {@link VerbCost.walks} and its
- * opening page counted in `requests`, instead of a page count being invented
- * here — the same reading `ruleImpact` takes of its target-group walks. The
- * rules listing is quoted whether or not `RulesCache` is warm: a quote may never
- * understate, and this module cannot read that cache synchronously.
- *
- * ## Naming a group costs nothing, and a group that cannot be named is stated
- *
- * A rule names the groups it touches by **id**. A basket entry needs a display
- * name — a row a reader can review — and the org snapshot already holds one for
- * every group the background has walked, so the id → name read here is local and
- * free (`loadCachedGroupIndex`). An id the snapshot cannot name is **not
- * ticked**, and the run says how many were left out and why: ticking a raw id
- * would put a row in the basket that names nothing, and silently dropping it
- * would report a complete conversion that was not (`docs/claims.md`).
+ * @see docs/selection-verbs.md
  */
 import { pluralize, pluralNoun, type Noun } from '@/shared/utils/plural';
 import { userDisplayName } from '@/shared/utils/userDisplay';
@@ -62,7 +44,7 @@ import {
   type SelectionRef,
 } from '../../selectionStore';
 
-/** A basket entry as `addMany` takes it — the store stamps the time. */
+/** A basket entry as `addMany` takes it; the store stamps the time. */
 type UnstampedRef = Omit<SelectionRef, 'pickedAt'>;
 
 /**
@@ -70,9 +52,12 @@ type UnstampedRef = Omit<SelectionRef, 'pickedAt'>;
  * it. `count` is what decides the status; the clause is copy.
  */
 interface Shortfall {
-  /** How many entities were left out. Never zero — omit the shortfall instead. */
+  /** How many entities were left out. Never zero: omit the shortfall instead. */
   count: number;
-  /** The clause naming the count and the reason, e.g. `2 groups have no name in the org snapshot`. */
+  /**
+   * The clause naming the count and the reason, e.g. `2 groups have no name in the org
+   * snapshot`.
+   */
   clause: string;
 }
 
@@ -126,7 +111,7 @@ function describeAdd(outcome: AddOutcome, noun: Noun, shortfall?: Shortfall): Ve
 interface TickedRules {
   /** Validated raw rules, in whatever order they settled. */
   rules: OktaGroupRule[];
-  /** Ticked rules whose definition could not be read — a failure or a cancel. */
+  /** Ticked rules whose definition could not be read, from a failure or a cancel. */
   unreadable: number;
 }
 
@@ -137,7 +122,7 @@ interface TickedRules {
  *
  * The raw rule rather than the cached display shape, because the cost then
  * depends on the basket alone and not on whether `RulesCache` happens to be
- * warm — a quote that has to guess at a cache is not a quote.
+ * warm: a quote that has to guess at a cache is not a quote.
  *
  * @param context - The run context.
  * @param name - Operation label for the activity bar.
@@ -180,7 +165,7 @@ interface NamedGroups {
 }
 
 /**
- * Name group ids from the org snapshot — one local read, no API traffic.
+ * Name group ids from the org snapshot: one local read, no API traffic.
  *
  * @param ids - Distinct group ids, in the order they should be ticked.
  * @param oktaOrigin - The connected org, which scopes the snapshot. `null` names
@@ -213,7 +198,7 @@ function unnamedGroupsShortfall(unnamed: number): Shortfall | undefined {
  *
  * The hop from "these groups" to "these people": one member listing per ticked
  * group, walked in full, with every member ticked as a user. A person in two of
- * the ticked groups is one entry — the basket keys on `{kind, id}` and this
+ * the ticked groups is one entry: the basket keys on `{kind, id}` and this
  * dedupes before it asks, so the count the run reports is people, not
  * memberships.
  */
@@ -270,7 +255,7 @@ export const groupMembersToUsers: BasketVerb = {
 /**
  * Add the groups every ticked rule assigns users to.
  *
- * A rule's *feeding* set — `actions.assignUserToGroups` — which is the axis that
+ * A rule's *feeding* set, `actions.assignUserToGroups`, is the axis that
  * answers "what does this rule populate", as distinct from the groups it
  * consults to decide ({@link rulesToConditionGroups}). The two stay separate for
  * the same reason `shared/rules/groupRuleIndex` keeps them apart: a group a rule
@@ -310,10 +295,10 @@ export const rulesToFedGroups: BasketVerb = {
  * argument lists of the id-taking membership functions quote-aware rather than
  * pattern-matching the expression text.
  *
- * Only the **id-taking** functions — `isMemberOfGroup`, `isMemberOfAnyGroup` —
+ * Only the **id-taking** functions, `isMemberOfGroup` and `isMemberOfAnyGroup`,
  * yield a group this can tick. The name-taking variants (`…GroupName`,
  * `…NameStartsWith`, `…NameContains`, `…NameRegex`) carry no id, and resolving a
- * name — let alone a prefix or a pattern — to an id needs a whole-org group walk
+ * name, let alone a prefix or a pattern, to an id needs a whole-org group walk
  * this verb does not quote and would not be entitled to spend unannounced.
  */
 export const rulesToConditionGroups: BasketVerb = {
@@ -350,7 +335,7 @@ function conditionGroupIds(rules: readonly OktaGroupRule[]): string[] {
 }
 
 /**
- * Add the rules that feed the groups these rules' conditions read — two hops.
+ * Add the rules that feed the groups these rules' conditions read: two hops.
  *
  * This is the "what would have to change upstream" question. A rule that admits
  * everyone in *Contractors* is only as correct as whatever fills *Contractors*,
@@ -361,7 +346,7 @@ function conditionGroupIds(rules: readonly OktaGroupRule[]): string[] {
  *
  * Hop two is one listing for the whole org rather than a lookup per group: the
  * reverse index only exists over the complete rule set, and asking per group
- * would make the cost depend on what hop one happened to find — a number no
+ * would make the cost depend on what hop one happened to find, a number no
  * quote could have stated in advance.
  */
 export const rulesToUpstreamRules: BasketVerb = {

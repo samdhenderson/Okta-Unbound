@@ -1,22 +1,27 @@
 /**
  * @module sidepanel/export/countResolution
- * @description Whether a count drawn from the org snapshot may be published,
- * and the line that explains it when it may not.
+ * @description Whether a count drawn from the org snapshot may be published, and the line
+ * that explains it when it may not. Pure and React-free.
  *
- * `count === 0` is ambiguous: it means the org has no rows, the snapshot has not
- * been read yet, *and* the IndexedDB read failed (`countCollection` returns `0`
- * on failure). So a count is a number only when the collections behind it were
- * walked to the end; every other case is a state with its own copy —
- * `reading`, `partial` (the count, marked as a floor), or `unavailable`. **A
- * positive reading survives an unfinished walk; a negative one does not.**
+ * @remarks
+ * - `count === 0` is ambiguous: the org has no rows, or the snapshot has not been read yet,
+ *   or the IndexedDB read failed (`countCollection` returns `0` on failure). So a count is
+ *   a number only when the collections behind it were walked to the end. Every other case
+ *   is a state with its own copy: `reading`, `partial` (the count, marked as a floor), or
+ *   `unavailable`.
+ * - A positive reading survives an unfinished walk; a negative one does not.
+ * - The export engine's org reports resolve every count here, so nothing downstream decides
+ *   separately whether a number may be published.
  *
- * The export engine's org reports resolve every count here, so nothing
- * downstream decides separately whether a number may be published. React-free
- * and pure.
+ * @see docs/claims.md
  */
 import { pluralize, singularOf, type NounForms } from '../../shared/utils/plural';
 
-/** What is known about one figure. See the table in the module header. */
+/**
+ * What is known about one figure: `reading` until the first read resolves, `ok` for a
+ * completed walk, `partial` for rows with no finished walk behind them, `unavailable`
+ * for no rows and no finished walk.
+ */
 export type OrgFigureStatus = 'reading' | 'ok' | 'partial' | 'unavailable';
 
 /** The subset of a snapshot read this module needs. */
@@ -56,7 +61,7 @@ export function figureStatus(source: FigureSource): OrgFigureStatus {
 /**
  * A collection, paired with the plural noun a count's line calls it by. The noun is
  * stated rather than lowercased from a title because it appears inside
- * sentences — *of 214 groups*, *Needs group rules, which have not been read*.
+ * sentences: *of 214 groups*, *Needs group rules, which have not been read*.
  */
 export interface NamedSource {
   /** The snapshot read. */
@@ -64,7 +69,7 @@ export interface NamedSource {
   /** Plural, lowercase: `groups`, `applications`, `group rules`. */
   noun: string;
   /**
-   * The singular, for the one sentence that takes a count — *of 1 application*.
+   * The singular, for the one sentence that takes a count: *of 1 application*.
    * Derived from {@link NamedSource.noun} when absent; state it only for a noun
    * derivation would mangle.
    */
@@ -77,7 +82,7 @@ export interface NamedSource {
  *
  * `counted` and `floors` contribute rows, so an unfinished walk degrades the
  * count to a floor. `gates` exclude rows, so an unfinished walk there produces
- * a wrong number with no honest label — any gate that is not `ok` suppresses
+ * a wrong number with no honest label; any gate that is not `ok` suppresses
  * the count entirely.
  *
  * @param counted - The collection the rows are counted from.
@@ -163,7 +168,7 @@ function countNote(
 const isRefused = (source: FigureSource): boolean => source.status === 401 || source.status === 403;
 
 /**
- * Resolve one count against the collections behind it — the shared core of
+ * Resolve one count against the collections behind it. This is the shared core of
  * every report count the export publishes.
  *
  * @param input - See {@link CountInput}.

@@ -3,9 +3,11 @@
  * @description The type-ahead behind a Home task chooser (`KindChooser`): one
  * debounced search of one entity kind.
  *
- * It reuses the jump bar's threshold and debounce, so typing in a chooser
- * spends what typing in the jump bar does, and a search that resolves after the
- * query moved on is dropped rather than shown under the newer query.
+ * @remarks
+ * - Reuses the jump bar's threshold and debounce, so typing in a chooser spends what typing
+ *   in the jump bar does.
+ * - A search that resolves after the query moved on is dropped rather than shown under the
+ *   newer query.
  */
 import { useEffect, useState } from 'react';
 import { useDebouncedValue } from './useDebouncedValue';

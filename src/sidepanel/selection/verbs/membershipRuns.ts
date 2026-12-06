@@ -1,17 +1,18 @@
 /**
  * @module sidepanel/selection/verbs/membershipRuns
- * @description The write half of the two combination verbs — add and remove
- * memberships — shared by the verbs themselves and by the **Retry N not sent**
- * verbs built from their outcomes.
+ * @description The write half of the two combination verbs, add and remove memberships. It is
+ * shared by the verbs themselves and by the **Retry N not sent** verbs built from their outcomes.
  *
- * Every item the run set out to change ends in exactly one place: done, or a
- * typed {@link VerbMiss}. The CSV holds one row per item, so the count on screen
- * and the file always agree — an item the reader's stop left unsent has a row
- * saying so, rather than being counted as failed and missing from the file.
+ * @remarks
+ * - Every item the run set out to change ends in exactly one place: done, or a typed
+ *   {@link VerbMiss}. The CSV holds one row per item, so the count on screen and the file always
+ *   agree. An item the reader's stop left unsent has a row saying so, rather than being counted
+ *   as failed and missing from the file.
+ * - A retry is a new write with its own confirm. Its preflight re-quotes exactly the unsent
+ *   pairs, with no fresh read since nothing was sent for them, and its run is the same function
+ *   over that subset.
  *
- * A retry is a new write with its own confirm. Its preflight re-quotes exactly
- * the unsent pairs — no fresh read, since nothing was sent for them — and its
- * run is this same function over that subset.
+ * @see docs/selection-verbs.md
  */
 import { pluralize, type NounForms } from '@/shared/utils/plural';
 import { userDisplayName } from '@/shared/utils/userDisplay';
@@ -62,7 +63,7 @@ export interface AddPair {
 export type RemovalSource =
   /** Okta named the rule(s) feeding this membership. Removing it writes an exclusion. */
   | { kind: 'rule-fed'; rules: { id: string; name: string }[] }
-  /** Okta positively asserted that no rule feeds it — a manual add. */
+  /** Okta positively asserted that no rule feeds it: a manual add. */
   | { kind: 'manual' }
   /** Okta said nothing about it. Not "manual"; the absence of an answer. */
   | { kind: 'not-stated' };
@@ -75,7 +76,7 @@ export interface Removal {
   source: RemovalSource;
 }
 
-/** Which kind of removal a History entry records — the ticked cohort, or a status sweep. */
+/** Which kind of removal a History entry records: the ticked cohort, or a status sweep. */
 export type RemovalKind = Extract<
   BulkRemoveUsersMetadata['operationType'],
   'selection' | 'inactive'
@@ -116,7 +117,6 @@ function perGroupLines(entries: readonly { groupId: string; groupName: string }[
 /**
  * Write every pair, through one `runOperation`, and report each one.
  *
- * @param context - The run's context.
  * @param pairs - The memberships to write, in reading order.
  * @param groupCount - How many groups the run spans, for the summary.
  */
@@ -255,7 +255,6 @@ export function retryAddsVerb(pairs: readonly AddPair[]): BasketVerb {
 /**
  * Delete every membership, through one `runOperation`, and report each one.
  *
- * @param context - The run's context.
  * @param removals - The memberships to delete, in reading order.
  * @param kind - What History records the removal as.
  */

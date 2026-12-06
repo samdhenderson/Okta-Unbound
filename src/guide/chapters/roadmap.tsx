@@ -2,31 +2,29 @@
  * @module guide/chapters/roadmap
  * @description The closing chapter: what is still moving, and where to weigh in.
  *
- * A bookend, so it carries no chip and no scene, and no stage either: it is
- * the one chapter that opens on type alone (`show={null}`). The opening is
- * the show's own kit without the frame: the eyebrow, the registry headline
- * and subline word by word, then the count line with every figure counting
- * up together, then the entries landing one at a time under `Assemble`. The
- * list is built from the same registry the chapter chips read (`../status`),
- * in chapter order, so it cannot drift from what each chapter says about
- * itself. The only prose that lives here is the lead, the held-back note, and
- * the closing line.
+ * @remarks
+ * - A bookend, so it carries no chip and no scene, and no stage either: it is the one chapter
+ *   that opens on type alone (`show={null}`). The opening is the show's own kit without the
+ *   frame: the eyebrow, the registry headline and subline word by word, then the count line with
+ *   every figure counting up together, then the entries landing one at a time under `Assemble`.
+ * - The list is built from the same registry the chapter chips read (`../status`), in chapter
+ *   order, so it cannot drift from what each chapter says about itself. The only prose that
+ *   lives here is the lead, the held-back note, and the closing line.
+ * - Nothing on this page frames the panel, so nothing on it borrows the panel's chrome. The two
+ *   panel parts it does use carry the same meaning here as there: the status `Badge` behind
+ *   `StatusChip`, and the `FilterPill` that holds a filter down. Everything else is type on the
+ *   page's own canvas: a hairline spine down the left of the entries, and no card, border or
+ *   fill around them.
+ * - Motion is local to this file. The figures count on mount and the entries cascade in a row at
+ *   a time, so a reader sees the count first and then the things it counts. The status key above
+ *   the list and the entries below it light each other: hover or focus a status and every entry
+ *   in that state lights; hover or focus an entry and its status lights. A click on a status
+ *   holds the light.
+ * - Nothing moves and nothing is hidden, so the list reads the same whatever is lit. Colour
+ *   steps only, so the blanket reduced-motion freeze in `tailwind.css` collapses every one of
+ *   them.
  *
- * Nothing on this page frames the panel, so nothing on it borrows the panel's
- * chrome. The two panel parts it does use are the ones that carry the same
- * meaning here as there: the status `Badge` behind `StatusChip`, and the
- * `FilterPill` that holds a filter down. Everything else is type on the
- * page's own canvas: a hairline spine down the left of the entries, and no
- * card, border or fill around them.
- *
- * Motion, all of it local to this file. The figures count on mount and the
- * entries cascade in a row at a time, so a reader sees the count first and
- * then the things it counts. The status key above the list and the entries
- * below it light each other: hover or focus a status and every entry in that
- * state lights; hover or focus an entry and its status lights. A click on a
- * status holds the light. Nothing moves and nothing is hidden, so the list
- * reads the same whatever is lit. Colour steps only, so the blanket
- * reduced-motion freeze in `tailwind.css` collapses every one of them.
+ * @see docs/guide.md
  */
 import React, { useState } from 'react';
 import Band from '../shell/Band';

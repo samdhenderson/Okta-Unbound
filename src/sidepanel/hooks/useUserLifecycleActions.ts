@@ -1,31 +1,24 @@
 /**
  * @module sidepanel/hooks/useUserLifecycleActions
- * @description Confirm-gated Okta user lifecycle actions — suspend, unsuspend,
- * and the four ways a password gets changed.
+ * @description Confirm-gated Okta user lifecycle actions: suspend, unsuspend, and the four ways
+ * a password gets changed. Use it behind the Users tab's confirmation modal.
  *
- * Owns the pending-action and in-flight state behind the Users tab's confirmation
- * modal and runs the chosen action through `useOktaApi` (the rate-limited
- * scheduler path). On success it reports a user-facing message and cheaply
- * refreshes just the user's status (one `getUserById`) without reloading
- * memberships. Failures surface as a `danger` result; the caller owns the
- * selected user and the result banner.
- *
- * **Password changes are one action with four modes, not four actions.** From the
- * reader's side there is one question — *this account's password is a problem,
- * fix it* — and four answers to it, so they share a verb, a confirm and a record.
- * {@link PasswordChangeMode} is the code that distinguishes them.
- *
- * Three rules govern the password path specifically:
- *
- * - **A typed password lives here and nowhere else.** It arrives as an argument
- *   to {@link UseUserLifecycleActionsReturn.confirmLifecycleAction}, goes
- *   straight to `passwordOperations`, and is never held in this hook's state.
- * - **A temporary password Okta generates is held once, briefly.** It is state,
- *   because it has to be read out; `clearTempPassword` is the caller's
- *   obligation and the modal's close handler calls it.
- * - **Nothing here is undoable.** Every mode writes an audit entry through
- *   `logPasswordChangeAction`; none of them captures prior state, because Okta
- *   returns none (`docs/adr/0009-a-write-with-no-prior-state.md`).
+ * @remarks
+ * - It owns the pending-action and in-flight state, and runs the chosen action through
+ *   `useOktaApi` (the rate-limited scheduler path). On success it reports a user-facing message
+ *   and refreshes just the user's status (one `getUserById`) without reloading memberships.
+ *   Failures surface as a `danger` result. The caller owns the selected user and the result
+ *   banner.
+ * - Password changes are one action with four modes, not four actions, so they share a verb, a
+ *   confirm and a record. {@link PasswordChangeMode} is the code that distinguishes them.
+ * - A typed password lives only in the argument to
+ *   {@link UseUserLifecycleActionsReturn.confirmLifecycleAction}. It goes straight to
+ *   `passwordOperations` and is never held in this hook's state.
+ * - A temporary password Okta generates is held in state, because it has to be read out.
+ *   `clearTempPassword` is the caller's obligation, and the modal's close handler calls it.
+ * - Nothing here is undoable. Every password mode writes an audit entry through
+ *   `logPasswordChangeAction`, and none of them captures prior state, because Okta returns
+ *   none.
  */
 
 import { useState, useCallback, useEffect } from 'react';
@@ -50,8 +43,8 @@ function failureText(failure: unknown): string {
 /**
  * Record a password change, and never let the recording change the outcome.
  *
- * The write already happened. A history entry that cannot be saved — storage
- * quota, a mocked environment, a serialisation fault — is a bookkeeping failure,
+ * The write already happened. A history entry that cannot be saved (storage
+ * quota, a mocked environment, a serialisation fault) is a bookkeeping failure,
  * and reporting it as though the password change had failed would tell an admin
  * the opposite of what is true about the account.
  *
@@ -115,7 +108,7 @@ interface UseUserLifecycleActionsReturn {
   confirmLifecycleAction: (input?: PasswordConfirmInput) => Promise<void>;
   /**
    * The one-time password Okta generated, until the caller clears it. `null`
-   * whenever there is nothing to read out — which is every mode but `'temp'`.
+   * whenever there is nothing to read out, which is every mode but `'temp'`.
    */
   tempPassword: string | null;
   /** Drop the one-time password. Call from whatever dismisses the surface showing it. */

@@ -2,14 +2,18 @@
  * @module sidepanel/components/panelTop/useLaunchpadKeys
  * @description The launchpad column's keyboard, as one `onKeyDown` for its surface.
  *
- * Escape closes from anywhere inside. Tab off either end of the surface closes,
- * because the menu is non-modal and the close hands focus back to the Menu
- * button rather than to content hidden behind it. From the field: Right at the
- * end of its text crosses to the spine; in the launch view Down and Up enter the
- * items at either end; in search mode Down and Up move the highlight and Enter
- * opens the highlighted row, or resolves the id in the box when there is none.
- * Among the items: Down/Right and Up/Left step, Home and End jump, and Up off the
- * first returns to the field, so the query is one key away.
+ * @remarks
+ * - Escape closes from anywhere inside. Tab off either end of the surface closes too: the menu
+ *   is non-modal, and the close hands focus back to the Menu button rather than to content
+ *   hidden behind it.
+ * - From the field, Right at the end of its text crosses to the spine.
+ * - From the field in the launch view, Down and Up enter the items at either end.
+ * - From the field in search mode, Down and Up move the highlight. Enter opens the
+ *   highlighted row, or resolves the id in the box when there is none.
+ * - Among the items, Down/Right and Up/Left step, and Home and End jump. Up off the first
+ *   returns to the field, so the query is one key away.
+ *
+ * @see docs/page-shell.md
  */
 import type { KeyboardEvent } from 'react';
 import type { LaunchpadResultItem } from './launchpadModel';
@@ -40,9 +44,8 @@ function caretAtEnd(field: HTMLInputElement): boolean {
 }
 
 /**
- * The surface's key handler — see the module description.
+ * The surface's key handler.
  *
- * @param options - See {@link LaunchpadKeysOptions}.
  * @returns The `onKeyDown` for the surface element.
  */
 export function useLaunchpadKeys({

@@ -1,16 +1,18 @@
 /**
  * @module sidepanel/components/rules/RuleConditionSection
- * @description The rule detail rung's *When* card: the condition, the profile
- * attributes it reads, and the way into the condition builder.
+ * @description The rule detail rung's *When* card: the condition, the profile attributes it reads,
+ * and the way into the condition builder.
  *
- * **Edit condition** sits in this card's `DetailSection.actions` slot, the way
- * *Edit groups* sits in the targets card: its object is this section's data, the
- * condition, so it is not a strip verb (`docs/action-bars.md`). It reads **Draft
- * condition** wherever the builder could not save a changed condition — a pending
- * `putAcceptsExpressionChange`, or a Broken rule — so the label never promises a save
- * the builder will not offer (`ruleBuilderSave.conditionEntryLabel`). When a draft of this rule's condition is held, the slot
- * gives way to a notice in the card that says so and offers **Resume** and
- * **Discard** — the same verb, stated as what it now does.
+ * @remarks
+ * - **Edit condition** sits in this card's `DetailSection.actions` slot, not on the strip, because
+ *   its object is this section's data, the condition.
+ * - It reads **Draft condition** wherever the builder could not save a changed condition (a
+ *   pending `putAcceptsExpressionChange`, or a Broken rule), so the label never promises a save the
+ *   builder will not offer (`ruleBuilderSave.conditionEntryLabel`).
+ * - When a draft of this rule's condition is held, the slot gives way to a notice in the card that
+ *   offers **Resume** and **Discard**.
+ *
+ * @see docs/action-bars.md
  */
 import React from 'react';
 import { Button, DetailSection, RawExpressionWell, type GroupNameResolver } from '../shared';
@@ -35,11 +37,7 @@ export interface RuleConditionSectionProps {
   onDiscardDraft?: () => void;
 }
 
-/**
- * The *When* card.
- *
- * @param props - See {@link RuleConditionSectionProps}.
- */
+/** The *When* card. */
 const RuleConditionSection: React.FC<RuleConditionSectionProps> = ({
   rule,
   result,

@@ -1,6 +1,6 @@
 /**
  * @module sidepanel/components/users/UserComparisonPanel.scroll.test
- * @description The comparison rung's scroll offset across a push/pop cycle (I-005).
+ * @description The comparison rung's scroll offset across a push/pop cycle.
  *
  * The comparison owns no scroll box — it scrolls the app root scroller it shares
  * with the rung beneath it — so it must preserve its own offset. Pinned here by the

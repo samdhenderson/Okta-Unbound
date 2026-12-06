@@ -1,21 +1,21 @@
 /**
  * @module sidepanel/components/selection/panes/CollectionsPane
- * @description The Selection rung's **Collections** pane — the org's saved
- * cohorts, and the machinery that puts one back in the basket.
+ * @description The Selection rung's **Collections** pane: the org's saved cohorts, and the
+ * machinery that puts one back in the basket.
  *
- * ## Loading a collection can cost requests, and says so first
+ * @remarks
+ * - A collection stores ids, plus display names only for users saved with them. Reopening
+ *   one resolves names: free for groups, rules and apps via the org snapshot, one shared
+ *   call for policies, and one request per user otherwise.
+ * - When a load would spend requests, the count is stated and confirmed before anything is
+ *   spent. When a row cannot be named at all, the load is refused whole rather than quietly
+ *   landing a smaller cohort than the one that was saved.
+ * - Loading is additive: rows merge into the basket rather than replacing it, and a row
+ *   already ticked is not doubled (the basket keys on `{kind, id}`).
+ * - The loader and its three outcome modals live here rather than on the rung, because
+ *   their object is a collection and nothing outside this pane can arm them.
  *
- * A collection stores ids, plus display names only for users saved with them.
- * Reopening one therefore resolves names — free for groups, rules and apps via
- * the org snapshot, one shared call for policies, and **one request per user**
- * otherwise. When a load would spend requests, the count is stated and confirmed
- * before anything is spent; when a row cannot be named at all, the load is
- * refused whole rather than quietly landing a smaller cohort than the one that
- * was saved.
- *
- * The loader and its three outcome modals live here rather than on the rung,
- * because their object is a collection and nothing outside this pane can arm
- * them.
+ * @see docs/action-bars.md
  */
 import React, { useState } from 'react';
 import { Button, EmptyState, Modal } from '../../shared';
@@ -44,12 +44,12 @@ export interface CollectionsPaneProps {
   targetTabId?: number | null;
   /**
    * Whether this pane is the one on screen. The pane stays mounted while
-   * hidden, so the one thing in it that spends requests — a collection's
-   * load — is gated on this rather than on the pane merely existing.
+   * hidden, so the one thing in it that spends requests, a collection's
+   * load, is gated on this rather than on the pane merely existing.
    * Defaults to `true`.
    */
   isActive?: boolean;
-  /** Tick a loaded collection's rows. Additive — see below. */
+  /** Tick a loaded collection's rows. Additive: rows merge into the basket, never replace it. */
   addMany: (refs: Omit<SelectionRef, 'pickedAt'>[]) => AddOutcome;
   /** Forget one collection. */
   onDelete: (id: string) => void;
@@ -60,8 +60,6 @@ export interface CollectionsPaneProps {
 /**
  * The saved-collections pane: the list, the cost confirm a name lookup needs,
  * and the two refusals a load can end in.
- *
- * @param props - See {@link CollectionsPaneProps}.
  */
 const CollectionsPane: React.FC<CollectionsPaneProps> = ({
   collections,

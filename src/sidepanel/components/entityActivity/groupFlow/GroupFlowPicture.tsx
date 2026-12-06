@@ -1,9 +1,11 @@
 /**
  * @module sidepanel/components/entityActivity/groupFlow/GroupFlowPicture
- * @description The top of a group's Activity: who came in and who left, by what
- * moved them (rules, people, imports, automation and Okta), on one clock with the
- * group's own changes — and, as history lists, the day's moves by cause and
- * who went in and out more than once.
+ * @description The top of a group's Activity: who came in and who left, by what moved them
+ * (rules, people, imports, automation and Okta), on one clock with the group's own changes.
+ * As history lists, it gives the day's moves by cause and the people who went in and out
+ * more than once.
+ *
+ * @see docs/activity.md
  */
 import React, { useMemo } from 'react';
 import { groupFlow, inAndOut } from '../../../activity/digest/groupFlow';

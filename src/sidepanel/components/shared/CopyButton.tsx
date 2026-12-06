@@ -1,10 +1,14 @@
 /**
  * @module sidepanel/components/shared/CopyButton
- * @description Copy-to-clipboard button that briefly confirms success by swapping its icon + label.
+ * @description Copy-to-clipboard button. It briefly confirms the copy by swapping its icon
+ * and label.
  *
- * Wraps the shared {@link Button}. Text is produced lazily via `getText()` on
- * click, and clipboard failures (blocked permissions / insecure context) fail
- * silently rather than throwing.
+ * @remarks
+ * - The text comes from `getText()` on click, so a large list is built only when copied.
+ * - Clipboard failures (blocked permissions or an insecure context) fail silently and do
+ *   not throw.
+ *
+ * @see docs/components.md
  */
 import React from 'react';
 import Button, { type ButtonVariant, type ButtonSize } from './Button';
@@ -19,21 +23,24 @@ interface CopyButtonProps {
   copiedLabel?: string;
   disabled?: boolean;
   title?: string;
-  /** Idle-state button variant (the confirmed state always uses `success`). Defaults to `secondary`. */
+  /**
+   * Idle-state button variant. The confirmed state always uses `success`.
+   * Defaults to `secondary`.
+   */
   variant?: ButtonVariant;
   /** Button size passed through to {@link Button}. Defaults to `sm`. */
   size?: ButtonSize;
   className?: string;
   /**
-   * Called once a copy has landed on the clipboard — not on a refused one. Lets
-   * a surface holding a one-time value know it is safe to let go of.
+   * Called once a copy has landed on the clipboard, not on a refused one. Lets a surface
+   * holding a one-time value know it is safe to let go of.
    */
   onCopied?: () => void;
 }
 
 /**
- * A copy-to-clipboard button that briefly confirms the copy by swapping its icon
- * and label (to `success` styling) for ~1.5s. Wraps the shared {@link Button}.
+ * A copy-to-clipboard button that briefly confirms the copy by swapping its icon and label
+ * (to `success` styling) for ~1.5s. Wraps the shared {@link Button}.
  */
 const CopyButton: React.FC<CopyButtonProps> = ({
   getText,

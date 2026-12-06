@@ -1,19 +1,15 @@
 /**
  * @module shared/undoManager
- * @description Persists a rolling history of mutating actions for audit/undo.
+ * @description The rolling history of mutating actions, kept for audit and undo. Reach for it to log an action, mark one undone, read or clear the history, or format a timestamp for display.
  *
- * Records each action (with typed {@link UndoActionMetadata}) in
- * `chrome.storage.local`, newest-first, capped at 50 **runs** — an entry with no
- * `runId` is a run of its own, so a history written before runs existed reads,
- * and trims, exactly as it did — with {@link MAX_UNDO_ENTRIES} as a backstop on
- * the entry count. Provides helpers to
- * log generic, bulk-remove and profile-update actions, mark an entry undone,
- * clear history, and format timestamps for display. Type definitions live in
- * `shared/undoTypes`.
+ * @remarks
+ * - Entries live in `chrome.storage.local`, newest first, capped at 50 runs. A run is the entries one verb press wrote under a shared `runId`; an entry with no `runId` is a run of its own. {@link MAX_UNDO_ENTRIES} backstops the entry count.
+ * - Every writer of the history key goes through one serialized queue, because `chrome.storage.local` has no transaction.
+ * - Storage is plaintext, so profile-update capture is bounded ({@link MAX_CAPTURED_VALUE_CHARS}, {@link MAX_CAPTURED_ATTRIBUTES}). An over-cap prior value is omitted outright, never truncated.
+ * - Never log an entry or a field value to the console: entries carry emails, names and profile values.
+ * - Type definitions live in `shared/undoTypes`.
  *
- * Storage here is plaintext, so the profile-update capture is bounded on both
- * axes ({@link MAX_CAPTURED_VALUE_CHARS}, {@link MAX_CAPTURED_ATTRIBUTES}) and an
- * over-cap prior value is omitted outright rather than truncated.
+ * @see docs/security.md
  */
 
 import { createLogger } from './utils/logger';
@@ -45,15 +41,15 @@ const MAX_UNDO_SIZE = 50;
  *
  * A backstop, not the cap a reader sees: only the membership types share a run
  * (`RUN_GROUPABLE_TYPES`), so every profile, password and rule entry is a run of
- * its own and stays bounded by {@link MAX_UNDO_SIZE} exactly as before. This bound
- * is for multi-group membership runs, whose entries are ids and names.
+ * its own and stays bounded by {@link MAX_UNDO_SIZE}. This bound is for
+ * multi-group membership runs, whose entries are ids and names.
  */
 export const MAX_UNDO_ENTRIES = 200;
 
 /**
  * Most entries one run holds. Enforced at write time by {@link logAction}: once a
  * run holds this many, a further entry from the same writer is stored without the
- * `runId` — a run of its own, as every entry was before runs existed. Half the
+ * `runId`, as a run of its own. Half the
  * {@link MAX_UNDO_ENTRIES} backstop, so trimming never has to cut a run the panel
  * wrote; a real run can reach it (`cleanup_inactive` writes one entry per member).
  */
@@ -71,8 +67,8 @@ export const MAX_CAPTURED_VALUE_CHARS = 1024;
 /**
  * Most attributes whose previous value is captured for a single profile write.
  *
- * Bounds one entry's footprint. Changes past the cap are still recorded — the
- * entry names every attribute touched — but are marked unrestorable.
+ * Bounds one entry's footprint. Changes past the cap are still recorded (the
+ * entry names every attribute touched) but are marked unrestorable.
  */
 export const MAX_CAPTURED_ATTRIBUTES = 25;
 
@@ -80,8 +76,8 @@ export const MAX_CAPTURED_ATTRIBUTES = 25;
  * Longest previous value, in characters, captured for **one user of a bulk run**.
  *
  * Tighter than {@link MAX_CAPTURED_VALUE_CHARS} because a bulk run multiplies it
- * by the cohort. The attributes this verb offers are free-text scalars —
- * department, title, cost centre — and a prior value longer than this is dropped
+ * by the cohort. The attributes this verb offers are free-text scalars:
+ * department, title, cost centre. A prior value longer than this is dropped
  * rather than truncated, exactly as the single-user policy drops one: that user
  * is then marked unrestorable and the run says so.
  */
@@ -90,19 +86,17 @@ export const MAX_CAPTURED_BULK_VALUE_CHARS = 256;
 /**
  * Most users whose prior value one bulk profile run will capture.
  *
- * Derived, not chosen by feel. `chrome.storage.local` is a shared quota this
- * extension does not raise (there is no `unlimitedStorage` permission), and the
- * history holds up to 50 runs. A bulk profile run writes exactly one entry and
- * never shares a `runId` (`RUN_GROUPABLE_TYPES` excludes it), so at most 50 of
- * these entries are held — the same bound the entry cap gave before runs. At worst a captured user costs an id plus a value bounded by
- * {@link MAX_CAPTURED_BULK_VALUE_CHARS} plus JSON overhead — about 360 bytes —
- * so 50 entries x 100 users is roughly 1.8 MB, a share of the quota this feature
- * can take without evicting the caches that sit beside it.
+ * Sized against the storage quota. `chrome.storage.local` is a shared quota with no
+ * `unlimitedStorage` permission to raise it. A bulk profile run writes one entry and
+ * never shares a `runId` (`RUN_GROUPABLE_TYPES` excludes it), so at most 50 are held.
+ * A captured user costs at most an id plus a value bounded by
+ * {@link MAX_CAPTURED_BULK_VALUE_CHARS} plus JSON overhead, about 360 bytes, so
+ * 50 entries x 100 users is roughly 1.8 MB.
  *
  * This is a **capture** bound, separate from the run surface's `RUN_WRITE_CAP`.
- * A cohort past it makes the run refuse whole before writing anything: writing
- * un-undoably while the history row offers an undo is the confidently-wrong
- * claim `docs/claims.md` forbids.
+ * A cohort past it makes the run refuse whole before writing anything, because a
+ * write that cannot be undone must not sit beside a history row that offers an
+ * undo (`docs/claims.md`).
  */
 export const MAX_CAPTURED_COHORT = 100;
 
@@ -110,10 +104,11 @@ export const MAX_CAPTURED_COHORT = 100;
 const DESCRIPTION_NAME_LIMIT = 3;
 
 /**
- * The current action history, or an empty one when nothing is stored.
+ * The current action history, or an empty one when nothing is stored or the read fails.
  *
  * Every stored entry is validated with {@link parseUndoAction}; one that fails is
- * dropped whole and the valid ones are kept.
+ * dropped whole and the valid ones are kept. A stored `maxSize` can only narrow the
+ * cap, never widen it past {@link MAX_UNDO_SIZE}.
  *
  * @remarks A drop logs one counts-only warning (`{ dropped, total }`), never the
  * entry or a field value: entries carry user emails, names and profile values.
@@ -181,9 +176,7 @@ function serializeHistoryWrite<T>(task: () => Promise<T>): Promise<T> {
   return run;
 }
 
-/**
- * A unique action id.
- */
+/** A unique action id. */
 function generateActionId(): string {
   return `action_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
 }
@@ -199,7 +192,7 @@ export function newRunId(): string {
 /**
  * Keep a finished run's outcome with its History row: on the run's newest entry.
  *
- * Validated before it is written — ids and codes only, bounded — so a caller that
+ * Validated before it is written (ids and codes only, bounded), so a caller that
  * hands it a name, an email or Okta text gets `false` and nothing is stored. A run
  * no longer in the history (evicted, or one that recorded no entry) keeps nothing.
  *
@@ -280,9 +273,9 @@ export interface LogActionOptions {
  * @param status - Lifecycle outcome; defaults to `'completed'`.
  * @param options - See {@link LogActionOptions}.
  * @returns The stored {@link UndoAction}, including its generated id.
- * @remarks Pass `'partial'` when the outcome is genuinely unconfirmed — a write
+ * @remarks Pass `'partial'` when the outcome is genuinely unconfirmed: a write
  * whose transport threw may or may not have applied, and `'completed'` would
- * assert what we do not know. Every writer of the history key goes through the serialized write queue.
+ * assert what we do not know.
  */
 export async function logAction(
   description: string,
@@ -401,7 +394,7 @@ export async function logBulkAddAction(
  *
  * The entries carry no user (`users` is empty): nobody was changed, so nothing
  * about a person is stored, and the run's {@link KeptOutcome} holds the ids and
- * reason codes. A `failed` entry is never offered an Undo — its status maps to
+ * reason codes. A `failed` entry is never offered an Undo: its status maps to
  * `write-failed` in `shared/reversibility`, and its type has no undo path either.
  *
  * @param kind - Whether the run added or removed memberships.
@@ -443,7 +436,7 @@ export async function logFailedMembershipRun(
 /**
  * Log a password change.
  *
- * The description names the person and the operation, never a value — not the
+ * The description names the person and the operation, never a value: not the
  * password an admin typed, not the temporary one Okta generated, not a length
  * or a prefix of either. `chrome.storage.local` is plaintext, and this entry is
  * the durable half of the record (`docs/security.md`).
@@ -459,7 +452,7 @@ export async function logFailedMembershipRun(
  * @param options - `expired` records whether the second leg of `'set-and-expire'`
  * landed; `status` carries `'partial'` when the outcome was never confirmed.
  * @returns The stored {@link UndoAction}.
- * @remarks Recorded, never undoable — see `useUndoAction`'s `NOT_UNDOABLE`.
+ * @remarks Recorded, never undoable; see `useUndoAction`'s `NOT_UNDOABLE`.
  */
 export async function logPasswordChangeAction(
   userId: string,
@@ -551,7 +544,7 @@ export function captureAttribute(change: AttributeChange, index: number): Captur
  * Apply {@link captureAttribute} across a whole edit, preserving order.
  *
  * @param changes - Every attribute the write touched, in the order the UI listed them.
- * @returns One {@link CapturedAttribute} per change — none are dropped; the ones
+ * @returns One {@link CapturedAttribute} per change. None are dropped; the ones
  * past the caps are recorded as unrestorable.
  */
 export function captureAttributes(changes: AttributeChange[]): CapturedAttribute[] {
@@ -779,16 +772,12 @@ export async function markActionUndone(
   });
 }
 
-/**
- * Clear the entire action history.
- */
+/** Clear the entire action history. */
 export async function clearUndoHistory(): Promise<void> {
   await serializeHistoryWrite(() => saveUndoHistory({ actions: [], maxSize: MAX_UNDO_SIZE }));
 }
 
-/**
- * Render a timestamp as a coarse relative-time string.
- */
+/** Render a timestamp as a coarse relative-time string, such as `just now` or `3 hours ago`. */
 export function formatActionTime(timestamp: number): string {
   const diff = Date.now() - timestamp;
   const seconds = Math.floor(diff / 1000);

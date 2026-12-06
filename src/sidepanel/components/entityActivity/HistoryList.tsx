@@ -6,25 +6,22 @@
  * *Deselect shown* where the rows tick), filter pills, the first eight rows then
  * *Show N more*.
  *
- * Ticks go to the panel-wide selection by `{kind, id}`, so a group ticked
- * elsewhere draws ticked here, and a group ticked here is ready for *Add to
- * groups*. *Select all shown* acts on what the pills show, not only on the rows
- * revealed, and its title says so. A batch the basket refuses adds nothing and
- * says why.
+ * @remarks
+ * - Ticks go to the panel-wide selection by `{kind, id}`, so a group ticked elsewhere draws
+ *   ticked here, and a group ticked here is ready for *Add to groups*.
+ * - *Select all shown* acts on what the pills show, not only on the rows revealed, and its
+ *   title says so. A batch the basket refuses adds nothing and says why.
+ * - A pill is offered only while it narrows the list (some rows in it, some not): above six
+ *   rows, and, however short the list, for a pill marked `always` (a moment's own change), so
+ *   *Removed here* is one press away whenever other rows sit beside it.
+ * - A new moment starts the list over: no pill, no notice, eight rows. A pill whose rows are
+ *   gone is dropped rather than left showing nothing.
+ * - A list read around a moment carries `columns`: a then and a today glyph per row, a
+ *   two-line head naming the moment's day and time, and a one-line key.
+ * - A list with no rows draws its heading and why (`empty`), never an empty count row. A
+ *   withheld list is not drawn here; the caller states the reason in its place.
  *
- * A pill is offered only while it narrows the list (some rows in it, some not):
- * above six rows, and — however short the list — for a pill marked `always` (a
- * moment's own change), so *Removed here* is one press away whenever other rows
- * sit beside it. A new moment starts the list over: no pill, no notice,
- * eight rows; a pill whose rows are gone is dropped rather than left showing
- * nothing.
- *
- * A list read around a moment carries `columns`: a then and a today glyph per
- * row, a two-line head naming the moment's day and time, and a one-line key.
- *
- * A list with no rows draws its heading and why (`empty`), never an empty count
- * row. A withheld list is not drawn here — the caller states the reason in its
- * place.
+ * @see docs/component-primitives.md
  */
 import React, { useMemo, useState } from 'react';
 import {

@@ -1,22 +1,22 @@
 /**
  * @module sidepanel/hooks/useUserQualification
- * @description The user rung's two qualification verbs — *Check rule* and *Why
- * not a member* — over the user, memberships and rule inventory the rung
- * already holds. Zero evaluation requests: the subject is the rung's own user
- * (ADR-0010).
+ * @description The user rung's two qualification verbs, *Check rule* and *Why not a member*,
+ * over the user, memberships and rule inventory the rung already holds. It makes zero
+ * evaluation requests: the subject is the rung's own user.
  *
- * The picked rule or group is tagged with the user it was picked for and
- * retracted during render when the user changes. The verdict is a `useMemo`
- * over the live memberships and inventory, so an add-to-group refresh flips
- * `not-qualified` to `already-member` with no further action.
+ * @remarks
+ * - The picked rule or group is tagged with the user it was picked for and retracted during
+ *   render when the user changes. The verdict is a `useMemo` over the live memberships and
+ *   inventory, so an add-to-group refresh flips `not-qualified` to `already-member` with no
+ *   further action.
+ * - A check whose inputs have not loaded is `pending`, never a verdict. A verdict over
+ *   `memberships === undefined` would read every group as not held.
+ * - A group forwarded without its type (a link from Home, whose chooser picks a group by name)
+ *   is read once, by id, before it is assessed, because its type decides how membership can
+ *   arise. A read that cannot state the type is `unavailable`, with the reason, never a
+ *   verdict.
  *
- * A check whose inputs have not loaded is `pending`, never a verdict: a
- * verdict over `memberships === undefined` would read every group as not held.
- *
- * A group forwarded without its type (a link from Home, whose chooser picks a
- * group by name) is read once, by id, before it is assessed — its type decides
- * how membership can arise, so it is never assumed. A read that cannot state the
- * type is `unavailable`, with the reason, never a verdict.
+ * @see docs/claims.md
  */
 
 import { useCallback, useMemo, useState } from 'react';
@@ -69,7 +69,7 @@ export type UserQualificationCheck =
 
 /** Return shape of {@link useUserQualification}. */
 export interface UseUserQualificationReturn {
-  /** The rule picker's open state and the inventory it filters — `[]` until available. */
+  /** The rule picker's open state and the inventory it filters; `[]` until available. */
   rulePicker: {
     isOpen: boolean;
     open: () => void;
@@ -78,13 +78,13 @@ export interface UseUserQualificationReturn {
   };
   groupPicker: UseGroupPickerReturn;
   check: UserQualificationCheck;
-  /** Open the rule picker. `undefined` until the inventory is available — the verb is omitted. */
+  /** Open the rule picker. `undefined` until the inventory is available; the verb is omitted. */
   openRulePicker: (() => void) | undefined;
-  /** Open the group picker. `undefined` with no tab — the verb is omitted. */
+  /** Open the group picker. `undefined` with no tab, and the verb is omitted. */
   openGroupPicker: (() => void) | undefined;
   pickRule: (rule: FormattedRule) => void;
   /**
-   * Check the user against a group the reader did not pick here — a forwarded
+   * Check the user against a group the reader did not pick here, such as a forwarded
    * link that already names it. Takes only what the verdict reads; a group
    * without its type is read first.
    */

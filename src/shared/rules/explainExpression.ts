@@ -1,42 +1,33 @@
 /**
  * @module shared/rules/explainExpression
- * @description Clause-level explanation of an Okta group-rule condition against a
- * user — "why isn't this person in that group?" answered per clause instead of
- * with a bare "no match".
+ * @description Clause-level explanation of an Okta group-rule condition against a user: "why
+ * isn't this person in that group?" answered per clause instead of with a bare "no match".
+ * For `user.department == "Engineering" && user.title != "Intern"` it produces one row per
+ * clause, plus a summary the UI can render as _"3 of 4 clauses evaluated, 1 needs group
+ * context"_.
  *
- * For `user.department == "Engineering" && user.title != "Intern"` this produces
- * one row per clause: department **pass** (resolved `"Engineering"`) and title
- * **fail** (resolved `"Intern"`), plus a summary the UI can render as
- * _"3 of 4 clauses evaluated, 1 needs group context"_.
- *
- * A clause is `fail` **only** when the evaluator resolved it to boolean `false`;
- * anything it could not resolve is `not-evaluated` with a
- * {@link RuleUnevaluableReason}. Nothing is short-circuited — `ruleEvaluator`'s
- * Kleene `evaluateAnd`/`evaluateOr` are eager, so `not-evaluated` always means
- * "could not resolve", never "did not need to". The whole-expression verdict in
- * {@link RuleExplanationSummary.result} stays authoritative: with `||`, a single
- * failing clause does not mean "no match".
- *
- * This module imports `jsep` **for types only** — it cannot parse. It reuses
- * `ruleEvaluator`'s memoised parse ({@link parseRuleExpression}) and its
- * allow-list walks ({@link checkRuleNodeSupport}, {@link evaluateRuleNode}), so
- * the explanation can never disagree with the evaluation the rest of the app
- * acts on.
- *
- * {@link RuleExplanation.tree} is the only shape this module hands out, and the
- * tree, the clause verdicts and the summary counts all come from one memoised
- * walk. The summary counts the condition's **top-level requirements** (conjuncts
- * of the root, a disjunction counted as one). A recognisable leaf also carries a
- * {@link LeafPredicate} — what the clause asks, as data — recognised syntactically
- * and exact or absent, never approximate. The syntactic recognisers themselves
- * (the predicate, the unparser, connective flattening, `user.*` reads) live in
- * `shared/rules/clauseShape`; this module adds evaluation against a user.
- *
- * `expressionText`, `resolvedValue` and every attribute value are untrusted
- * tenant data or PII: render through React's escaping, never log them (this
- * module logs nothing), and run every exported cell through `csvUtils.escapeCSV`.
- *
- * @see {@link explainRuleExpression}
+ * @remarks
+ * - A clause is `fail` only when the evaluator resolved it to boolean `false`; anything it
+ *   could not resolve is `not-evaluated` with a {@link RuleUnevaluableReason}. Nothing is
+ *   short-circuited (`ruleEvaluator`'s Kleene `evaluateAnd`/`evaluateOr` are eager), so
+ *   `not-evaluated` always means "could not resolve", never "did not need to".
+ * - The whole-expression verdict in {@link RuleExplanationSummary.result} stays
+ *   authoritative: with `||`, a single failing clause does not mean "no match".
+ * - It imports `jsep` for types only, so it cannot parse. It reuses `ruleEvaluator`'s
+ *   memoised parse ({@link parseRuleExpression}) and its allow-list walks
+ *   ({@link checkRuleNodeSupport}, {@link evaluateRuleNode}), so the explanation can never
+ *   disagree with the evaluation the rest of the app acts on.
+ * - {@link RuleExplanation.tree} is the only shape this module hands out, and the tree, the
+ *   clause verdicts and the summary counts all come from one memoised walk. The summary
+ *   counts the condition's top-level requirements (conjuncts of the root, a disjunction
+ *   counted as one).
+ * - A recognisable leaf also carries a {@link LeafPredicate}: what the clause asks, as data,
+ *   recognised syntactically and exact or absent, never approximate. The syntactic
+ *   recognisers (the predicate, the unparser, connective flattening, `user.*` reads) live in
+ *   `shared/rules/clauseShape`; this module adds evaluation against a user.
+ * - `expressionText`, `resolvedValue` and every attribute value are untrusted tenant data or
+ *   PII: render through React's escaping, never log them (this module logs nothing), and
+ *   run every exported cell through `csvUtils.escapeCSV`.
  */
 
 import type jsep from 'jsep';
@@ -89,9 +80,8 @@ export type ClauseStatus = 'pass' | 'fail' | 'not-evaluated';
  * Which way round an `isMemberOf*` clause asks its question: `member` is the bare
  * call, `non-member` the negated form (`!isMemberOfAnyGroup(…)`).
  *
- * It inverts which references are the problem — a failing `member` clause is
- * blamed on the groups the user is missing, a failing `non-member` clause on the
- * one they have.
+ * It inverts which references are the problem: a failing `member` clause is blamed on the
+ * groups the user is missing, a failing `non-member` clause on the one they have.
  */
 export type ClauseGroupRequirement = 'member' | 'non-member';
 
@@ -103,13 +93,13 @@ export type ClauseGroupRequirement = 'member' | 'non-member';
 export interface ClauseGroupReference {
   /** Which field of the user's groups this argument is matched against. */
   readonly match: ClauseGroupMatch;
-  /** The rule's literal — a group id, a full name, or a prefix/substring. **Untrusted.** */
+  /** The rule's literal: a group id, a full name, or a prefix/substring. **Untrusted.** */
   readonly value: string;
   /** Whether any of the user's groups satisfies this argument. */
   readonly satisfied: boolean;
   /**
    * The name of the user's group that satisfied it, when one did. Absent for an
-   * unsatisfied reference — there is no group to name — and for a clause
+   * unsatisfied reference (there is no group to name) and for a clause
    * explained without a group list. **Untrusted.**
    */
   readonly matchedGroupName?: string;
@@ -117,7 +107,7 @@ export interface ClauseGroupReference {
 
 /**
  * One profile attribute a clause read, with what it held for this user. Collected
- * off the AST, so the path is exactly what the rule dereferenced — a quoted
+ * off the AST, so the path is exactly what the rule dereferenced: a quoted
  * `"user.department"` naming a group is not a read.
  */
 export interface AttributeRead {
@@ -125,12 +115,12 @@ export interface AttributeRead {
    * The display path, normalised: `user.department` for the dotted form,
    * `user["cost center"]` (always double-quoted) for a string-literal computed
    * key. Deduplicated on this, so `user['x']` and `user["x"]` are one read.
-   * **Untrusted:** an attribute name is tenant-authored — render escaped.
+   * **Untrusted:** an attribute name is tenant-authored, so render it escaped.
    */
   readonly path: string;
   /**
-   * What the attribute held. `null` when this user's profile does not carry it —
-   * absence is how Okta reports "no value" (ADR-0004), and the evidence line
+   * What the attribute held. `null` when this user's profile does not carry it:
+   * absence is how Okta reports "no value", and the evidence line
    * renders it `not set`. **PII:** render escaped, never log, escape for CSV.
    */
   readonly value: RuleExprValue;
@@ -146,14 +136,14 @@ export interface LeafClauseNode {
   /** Discriminant of {@link ClauseTreeNode}. */
   readonly node: 'leaf';
   /**
-   * The clause, reconstructed from the AST — equivalent to, not byte-identical
+   * The clause, reconstructed from the AST: equivalent to, not byte-identical
    * with, the tenant's text. **Untrusted:** render escaped, never log.
    */
   readonly expressionText: string;
   /**
    * The value that drove the outcome: the clause's left-most non-literal operand,
    * resolved against the user's profile. `undefined` when no operand resolved;
-   * `null` when the attribute resolved to Okta's null — the two are distinct.
+   * `null` when the attribute resolved to Okta's null. The two are distinct.
    * **PII:** render escaped, never log, escape for CSV.
    */
   readonly resolvedValue: RuleExprValue | undefined;
@@ -171,7 +161,7 @@ export interface LeafClauseNode {
    */
   readonly groupReferences?: readonly ClauseGroupReference[];
   /**
-   * Which way round the clause asks — present exactly when
+   * Which way round the clause asks. Present exactly when
    * {@link groupReferences} is. Carried on the clause because every argument of
    * one call shares it.
    */
@@ -183,7 +173,7 @@ export interface LeafClauseNode {
    */
   readonly reads: readonly AttributeRead[];
   /**
-   * What this clause asks, structurally — present only for the shapes
+   * What this clause asks, structurally. Present only for the shapes
    * {@link LeafPredicate} recognises. Absent means "describe this clause by its
    * text", never "this clause is simple"; a group-membership clause never carries
    * one, and is described from {@link groupRequirement} and
@@ -195,11 +185,10 @@ export interface LeafClauseNode {
 /**
  * **Which** bound dropped something under a {@link ConnectiveNode}.
  *
- * - `depth` — a child group nested past {@link MAX_TREE_DEPTH} was folded into a
- *   single leaf, which keeps the sub-expression's text and verdict; only the
- *   structure below it is gone.
- * - `clause-cap` — sibling clauses past the `maxClauses` budget were dropped
- *   outright and are not on screen at all.
+ * - `depth`: a child group nested past {@link MAX_TREE_DEPTH} was folded into a single leaf,
+ *   which keeps the sub-expression's text and verdict; only the structure below it is gone.
+ * - `clause-cap`: sibling clauses past the `maxClauses` budget were dropped outright and are
+ *   not on screen at all.
  *
  * A node that suffered both reports `clause-cap`, the larger loss.
  */
@@ -224,18 +213,18 @@ export interface ConnectiveNode {
    * then its eager three-valued walk.
    *
    * Taken from the evaluator rather than derived from {@link children}, so it
-   * cannot disagree with {@link RuleExplanationSummary.result} — the grammar gate
+   * cannot disagree with {@link RuleExplanationSummary.result}: the grammar gate
    * rejects a whole sub-expression for one unsupported fragment, and a child that
    * resolved to a non-boolean is `not-evaluated` here while the evaluator still
    * reads its truthiness.
    */
   readonly verdict: ClauseStatus;
   /**
-   * Which children carry a `pass`/`fail` verdict — indices into {@link children}:
+   * Which children carry a `pass`/`fail` verdict, as indices into {@link children}:
    * the passing children of a passing OR, the failing children of a failing AND.
    * Empty for a failing OR and a passing AND (every child carries those), for a
    * `not-evaluated` verdict, and for a pass/fail verdict the evaluator reached
-   * without any child resolving to a boolean — never assume it is non-empty.
+   * without any child resolving to a boolean. Never assume it is non-empty.
    */
   readonly decidedByChildIndices: readonly number[];
   /** How many children are themselves `not-evaluated`. */
@@ -243,7 +232,7 @@ export interface ConnectiveNode {
   /** Nesting depth, `0` at the root. Bounded by {@link MAX_TREE_DEPTH}. */
   readonly depth: number;
   /**
-   * Present exactly when something under this node was dropped — see
+   * Present exactly when something under this node was dropped; see
    * {@link ClauseTruncation}. Set on the nearest surviving ancestor, and always
    * accompanied by {@link RuleExplanationSummary.truncated}.
    */
@@ -279,7 +268,7 @@ export function leavesOf(
 /**
  * How deeply {@link RuleExplanation.tree} nests connectives before it stops. Past
  * this depth the whole sub-expression becomes one leaf whose status is that
- * sub-expression evaluated whole — structure is lost, never a verdict — and the
+ * sub-expression evaluated whole (structure is lost, never a verdict), and the
  * nearest surviving ancestor carries `truncation`.
  */
 export const MAX_TREE_DEPTH = 8;
@@ -293,7 +282,7 @@ export const MAX_TREE_DEPTH = 8;
 export interface RuleExplanationSummary {
   /** Top-level requirements counted. `0` when the expression never parsed. */
   readonly totalClauses: number;
-  /** Rows with a real verdict (`pass` + `fail`) — the "3 of 4 clauses evaluated". */
+  /** Rows with a real verdict (`pass` + `fail`): the "3 of 4 clauses evaluated". */
   readonly evaluatedClauses: number;
   /** Rows that resolved to `true`. */
   readonly passedClauses: number;
@@ -310,7 +299,7 @@ export interface RuleExplanationSummary {
   readonly needsGroupContext: number;
   /**
    * The whole-expression verdict, from the same engine every other consumer uses.
-   * Three-valued, and not derivable by counting the rows above — an `||` can match
+   * Three-valued, and not derivable by counting the rows above: an `||` can match
    * with most of its clauses failing.
    */
   readonly result: RuleMatchResult;
@@ -325,11 +314,11 @@ export interface RuleExplanationSummary {
 /** A rule condition explained against one user: the clause tree plus its summary. */
 export interface RuleExplanation {
   /**
-   * The explanation itself — connective groups nested as written, one
+   * The explanation itself: connective groups nested as written, one
    * {@link LeafClauseNode} per indivisible clause. The root of a rule with no
    * top-level connective is a leaf; so is `!(a && b)`, whose parts would invert if
    * reported separately. An expression that never parsed roots at a leaf with
-   * empty text carrying the reason code — there is always a root to render.
+   * empty text carrying the reason code, so there is always a root to render.
    */
   readonly tree: ClauseTreeNode;
   /** Per-rule counts and the authoritative whole-expression verdict. */
@@ -347,15 +336,15 @@ export interface ExplainRuleOptions {
    * user *is* in as clauses they failed.
    *
    * `isMemberOfGroupNameRegex` is answered from the same list, via the
-   * linear-time matcher (ADR-0002). It stays unevaluated only when that engine
+   * linear-time matcher. It stays unevaluated only when that engine
    * declines the pattern (`regex-unsupported-syntax`, `regex-too-complex`).
    */
   readonly groups?: RuleGroupContext;
 }
 
 /**
- * A clause's own facts, without the {@link AttributeRead}s a leaf also carries —
- * the memoised unit, so a summary count and a tree node can never be two
+ * A clause's own facts, without the {@link AttributeRead}s a leaf also carries.
+ * It is the memoised unit, so a summary count and a tree node can never be two
  * different evaluations of the same clause.
  */
 type ClauseCore = Omit<LeafClauseNode, 'node' | 'reads'>;
@@ -399,12 +388,12 @@ interface ClauseCollection {
 
 /**
  * Split a condition into its **top-level requirements** by descending through
- * **conjunctions only** — the unit {@link RuleExplanationSummary} counts in.
+ * **conjunctions only**, the unit {@link RuleExplanationSummary} counts in.
  *
  * `a && (b || c)` yields two clauses, `a` and `b || c`; `!(a && b)` yields one,
  * because the negation applies to the combination. Descending through `||` would
  * list alternatives as siblings of a conjunct, which states that all of them must
- * hold and inflates every count by the width of each OR group — so the counts stop
+ * hold and inflates every count by the width of each OR group, so the counts stop
  * here even though the tree nests those alternatives underneath.
  */
 function collectClauseNodes(
@@ -426,7 +415,7 @@ function collectClauseNodes(
 }
 
 /**
- * The sub-expressions a clause compares, in source order — the candidates for
+ * The sub-expressions a clause compares, in source order: the candidates for
  * {@link LeafClauseNode.resolvedValue}. A bare `user.active` is its own candidate;
  * a negation looks through itself, so `!(user.department == "Sales")` still offers
  * the department.
@@ -446,7 +435,7 @@ function operandsOf(node: jsep.Expression): readonly jsep.Expression[] {
 
 /**
  * Resolve the value that drove a clause: its left-most non-literal operand.
- * Literals are skipped — the useful half of `user.department == "Engineering"` is
+ * Literals are skipped: the useful half of `user.department == "Engineering"` is
  * what the profile held. Computed even for clauses the grammar gate rejects.
  */
 function resolveClauseValue(node: jsep.Expression, ctx: ExplainContext): RuleExprValue | undefined {
@@ -459,7 +448,7 @@ function resolveClauseValue(node: jsep.Expression, ctx: ExplainContext): RuleExp
 }
 
 /**
- * Which of the user's groups satisfies one reference — or the fact that the
+ * Which of the user's groups satisfies one reference, or the fact that the
  * question could not be answered. Only the regex form can decline, and a declined
  * pattern is not a "no group matched".
  */
@@ -517,7 +506,7 @@ interface GroupClauseFacts {
 
 /**
  * The groups an `isMemberOf*` clause asks about and its polarity, read off the
- * AST — or `undefined` when the clause is not one of those calls.
+ * AST, or `undefined` when the clause is not one of those calls.
  *
  * A negation is looked through: `!isMemberOfAnyGroup(a, b)` names the same groups
  * as the bare call, and only the meaning of a match flips. Only `!` is unwrapped,
@@ -563,7 +552,7 @@ function groupClauseFactsOf(
 
 /**
  * Explain one clause: grammar gate first, then evaluation, then the
- * "is it actually a condition?" gate. The gates stay independent — a clause can be
+ * "is it actually a condition?" gate. The gates stay independent: a clause can be
  * entirely allow-listed and still not be a condition (`user.department`), and
  * collapsing them would turn those into `fail`.
  */
@@ -614,7 +603,7 @@ function computeClauseCore(node: jsep.Expression, ctx: ExplainContext): ClauseCo
  *
  * Exact and load-bearing, which is why it walks the parsed tree rather than
  * reusing the regex scans behind `ruleUtils.extractUserAttributes` or
- * `RuleEffect.touchedAttributes` — those are display aids allowed to miss.
+ * `RuleEffect.touchedAttributes`; those are display aids allowed to miss.
  *
  * A computed key that is not a string literal (`user[x]`) names no attribute this
  * module can enumerate, so it reports `undefined` rather than an incomplete set.
@@ -653,7 +642,7 @@ export function userAttributeNamesRead(expression: string): ReadonlySet<string> 
 /**
  * Every `user.*` attribute read under one node, in source order, deduplicated by
  * path. An attribute the profile does not carry records `null`, which is what Okta
- * means by absence (ADR-0004). A read that failed to resolve for any other reason
+ * means by absence. A read that failed to resolve for any other reason
  * is omitted rather than recorded as absent.
  */
 function collectAttributeReads(
@@ -690,7 +679,7 @@ function treeNodeStatus(node: ClauseTreeNode): ClauseStatus {
 }
 
 /**
- * The children that carry a decided verdict — see
+ * The children that carry a decided verdict; see
  * {@link ConnectiveNode.decidedByChildIndices}. A passing OR is carried by its
  * passing children and a failing AND by its failing ones; the other two
  * combinations are carried by every child and report an empty list.
@@ -716,7 +705,7 @@ function decidedByChildIndices(
 interface TreeBuildState {
   /** Leaves still affordable. Bounds the tree the same way `maxClauses` bounds the rows. */
   leafBudget: number;
-  /** Whether anything — a collapsed subtree or a dropped sibling — was lost. */
+  /** Whether anything (a collapsed subtree or a dropped sibling) was lost. */
   truncated: boolean;
 }
 
@@ -844,7 +833,7 @@ function summarise(
 }
 
 /**
- * An explanation with no clauses to count — the expression never became an AST. The
+ * An explanation with no clauses to count, because the expression never became an AST. The
  * tree still has a root: a leaf with empty text carrying the reason code. The
  * expression's own text is not echoed into it.
  */
@@ -880,10 +869,9 @@ function clauseLimit(maxClauses: number | undefined): number {
  *
  * A clause is `fail` **only** when it resolved to boolean `false`; everything the
  * evaluator could not resolve is `not-evaluated` with a
- * {@link RuleUnevaluableReason}. Clauses are not short-circuited — each is
- * reported on its own merits — while
- * {@link RuleExplanationSummary.result} carries the authoritative three-valued
- * verdict for the expression as a whole.
+ * {@link RuleUnevaluableReason}. Clauses are not short-circuited: each is
+ * reported on its own merits, while {@link RuleExplanationSummary.result} carries the
+ * authoritative three-valued verdict for the expression as a whole.
  *
  * @param expression - The rule's condition expression (untrusted Okta data).
  * @param user - The user to explain the condition against.

@@ -5,14 +5,16 @@
  * marking buckets that hold a failure, and a brush that narrows the list to a
  * window.
  *
- * Drawn at its real pixel width (a `ResizeObserver`), so bars and labels keep
- * their size in a narrow panel. While another page exists, the part of the
- * window older than the oldest event read is hatched and labelled *Not read* —
- * never drawn as empty. Colour never carries meaning alone: every lane is
- * labelled, and a screen reader gets a summary and a table of the buckets.
+ * @remarks
+ * - Drawn at its real pixel width (a `ResizeObserver`), so bars and labels keep their size in
+ *   a narrow panel.
+ * - While another page exists, the part of the window older than the oldest event read is
+ *   hatched and labelled *Not read*, never drawn as empty.
+ * - Colour never carries meaning alone: every lane is labelled, and a screen reader gets a
+ *   summary and a table of the buckets.
+ * - Brush: drag across the plot, or focus it and use ←/→ (Shift extends); Escape clears.
  *
- * Brush: drag across the plot, or focus it and use ←/→ (Shift extends);
- * Escape clears.
+ * @see docs/activity.md
  */
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { formatDate, formatDateShort } from '../../../shared/utils/dateFormat';
@@ -32,7 +34,7 @@ export interface ActivityTimelineProps {
   unreadBefore: number | null;
   brush: { from: number; to: number } | null;
   onBrush: (brush: { from: number; to: number } | null) => void;
-  /** An event's time to mark — the row under the pointer. */
+  /** An event's time to mark: the row under the pointer. */
   marker: string | null;
   /** The pane's *Read 3 more pages*, offered while part of the window is unread. */
   older: OlderEvents;

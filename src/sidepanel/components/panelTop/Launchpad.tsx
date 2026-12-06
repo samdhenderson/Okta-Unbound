@@ -1,38 +1,31 @@
 /**
  * @module sidepanel/components/panelTop/Launchpad
- * @description The launchpad's column, opened from the Menu button: the org and
- * session, a search field, and — until the first keystroke — the launch view
- * (the Okta tab's offer, the entity's actions, Jump back, Panel). After it,
- * grouped search results for the rest of the menu session. The sections are not
- * here: they are the spine the Menu button grows into
- * ({@link module:sidepanel/components/panelTop/LaunchpadSpine}), and this column
- * sits to its left.
+ * @description The launchpad's column, opened from the Menu button: the org and session, a
+ * search field, and grouped search results or the launch view beneath it.
  *
- * Presentational: state comes from
- * {@link module:sidepanel/components/panelTop/useLaunchpad}, search rows from
- * {@link module:sidepanel/components/panelTop/useLaunchpadSearch}. Every verb
- * arrives with its handler, so none renders without one.
+ * @remarks
+ * - Presentational: state comes from `useLaunchpad` and search rows from `useLaunchpadSearch`.
+ *   Every verb arrives with its handler, so none renders without one.
+ * - Until the first keystroke the column shows the launch view (the Okta tab's offer, the
+ *   entity's actions, Jump back, Panel), then grouped search results for the rest of the menu
+ *   session. The sections are not here: they are the spine the Menu button grows into
+ *   (`LaunchpadSpine`), and this column sits to its left.
+ * - The surface is full-bleed over the panel top, the panel's whole width from its top edge,
+ *   with its column padded to `--sp-gutter` so the org line, the field and every group start on
+ *   the same left edge as the page beneath. Its right padding clears the spine. The page behind
+ *   it dims, and a press on the dim closes the menu.
+ * - Keyboard: the items sit in a `role="menu"` below the field (the field is outside it, as a
+ *   menu may own only groups and items). Every item is a `menuitem` out of the tab order, and
+ *   the menu moves focus itself (`useLaunchpadKeys`). In search mode the caret stays in the
+ *   field and a highlight moves instead.
+ * - Open: the surface grows out of the Menu button, wide on the `reach` spring and tall on the
+ *   spine's, and its blocks rise in on the `.menu-cascade` stagger. Each open remounts it, so
+ *   its entrance plays every time.
+ * - Close: it folds back into the button. `useExitPresence` holds it mounted and `inert` until
+ *   `spine-surface-lift` ends, showing what it showed at the moment it closed. Reduced motion
+ *   crossfades it in and unmounts it at once, and `[data-motion='off']` unmounts it at once.
  *
- * **The surface is full-bleed** over the panel top — the panel's whole width,
- * from its top edge — with its column padded to `--sp-gutter`, so the org line,
- * the field and every group start on the same left edge as the page beneath. Its
- * right padding clears the spine. The page behind it dims; a press on the dim
- * closes the menu.
- *
- * **Keyboard.** The items sit in a `role="menu"` below the field (the field is
- * outside it, as a menu may own only groups and items); every item is a
- * `menuitem` out of the tab order, and the menu moves focus itself
- * ({@link module:sidepanel/components/panelTop/useLaunchpadKeys}). In search mode
- * the caret stays in the field and a highlight moves instead.
- *
- * **Open and close.** The surface grows out of the Menu button — wide on the
- * `reach` spring, tall on the spine's — and its blocks rise in on the
- * `.menu-cascade` stagger. Closing folds it back into the button:
- * {@link module:sidepanel/components/panelTop/useExitPresence} holds it mounted,
- * `inert`, until `spine-surface-lift` ends, showing what it showed at the moment
- * it closed. Each open remounts it, so its entrance plays every time. Reduced
- * motion crossfades it in and unmounts it at once; `[data-motion='off']`
- * unmounts it at once.
+ * @see docs/page-shell.md
  */
 import React, { useCallback, useId } from 'react';
 import type { ReadFailure } from '../../../shared/readFailure';
@@ -50,7 +43,7 @@ import { useExitPresence } from './useExitPresence';
 import { useLaunchpadKeys } from './useLaunchpadKeys';
 import { shortcutLabel } from '../../../shared/utils/platform';
 
-/** Props for {@link Launchpad}. */
+/** Props for the launchpad column. */
 export interface LaunchpadProps
   extends
     Omit<LaunchpadLaunchViewProps, 'pick'>,
@@ -64,7 +57,7 @@ export interface LaunchpadProps
   sectionCount: number;
   /** The org's host (`example.okta.com`). `null` when there is no Okta tab. */
   org: string | null;
-  /** Which session the head describes — picks the session line's colour. */
+  /** Which session the head describes; picks the session line's colour. */
   sessionKind: LaunchpadSessionKind;
   /** The session line, stated by the caller from what it knows. */
   sessionLine: string;
@@ -90,11 +83,11 @@ export interface LaunchpadProps
   onMoveHighlight: (delta: 1 | -1, count: number) => void;
   /** Enter with no row to open: resolve the Okta id in the box. */
   onSubmitId?: () => void;
-  /** Close the menu — Escape, a press on the dim, and after every pick. */
+  /** Close the menu: Escape, a press on the dim, and after every pick. */
   onClose: () => void;
   /** Right at the end of the field's text: move focus to the spine's section on screen. */
   onCrossToSpine?: () => void;
-  /** The search field gained or lost focus — it blocks the pointer-leave close. */
+  /** The search field gained or lost focus. It blocks the pointer-leave close. */
   onInputFocusChange?: (focused: boolean) => void;
   /** Ref to the menu surface, so closing can tell whether focus was inside. */
   menuRef?: React.Ref<HTMLDivElement>;
@@ -102,7 +95,7 @@ export interface LaunchpadProps
   inputRef?: React.Ref<HTMLInputElement>;
 }
 
-/** The session line's ink, by session — never read from the line's text. */
+/** The session line's ink, by session; never read from the line's text. */
 const SESSION_INK: Record<LaunchpadSessionKind, string> = {
   live: 'text-neutral-600',
   readonly: 'text-neutral-700',
@@ -126,7 +119,7 @@ const cascade = (i: number) => ({ '--i': i }) as React.CSSProperties;
 
 /** What the surface adds to {@link LaunchpadProps}: the exit window. */
 interface LaunchpadSurfaceProps extends LaunchpadProps {
-  /** Playing the exit — `data-state="closing"`, and `inert`. */
+  /** Playing the exit: `data-state="closing"`, and `inert`. */
   closing: boolean;
   /** The surface's `animationend`, which ends the exit hold. */
   onExitEnd: (event: React.AnimationEvent<HTMLElement>) => void;

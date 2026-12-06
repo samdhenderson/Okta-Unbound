@@ -1,18 +1,17 @@
 /**
  * @module sidepanel/hooks/useAddGroupMember
- * @description Add-member modal state machine for the Group Detail view's Members section.
+ * @description Add-member modal state machine for the Group Detail view's Members section. It
+ * is the group-side mirror of {@link useAddToGroup}: the group is fixed and the user is
+ * searched for.
  *
- * The group-side mirror of {@link useAddToGroup}: the group is fixed and the user
- * is searched for. Owns the modal's open state, the chosen user, and the
- * add-in-flight flag on top of {@link useDebouncedUserSearch}, filtered to exclude
- * the group's current roster. A successful add clears the search and calls
- * `onAdded`; a failed add or search surfaces as a {@link ReadFailure} reason code
- * (`shared/readFailure`), never as Okta's own error text — the caller renders the
- * code's fixed sentence. The caller owns the failure banner and the roster.
- *
- * {@link UseAddGroupMemberReturn.addMemberDirect} runs the same mutation for an
- * explicit user with no modal or selection state, so the inline add-on-select flow
- * in `useGroupMembersSection` shares this one Okta write.
+ * @remarks
+ * - Owns the modal's open state, the chosen user, and the add-in-flight flag, on top of
+ *   {@link useDebouncedUserSearch} filtered to exclude the group's current roster.
+ * - A successful add clears the search and calls `onAdded`.
+ * - A failed add or search surfaces as a {@link ReadFailure} reason code
+ *   (`shared/readFailure`), never as Okta's own error text. The caller renders the code's
+ *   fixed sentence.
+ * - The caller owns the failure banner and the roster.
  */
 
 import { useCallback, useMemo, useState } from 'react';
@@ -35,7 +34,7 @@ export interface UseAddGroupMemberOptions {
   group: GroupSummary;
   /**
    * The group's current roster, used to exclude existing members from search
-   * results. `null` before the roster has loaded — search still runs, just
+   * results. `null` before the roster has loaded; search still runs, just
    * without an exclusion set yet.
    */
   members: OktaUser[] | null;
@@ -76,7 +75,8 @@ export interface UseAddGroupMemberReturn {
   confirmAddMember: () => Promise<void>;
   /**
    * Runs the same add mutation as `confirmAddMember` for an explicit user, with
-   * no modal or selection state involved — see the module doc.
+   * no modal or selection state involved. The inline add-on-select flow in
+   * `useGroupMembersSection` shares this one Okta write.
    */
   addMemberDirect: (user: OktaUser) => Promise<boolean>;
 }

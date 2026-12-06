@@ -1,34 +1,31 @@
 /**
  * @module shared/rules/builder/tree/project
- * @description Projects a {@link RuleDoc}'s spanned parse into the expression
- * editor's typed tree ({@link TreeNode}).
+ * @description Projects a {@link RuleDoc}'s spanned parse into the expression editor's typed
+ * tree ({@link TreeNode}).
  *
- * The tree is read off the AST through the same recognisers the explainer uses
- * (`shared/rules/clauseShape`), and every node carries the
- * span it would replace — so an edit is a text patch, and text no edit touches
- * never changes.
+ * @remarks
+ * - The tree is read off the AST through the same recognisers the explainer uses
+ *   (`shared/rules/clauseShape`). Every node carries the span it would replace, so an edit is
+ *   a text patch and text no edit touches never changes.
+ * - An `&&`/`||` chain (any spelling) is one {@link GroupNode}, its operands flattened only
+ *   through unparenthesised links, at any depth.
+ * - On a boolean surface the root is always a group: a source that is not an and/or chain
+ *   sits in an `implicit` ALL group of one (or none, when empty). On a value surface the
+ *   root is the expression itself.
+ * - `!`/`not`/`NOT` is a {@link NotNode}; a comparison (any spelling) a {@link CompareNode}
+ *   whose sides are any value nodes; a `+` chain whose parts are all text or untyped, on a
+ *   surface that offers concatenation, a {@link ConcatNode} (flattened only through
+ *   unparenthesised links); a catalog call a {@link CallNode} whose arguments nest freely;
+ *   a read from a surface source an {@link AttributeNode} (an internal-property accessor
+ *   included); a scalar a {@link LiteralNode}; an array a {@link ListNode}; an index by a
+ *   number literal (`x[0]`) an {@link IndexNode}; a ternary a {@link ConditionalNode};
+ *   `a ?: b` an {@link ElvisNode}.
+ * - Everything else is an {@link IslandNode} with a reason code. Text that does not parse is
+ *   one `unparseable` island covering the whole source.
+ * - Types are inferred bottom-up from catalog return types, the schema lookup and literals;
+ *   a node nothing pins is `unknown`. Projection never throws.
  *
- * Projection rules:
- *
- * - An `&&`/`||` chain (any spelling) is one {@link GroupNode}, its operands
- *   flattened only through unparenthesised links, at any depth.
- * - On a boolean surface the root is always a group: a source that is not an
- *   and/or chain sits in an `implicit` ALL group of one (or none, when empty).
- *   On a value surface the root is the expression itself.
- * - `!`/`not`/`NOT` is a {@link NotNode}; a comparison (any spelling) a
- *   {@link CompareNode} whose sides are any value nodes; a `+` chain whose
- *   parts are all text or untyped, on a surface that offers concatenation, a
- *   {@link ConcatNode} (flattened only through unparenthesised links); a catalog call a
- *   {@link CallNode} whose arguments nest freely; a read from a surface source
- *   an {@link AttributeNode} (an internal-property accessor included); a
- *   scalar a {@link LiteralNode}; an array a {@link ListNode}; an index by a
- *   number literal (`x[0]`) an {@link IndexNode}; a ternary a
- *   {@link ConditionalNode}; `a ?: b` an {@link ElvisNode}.
- * - Everything else is an {@link IslandNode} with a reason code. Text that
- *   does not parse is one `unparseable` island covering the whole source.
- *
- * Types are inferred bottom-up from catalog return types, the schema lookup
- * and literals; a node nothing pins is `unknown`. Projection never throws.
+ * @see docs/rule-expression.md
  */
 
 import {

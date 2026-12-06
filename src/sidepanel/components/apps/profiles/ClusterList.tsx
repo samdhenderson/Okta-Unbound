@@ -1,10 +1,11 @@
 /**
  * @module sidepanel/components/apps/profiles/ClusterList
- * @description Direct assignments grouped by configuration: one row per exact
- * cluster, its shared values, and the people in it.
+ * @description Direct assignments grouped by configuration: one row per exact cluster, its
+ * shared values, and the people in it.
  *
- * Clusters are **read**, not modelled — every value is what Okta holds — so this
- * is what the pane can still show when no one may be matched to a group.
+ * @remarks
+ * - Clusters are read, not modelled. Every value is what Okta holds. This is what the
+ *   pane can still show when no one may be matched to a group.
  */
 import React from 'react';
 import { ListRow } from '../../shared';
@@ -23,11 +24,7 @@ export interface ClusterListProps {
   attributeTitle: (name: string) => string;
 }
 
-/**
- * The clusters.
- *
- * @param props - See {@link ClusterListProps}.
- */
+/** Render one row per cluster. */
 const ClusterList: React.FC<ClusterListProps> = ({ rows, label, attributeTitle }) => (
   <ul aria-label={label} className="space-y-3">
     {rows.map(({ cluster, users }) => {

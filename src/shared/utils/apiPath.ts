@@ -3,17 +3,13 @@
  * @description Two guards over request paths: whether a value may be dropped into
  * a path, and whether the assembled path is the path it appears to be.
  *
- * Lives in `shared/` rather than beside the panel because the content script —
- * which is the thing that actually fetches — needs the second of them, and a guard
- * that only the caller runs is a guard the next caller forgets.
- *
- * The distinction that matters: `oktaId.ts` tells you a value **is** a recognised
- * Okta id. That is an affirmation, and it is the wrong gate here, because plenty
- * of legitimate path values are not Okta ids — `me` on `/api/v1/users/me`, a login
- * on `/api/v1/apps/{appId}/users/{userLogin}`, a policy id whose prefix `oktaId`
- * deliberately does not claim. Gating on recognition would refuse correct
- * requests. These functions gate on **harm** instead: a value may be anything that
- * cannot change which resource the path addresses.
+ * @remarks
+ * - The content script, which does the fetching, runs {@link isNormalizedPath}, so the guard
+ *   lives in `shared/` rather than beside the panel.
+ * - The guards test for harm, not recognition. `oktaId.ts` says a value **is** a recognised
+ *   Okta id, but legitimate path values are not always ids: `me` on `/api/v1/users/me`, a
+ *   login on `/api/v1/apps/{appId}/users/{userLogin}`, a policy id whose prefix `oktaId` does
+ *   not claim. A value passes when it cannot change which resource the path addresses.
  */
 
 /** The longest a single path segment may be. Okta ids are 20; logins are longer. */
@@ -39,7 +35,7 @@ const CONTROL = /[\s\u0000-\u001f\u007f]/;
  * @example
  * ```ts
  * isSafePathSegment('00uFAKE000000000000');   // true
- * isSafePathSegment('me');                     // true — and a real Okta path
+ * isSafePathSegment('me');                     // true, and a real Okta path
  * isSafePathSegment('../../admin/users');      // false
  * ```
  */
@@ -70,7 +66,7 @@ export type SubstitutionResult =
  *
  * @param template - A path with `{token}` holes.
  * @param values - Value per token. A missing token is an error, not an empty
- *   segment — a path with a hole silently removed addresses a different resource.
+ *   segment, because a path with a hole silently removed addresses a different resource.
  * @returns The filled path, or the first token that refused and why.
  * @example
  * ```ts
@@ -106,7 +102,7 @@ export function substitutePathHoles(
  *
  * The second half of the same-origin guard. `isSameOriginPath` proves the request
  * cannot leave the org; this proves it cannot address a different resource *within*
- * the org than the one it appears to name — `/api/v1/../admin/users` is same-origin
+ * the org than the one it appears to name. `/api/v1/../admin/users` is same-origin
  * and reads as an API call, and resolves to `/admin/users`.
  *
  * Only the path is normalised. The query string is left exactly as assembled,

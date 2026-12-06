@@ -2,29 +2,24 @@
  * @module sidepanel/components/users/UserSearchPanel
  * @description The Users tab's "find a user" surface: search box, results, empty state.
  *
- * Every piece of *tab* state (the debounced query, the banner's visibility, the
- * results) is owned by
- * {@link sidepanel/hooks/useUsersTabState.useUsersTabState}; this component only
- * renders it and forwards intent.
- *
- * It renders its parts as siblings of the tab body (a fragment, so the tab's
- * `space-y-6` rhythm is unchanged) and exposes an {@link UserSearchPanelProps.alerts}
- * slot for the tab's merged error / result banners, which sit between the search box
- * and the results.
- *
- * The search box is the `subRow` of the rung's strip, {@link UsersListActionBar}, as
- * on every other list rung. The fragment is load-bearing: it makes the strip a
- * **direct child** of the rung's container, and a `sticky` element only travels
- * within its own parent's box, so any wrapper here would stop the strip docking.
- *
- * It owns this rung's tie to the selection basket
- * ({@link module:sidepanel/selection/useRungSelection}) rather than taking it
- * from `UsersTab`: the basket is a panel-wide module store, not tab state, and
- * `members/MemberExplorer` ties to it the same way. Two consequences the wiring
- * depends on: nothing here re-scopes the basket to `searchResults` or clears it
- * on a new query, because a cohort is assembled across searches; and the readout
- * counts the basket's user partition, not the ticked rows on screen, because
- * most of a growing cohort is off-screen.
+ * @remarks
+ * - Every piece of tab state (the debounced query, the banner's visibility, the results) is owned
+ *   by {@link sidepanel/hooks/useUsersTabState.useUsersTabState}. This component only renders it
+ *   and forwards intent.
+ * - It renders its parts as siblings of the tab body (a fragment, so the tab's `space-y-6` rhythm
+ *   is unchanged) and exposes an {@link UserSearchPanelProps.alerts} slot for the tab's merged
+ *   error / result banners, which sit between the search box and the results.
+ * - The search box is the `subRow` of the rung's strip, {@link UsersListActionBar}, as on every
+ *   other list rung. The fragment is load-bearing: it makes the strip a direct child of the
+ *   rung's container, and a `sticky` element only travels within its own parent's box, so any
+ *   wrapper here would stop the strip docking.
+ * - It owns this rung's tie to the selection basket
+ *   ({@link module:sidepanel/selection/useRungSelection}) rather than taking it from `UsersTab`.
+ *   The basket is a panel-wide module store, not tab state, and `members/MemberExplorer` ties to
+ *   it the same way.
+ * - Nothing here re-scopes the basket to `searchResults` or clears it on a new query, because a
+ *   cohort is assembled across searches. The readout counts the basket's user partition, not the
+ *   ticked rows on screen, because most of a growing cohort is off-screen.
  */
 import React from 'react';
 import { EmptyState } from '../shared';
@@ -54,9 +49,9 @@ export interface UserSearchPanelProps {
   resultsTruncated: boolean;
   /** Invoked with the chosen user when a result row is clicked. */
   onSelectUser: (user: OktaUser) => void;
-  /** Whether a user is selected — hides the results and the empty state. */
+  /** Whether a user is selected. Hides the results and the empty state. */
   hasSelectedUser: boolean;
-  /** Whether the tab is showing an error — suppresses the empty state. */
+  /** Whether the tab is showing an error. Suppresses the empty state. */
   hasError: boolean;
   /**
    * The tab's merged error / result banners, rendered between the search box and

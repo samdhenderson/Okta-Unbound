@@ -15,7 +15,7 @@
  *   whose pause did not land.
  * - **A partial retire** names each rule Okta did not confirm, records the merge
  *   as partial, and the **Retry retiring** follow-up touches only those rules.
- * - **Attribution:** the resolved admin, or nobody, never a placeholder (`D-013`).
+ * - **Attribution:** the resolved admin, or nobody, never a placeholder.
  *
  * The runner is the real `runBatch`, so stop-on-error behaves as shipped. The
  * undo manager and the audit store are mocked. Every identifier is fake.

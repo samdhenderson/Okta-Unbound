@@ -1,10 +1,13 @@
 /**
  * @module sidepanel/components/panelTop/LaunchpadRow
- * @description One row in the launchpad — a Jump back entry, a search result,
- * or a matched panel command — as a `ListRow` that is a `menuitem`.
+ * @description One row in the launchpad, as a `ListRow` that is a `menuitem`: a Jump back entry,
+ * a search result, or a matched panel command.
  *
- * `ListRow` takes the `role` and `tabIndex` a menu item needs, and the menu,
- * not the row, owns the arrow keys, so the row needs no raw control of its own.
+ * @remarks
+ * - `ListRow` takes the `role` and `tabIndex` a menu item needs, and the menu, not the row,
+ *   owns the arrow keys, so the row needs no raw control of its own.
+ *
+ * @see docs/page-shell.md
  */
 import React, { useEffect, useRef } from 'react';
 import { ListRow, type ListRowFrame } from '../shared';
@@ -17,7 +20,7 @@ import {
   type LaunchpadVerb,
 } from './launchpadModel';
 
-/** Props for {@link LaunchpadEntityRow}. */
+/** Props for the entity row. */
 interface LaunchpadEntityRowProps {
   /** The entity the row opens. */
   entity: LaunchpadEntity;
@@ -97,7 +100,7 @@ export const LaunchpadEntityRow: React.FC<LaunchpadEntityRowProps> = ({
   );
 };
 
-/** Props for {@link LaunchpadCommandRow}. */
+/** Props for the command row. */
 interface LaunchpadCommandRowProps {
   /** The command the row runs. */
   command: LaunchpadVerb;

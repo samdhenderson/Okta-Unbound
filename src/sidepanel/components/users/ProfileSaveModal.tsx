@@ -1,25 +1,20 @@
 /**
  * @module sidepanel/components/users/ProfileSaveModal
- * @description The last thing between an admin's profile edits and a live write
- * to Okta: it restates every change, offers the blast-radius analysis, and
- * confirms.
+ * @description The last thing between an admin's profile edits and a live write to Okta: it
+ * restates every change, offers the blast-radius analysis, and confirms.
  *
- * Purely presentational — the draft, the diff and the request live in
- * `useProfileEdit`, and the prediction in `useBlastRadius`.
- *
- * It restates rather than summarises: every changed attribute with **both** sides,
- * and the two states a form cannot show given words rather than blanks — an unset
- * prior value reads `— not set`, an emptied new value `— cleared`. Values wrap and
- * never truncate.
- *
- * `login` gets its own `danger` alert **in addition to** the overwrite warning
- * (`DraftChange.changesSignIn` marks it): every other attribute describes a
- * person, `login` is how they get in.
- *
- * The analysis is opt-in and offered once — the draft cannot change while the
- * modal is open, so the Analyze button is replaced by its answer.
- * `BlastRadiusReport` renders nothing under `not-computed`, so it is mounted
- * unconditionally.
+ * @remarks
+ * - Purely presentational. The draft, the diff and the request live in `useProfileEdit`, and the
+ *   prediction in `useBlastRadius`.
+ * - It restates rather than summarises: every changed attribute with both sides, and the two
+ *   states a form cannot show are given words rather than blanks. An unset prior value reads
+ *   `— not set`, an emptied new value `— cleared`. Values wrap and never truncate.
+ * - `login` gets its own `danger` alert in addition to the overwrite warning
+ *   (`DraftChange.changesSignIn` marks it). Every other attribute describes a person, and `login`
+ *   is how they get in.
+ * - The analysis is opt-in and offered once. The draft cannot change while the modal is open, so
+ *   the Analyze button is replaced by its answer.
+ * - `BlastRadiusReport` renders nothing under `not-computed`, so it is mounted unconditionally.
  */
 import React from 'react';
 import { AlertMessage, Badge, Button, Eyebrow, Modal, type GroupNameResolver } from '../shared';
@@ -33,11 +28,11 @@ import { pluralNoun } from '../../../shared/utils/plural';
 /** Props for {@link ProfileSaveModal}. */
 export interface ProfileSaveModalProps {
   /**
-   * The changes awaiting confirmation — the nullable discriminant that opens the
+   * The changes awaiting confirmation. It is the nullable discriminant that opens the
    * modal. `null` closes it; a parent sets it only when the diff is non-empty.
    */
   changes: readonly DraftChange[] | null;
-  /** Whose profile this is, for the warning sentence. **PII** — escaped by React, never logged. */
+  /** Whose profile this is, for the warning sentence. **PII**, escaped by React and never logged. */
   userName: string;
   /**
    * Dismiss without writing anything. Escape, overlay click and the close button

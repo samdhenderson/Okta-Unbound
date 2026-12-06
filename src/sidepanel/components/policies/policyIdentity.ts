@@ -1,16 +1,17 @@
 /**
  * @module sidepanel/components/policies/policyIdentity
- * @description Turns an app authentication policy into the header's identity
- * descriptor, beside `groupIdentity`, `userIdentity` and `ruleIdentity`.
+ * @description Turns an app authentication policy into the header's identity descriptor,
+ * beside `groupIdentity`, `userIdentity` and `ruleIdentity`.
  *
- * A validated `OktaPolicyListItem` in, plain data out: no JSX and no `oktaOrigin`,
- * so the status word, the kind and the omissions are testable without rendering.
- * Every field the list row carries is lenient at the boundary, so each fact is
- * **omitted** when Okta did not report it rather than shown as a stand-in
- * (`docs/claims.md`).
+ * @remarks
+ * - A validated `OktaPolicyListItem` in, plain data out: no JSX and no `oktaOrigin`. The
+ *   status word, the kind and the omissions are testable without rendering.
+ * - Every field the list row carries is lenient at the boundary. Each fact is omitted
+ *   when Okta did not report it, never shown as a stand-in (`docs/claims.md`).
+ * - There is no `link`. {@link shared/utils/oktaUrl.OktaAdminTarget} has no policy route,
+ *   and a link the builder cannot build correctly is not built.
  *
- * **There is no `link`.** {@link shared/utils/oktaUrl.OktaAdminTarget} has no policy
- * route, and a link the builder cannot build correctly is not built.
+ * @see docs/claims.md
  */
 import {
   extractAccessPolicyKind,

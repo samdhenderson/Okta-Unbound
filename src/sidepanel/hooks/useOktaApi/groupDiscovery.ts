@@ -1,6 +1,9 @@
 /**
- * @module hooks/useOktaApi/groupDiscovery
- * @description Group discovery and search operations
+ * @module sidepanel/hooks/useOktaApi/groupDiscovery
+ * @description Read-only group discovery and search operations: listing, member counts,
+ * org-wide and per-group rules, search, and by-id lookups.
+ *
+ * @see docs/architecture.md
  */
 
 import type { CoreApi } from './core';
@@ -45,7 +48,7 @@ export function createGroupDiscoveryOperations(coreApi: CoreApi, oktaOrigin?: st
    *
    * @param groupId - Group to size.
    * @returns The first-page member count (max 200), or `0` on failure.
-   * @remarks Intentionally does NOT walk pagination — for groups larger than one
+   * @remarks Intentionally does NOT walk pagination. For groups larger than one
    * page this returns the page size (200), i.e. a floor, not the exact total.
    */
   const getGroupMemberCount = async (groupId: string): Promise<number> => {
@@ -60,7 +63,7 @@ export function createGroupDiscoveryOperations(coreApi: CoreApi, oktaOrigin?: st
 
       return 0;
     } catch {
-      // Throws: the request path through the scheduler; its message can be Okta's errorSummary. Fixed string only (D-187).
+      // Throws: the request path through the scheduler; its message can be Okta's errorSummary. Fixed string only.
       log.error(`Failed to get member count for group ${groupId}`);
       return 0;
     }
@@ -91,7 +94,7 @@ export function createGroupDiscoveryOperations(coreApi: CoreApi, oktaOrigin?: st
    * The org's display rules, read through the panel's one org-rules source.
    *
    * Exists for callers that attribute rules across many groups: without it, a
-   * cold start leaves every row's `hasRules`/`ruleCount` reading `0` —
+   * cold start leaves every row's `hasRules`/`ruleCount` reading `0`,
    * indistinguishable from "no rule feeds this group".
    *
    * @returns The org-wide display rules, or `null` when they could not be read
@@ -99,14 +102,14 @@ export function createGroupDiscoveryOperations(coreApi: CoreApi, oktaOrigin?: st
    * rather than failing the whole load. `null` is never `[]`: an org with no
    * rules is a real answer, a failed read is not.
    * @remarks Costs nothing when the snapshot can answer and at most one
-   * paginated rules listing for the whole org otherwise — never one request per
+   * paginated rules listing for the whole org otherwise, never one request per
    * group.
    */
   const ensureGroupRulesLoaded = async (): Promise<FormattedRule[] | null> => {
     try {
       return await getOrgGroupRules();
     } catch {
-      // Throws: loadRules, the org-rules walk; its message can be Okta's errorSummary. Fixed string only (D-187).
+      // Throws: loadRules, the org-rules walk; its message can be Okta's errorSummary. Fixed string only.
       log.error('Failed to load the org-wide group rules');
       return null;
     }
@@ -120,7 +123,7 @@ export function createGroupDiscoveryOperations(coreApi: CoreApi, oktaOrigin?: st
    * none target the group.
    * @throws When the org's rules cannot be read, with the failing status.
    * @remarks Filters the org-wide payload from {@link loadOrgRules}, so two
-   * concurrent lookups — a group open issues two — share one read, and a cold
+   * concurrent lookups (a group open issues two) share one read, and a cold
    * org costs one rules walk between them. The payload is the *formatted* shape:
    * `userAttributes` is synthesised during formatting, and
    * `membershipAnalysis.inferBestMatchRule` degrades to a positional guess
@@ -133,7 +136,7 @@ export function createGroupDiscoveryOperations(coreApi: CoreApi, oktaOrigin?: st
       // `actions.assignUserToGroups` onto `groupIds`.
       return rules.filter((rule) => rule.groupIds.includes(groupId));
     } catch (error) {
-      // Throws: loadRules, the org-rules walk; its message can be Okta's errorSummary. Fixed string only (D-187).
+      // Throws: loadRules, the org-rules walk; its message can be Okta's errorSummary. Fixed string only.
       log.error(`Failed to get rules for group ${groupId}`);
       // Rethrown, never `[]`: a failed read is not "no rule feeds this group"
       // (`docs/claims.md`, absent is not zero). The caller shows the reason.
@@ -170,7 +173,7 @@ export function createGroupDiscoveryOperations(coreApi: CoreApi, oktaOrigin?: st
       }
       return [];
     } catch {
-      // Throws: the request path through the scheduler; its message can be Okta's errorSummary. Fixed string only (D-187).
+      // Throws: the request path through the scheduler; its message can be Okta's errorSummary. Fixed string only.
       log.error('searchGroups error');
       return [];
     }
@@ -204,7 +207,7 @@ export function createGroupDiscoveryOperations(coreApi: CoreApi, oktaOrigin?: st
       }
       return null;
     } catch {
-      // Throws: the request path through the scheduler; its message can be Okta's errorSummary. Fixed string only (D-187).
+      // Throws: the request path through the scheduler; its message can be Okta's errorSummary. Fixed string only.
       log.error('getGroupById error');
       return null;
     }

@@ -1,13 +1,15 @@
 /**
  * @module sidepanel/components/rules/builder/useBuilderEnvelope
  * @description Wires the builder rung's envelope: the staged name and targets
- * ({@link useRuleEnvelope}), the admin-group preflight ({@link useAdminTargetCheck}),
- * the envelope the lint reads, the lint findings that belong beside the envelope's
- * fields rather than under the condition, and the rule's excluded users.
+ * ({@link useRuleEnvelope}), the admin-group preflight ({@link useAdminTargetCheck}), the
+ * envelope the lint reads, the lint findings that belong beside the envelope's fields rather
+ * than under the condition, and the rule's excluded users.
  *
- * The excluded users come from the rule as Okta holds it (`useLoadedRawRule`),
- * falling back to the listed rule; a list that carries none of either is `null` —
- * not loaded, never "no one".
+ * @remarks
+ * - The excluded users come from the rule as Okta holds it (`useLoadedRawRule`), falling back
+ *   to the listed rule. A list that carries neither is `null`: not loaded, never "no one".
+ *
+ * @see docs/rule-builder.md
  */
 import { useMemo } from 'react';
 import type { FormattedRule } from '../../../../shared/types';

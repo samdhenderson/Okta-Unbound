@@ -1,21 +1,23 @@
 /**
  * @module sidepanel/components/rules/builder/preview/usePinnedUserCheck
- * @description The preview's pinned test user: the user open in the Okta tab,
- * checked against the draft condition.
+ * @description The preview's pinned test user: the user open in the Okta tab, checked
+ * against the draft condition.
  *
- * **Loaded on a press, never on arrival.** Detecting a user page costs nothing;
- * reading the user costs one request and a walk of their groups, so the check is
- * offered with that quote and runs when pressed (the detected-user rule: admin
- * navigation never fetches on its own). Once loaded the verdict is derived from
- * the draft on every render, so it follows each edit at no cost.
+ * @remarks
+ * - Loaded on a press, never on arrival. Detecting a user page costs nothing; reading the
+ *   user costs one request and a walk of their groups, so the check is offered with that
+ *   quote and runs when pressed (the detected-user rule: admin navigation never fetches on
+ *   its own).
+ * - Once loaded, the verdict is derived from the draft on every render, so it follows each
+ *   edit at no cost.
+ * - The subject belongs to the detected user: when the Okta tab moves to another user, the
+ *   loaded subject is retracted in the same render.
+ * - The draft is assessed as a synthetic rule: the edited rule (status, exclusions, targets)
+ *   with the editor's text as its condition, or a new rule with no exclusions.
+ * - The verdict reads the condition and the exclusion list only. The rule's status is not
+ *   part of what this check says.
  *
- * The subject belongs to the detected user: when the Okta tab moves to another
- * user, the loaded subject is retracted in the same render.
- *
- * The draft is assessed as a synthetic rule: the edited rule (status, exclusions,
- * targets) with the editor's text as its condition, or a new rule with no
- * exclusions. The verdict reads the condition and the exclusion list only; the
- * rule's status is not part of what this check says.
+ * @see docs/rule-builder.md
  */
 import { useMemo } from 'react';
 import type { FormattedRule, MembershipRule, UserInfo } from '../../../../../shared/types';
@@ -100,8 +102,6 @@ function draftRule(rule: FormattedRule | null, source: string): MembershipRule {
 
 /**
  * Hold the pinned test user and their verdict on the draft.
- *
- * @param options - See {@link UsePinnedUserCheckOptions}.
  */
 export function usePinnedUserCheck({
   pageUser,

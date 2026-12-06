@@ -3,13 +3,13 @@
  * @description One entry in the History tab's verbose mode: a batch of Okta API
  * requests that shared a reason.
  *
- * A batch of one request renders its single endpoint inline; a larger batch
- * collapses to a count ("42 requests") with a disclosure — same `ListRow` +
- * `IconButton`/`aria-expanded` shape as {@link AuditLogRow}, so the two entry
- * kinds read as one list rather than two different UIs bolted together.
- *
- * Security: endpoints here were already redacted (`shared/utils/redact`) before they
- * reached storage; this component renders through React's escaping and logs nothing.
+ * @remarks
+ * - A batch of one request renders its endpoint inline. A larger batch collapses to a
+ *   count ("42 requests") with a disclosure. It uses the same `ListRow` and
+ *   `IconButton` `aria-expanded` shape as `AuditLogRow`, so the two entry kinds read as
+ *   one list.
+ * - Endpoints are redacted (`shared/utils/redact`) before they reach storage. This
+ *   component renders them through React's escaping and logs nothing.
  */
 import React, { useId } from 'react';
 import { Badge, IconButton, ListRow } from './shared';

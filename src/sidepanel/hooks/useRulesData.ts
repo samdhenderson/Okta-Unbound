@@ -2,15 +2,15 @@
  * @module sidepanel/hooks/useRulesData
  * @description Owns the Rules tab's rule list, stats, and load pipeline.
  *
- * Holds the loaded rules, aggregate stats, API-cost/last-fetch metadata, and loading
- * flag, and exposes `loadRules(force)` plus a `hydrate` the tab uses to restore
- * persisted state on mount.
- *
- * Every read goes through the panel's one org-rules source,
- * `fetchGroupRulesRequest.loadOrgRules`: the org snapshot's `rules` collection when
- * it can answer, otherwise one walk shared with every other rules reader for the
- * org. The hook also watches the snapshot through `useOrgSnapshot`, so a background
- * walk that lands while the tab is open repaints the list without a request.
+ * @remarks
+ * - Holds the loaded rules, aggregate stats, API-cost and last-fetch metadata, and the loading
+ *   flag. It exposes `loadRules(force)` plus a `hydrate` the tab uses to restore persisted
+ *   state on mount.
+ * - Every read goes through the panel's one org-rules source,
+ *   `fetchGroupRulesRequest.loadOrgRules`: the org snapshot's `rules` collection when it can
+ *   answer, otherwise one walk shared with every other rules reader for the org.
+ * - The hook also watches the snapshot through `useOrgSnapshot`, so a background walk that
+ *   lands while the tab is open repaints the list without a request.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -47,7 +47,7 @@ interface UseRulesDataOptions {
   oktaOrigin?: string | null;
   /**
    * Whether the tab is on screen. A hidden tab neither repaints from the snapshot
-   * nor drives a sync — tabs stay mounted.
+   * nor drives a sync, because tabs stay mounted.
    */
   isActive?: boolean;
 }
@@ -193,7 +193,7 @@ export function useRulesData({
         scheduleCompleteProgress(1000);
       } catch (err) {
         // The error's message can be Okta's errorSummary, so only its type reaches
-        // the reason code the banner renders; the log gets a fixed string (D-106).
+        // the reason code the banner renders; the log gets a fixed string.
         setLoadFailure(readFailureOf(err));
         log.error('Rules load failed');
         completeProgress();
@@ -227,7 +227,7 @@ export function useRulesData({
       .then((read) => {
         if (!cancelled) adopt(read, startedAt);
       })
-      // Throws: loadOrgRules, the org-rules walk; its message can be Okta's errorSummary. Fixed string only (D-187).
+      // Throws: loadOrgRules, the org-rules walk; its message can be Okta's errorSummary. Fixed string only.
       .catch(() => log.error('Rules repaint from the snapshot failed'));
     return () => {
       cancelled = true;

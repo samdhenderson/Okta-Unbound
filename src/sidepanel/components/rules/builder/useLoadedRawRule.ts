@@ -1,21 +1,23 @@
 /**
  * @module sidepanel/components/rules/builder/useLoadedRawRule
- * @description The builder's one read of the rule as Okta holds it, when it opens on
- * an existing rule.
+ * @description The builder's one read of the rule as Okta holds it, when it opens on an
+ * existing rule.
  *
- * The rules list carries a formatted rule, whose `conditionExpression` is the raw
- * text **unless the rule has none** — then the formatter substitutes the display
- * sentinel `No condition specified`, and a list restored from storage may carry no
- * `conditionExpression` at all. Editing against either would send a guard
- * expression Okta does not hold, and the save would refuse as changed-since. So the
- * builder reads the raw rule (`GET /api/v1/groups/rules/{id}`) once per rule version
- * — keyed on its `lastUpdated`, so a save's reload re-reads — and takes the condition
- * and the excluded users from it.
+ * @remarks
+ * - The rules list carries a formatted rule, whose `conditionExpression` is the raw text
+ *   unless the rule has none. Then the formatter substitutes the display sentinel
+ *   `No condition specified`, and a list restored from storage may carry no
+ *   `conditionExpression` at all. Editing against either would send a guard expression Okta
+ *   does not hold, and the save would refuse as changed-since.
+ * - So the builder reads the raw rule (`GET /api/v1/groups/rules/{id}`) once per rule version,
+ *   keyed on its `lastUpdated` so a save's reload re-reads, and takes the condition and the
+ *   excluded users from it.
+ * - It is one request, through the scheduler, gated on `isActive` via {@link useOwedLoad}.
+ * - A read that fails leaves `raw` absent, and the builder falls back to the formatted rule.
+ * - A read belongs to the version it was made for. Once the rule moves on, the old answer is
+ *   not handed out.
  *
- * One request, through the scheduler, gated on `isActive` via {@link useOwedLoad}. A
- * read that fails leaves `raw` absent, and the builder falls back to the formatted
- * rule. A read belongs to the version it was made for: once the rule moves on, the
- * old answer is not handed out.
+ * @see docs/rule-builder.md
  */
 import { useState } from 'react';
 import type { FormattedRule, OktaGroupRule } from '../../../../shared/types';

@@ -1,12 +1,15 @@
 /**
  * @module sidepanel/hooks/useUserPicker
- * @description Open/close state and a debounced user type-ahead for a modal
- * that picks one user and hands them back — the read-only half of
- * {@link useAddGroupMember}, with no mutation and no roster exclusion.
+ * @description Open/close state and a debounced user type-ahead for a modal that picks one
+ * user and hands them back. It is the read-only half of {@link useAddGroupMember}, with no
+ * mutation and no roster exclusion.
  *
- * Picking a user only reports their id: the search row is unparsed and never
- * becomes a qualification subject (`docs/claims.md`); the caller loads the
- * whole user through `useQualificationSubject`.
+ * @remarks
+ * - Picking a user only reports their id. The search row is unparsed and never becomes a
+ *   qualification subject, so the caller loads the whole user through
+ *   `useQualificationSubject`.
+ *
+ * @see docs/claims.md
  */
 
 import { useCallback, useState } from 'react';

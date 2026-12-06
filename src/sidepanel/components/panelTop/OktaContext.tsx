@@ -1,34 +1,31 @@
 /**
  * @module sidepanel/components/panelTop/OktaContext
- * @description The panel top's Okta context, leading its second row: the live Okta
- * tab, stated in words on a blue pill — its ring, its status, and the offer when it
- * moved somewhere new. The pill is as wide as it needs, up to the row's free width,
- * so a long tab name is cut at its end rather than crowding the pill.
+ * @description The panel top's Okta context, leading its second row: the live Okta tab, stated
+ * in words on a blue pill with its ring, its status, and the offer when it moved somewhere new.
  *
- * Its own subject, drawn on its own surface (`primary-light` with a
- * `primary-highlight` rule) so it never reads as part of the grey path field above,
- * which is what the panel is browsing. Every state is a word
- * ({@link module:sidepanel/components/panelTop/resolveOktaContext}): `Live`,
- * `Connecting`, `No Okta tab`, `Not connected`, `Signed out`, `Rate limited`,
- * `Throttled`, `Sync failed`. Tone is never the only signal.
+ * @remarks
+ * - The pill is as wide as it needs, up to the row's free width, so a long tab name is cut at
+ *   its end rather than crowding the pill. It is drawn on its own surface (`primary-light` with
+ *   a `primary-highlight` rule), so it never reads as part of the grey path field above, which
+ *   is what the panel is browsing.
+ * - Every state is a word (`resolveOktaContext`): `Live`, `Connecting`, `No Okta tab`,
+ *   `Not connected`, `Signed out`, `Rate limited`, `Throttled`, `Sync failed`. Tone is never
+ *   the only signal.
+ * - The pill states; it never acts on the connection. When the connection needs something
+ *   done (no tab, an unreachable tab, an ended session), the `ConnectionBanner` under the panel
+ *   top carries the sentence and the one action.
+ * - The offer: when the Okta tab lands on an entity the panel is not showing, the pill grows
+ *   "Okta tab: name", Show here and a dismiss. It stays until one of those is pressed or the
+ *   Okta tab moves on; there is no countdown.
+ * - While the tab is live, the offer stands in for the word `Live` (still read to a screen
+ *   reader), since naming the tab's page already says it is live. A problem state never yields:
+ *   its word stays, and the offer's name truncates instead. In a narrow pill the "Okta tab:"
+ *   lead goes to screen-reader text. The dismiss never shrinks, and below a 400px panel Show
+ *   here steps down a size rather than drop out.
+ * - Contrast, measured against `primary-light`: `primary-dark` 7.95:1, `neutral-700` 7.90:1,
+ *   `danger-text` 4.54:1, `warning-text` 4.53:1.
  *
- * **The pill states; it never acts on the connection.** When the connection needs
- * something done — no tab, an unreachable tab, an ended session — the
- * {@link module:sidepanel/components/panelTop/ConnectionBanner} under the panel top
- * carries the sentence and the one action (`docs/page-shell.md`).
- *
- * **The offer.** When the Okta tab lands on an entity the panel is not showing,
- * the pill grows "Okta tab: **name**", **Show here** and a dismiss. It stays until
- * one of those is pressed, or the Okta tab moves on — there is no countdown. While
- * the tab is live, the offer stands in for the word `Live` (still read to a screen
- * reader), since naming the tab's page already says it is live. A problem state
- * never yields: its word stays, and the offer's name truncates instead. In a
- * narrow pill the "Okta tab:" lead goes to screen-reader text; the dismiss never
- * shrinks, and below a 400px panel Show here steps down a size rather than drop out.
- *
- * Contrast, measured against `primary-light` (`docs/design-system.md`):
- * `primary-dark` 7.95:1, `neutral-700` 7.90:1, `danger-text` 4.54:1,
- * `warning-text` 4.53:1.
+ * @see docs/page-shell.md
  */
 import React, { useCallback, useState } from 'react';
 import { Button, IconButton, KeyMark, stillFormation } from '../shared';
@@ -74,7 +71,7 @@ export interface OktaOffer {
   onDismiss: () => void;
 }
 
-/** Props for {@link OktaContext}. */
+/** Props for the Okta context pill. */
 export interface OktaContextProps {
   /** The resolved status and ring. */
   state: OktaContextState;
@@ -106,7 +103,7 @@ const OktaRing: React.FC<{ state: OktaContextState }> = ({ state }) => {
   );
 };
 
-/** The Okta context — see the module description. */
+/** The Okta context pill. */
 const OktaContext: React.FC<OktaContextProps> = ({ state, offer }) => {
   const { status, tone } = state;
   // The offer names the tab's page, which already says it is live.

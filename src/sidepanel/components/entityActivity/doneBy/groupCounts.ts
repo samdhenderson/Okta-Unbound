@@ -1,8 +1,13 @@
 /**
  * @module sidepanel/components/entityActivity/doneBy/groupCounts
- * @description Group member counts for the Done-by picture, read from the org
- * snapshot the background already holds — zero requests. A group the snapshot
- * does not hold, or holds without stats, has no count: absent, never zero.
+ * @description Group member counts for the Done-by picture, read from the org snapshot the
+ * background already holds. It makes zero requests.
+ *
+ * @remarks
+ * - A group the snapshot does not hold, or holds without stats, has no count. It is absent,
+ *   never zero.
+ *
+ * @see docs/activity.md
  */
 import { useMemo } from 'react';
 import { useOrgSnapshot } from '../../../cache/useOrgSnapshot';

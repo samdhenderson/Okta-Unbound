@@ -272,7 +272,7 @@ describe('add fit users to group — run', () => {
     });
   });
 
-  // Retargeted for the one write flow (ADR-0026): tone and the reversibility
+  // Retargeted for the one write flow: tone and the reversibility
   // sentence come from the declared pair, and the profile sentence is a preflight line.
   it('declares an add recorded as a bulk add, and states before confirming that the profile stays', async () => {
     const verb = addFitUsersToGroupVerb(draft, { settled });

@@ -1,21 +1,20 @@
 /**
  * @module shared/rules/builder/tree/projectOie
- * @description Projection of Identity Engine EL's member reads and calls into
- * the dialect-neutral tree, for `projectTree` on an `oie` surface.
+ * @description Projects Identity Engine EL's member reads and calls into the dialect-neutral
+ * tree, for `projectTree` on an `oie` surface.
  *
- * Identity Engine EL spells the meanings Classic EL spells differently:
+ * @remarks
+ * - A profile attribute is `user.profile.department` (an attribute `user` · `department`);
+ *   a top-level property is `user.status` (the surface's member-form internal property).
+ * - A context object is read along a dotted path, `security.risk.level`, typed from
+ *   `dialect/oie`'s table.
+ * - A function is a method on its first argument, `s.toLowerCase()`. Membership is
+ *   `user.isMemberOf({…})` with a criteria map.
+ * - Each is read into the node Classic text of the same meaning produces, so nothing
+ *   downstream branches on the dialect.
+ * - Recognition is exact or an island with a reason code; nothing is approximated.
  *
- * - a profile attribute is `user.profile.department` (an attribute `user` ·
- *   `department`); a top-level property is `user.status` (the surface's
- *   member-form internal property);
- * - a context object is read along a dotted path, `security.risk.level`, typed
- *   from `dialect/oie`'s table;
- * - a function is a method on its first argument, `s.toLowerCase()`;
- * - membership is `user.isMemberOf({…})` with a criteria map.
- *
- * Each is read into the node Classic text of the same meaning produces, so
- * nothing downstream branches on the dialect. Recognition is exact or an
- * island with a reason code; nothing is approximated.
+ * @see docs/rule-expression.md
  */
 
 import type jsep from 'jsep';
@@ -101,7 +100,7 @@ function typeOf(type: string | undefined): TreeType {
 
 /**
  * An Identity Engine member read: a profile attribute, a top-level user
- * property, or a context attribute — or an island saying why it is none.
+ * property, or a context attribute, or an island saying why it is none.
  *
  * @param node - A `MemberExpression`.
  * @param ctx - The projection context (an `oie` surface).
@@ -364,13 +363,13 @@ function simpleMeaning({ criterion }: ReadCriterion): CatalogName | undefined {
 /**
  * `user.isMemberOf(…)` or `user.getGroups(…)`, read from its criterion maps.
  * Okta: an array of values for one attribute matches if any does (OR); several
- * criteria match "only if all conditions are true" (AND) — for one group, as its
+ * criteria match "only if all conditions are true" (AND) for one group, as its
  * examples state ("a group whose source ID is … and the group name starts with …").
  *
  * - A single criterion with a Classic meaning reads as that meaning.
- * - Any other documented shape — `group.type`, `group.source.id`, several
- *   criteria, several prefixes — reads as `isMemberOfCriteria` (or, for
- *   `getGroups`, `getGroupsCriteria`, a list) carrying its criteria.
+ * - Any other documented shape (`group.type`, `group.source.id`, several criteria, several
+ *   prefixes) reads as `isMemberOfCriteria` (or, for `getGroups`, `getGroupsCriteria`, a
+ *   list) carrying its criteria.
  * - Anything else is a `membership-criteria` island.
  */
 function projectCriteria(

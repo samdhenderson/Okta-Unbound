@@ -690,7 +690,7 @@ describe('detail rung: profile attributes are reachable and filterable', () => {
   });
 });
 
-// 5. The rung's two qualification checks (ADR-0010). *Check rule* is offered
+// 5. The rung's two qualification checks. *Check rule* is offered
 //    only once the inventory is available and asks Okta nothing; *Check
 //    membership* fetches the group search and nothing else, and the answer sits at
 //    rung level with its own Clear.

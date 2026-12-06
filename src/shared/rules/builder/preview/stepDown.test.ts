@@ -164,7 +164,7 @@ describe('stepDown', () => {
   });
 
   it('names the default user type when it was not read, even if a match type is also missing', () => {
-    // Retargeted from the single `user-type-not-read` code (I-058): one code per absence.
+    // Retargeted from the single `user-type-not-read` code: one code per absence.
     // Row 1 carries no type either, so both reads are missing: the default is reported.
     expect(stepDown(input({ rows: [row(1, MATCH)], defaultUserTypeId: null })).customType).toEqual({
       state: 'withheld',

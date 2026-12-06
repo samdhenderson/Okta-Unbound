@@ -1,18 +1,18 @@
 /**
  * @module sidepanel/hooks/useQualificationSubject
- * @description Hold one user as a qualification subject — the validated user
- * plus their complete group list — for a rung that browses something else.
+ * @description Hold one user as a qualification subject (the validated user plus their
+ * complete group list) for a rung that browses something else.
  *
- * The subject belongs to the rung identity that asked for it (`scopeKey`: the
- * rule id, the group id) and is **retracted, not cleared**, when that identity
- * changes: derived during render, so a stale subject never survives a frame
- * (the `useBlastRadius` shape). A run whose token has been superseded never
- * commits, so a slow load for the previous user cannot land on the next.
- *
- * `groupContext` is computed once at commit and stored beside the user, so the
- * ledger and the headline are answered over the same list.
- *
- * Logs identifiers and outcomes only.
+ * @remarks
+ * - The subject belongs to the rung identity that asked for it (`scopeKey`: the rule id, the
+ *   group id) and is retracted, not cleared, when that identity changes. The retraction is
+ *   derived during render, so a stale subject never survives a frame (the `useBlastRadius`
+ *   shape).
+ * - A run whose token has been superseded never commits, so a slow load for the previous user
+ *   cannot land on the next.
+ * - `groupContext` is computed once at commit and stored beside the user, so the ledger and
+ *   the headline are answered over the same list.
+ * - Logs identifiers and outcomes only.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -52,7 +52,7 @@ export interface UseQualificationSubjectOptions {
   targetTabId: number | null;
   /**
    * The rung identity this subject belongs to. A change retracts the subject
-   * in the same render — nothing about the previous rule or group survives.
+   * in the same render, so nothing about the previous rule or group survives.
    */
   scopeKey: string | null;
 }

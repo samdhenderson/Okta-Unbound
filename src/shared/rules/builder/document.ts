@@ -1,15 +1,18 @@
 /**
  * @module shared/rules/builder/document
- * @description The rule builder's document: the source text is the truth, and
- * the parse is derived from it.
+ * @description The rule builder's document: the source text is the truth, and the parse is
+ * derived from it.
  *
- * A {@link RuleDoc} pairs a rule expression's exact text with its spanned parse
- * (`parseRuleSource`). Every edit is a set of text patches followed by a
- * re-parse ({@link editDoc}), so text no edit touched is carried through
- * byte-for-byte — the visual and text views can never drift apart, and an
- * unparseable source is still a document (its parse says why, and where).
+ * @remarks
+ * - A {@link RuleDoc} pairs a rule expression's exact text with its spanned parse
+ *   (`parseRuleSource`).
+ * - Every edit is a set of text patches followed by a re-parse ({@link editDoc}), so text no
+ *   edit touched is carried through byte-for-byte and the visual and text views can never
+ *   drift apart.
+ * - An unparseable source is still a document: its parse says why, and where.
+ * - The source is untrusted rule text. Nothing here logs it.
  *
- * The source is untrusted rule text; nothing here logs it.
+ * @see docs/rule-builder.md
  */
 
 import type jsep from 'jsep';
@@ -50,7 +53,7 @@ export function createDoc(source: string): RuleDoc {
 }
 
 /**
- * Apply one edit — a set of patches against the document's current offsets —
+ * Apply one edit, a set of patches against the document's current offsets,
  * and re-parse. The original document is not changed.
  *
  * @param doc - The document being edited.
@@ -101,13 +104,13 @@ function childrenOf(node: jsep.Expression): SpannedExpression[] {
   return children.sort((a, b) => extentOf(a)[0] - extentOf(b)[0]);
 }
 
-/** Whether an offset lies in `[start, end]` — both ends inclusive, as a caret. */
+/** Whether an offset lies in `[start, end]`: both ends inclusive, as a caret. */
 function holds(span: Span, offset: number): boolean {
   return span[0] <= offset && offset <= span[1];
 }
 
 /**
- * The innermost node whose text holds an offset — the caret's context.
+ * The innermost node whose text holds an offset: the caret's context.
  *
  * An offset holds in a node when it lies anywhere from the node's first
  * character to just past its last, parentheses included, so a caret at either

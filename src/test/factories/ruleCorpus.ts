@@ -1,17 +1,16 @@
 /**
  * @module test/factories/ruleCorpus
- * @description A corpus of Okta group-rule expressions and fake users for
- * property tests over the rule builder (rows, edits, printing).
+ * @description A corpus of Okta group-rule expressions and fake users for property tests over the
+ * rule builder (rows, edits, printing).
  *
- * The expressions are **read from the suites that already pin them** rather
- * than copied: every single-quoted string in the evaluator's parity table and
- * the explainer's tests that reads like a rule, plus the demo org's rules and a
- * handful of builder-specific shapes (word connectives, parentheses, deep
- * nesting, status scope, text joined with `+`). Some of what the scan picks up does not parse — that
- * is wanted; projection must cope with it.
- *
- * Users are the parity table's attribute mix plus a slice of the demo org. Fakes
- * only.
+ * @remarks
+ * - The expressions are read from the suites that already pin them rather than copied: every
+ *   single-quoted string in the evaluator's parity table and the explainer's tests that reads
+ *   like a rule, plus the demo org's rules and a handful of builder-specific shapes (word
+ *   connectives, parentheses, deep nesting, status scope, text joined with `+`).
+ * - Some of what the scan picks up does not parse. That is wanted, because projection must cope
+ *   with it.
+ * - Users are the parity table's attribute mix plus a slice of the demo org. Fakes only.
  */
 
 import { readFileSync } from 'node:fs';
@@ -79,7 +78,7 @@ function ruleLiteralsIn(file: string): string[] {
 /**
  * The corpus, deduplicated, in a stable order.
  *
- * @returns Rule expression texts — most parse, some deliberately do not.
+ * @returns Rule expression texts. Most parse, some deliberately do not.
  */
 export function ruleCorpusExpressions(): readonly string[] {
   const all = [

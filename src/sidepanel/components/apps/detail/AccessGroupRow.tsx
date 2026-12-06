@@ -1,17 +1,17 @@
 /**
  * @module sidepanel/components/apps/detail/AccessGroupRow
- * @description One group in the Access tree: its name, type, size and priority,
- * and — behind the disclosure — what fills it and which app attributes it sets.
+ * @description One group in the Access tree: its name, type, size and priority, with a
+ * disclosure for what fills it and which app attributes it sets.
  *
- * Same shape as `groups/detail/GroupAppRow`: the facts in the header, the
- * explanation disclosed. Nothing here costs a request; every fact came from the
- * org snapshot or the assignment read, and an unread member count is absent
- * rather than `0`.
- *
- * Rules are stated by name, status badge and condition, the condition through
- * the shared {@link sidepanel/components/shared/RuleExpressionText}, which names
- * the group ids inside it. Group names, rule text and attribute values are
- * tenant data — escaped React text, never logged.
+ * @remarks
+ * - Same shape as `groups/detail/GroupAppRow`: the facts in the header, the explanation
+ *   disclosed.
+ * - Costs no request. Every fact came from the org snapshot or the assignment read, and an
+ *   unread member count is absent rather than `0`.
+ * - A rule is shown by name, status badge and condition. The condition goes through the shared
+ *   `RuleExpressionText`, which names the group ids inside it.
+ * - Group names, rule text and attribute values are tenant data: escaped React text, never
+ *   logged.
  */
 import React, { useId } from 'react';
 import {

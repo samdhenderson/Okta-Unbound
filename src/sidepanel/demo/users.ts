@@ -1,11 +1,15 @@
 /**
  * @module sidepanel/demo/users
- * @description The demo org's people — ~250 deterministic {@link OktaUser}s.
+ * @description The demo org's people: 250 deterministic {@link OktaUser}s.
  *
- * Generated from the pools in {@link module:sidepanel/demo/org} through a seeded
- * PRNG, so the same 250 people appear in the same order on every run. Two of
- * them are pinned as named "hero" users, because the comparison scene needs a
- * pair whose differences are worth looking at rather than two arbitrary rows.
+ * @remarks
+ * - Generated from the pools in {@link module:sidepanel/demo/org} through a seeded PRNG, so
+ *   the same 250 people appear in the same order on every run.
+ * - Two of them are pinned as named "hero" users for the comparison scene, which needs a
+ *   pair whose differences are worth looking at. A third, `DEMO_ONBOARDING_USER`, is
+ *   pinned with a mis-typed department.
+ *
+ * @see docs/component-explorer.md
  */
 import type { OktaUser, UserStatus } from '../../shared/types';
 import {
@@ -65,7 +69,7 @@ function loginSlug(first: string, last: string): string {
  *
  * Logins are de-duplicated with a numeric suffix, the way a real directory does
  * it, so two `Zara Petrov`s get `zara.petrov@` and `zara.petrov2@` rather than
- * colliding — which matters because several surfaces key on login.
+ * colliding. Several surfaces key on login.
  */
 function buildUsers(): OktaUser[] {
   const rng = new SeededRandom(20260826);
@@ -134,7 +138,7 @@ function buildUsers(): OktaUser[] {
 }
 
 /**
- * The demo org's ~250 people, in a stable order. Built once at module load and
+ * The demo org's people, in a stable order. Built once at module load and
  * shared by every consumer, so a scene must treat it as read-only.
  */
 export const demoUsers: OktaUser[] = buildUsers();

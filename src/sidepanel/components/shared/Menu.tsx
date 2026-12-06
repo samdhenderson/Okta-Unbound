@@ -1,24 +1,25 @@
 /**
  * @module sidepanel/components/shared/Menu
- * @description The ⋯ overflow menu: a short list of verbs for one row or group,
- * opening **in flow, directly below** what it acts on.
+ * @description The ⋯ overflow menu: a short list of verbs for one row or group, opening in
+ * flow, directly below what it acts on.
  *
- * In flow for the reason `Popover` and `SearchDropdown` give — the side panel's
- * scroller would clip an overlay. It is 272px wide and never wider than its
- * container, so it holds in a 360px panel.
+ * @remarks
+ * - It opens in flow because the side panel's scroller would clip an overlay (the same reason
+ *   `Popover` and `SearchDropdown` give). It is 272px wide and never wider than its container,
+ *   so it holds in a 360px panel.
+ * - It follows the WAI-ARIA menu pattern: `role="menu"` with `menuitem` / `menuitemcheckbox`
+ *   items and roving real focus. Focus lands on the first enabled item when it opens, and
+ *   ↑/↓ move it (wrapping) across every item, disabled ones included. Home/End jump, and
+ *   Enter or Space runs the item.
+ * - A disabled item stays focusable and visible so its reason is read (`aria-disabled`, with
+ *   the reason via `aria-describedby`). Enter, Space and click do nothing on it.
+ * - Escape closes and returns focus to the trigger. A pointer-down outside, or tabbing out,
+ *   closes too.
+ * - Pair it with {@link module:sidepanel/components/shared/MenuButton}, which owns the
+ *   trigger's ARIA. They are separate components because the trigger sits at the end of a row
+ *   while the menu sits below the whole row.
  *
- * WAI-ARIA menu pattern: `role="menu"` with `menuitem` / `menuitemcheckbox`
- * items and roving **real** focus — focus lands on the first enabled item when
- * it opens, ↑/↓ move it (wrapping) across every item, disabled ones included,
- * Home/End jump, Enter or Space runs it. A disabled item stays focusable so its
- * reason is read (`aria-disabled`, reason via `aria-describedby`); Enter, Space
- * and click do nothing on it. Escape closes and returns focus to the trigger; a
- * pointer-down outside or tabbing out closes too. Disabled items stay visible
- * with their reason underneath; nothing is hidden for being unavailable.
- *
- * Pair it with {@link module:sidepanel/components/shared/MenuButton}, which owns
- * the trigger's ARIA. The two are separate components because the trigger sits
- * at the end of a row while the menu sits below the whole row.
+ * @see docs/components.md
  */
 import React, { useEffect, useId, useRef, useState } from 'react';
 import MenuItemRow, { type MenuEntry, type MenuItem } from './MenuItemRow';
@@ -43,7 +44,7 @@ export interface MenuProps {
   label: string;
   /** Items and dividers, in order. */
   items: MenuEntry[];
-  /** DOM id of the menu — the trigger's `aria-controls`. */
+  /** DOM id of the menu; the trigger's `aria-controls`. */
   id?: string;
   /** Edge to align with. Defaults to `end`, under a trailing ⋯ trigger. */
   align?: MenuAlign;
@@ -54,7 +55,7 @@ const alignClasses: Record<MenuAlign, string> = {
   end: 'ml-auto',
 };
 
-/** `w-68` is 272px — the handoff's 270px on the spacing scale. */
+/** `w-68` is 272px, the handoff's 270px on the spacing scale. */
 const panelClasses =
   'mt-1 flex w-68 max-w-full flex-col gap-px p-1.5 rounded-md border border-neutral-200 ' +
   'bg-white shadow-(--shadow-overlay) focus:outline-none';

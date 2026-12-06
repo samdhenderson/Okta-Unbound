@@ -1,18 +1,20 @@
 /**
  * @module sidepanel/components/rules/builder/sentence/useFocusedView
- * @description The sentence editor's focused view: a group folded past the
- * indent limit, opened on its own at full width, with a breadcrumb back out.
+ * @description The sentence editor's focused view: a group folded past the indent limit,
+ * opened on its own at full width, with a breadcrumb back out.
  *
- * The view holds the group it opened, not only a path. After an edit, the view
- * stays open only when the edit acted inside the group (or swapped its own
- * connective) and its focus target is still inside it. Any other change, such
- * as deleting, unwrapping or moving the group, or new text from elsewhere,
- * returns to the whole expression. So the view never shows a different group
- * under the old path, and never shows the whole expression in its place unasked.
+ * @remarks
+ * - The view holds the group it opened, not only a path. After an edit it stays open only when
+ *   the edit acted inside the group (or swapped its own connective) and its focus target is
+ *   still inside it.
+ * - Any other change, such as deleting, unwrapping or moving the group, or new text from
+ *   elsewhere, returns to the whole expression. So the view never shows a different group
+ *   under the old path, and never shows the whole expression in its place unasked.
+ * - Switching views unmounts the control that had focus, so focus is placed explicitly.
+ *   Opening a group focuses the breadcrumb's current crumb. Going back out focuses the block
+ *   that was in view, or its nearest rendered ancestor.
  *
- * Switching views unmounts the control that had focus, so focus is placed
- * explicitly. Opening a group focuses the breadcrumb's current crumb. Going back
- * out focuses the block that was in view, or its nearest rendered ancestor.
+ * @see docs/rule-builder.md
  */
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { findGroup } from '../../../../../shared/rules/builder/sentence/editKit';

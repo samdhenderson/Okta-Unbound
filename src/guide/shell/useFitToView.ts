@@ -2,27 +2,20 @@
  * @module guide/shell/useFitToView
  * @description Scale a frame down until it fits the room it has been given.
  *
- * A chapter's bands are one screen each, so the panel inside a band must be
- * whole on that screen: a reader should never scroll through a frame to reach
- * the rest of the product. The frames themselves are honest about their size
- * (a palette overlay really is 1120px tall, and the frame is a deliberate
- * 440px wide), so the fit is a scale, not a crop: the box measures the room it
- * has and the frame's natural size, and sets `--guide-fit` on the frame.
+ * @remarks
+ * - A band is one screen, so the panel inside it must be whole on that screen. The frames are
+ *   honest about their size (a palette overlay really is 1120px tall, and the frame is a
+ *   deliberate 440px wide), so the fit is a scale, not a crop: the box measures the room it
+ *   has and the frame's natural size, and sets `--guide-fit` on the frame.
+ * - Both dimensions are measured, because on a phone width binds first. The smaller of the two
+ *   ratios wins.
+ * - The scale is layout-neutral: a transform does not change `offsetHeight`, so the natural
+ *   height stays readable however small the frame is drawn, and setting the token cannot feed
+ *   back into the observer.
+ * - Below the floor (0.5) the frame would be too small to read, so it overflows instead.
+ * - Without `ResizeObserver` (jsdom) the frame renders at full size.
  *
- * Both dimensions, because a phone is the case where width binds first. The
- * frame is wider than a 360px handset, and a fit that only watched height left
- * it hanging over both edges and the page scrolling sideways on six of the
- * twelve chapters. The smaller of the two ratios wins, so the frame is whole
- * in the direction that pinches.
- *
- * The scale is layout-neutral, which is what makes the measurement stable: a
- * transform does not change `offsetHeight`, so the natural height stays
- * readable however small the frame is drawn, and setting the token cannot
- * feed back into the observer.
- *
- * Below {@link FLOOR} the frame would be too small to read, so it is allowed
- * to overflow instead. No environment without `ResizeObserver` (jsdom) is
- * left holding a scale: the frame simply renders at full size.
+ * @see docs/guide.md
  */
 import { useCallback, useEffect, useState } from 'react';
 

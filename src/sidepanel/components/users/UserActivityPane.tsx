@@ -1,15 +1,17 @@
 /**
  * @module sidepanel/components/users/UserActivityPane
- * @description The user rung's Activity pane: three questions about one person,
- * each its own System Log read — what was done to them, their sign-ins and the
- * apps they opened, and what they did themselves.
+ * @description The user rung's Activity pane: three questions about one person, each its own
+ * System Log read. What was done to them, their sign-ins and the apps they opened, and what they
+ * did themselves.
  *
- * Each view reads its own scope and keeps its own range. A view is mounted the
- * first time it is chosen (its opening read: up to 3 pages) and kept, hidden,
- * after that, so switching back costs nothing and keeps its range, filters and
- * playhead.
- * Only the view on screen is active. Events live in memory for as long as the
- * rung is open and are discarded with it.
+ * @remarks
+ * - Each view reads its own scope and keeps its own range.
+ * - A view is mounted the first time it is chosen (its opening read is up to 3 pages) and kept,
+ *   hidden, after that, so switching back costs nothing and keeps its range, filters and
+ *   playhead. Only the view on screen is active.
+ * - Events live in memory for as long as the rung is open and are discarded with it.
+ *
+ * @see docs/activity.md
  */
 import React, { useState } from 'react';
 import { Select } from '../shared';

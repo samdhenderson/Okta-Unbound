@@ -3,23 +3,21 @@
  * @description One card in the Insights tab's attribute grid: how one profile
  * attribute is actually populated across this group's members.
  *
- * Purely presentational — the precomputed distribution, the ranking signals and
- * the dependent-rule list all come from the caller
- * ({@link module:sidepanel/components/members/memberAnalytics.discoverAttributeBreakdowns},
- * {@link module:sidepanel/components/members/memberAnalytics.rankAttributes} and
- * {@link module:shared/rules/groupAttributeIndex.indexRulesByAttribute}).
- *
- * Every attribute gets the same {@link InsightCard} chrome, disclosure and badge
- * strip. Severity is carried by order and by badges, never by giving a flagged
- * attribute a different shape. Three stages: collapsed (badges, bar, value
- * count), expanded (values, blanks, dependent rules), then the caller's
- * `onShowOther` modal over the full distribution.
- *
- * **Outliers are marked, never corrected.** The value list flags what
- * {@link outlierValues} judges to be drift from a dominant house style, and
- * shows that dominant value alongside. The `drift` badge is a wider claim:
- * near-duplicate spellings anywhere in the attribute, including the tail this
- * card never names.
+ * @remarks
+ * - Purely presentational: the precomputed distribution, the ranking signals and the
+ *   dependent-rule list all come from the caller
+ *   ({@link module:sidepanel/components/members/memberAnalytics.discoverAttributeBreakdowns},
+ *   {@link module:sidepanel/components/members/memberAnalytics.rankAttributes} and
+ *   {@link module:shared/rules/groupAttributeIndex.indexRulesByAttribute}).
+ * - Every attribute gets the same {@link InsightCard} chrome, disclosure and badge strip.
+ *   Severity is carried by order and by badges, never by giving a flagged attribute a
+ *   different shape.
+ * - Three stages: collapsed (badges, bar, value count), expanded (values, blanks, dependent
+ *   rules), then the caller's `onShowOther` modal over the full distribution.
+ * - Outliers are marked, never corrected. The value list flags what {@link outlierValues}
+ *   judges to be drift from a dominant house style, and shows that dominant value alongside.
+ *   The `drift` badge is a wider claim: near-duplicate spellings anywhere in the attribute,
+ *   including the tail this card never names.
  */
 import React from 'react';
 import RuleLinkRow from './RuleLinkRow';
@@ -58,27 +56,26 @@ export interface AttributeHealthCardProps {
    * Why this attribute ranks where it does, from
    * {@link module:sidepanel/components/members/memberAnalytics.attributeSignals}.
    * Rendered as badges in **every** stage, collapsed included. Empty is an
-   * answer — nothing is flagged about this attribute.
+   * answer: nothing is flagged about this attribute.
    */
   signals?: readonly AttributeSignal[];
   /**
-   * The feeding rules that reference this attribute. **Empty is an answer** — no
-   * rule currently depends on it — and renders as no block rather than "0 rules".
+   * The feeding rules that reference this attribute. **Empty is an answer**: no
+   * rule currently depends on it, and the card renders no block rather than "0 rules".
    */
   rules: AttributeRuleRef[];
   /** Deep-links a dependent rule into the Rules tab. */
   onNavigateToRule?: (ruleId: string) => void;
   /**
    * Opens the full distribution, including every value folded into the
-   * aggregated `Other` row. Omit and no "Show all" control is rendered — a
-   * drill-in is only offered when something is wired to answer it.
+   * aggregated `Other` row. Omit it and no "Show all" control is rendered.
    */
   onShowOther?: () => void;
   /**
    * Applies one value as a member filter and moves to the Members tab. Omit it
-   * and the value rows stay plain text rather than offering a filter that goes
-   * nowhere. The aggregated `Other` row is never offered either way — it stands
-   * for a set of values, so there is no single filter it could apply.
+   * and the value rows stay plain text. The aggregated `Other` row is never
+   * offered either way: it stands for a set of values, so no single filter
+   * applies.
    */
   onSelectValue?: (row: BreakdownRow) => void;
   /** Starts the card expanded. For stories and tests; the app opens cards on demand. */
@@ -87,7 +84,7 @@ export interface AttributeHealthCardProps {
 
 /**
  * One profile attribute's spread: its key, why it ranks where it does, a
- * segmented spread bar, and — one disclosure down — the values themselves, the
+ * segmented spread bar, and, one disclosure down, the values themselves, the
  * blank count, and any rule that depends on it.
  */
 const AttributeHealthCard: React.FC<AttributeHealthCardProps> = ({

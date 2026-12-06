@@ -1,13 +1,14 @@
 /**
  * @module background/reinjectContentScripts
- * @description Re-inject the manifest-declared content scripts into already-open
- * Okta tabs after an install or update, which Chrome does not do on its own.
+ * @description Re-injects the manifest's content scripts into open Okta tabs after an
+ * install or update, which Chrome does not do on its own.
  *
- * Files and match patterns are read back from `chrome.runtime.getManifest()`, so
- * injection uses the built script paths and can never reach beyond the tabs the
- * manifest already matches.
+ * @remarks
+ * - Files and match patterns are read from `chrome.runtime.getManifest()`, so injection
+ *   uses the built script paths and reaches only the tabs the manifest already matches.
+ * - The double-injection guard is in `src/content/index.ts`.
  *
- * @see `src/content/index.ts` for the matching double-injection guard
+ * @see docs/architecture.md
  */
 
 import { createLogger } from '../shared/utils/logger';
@@ -44,7 +45,7 @@ export async function reinjectContentScripts(): Promise<void> {
     try {
       tabs = await chrome.tabs.query({ url: matches });
     } catch {
-      // Throws: chrome.tabs.query failures only. Fixed string only (D-187).
+      // Throws: chrome.tabs.query failures only. Fixed string only.
       log.warn('Tab query for content script re-injection failed');
       continue;
     }

@@ -1,32 +1,18 @@
 /**
  * @module sidepanel/hooks/ruleMergeRun
- * @description Runs a merge of duplicate rules: re-read the set, refuse on any
- * change, save the kept rule's groups (and name) in place, retire the others,
- * then record it.
+ * @description Runs a merge of duplicate rules: re-read the set, refuse on any change, save the
+ * kept rule's groups (and name) in place, retire the others, then record it.
  *
- * The planning is pure and lives in `shared/rules/ruleMerge`. This module owns
- * the side effects, in a fixed order:
- *
- * 1. **Re-read every rule in the set** through `coreApi.runOperation`. A rule
- *    that cannot be read stops the run before anything is written.
- * 2. **Re-plan** from that read and compare it with the plan the reader
- *    confirmed ({@link isSameMerge}). Any difference — a group, a name, a
- *    condition — refuses as `changed-since` and writes nothing.
- * 3. **Write**, one step at a time through `runOperation`: the kept rule's pause
- *    → save → resume, then each retired rule's deactivate → delete (`DELETE`
- *    without `removeUsers`). A pause that does not land halts the run. A save
- *    that does not land still resumes the kept rule, and retires nothing — a
- *    retire before the kept rule holds the groups would drop them. A retired
- *    rule whose deactivate does not land is not deleted. Each skip is reported
- *    as `not-run`, never as a failure.
- * 4. **Record** it: one non-undoable `CONSOLIDATE_RULE` history entry carrying
- *    the kept rule's old and new name, and one `merge_rules` audit entry with
- *    the resolved actor (`D-013`: a resolved email, or `null` with
- *    `actorResolution: 'unavailable'`).
- *
- * Every write answers in three states — `done`, `rejected`, `unknown` — and an
- * `unknown` may have applied, so it is never reported as a rejection. The log
- * carries rule ids and step outcomes only.
+ * @remarks
+ * - The planning is pure and lives in `shared/rules/ruleMerge`. This module owns the side
+ *   effects, in a fixed order: re-read, re-plan, write, record.
+ * - A rule that cannot be read stops the run before anything is written.
+ * - The re-plan is compared with the plan the reader confirmed ({@link isSameMerge}). Any
+ *   difference, whether a group, a name or a condition, refuses as `changed-since` and writes
+ *   nothing.
+ * - Every write answers in three states: `done`, `rejected`, `unknown`. An `unknown` may have
+ *   applied, so it is never reported as a rejection.
+ * - The log carries rule ids and step outcomes only.
  */
 
 import type { OktaGroupRule, AuditLogEntry } from '../../shared/types';
@@ -93,10 +79,10 @@ export interface MergeStepReport {
 /**
  * What happened to one rule the merge set out to retire.
  *
- * - `retired`  — Okta confirmed the delete.
- * - `refused`  — Okta rejected the deactivate or the delete; the rule is still there.
- * - `unknown`  — a deactivate or delete was not confirmed; it may have applied.
- * - `not-run`  — the kept rule's save did not land, so no retire was attempted.
+ * - `retired`: Okta confirmed the delete.
+ * - `refused`: Okta rejected the deactivate or the delete; the rule is still there.
+ * - `unknown`: a deactivate or delete was not confirmed; it may have applied.
+ * - `not-run`: the kept rule's save did not land, so no retire was attempted.
  */
 export type RetireOutcome = 'retired' | 'refused' | 'unknown' | 'not-run';
 
@@ -110,16 +96,16 @@ export interface RetireReport {
 /**
  * What happened to the kept rule's groups.
  *
- * - `saved`     — Okta confirmed the save.
- * - `untouched` — the plan had no edit: the kept rule already held every group.
- * - `rejected`  — the save, or the pause before it, was refused; nothing changed.
- * - `unknown`   — the save, or the pause before it, was not confirmed.
+ * - `saved`: Okta confirmed the save.
+ * - `untouched`: the plan had no edit: the kept rule already held every group.
+ * - `rejected`: the save, or the pause before it, was refused; nothing changed.
+ * - `unknown`: the save, or the pause before it, was not confirmed.
  */
 export type KeptOutcome = 'saved' | 'untouched' | 'rejected' | 'unknown';
 
 /**
  * Whether the kept rule ends as active or inactive as it was found.
- * `paused` — paused and the resume was refused or never sent; `unknown` — the
+ * `paused` means paused and the resume was refused or never sent; `unknown` means the
  * pause or the resume was not confirmed.
  */
 export type KeptStatusOutcome = 'as-before' | 'paused' | 'unknown';
@@ -271,6 +257,20 @@ function retireReports(plan: RuleMergePlan, steps: readonly MergeStepReport[]): 
 /**
  * Re-read, check, write and record one merge.
  *
+ * The steps:
+ *
+ * 1. **Re-read every rule in the set** through `coreApi.runOperation`.
+ * 2. **Re-plan** from that read and compare it with the confirmed plan.
+ * 3. **Write**, one step at a time through `runOperation`: the kept rule's pause, save,
+ *    resume, then each retired rule's deactivate and delete (`DELETE` without `removeUsers`).
+ *    A pause that does not land halts the run. A save that does not land still resumes the
+ *    kept rule, and retires nothing, because a retire before the kept rule holds the groups
+ *    would drop them. A retired rule whose deactivate does not land is not deleted. Each skip
+ *    is reported as `not-run`, never as a failure.
+ * 4. **Record** it: one non-undoable `CONSOLIDATE_RULE` history entry carrying the kept rule's
+ *    old and new name, and one `merge_rules` audit entry with the resolved actor (a resolved
+ *    email, or `null` with `actorResolution: 'unavailable'`).
+ *
  * @param api - The Okta client slice (see {@link RuleMergeApi}).
  * @param request - What the reader asked to merge.
  * @param confirmed - The plan the confirm showed; the run refuses if Okta no longer matches it.
@@ -314,7 +314,7 @@ export async function executeRuleMerge(
     return { kind: 'changed-since' };
   }
 
-  // Attribution never gates the write (`D-013`); `getCurrentUser` never throws.
+  // Attribution never gates the write; `getCurrentUser` never throws.
   const actor = await api.getCurrentUser();
 
   // 3. The writes, one at a time, with their preconditions held here.
@@ -449,7 +449,7 @@ export async function executeRuleMerge(
     },
   };
   auditStore.logOperation(auditEntry).catch(() => {
-    // Throws: an IndexedDB audit write; no Okta text. Fixed string only (D-187).
+    // Throws: an IndexedDB audit write; no Okta text. Fixed string only.
     log.error('Failed to log audit entry');
   });
 

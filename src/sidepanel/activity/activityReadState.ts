@@ -1,13 +1,16 @@
 /**
  * @module sidepanel/activity/activityReadState
- * @description What a pane's System Log walk has established, worked out from
- * the pages it read: what the first page taught about the org's filter, whether
- * the category was asked of Okta or picked out of what was read, which events
- * the category keeps, and how far back the read reaches.
+ * @description What a pane's System Log walk has established, worked out from the pages it
+ * read: what the first page taught about the org's filter, whether the category was asked of
+ * Okta or picked out of what was read, which events the category keeps, and how far back the
+ * read reaches. It is pure.
  *
- * Pure, and typed for gates: nothing here reads a string meant for a human
- * (`docs/claims.md`). The hook that walks (`useEntityActivity`) applies these;
- * the pane and the pictures read the typed answers.
+ * @remarks
+ * - The answers are typed for gates: nothing here reads a string meant for a human.
+ * - The hook that walks (`useEntityActivity`) applies these. The pane and the pictures read
+ *   the typed answers.
+ *
+ * @see docs/claims.md
  */
 import type { SystemLogEvent } from '../../shared/schemas/okta';
 import type { ActivityReadAttempt, ActivityWindow } from './activityReadPlan';
@@ -19,7 +22,7 @@ import type { RequestUriSupport } from './systemLogCapabilities';
 /**
  * Where a chosen category was applied:
  * - `okta`: Okta was asked for the kind alone, so every page read holds only it.
- * - `panel`: the kind was picked out of everything read — `no-clause` when the
+ * - `panel`: the kind was picked out of everything read: `no-clause` when the
  *   kind has no filter Okta accepts (`other`), `refused` when Okta refused the
  *   filter with the kind in it. Pages then cover less time; the read says so.
  */
@@ -77,7 +80,7 @@ export function categoryRead(
 }
 
 /**
- * The events a category keeps — every event when none is chosen. Applied to
+ * The events a category keeps, which is every event when none is chosen. Applied to
  * what Okta answered too: a kind's filter is a superset of what the panel
  * classifies as the kind, never narrower.
  *
@@ -95,7 +98,7 @@ export function inCategory(
 /**
  * The oldest moment from which every event in the window was read, ISO 8601:
  * the window's start once nothing older remains, else the oldest event read
- * (of any kind — a category picked out of the read still read that far), else
+ * (of any kind, since a category picked out of the read still read that far), else
  * the window's end when nothing was read.
  *
  * @param window - The window read.

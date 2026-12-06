@@ -1,10 +1,13 @@
 /**
  * @module shared/utils/csvUtils
- * @description Shared CSV building/download helpers for export operations.
+ * @description CSV building and download helpers for export operations: value escaping, row
+ * assembly, browser download, and filename helpers.
  *
- * Covers value escaping ({@link escapeCSV}), row assembly ({@link generateCSV}),
- * browser download ({@link downloadCSV}), and filename helpers
- * ({@link sanitizeFilename}, {@link getDateForFilename}).
+ * @remarks
+ * - Every export cell goes through {@link escapeCSV}. Exports carry end-user-controlled Okta
+ *   data, so no cell is interpolated directly.
+ *
+ * @see docs/security.md
  */
 
 /**

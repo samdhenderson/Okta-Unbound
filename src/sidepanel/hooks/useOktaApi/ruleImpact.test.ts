@@ -104,7 +104,7 @@ describe('captureRuleImpact boundary validation', () => {
   });
 });
 
-describe('captureRuleImpact group-meta fetch failure logging (D-051)', () => {
+describe('captureRuleImpact group-meta fetch failure logging', () => {
   it('falls back to the rule-supplied name and logs a fixed string with the group id, never the caught message or error', async () => {
     const makeApiRequest = vi.fn(async (endpoint: string): Promise<RequestResult> => {
       if (endpoint.startsWith('/api/v1/groups/rules')) {
@@ -420,10 +420,10 @@ describe('fetchRawRules snapshot consultation', () => {
 });
 
 /**
- * An id is untrusted input (D-167): one holding `/` must stay a single encoded
+ * An id is untrusted input: one holding `/` must stay a single encoded
  * segment, or it addresses a different endpoint than the operation names.
  */
-describe('hostile ids reach the transport as one encoded segment (D-167)', () => {
+describe('hostile ids reach the transport as one encoded segment', () => {
   it('encodes a target group id on the group-meta read', async () => {
     const makeApiRequest = vi.fn(async (_endpoint: string): Promise<RequestResult> => ({
       success: true,

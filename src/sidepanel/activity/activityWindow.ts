@@ -1,11 +1,13 @@
 /**
  * @module sidepanel/activity/activityWindow
- * @description The time windows an Activity read can ask for: a preset range
- * ending now, or a custom window inside the System Log's retention.
+ * @description The time windows an Activity read can ask for: a preset range ending now, or a
+ * custom window inside the System Log's retention. It is pure.
  *
- * Pure. A preset is resolved against one injected `now` when a read starts, so
- * every later page of that read — and the copy that says "since …" — agree on
- * the same instant.
+ * @remarks
+ * - A preset is resolved against one injected `now` when a read starts, so every later page of
+ *   that read, and the copy that says "since …", agree on the same instant.
+ *
+ * @see docs/activity.md
  */
 import { SYSTEM_LOG_RETENTION_DAYS } from '../../shared/utils/systemLog';
 import type { ActivityWindow } from './activityReadPlan';
@@ -72,7 +74,7 @@ export function resolveWindow(range: ActivityRange, now: number): ActivityWindow
 }
 
 /**
- * A stable string for a range — part of the identity an owed load latches on.
+ * A stable string for a range, part of the identity an owed load latches on.
  *
  * @param range - The range.
  */

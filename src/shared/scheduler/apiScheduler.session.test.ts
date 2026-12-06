@@ -1,7 +1,7 @@
 /**
  * Tests for the two statuses the scheduler must not treat as ordinary results:
- * **401** (the session is gone — `D-007b`) and **429** (the session is fine and
- * Okta is asking us to slow down — `D-007c`).
+ * **401** (the session is gone) and **429** (the session is fine and
+ * Okta is asking us to slow down).
  *
  * They are tested together because the interesting property is the *contrast*:
  * a 429 is retried with backoff, and a 401 is never retried, because retrying an
@@ -39,7 +39,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-describe('ApiScheduler · a 429 is retried (D-007c)', () => {
+describe('ApiScheduler · a 429 is retried', () => {
   it('routes a resolved 429 into retry backoff instead of the success path', async () => {
     sendMessage.mockResolvedValue({ success: false, status: 429, error: 'Too many requests' });
     scheduler = new ApiScheduler({ maxRetries: 2, retryDelay: 1000 });
@@ -58,7 +58,7 @@ describe('ApiScheduler · a 429 is retried (D-007c)', () => {
     // Initial attempt + two retries, then the failure is finally reported.
     expect(apiCallCount()).toBe(3);
     expect(scheduler.getMetrics().retriedRequests).toBe(2);
-    // A resolved failure is a failure, not a success (`D-007c`).
+    // A resolved failure is a failure, not a success.
     expect(scheduler.getMetrics().successfulRequests).toBe(0);
     expect(scheduler.getMetrics().failedRequests).toBe(1);
   });
@@ -108,7 +108,7 @@ describe('ApiScheduler · a 429 is retried (D-007c)', () => {
   });
 });
 
-describe('ApiScheduler · a 401 suspends the session (D-007b)', () => {
+describe('ApiScheduler · a 401 suspends the session', () => {
   it('settles the rest of the queue against the first 401 instead of sending it', async () => {
     sendMessage.mockResolvedValue({ success: false, status: 401, error: 'Unauthorized' });
     scheduler = new ApiScheduler({ maxConcurrent: 5, maxRetries: 2, retryDelay: 1000 });
@@ -134,7 +134,7 @@ describe('ApiScheduler · a 401 suspends the session (D-007b)', () => {
     expect(scheduler.getState().expiredSessionTabIds).toEqual([1]);
   });
 
-  it('marks exactly the requests it never sent, so a run can count them (ADR-0028)', async () => {
+  it('marks exactly the requests it never sent, so a run can count them', async () => {
     sendMessage.mockResolvedValue({ success: false, status: 401, error: 'Unauthorized' });
     scheduler = new ApiScheduler({ maxConcurrent: 3, maxRetries: 2, retryDelay: 1000 });
 
@@ -246,7 +246,7 @@ describe('ApiScheduler · a 401 suspends the session (D-007b)', () => {
   });
 });
 
-describe('ApiScheduler · notSent means never dispatched (ADR-0028)', () => {
+describe('ApiScheduler · notSent means never dispatched', () => {
   const unauthorized = { success: false, status: 401, error: 'Unauthorized' };
 
   it('does not mark a write that was attempted, re-queued for retry, then stranded by a 401', async () => {

@@ -3,14 +3,14 @@
  * @description Supplies the read-only Applications tab from the background-owned org
  * snapshot.
  *
- * Owns the loading flag and the last-fetch timestamp, and exposes a single `loadApps`
- * trigger. A fatal sync failure is reported through a caller-supplied `onError` so the
- * tab shell decides how to surface it.
- *
- * Reading from the snapshot rather than a panel-owned cache buys two things: the
- * inventory outlives the panel, so a returning visit paints before a request is issued;
- * and apps are fresh at the same moment groups and rules are, which is what makes the
- * Overview's joins across the three trustworthy.
+ * @remarks
+ * - Owns the loading flag and the last-fetch timestamp, and exposes a single `loadApps`
+ *   trigger.
+ * - A fatal sync failure is reported through a caller-supplied `onError`, so the tab shell
+ *   decides how to surface it.
+ * - The inventory comes from the snapshot, not a panel-owned cache. It outlives the panel, so a
+ *   returning visit paints before a request is issued, and apps are fresh at the same moment
+ *   groups and rules are, which the Overview's joins across the three rely on.
  */
 
 import { useCallback } from 'react';
@@ -26,13 +26,13 @@ const log = createLogger('useAppsData');
 export interface UseAppsDataOptions {
   /**
    * Surface a fatal load failure (`''` clears it). MUST be stable
-   * (`useCallback`) — it is a dependency of the memoized `loadApps`.
+   * (`useCallback`), because it is a dependency of the memoized `loadApps`.
    */
   onError: (message: string) => void;
   /** Connected Okta tab id; the auto-load is skipped while it is null. */
   targetTabId: number | null;
   /**
-   * Connected org origin — what the snapshot is scoped by. Two Chrome tabs on
+   * Connected org origin, which the snapshot is scoped by. Two Chrome tabs on
    * the same org read one inventory; a different org gets its own.
    */
   oktaOrigin?: string | null;

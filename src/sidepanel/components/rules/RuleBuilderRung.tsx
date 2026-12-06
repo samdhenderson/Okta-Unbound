@@ -3,17 +3,17 @@
  * @description The Rules tab's condition-builder rung: the pushed wrapper around
  * `RuleBuilderView`, and the tab's handles it needs to preview and save.
  *
- * Kept mounted (hidden) under a rule pushed over it, like the Duplicates rung. Its
- * text lives in the tab's draft store, which outlives it either way. A builder for a
- * rule that is in neither the list nor the stack renders nothing rather than passing
- * for a new rule. Holds the focus target only while it is the rung on screen.
- *
- * Owns the drafts' undo history (`useDraftHistory`): the view remounts per draft key,
- * and this rung does not, so each key keeps its own history across a switch.
- *
- * Loaded lazily (`RulesTabRungs`), so its first mount lands after the push that
- * opened it, and the view stack's focus move has already found nothing to focus.
- * The rung takes focus itself on that first mount when it is the one on screen.
+ * @remarks
+ * - It stays mounted (hidden) under a rule pushed over it, like the Duplicates rung. Its text
+ *   lives in the tab's draft store, which outlives it either way.
+ * - A builder for a rule that is in neither the list nor the stack renders nothing rather than
+ *   passing for a new rule.
+ * - It holds the focus target only while it is the rung on screen.
+ * - It owns the drafts' undo history (`useDraftHistory`). The view remounts per draft key and this
+ *   rung does not, so each key keeps its own history across a switch.
+ * - It is loaded lazily (`RulesTabRungs`), so its first mount lands after the push that opened it
+ *   and the view stack's focus move has already found nothing to focus. The rung takes focus
+ *   itself on that first mount when it is the one on screen.
  */
 import React, { useEffect, useMemo } from 'react';
 import RuleBuilderView from './builder/RuleBuilderView';
@@ -44,7 +44,7 @@ export interface RuleBuilderRungProps {
   rules: FormattedRule[];
   /** The tab's one Okta client. */
   api: ReturnType<typeof useOktaApi>;
-  /** Turn a rule on — the tab's lifecycle write. */
+  /** Turn a rule on: the tab's lifecycle write. */
   onActivateRule: (ruleId: string) => void;
   /** Open a rule's rung once the list holds it. */
   onOpenRule: (ruleId: string) => void;
@@ -64,11 +64,7 @@ export interface RuleBuilderRungProps {
   isActive: boolean;
 }
 
-/**
- * The builder rung.
- *
- * @param props - See {@link RuleBuilderRungProps}.
- */
+/** The builder rung. */
 const RuleBuilderRung: React.FC<RuleBuilderRungProps> = ({
   entry,
   onScreen,

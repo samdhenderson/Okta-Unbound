@@ -1,34 +1,25 @@
 /**
  * @module sidepanel/hooks/useUsersTabProfileEdit
- * @description Wires profile editing into the Users tab: the draft, the
- * blast-radius prediction, the outcome banner, and the one Undo the panel offers
- * inline.
+ * @description Wires profile editing into the Users tab: the draft, the blast-radius
+ * prediction, the outcome banner, and the one Undo the panel offers inline.
  *
- * A composition hook: {@link module:sidepanel/hooks/useProfileEdit} owns the draft
- * and the write, {@link module:sidepanel/hooks/useBlastRadius} the prediction, and
- * {@link module:sidepanel/hooks/useUndoAction} the restore. Four rules govern how
- * they fit together.
- *
- * There is no `user` cache key: the selected user is a plain object in
- * `useUsersTabState`'s React state, so
- * {@link UseUsersTabProfileEditOptions.onUserUpdated} is the only thing that puts
- * Okta's answer back where the pane reads it. An undo is a second forward write and
- * `useUndoAction` returns no user, so a successful undo re-reads once and lifts
- * that.
- *
- * A blast-radius report is true only for the draft it was computed from, and a
- * stale one is indistinguishable on screen from a fresh one, so every change to
- * `draftPatch` resets it here.
- *
- * A non-GET is never retried, so a transport error means the write may have
- * applied: `'unknown'` becomes a `warning` asking the reader to reload, with no
- * Undo offered. Only a confirmed `'saved'` gets the Undo affordance, and its
- * history entry is read back from `actions[0]` guarded on type, status, subject and
- * not-itself-an-undo; a miss just means no Undo button.
- *
- * Attribute names, labels, values and the user's name are tenant data and
- * frequently PII: nothing in this module logs, and drift is reported by attribute
- * name only.
+ * @remarks
+ * - A composition hook: {@link module:sidepanel/hooks/useProfileEdit} owns the draft and the
+ *   write, {@link module:sidepanel/hooks/useBlastRadius} the prediction, and
+ *   {@link module:sidepanel/hooks/useUndoAction} the restore.
+ * - There is no `user` cache key: the selected user is a plain object in `useUsersTabState`'s
+ *   React state, so {@link UseUsersTabProfileEditOptions.onUserUpdated} is the only thing that
+ *   puts Okta's answer back where the pane reads it. An undo is a second forward write and
+ *   `useUndoAction` returns no user, so a successful undo re-reads once and lifts that.
+ * - A blast-radius report is true only for the draft it was computed from, and a stale one is
+ *   indistinguishable on screen from a fresh one, so every change to `draftPatch` resets it.
+ * - A non-GET is never retried, so a transport error means the write may have applied:
+ *   `'unknown'` becomes a `warning` asking the reader to reload, with no Undo offered. Only a
+ *   confirmed `'saved'` gets the Undo affordance, and its history entry is read back from
+ *   `actions[0]` guarded on type, status, subject and not-itself-an-undo. A miss means no Undo
+ *   button.
+ * - Attribute names, labels, values and the user's name are tenant data and frequently PII.
+ *   Nothing in this module logs, and drift is reported by attribute name only.
  */
 
 import { useCallback, useEffect, useMemo } from 'react';
@@ -51,9 +42,9 @@ import { useProfileEdit, type AttributeEditCell } from './useProfileEdit';
 import { useUndoAction } from './useUndoAction';
 
 /**
- * Everything the Profile pane needs to be editable, as one bundle —
- * {@link module:sidepanel/components/users/UserDetailPanel}'s `profileEdit` prop.
- * One prop rather than fifteen because the three parts are only correct together:
+ * Everything the Profile pane needs to be editable, as one bundle: the
+ * {@link module:sidepanel/components/users/UserDetailPanel} `profileEdit` prop.
+ * It is one prop rather than fifteen because the three parts are only correct together:
  * the header's `changeCount`, the `cells`, and the `save` confirmation all describe
  * one draft.
  */
@@ -63,7 +54,7 @@ export interface UserProfileEditing {
   /** Attribute Okta name → its edit cell. Empty outside edit mode. */
   cells: Readonly<Record<string, AttributeEditCell>>;
   /**
-   * The save confirmation's props, less `userName` — the panel already holds the
+   * The save confirmation's props, less `userName`. The panel already holds the
    * user, and deriving the name there is what stops the dialog naming somebody
    * other than the profile behind it.
    */
@@ -81,7 +72,7 @@ function attributeCountLabel(count: number): string {
  * A re-application of `attributeEditability`, never a second rule: the flag that
  * decides whether Edit is offered and the cells that appear once it is pressed must
  * come from the same verdicts. It mirrors `useProfileEdit`'s `indexAttributes`
- * tie-break, because a name can legitimately appear twice — the locked verdict
+ * tie-break, because a name can legitimately appear twice, and the locked verdict
  * wins.
  *
  * @param attributes - The inventory exactly as the pane renders it.
@@ -138,20 +129,17 @@ export interface UseUsersTabProfileEditOptions {
   /** The tab's selected user; every verb no-ops without one. */
   user: OktaUser | null;
   /**
-   * The attribute inventory as `useUserDetailPanes` resolved it — the same array
+   * The attribute inventory as `useUserDetailPanes` resolved it: the same array
    * the pane renders, so the editor cannot offer a control for something the
    * reader cannot see.
    */
   attributes: readonly AttributeDescriptor[];
   /**
-   * The user's **complete** membership list, for the blast-radius engine. A
-   * partial list turns every omitted group into a confident `false`
-   * (`useBlastRadius`).
-   */
-  /**
-   * The user's memberships, or `undefined` when they have not been read. Passed
-   * straight to {@link useBlastRadius}, which reports `not-computed` rather than
-   * judging an edit against a list nobody fetched.
+   * The user's **complete** membership list, for the blast-radius engine, or
+   * `undefined` when it has not been read. A partial list turns every omitted group
+   * into a confident `false`. `undefined` is passed straight to {@link useBlastRadius},
+   * which reports `not-computed` rather than judging an edit against a list nobody
+   * fetched.
    */
   memberships: GroupMembership[] | undefined;
   /** The org's rule inventory, three-state. `unresolved` predicts nothing at all. */
@@ -167,12 +155,12 @@ export interface UseUsersTabProfileEditOptions {
   /** Tab whose scheduler runs the write. */
   targetTabId: number | undefined;
   /**
-   * Whether the Profile pane is actually on screen — `isActive && pane ===
+   * Whether the Profile pane is actually on screen: `isActive && pane ===
    * 'profile'`. `false` blocks entering edit mode and blocks the write, so a
    * hidden tab never writes to a profile out of view.
    */
   enabled: boolean;
-  /** Lifts a refreshed user into the tab's state. See the module header for why this is mandatory. */
+  /** Lifts a refreshed user into the tab's state. Nothing else updates the pane's user. */
   onUserUpdated: (user: OktaUser) => void;
   /**
    * Re-reads the user's group memberships, because a profile write may have moved
@@ -190,7 +178,7 @@ export interface UseUsersTabProfileEditOptions {
   onMembershipsChanged: (user: OktaUser) => void;
   /**
    * Publishes the tab's result banner. The optional second argument is the
-   * banner's inline action — there is no toast primitive in this panel, and
+   * banner's inline action. There is no toast primitive in this panel, and
    * `AlertMessage`'s action slot is where an inline Undo belongs.
    */
   onResult: (message: AlertMessageData, action?: AlertAction) => void;
@@ -199,9 +187,8 @@ export interface UseUsersTabProfileEditOptions {
 /**
  * Everything the Users tab needs to make its Profile pane editable.
  *
- * @param options - See {@link UseUsersTabProfileEditOptions}.
  * @returns The bundle {@link sidepanel/components/users/UserDetailPanel} takes as
- *   its `profileEdit` prop — the header controls, the per-attribute cells, and
+ *   its `profileEdit` prop: the header controls, the per-attribute cells, and
  *   the save confirmation's props.
  *
  * @example

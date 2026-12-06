@@ -225,7 +225,7 @@ describe('useEntitySearchSources', () => {
   });
 
   describe('fetchers', () => {
-    it('separates "no such app" from "the lookup did not complete" (D-007a)', async () => {
+    it('separates "no such app" from "the lookup did not complete"', async () => {
       const { result } = renderSources({});
 
       // A real 404 is the only answer that may report an absence.
@@ -247,7 +247,7 @@ describe('useEntitySearchSources', () => {
         status: 401,
       });
     });
-    it('reports an INVALID rule as broken, not as active (D-085)', async () => {
+    it('reports an INVALID rule as broken, not as active', async () => {
       const { result } = renderSources({});
 
       api.getRawGroupRule.mockResolvedValueOnce({

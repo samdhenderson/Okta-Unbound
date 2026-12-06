@@ -1,12 +1,16 @@
 /**
  * @module sidepanel/components/entityActivity/ActivityEventFacts
- * @description An event opened in place: its structured facts — type, outcome,
- * actor and how it was attributed, targets, client, request and session — and
- * the pivots that read every event sharing one of them.
+ * @description An event opened in place: its structured facts (type, outcome, actor and how it
+ * was attributed, targets, client, request and session) and the pivots that read every event
+ * sharing one of them.
  *
- * Pure render over a validated event. A fact the event did not carry is
- * omitted, never printed as "None" or "No". Every value is tenant data rendered
- * as escaped text. Pivots are offered only when the pane wired a handler.
+ * @remarks
+ * - Pure render over a validated event.
+ * - A fact the event did not carry is omitted, never printed as "None" or "No".
+ * - Every value is tenant data rendered as escaped text.
+ * - Pivots are offered only when the pane wired a handler.
+ *
+ * @see docs/activity.md
  */
 import React from 'react';
 import { Button, CopyButton, CopyableId, EntityLink } from '../shared';

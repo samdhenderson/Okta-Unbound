@@ -1,7 +1,7 @@
 /**
  * GroupActionBar's selection bar: the count and its note, Set attribute over
  * the ticked rows, Remove behind More, and the filter-scoped "Set attribute on
- * N members" out of reach while the bar shows (ADR-0027).
+ * N members" out of reach while the bar shows.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, within } from '@testing-library/react';

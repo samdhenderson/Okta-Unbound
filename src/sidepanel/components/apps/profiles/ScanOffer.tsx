@@ -1,13 +1,14 @@
 /**
  * @module sidepanel/components/apps/profiles/ScanOffer
- * @description The Profiles pane before a scan — the offer first: one sentence
- * of what the scan finds, *Scan assignments* beside its cost, and *What gets
- * compared* folded underneath.
+ * @description The Profiles pane before a scan. The offer comes first: one sentence of
+ * what the scan finds, *Scan assignments* beside its cost, and *What gets compared*
+ * folded underneath.
  *
- * The cost is pages and pace, never a duration: how long the walk takes depends
- * on everyone else's traffic, which the panel does not know. After a scan
- * stopped or failed, the same offer returns under the sentence that says why
- * nothing is shown.
+ * @remarks
+ * - The cost is pages and pace, never a duration. How long the walk takes depends on
+ *   everyone else's traffic, which the panel does not know.
+ * - After a scan stopped or failed, the same offer returns under the sentence that says
+ *   why nothing is shown.
  */
 import React from 'react';
 import { DetailSection } from '../../shared';
@@ -27,15 +28,11 @@ export interface ScanOfferProps {
   cost: AssignmentScanCost | null;
   /** Start the scan; omitted when no Okta tab is connected. */
   onScan?: () => void;
-  /** Why an earlier scan shows nothing — stopped, or failed at a step. */
+  /** Why an earlier scan shows nothing: stopped, or failed at a step. */
   notice?: string;
 }
 
-/**
- * The before-scan offer.
- *
- * @param props - See {@link ScanOfferProps}.
- */
+/** Render the before-scan offer. */
 const ScanOffer: React.FC<ScanOfferProps> = ({ appLabel, attributes, cost, onScan, notice }) => (
   <div className="space-y-(--sp-rung)">
     <DetailSection>

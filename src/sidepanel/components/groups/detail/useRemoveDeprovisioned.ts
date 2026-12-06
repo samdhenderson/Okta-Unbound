@@ -1,19 +1,19 @@
 /**
  * @module sidepanel/components/groups/detail/useRemoveDeprovisioned
- * @description The group-detail rung's bulk *Remove deprovisioned* on the shared
- * write flow: one {@link useVerbRun} machine running
- * {@link module:sidepanel/selection/verbs/groupCleanupVerb.removeDeprovisionedVerb},
- * rendered by the rung's `VerbRunner`.
+ * @description The group-detail rung's bulk *Remove deprovisioned* on the shared write flow: one
+ * {@link useVerbRun} machine running
+ * {@link module:sidepanel/selection/verbs/groupCleanupVerb.removeDeprovisionedVerb}, rendered by
+ * the rung's `VerbRunner`.
  *
- * So the removal gets the same screens as every other write — it measures before
- * it confirms, its dialog stays through the run, it can be sent to the activity
- * bar and reopened, and its outcome lists every member it did not remove by
- * reason — instead of a confirm that closed before its own spinner and error
- * could render.
+ * @remarks
+ * - The removal gets the same screens as every other write. It measures before it confirms, its
+ *   dialog stays through the run, it can be sent to the activity bar and reopened, and its
+ *   outcome lists every member it did not remove by reason.
+ * - The operation is reached through the rung's one Okta client. A second would be a second
+ *   `wrapOperation` island, and the activity bar's one stop control could then target the wrong
+ *   operation.
  *
- * The operation is reached through the rung's one Okta client. A second would be
- * a second `wrapOperation` island, and the activity bar's one stop control could
- * then target the wrong operation.
+ * @see docs/selection-verbs.md
  */
 import { useCallback, useMemo } from 'react';
 import { EMPTY_BASKET } from '../../../selection/selectionStore';
@@ -32,7 +32,7 @@ export interface UseRemoveDeprovisionedOptions {
   oktaOrigin?: string | null;
   /**
    * Called once a run has an outcome, whatever it is. Wire it to the page's
-   * roster refresh — never hand-filter the roster instead: a run that stops at a
+   * roster refresh and never hand-filter the roster instead: a run that stops at a
    * 403 wall would make a local filter lie about who is still a member.
    */
   onDone: () => void;

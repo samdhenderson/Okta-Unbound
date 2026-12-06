@@ -1,17 +1,16 @@
 /**
  * @module shared/rules/ruleMerge
- * @description Pure planning for a merge of duplicate rules: keep one rule, save
- * the set's target groups (and optionally a new name) onto it in place, then
- * retire every other rule.
+ * @description Pure planning for a merge of duplicate rules: keep one rule, save the set's
+ * target groups (and optionally a new name) onto it in place, then retire every other rule.
  *
- * Planned from **freshly read** raw rules, never from the list the set was
- * found in: the list does not carry `people.groups.include` and may be stale.
- * {@link planRuleMerge} refuses unless every rule still matches the same people
- * ({@link haveIdenticalConditions}), and builds the kept rule's edit with
- * `planTargetEdit`, so the rename checks and Okta's limits are the same ones
- * the edit flow runs.
- *
- * Pure: no request is made here. The executor is `hooks/useRuleMerge`.
+ * @remarks
+ * - It plans from freshly read raw rules, never from the list the set was found in: the list
+ *   does not carry `people.groups.include` and may be stale.
+ * - {@link planRuleMerge} refuses unless every rule still matches the same people
+ *   ({@link haveIdenticalConditions}).
+ * - It builds the kept rule's edit with `planTargetEdit`, so the rename checks and Okta's
+ *   limits are the same ones the edit flow runs.
+ * - Pure: no request is made here. The executor is `hooks/useRuleMerge`.
  */
 
 import type { GroupRuleStatus, OktaGroupRule } from '../types';
@@ -47,7 +46,7 @@ export interface RuleMergePlan {
   kept: KeptRuleState;
   /**
    * The kept rule's edit, or `null` when it already holds every target group
-   * and keeps its name — a retry after a partial merge, or a set whose other
+   * and keeps its name: a retry after a partial merge, or a set whose other
    * rules feed nothing new.
    */
   edit: RunnableTargetEdit | null;
@@ -68,11 +67,11 @@ export interface RuleMergePlan {
 /**
  * Why a merge cannot run, read from the fresh rules.
  *
- * - `not-identical` — the rules no longer share one condition and one set of
- *   exclusions, so merging them would change who is matched.
- * - `missing-kept`  — the kept rule is not among the rules read.
- * - `blocked`       — the kept rule's edit is blocked (`planTargetEdit`): it is
- *   Broken, the union is over the limit, or the new name is not allowed.
+ * - `not-identical`: the rules no longer share one condition and one set of exclusions, so
+ *   merging them would change who is matched.
+ * - `missing-kept`: the kept rule is not among the rules read.
+ * - `blocked`: the kept rule's edit is blocked (`planTargetEdit`): it is Broken, the union
+ *   is over the limit, or the new name is not allowed.
  */
 export type MergeRefusal =
   | { kind: 'not-identical' }

@@ -1,34 +1,32 @@
 /**
  * @module sidepanel/components/ActivityBarView
- * @description Pure presentation of the unified activity bar.
+ * @description Pure presentation of the unified activity bar. It renders merged scheduler and
+ * operation state ({@link ActivityView}) as one fixed bottom bar. Expanded, it is one header
+ * row, then the operation ledger, the reset timeline, and the bucket rack.
  *
- * Renders merged scheduler + operation state ({@link ActivityView}) as one fixed
- * bottom bar with a **stable layout**: the identity cluster, the standing slot and
- * the action area are always mounted, so values coming and going swap text in place
- * instead of adding and removing DOM. All state arrives as props; timers and context
- * wiring live in {@link useActivityBar}. Expanded, it is one header row, then the
- * operation ledger, the reset timeline, and the bucket rack.
+ * @remarks
+ * - The layout is stable: the identity cluster, the standing slot and the action area are
+ *   always mounted, so values coming and going swap text in place instead of adding and
+ *   removing DOM. All state arrives as props. Timers and context wiring live in
+ *   {@link useActivityBar}.
+ * - The bar is `position: fixed`, so it measures itself and publishes `--activity-h` on the
+ *   document root, because there is exactly one activity bar in the panel. The app scroll
+ *   root consumes it as bottom padding.
+ * - **Stop** is offered only while there is something to stop (an operation running or a
+ *   request queued), and asks the container's stop question rather than acting on the press.
+ *   Idle, there is no Stop at all, and the action slot keeps its width so nothing reflows when
+ *   one arrives.
+ * - Above the bar's own line sit the docked runs ({@link RunDockList}): writes sent to the
+ *   background from their dialog, or settled there and waiting to be read, each with
+ *   **Open**.
+ * - Values animate, layout does not. The only motion is the progress track's `width` and the
+ *   collapse chevron's `rotate`, and the busy dot and progress width carry `.motion-exempt`
+ *   because they encode live state.
+ * - The condensed and full layouts are not cross-faded. Both trees in the DOM at once would
+ *   duplicate two controls in the tab order, announce the `role="status"` region twice, and
+ *   move the bar's top edge.
  *
- * The bar is `position: fixed`, so it measures itself and publishes `--activity-h`
- * on the document root — the app scroll root consumes it as bottom padding, which
- * keeps the reserve from drifting as the bar's height changes. Document root rather
- * than a scope, because there is exactly one activity bar in the panel.
- *
- * **Stop** is offered only while there is something to stop — an operation
- * running or a request queued — and asks the container's stop question rather
- * than acting on the press. Idle, there is no Stop at all; the action slot keeps
- * its width, so nothing reflows when one arrives.
- *
- * Above the bar's own line sit the **docked runs** ({@link RunDockList}): writes
- * sent to the background from their dialog, or settled there and waiting to be
- * read, each with **Open**.
- *
- * Motion policy: values animate, layout does not. The only motion is the progress
- * track's `width` and the collapse chevron's `rotate`; the busy dot and progress
- * width carry `.motion-exempt` because they encode live state. The condensed and
- * full layouts are not cross-faded — both trees in the DOM at once would duplicate
- * two controls in the tab order, announce the `role="status"` region twice, and move
- * the bar's top edge.
+ * @see docs/page-shell.md
  */
 import React, { useRef } from 'react';
 import { Button, IconButton } from './shared';
@@ -46,7 +44,7 @@ import type { DockedRun } from './selection/run/runDock';
 export interface ActivityBarViewProps {
   /** Merged, display-ready activity state. */
   view: ActivityView;
-  /** Invoked on **Stop** — the container puts its stop question; nothing stops on the press. */
+  /** Invoked on **Stop**. The container puts its stop question; nothing stops on the press. */
   onCancel: () => void;
   /**
    * Stops one declared operation, leaving every other one running. Omit to

@@ -1,6 +1,6 @@
 /**
  * @module shared/scheduler/requestResult.test
- * @description Unit tests for the `RequestResult` union's runtime half (D-007a).
+ * @description Unit tests for the `RequestResult` union's runtime half.
  *
  * Three properties:
  * - a failure always carries a `status`, including the modes that never saw an

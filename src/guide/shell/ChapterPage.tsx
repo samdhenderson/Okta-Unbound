@@ -1,25 +1,23 @@
 /**
  * @module guide/shell/ChapterPage
- * @description The frame every chapter renders inside: the show, the body,
- * and the feedback and continue footer.
+ * @description The frame every chapter renders inside: the show, the body, and the feedback and
+ * continue footer.
  *
- * A chapter component supplies its show (beats and a stage render function)
- * and its body. Everything a reader sees above and below comes from the
- * registries, so a chapter cannot mislabel itself. A chapter with no stage
- * (the roadmap) passes `show={null}` and renders its own type-only opening.
+ * @remarks
+ * - A chapter supplies its show (beats and a stage render function) and its body. Everything a
+ *   reader sees above and below comes from the registries, so a chapter cannot mislabel itself.
+ * - A chapter with no stage (the roadmap) passes `show={null}` and renders its own type-only
+ *   opening.
+ * - The body is marked `data-testid="guide-body"`, so a story can scope its queries to the
+ *   reader scenes and never match the show's still of the same fixture
+ *   (`chapterStory.readerCanvas`).
+ * - The body is grouped into bands, and a band is what the page snaps to (`guide.css`): one
+ *   screen, one feature. A component child (`Scene`, or a chapter's own wrapper around one)
+ *   starts a band, and the plain markup before it is its lead-in and belongs to the same band.
+ * - A chapter that is prose all the way down (the roadmap) is one band, taller than the
+ *   screen, scrolled through a line at a time.
  *
- * The body is marked `data-testid="guide-body"` so a story can scope its
- * queries to the reader scenes and never match the show's still of the same
- * fixture (`chapterStory.readerCanvas`).
- *
- * The body is grouped into bands, and a band is what the page snaps to
- * (`guide.css`): one screen, one feature. The grouping rule is how a chapter
- * is already written. A feature is a component (`Scene`, or a chapter's own
- * wrapper around one) and starts a band; the plain markup before it is the
- * prose that introduces it and belongs to the same band, so a reader never
- * lands on a lone connective sentence with the feature it introduces off
- * screen. A chapter that is prose all the way down (the roadmap) is one band,
- * taller than the screen, scrolled through a line at a time.
+ * @see docs/guide.md
  */
 import React from 'react';
 import Icon from '../../sidepanel/components/shared/Icon';

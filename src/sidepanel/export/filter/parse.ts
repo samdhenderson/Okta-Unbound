@@ -1,20 +1,20 @@
 /**
  * @module sidepanel/export/filter/parse
- * @description Read a stored filter expression back into builder rows — or say why not.
+ * @description Read a stored filter expression back into builder rows, or say why not.
  *
- * Presets store the expression as text, exactly as it was sent. Opening one asks
- * this parser whether the text is a builder draft: one or more `attribute operator
- * value` clauses joined throughout by the same `and` or `or`, on attributes and
- * operators the export offers, with values in the shape their type requires.
- * Anything else — parentheses, `not`, mixed joins, an attribute or operator the
- * builder does not offer, a value of the wrong shape — is refused with a typed
- * {@link ParseRefusal}, and the caller opens the text in Advanced, sent exactly as
- * saved. Nothing is dropped and nothing is rewritten to fit.
- *
- * The parse is semantic, not textual: Okta's operators and joins are
- * case-insensitive, so `status EQ "ACTIVE"` reads as `status eq "ACTIVE"`.
- * A date reads back as a fixed `before` / `after` date, because a day count was
- * fixed to a date when it compiled.
+ * @remarks
+ * - Presets store the expression as text, exactly as it was sent. A builder draft is one or
+ *   more `attribute operator value` clauses joined throughout by the same `and` or `or`,
+ *   on attributes and operators the export offers, with values in the shape their type
+ *   requires.
+ * - Anything else (parentheses, `not`, mixed joins, an attribute or operator the builder
+ *   does not offer, a value of the wrong shape) is refused with a typed
+ *   {@link ParseRefusal}. The caller opens the text in Advanced, sent exactly as saved.
+ *   Nothing is dropped and nothing is rewritten to fit.
+ * - The parse is semantic, not textual: Okta's operators and joins are case-insensitive, so
+ *   `status EQ "ACTIVE"` reads as `status eq "ACTIVE"`.
+ * - A date reads back as a fixed `before` / `after` date, because a day count was fixed to
+ *   a date when it compiled.
  */
 import type { FilterField, FilterOperator } from '../types';
 import type { FilterCondition, FilterDraft, FilterJoin } from './compile';

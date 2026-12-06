@@ -148,10 +148,10 @@ describe('a deprovisioned removal in which nothing landed', () => {
 });
 
 /**
- * An id is untrusted input (D-167): one holding `/` must stay a single encoded
+ * An id is untrusted input: one holding `/` must stay a single encoded
  * segment, or it addresses a different endpoint than the operation names.
  */
-describe('hostile ids reach the transport as one encoded segment (D-167)', () => {
+describe('hostile ids reach the transport as one encoded segment', () => {
   it('encodes the group id on the type check and the member walk', async () => {
     const makeApiRequest = vi.fn(async (endpoint: string): Promise<RequestResult> => {
       if (endpoint.includes('/users')) return { success: true, data: [], headers: {} };

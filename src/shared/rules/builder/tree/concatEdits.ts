@@ -1,14 +1,17 @@
 /**
  * @module shared/rules/builder/tree/concatEdits
- * @description The edits a string concatenation (`a + " " + b`) takes over its
- * parts — insert a part, remove one, move one — as pure functions from a
- * {@link RuleDoc} and the concatenation's path to text patches, or a coded
- * refusal.
+ * @description The edits a string concatenation (`a + " " + b`) takes over its parts: insert
+ * a part, remove one, or move one. Each is a pure function from a {@link RuleDoc} and the
+ * concatenation's path to text patches, or to a coded refusal.
  *
- * Built on the edit kit: a new part is printed through the proved printer and
- * parenthesised where a `+` operand needs it; removal takes one `+` with the
- * part, and a concatenation left with one part collapses to it
- * (`editKit.removal`); a move swaps two parts' texts exactly as written.
+ * @remarks
+ * - A new part is printed through the proved printer, and parenthesised where a `+` operand
+ *   needs it.
+ * - Removal takes one `+` with the part. A concatenation left with one part collapses to it
+ *   (`editKit.removal`).
+ * - A move swaps two parts' texts exactly as written.
+ *
+ * @see docs/rule-builder.md
  */
 
 import type { RuleDoc } from '../document';
@@ -39,7 +42,6 @@ function concatAt(doc: RuleDoc, ctx: TreeEditContext, path: NodePath) {
 /**
  * Insert a part into a concatenation at a position, joined with `+`.
  *
- * @param doc - The document.
  * @param ctx - The surface and schema.
  * @param path - The concatenation.
  * @param index - Position among its parts, `0` to `parts.length`.
@@ -78,7 +80,6 @@ export function insertPart(
  * Remove the part at `index` with one adjacent `+`. A concatenation left with
  * one part collapses to it.
  *
- * @param doc - The document.
  * @param ctx - The surface and schema.
  * @param path - The concatenation.
  * @param index - The part's position.
@@ -101,7 +102,6 @@ export function removePart(
 /**
  * Swap the part at `index` with its neighbour before (`up`) or after (`down`).
  *
- * @param doc - The document.
  * @param ctx - The surface and schema.
  * @param path - The concatenation.
  * @param index - The part's position.

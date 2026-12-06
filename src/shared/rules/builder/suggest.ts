@@ -1,18 +1,19 @@
 /**
  * @module shared/rules/builder/suggest
- * @description Caret-aware completions for the rule builder's text editor: the
- * user's profile attributes after `user.`, and the dialect's functions while a
- * bare identifier or `String.` / `Arrays.` call is being typed.
+ * @description Caret-aware completions for the rule builder's text editor: the user's profile
+ * attributes after `user.`, and the dialect's functions while a bare identifier or
+ * `String.` / `Arrays.` call is being typed.
  *
- * The text being completed is, by definition, mid-edit — it rarely parses — so
- * this reads the source **lexically**, never through the AST: one forward pass
- * decides whether the caret sits inside a string literal, then a backward scan
- * from the caret collects the identifier being typed. String literals follow the
- * parser's Okta rule: a string runs from its quote to the next quote of the same
- * kind, and a backslash is literal.
+ * @remarks
+ * - The text being completed is mid-edit and rarely parses, so this reads the source
+ *   lexically, never through the AST. One forward pass decides whether the caret sits inside a
+ *   string literal, then a backward scan from the caret collects the identifier being typed.
+ * - String literals follow the parser's Okta rule: a string runs from its quote to the next
+ *   quote of the same kind, and a backslash is literal.
+ * - A refused function (the dialect's `refused` role) is never offered: the builder does not
+ *   suggest text it would then refuse to evaluate.
  *
- * A refused function (`docs/claims.md`, the dialect's `refused` role) is never
- * offered — the builder does not suggest text it would then refuse to evaluate.
+ * @see docs/claims.md
  */
 
 import type { OktaUserProfileSchema } from '../../schemas/okta';
@@ -21,7 +22,7 @@ import type { DialectFunction } from '../dialect/groupRule';
 
 /** One user-profile attribute a condition can read as `user.<name>`. */
 export interface SuggestAttribute {
-  /** The attribute's Okta name — what `user.` is followed by. */
+  /** The attribute's Okta name: what `user.` is followed by. */
   readonly name: string;
   /** JSON-schema type from the org's schema; absent when the schema did not load. */
   readonly type?: string;
@@ -111,7 +112,7 @@ function attributeItems(attributes: readonly SuggestAttribute[], prefix: string)
 
 /**
  * The function completions for a token being typed. A function matches when its
- * full name starts with the token, or — for a bare token — when its member name
+ * full name starts with the token, or, for a bare token, when its member name
  * does (`toLow` finds `String.toLowerCase`).
  */
 function functionItems(
@@ -185,8 +186,8 @@ export function suggestAt(
 
 /**
  * The attributes `user.` can be followed by, from the org's profile schema: base
- * then custom, in schema order. A schema with no base block — or no schema at all
- * — falls back to Okta's documented base set, which exists in every org; custom
+ * then custom, in schema order. A schema with no base block, or no schema at all,
+ * falls back to Okta's documented base set, which exists in every org; custom
  * attributes are then not offered, since nothing has named them.
  *
  * Security-sensitive fields (`isExcludedProfileField`) are never offered.

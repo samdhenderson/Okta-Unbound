@@ -1,43 +1,30 @@
 /**
  * @module sidepanel/selection/verbs/definitions/reports
- * @description The three read verbs of the Reports pane: what these groups
- * share, who in them carries MFA, and what these rules hold up.
+ * @description The three read verbs of the Reports pane: what these groups share, who in them
+ * carries MFA, and what these rules hold up.
  *
- * Each one asks Okta a question the basket already names, states the answer as a
- * handful of counts, and carries the rows behind those counts as a
- * {@link VerbDetail} the pane offers as a CSV. Nothing here writes: every
- * `cost().writes` is `0`, and the registry pins that for any verb whose `path`
- * is not `write`.
+ * @remarks
+ * - Each verb asks Okta a question the basket already names, states the answer as a handful of
+ *   counts, and carries the rows behind those counts as a {@link VerbDetail} the pane offers as
+ *   a CSV. Nothing here writes: every `cost().writes` is `0`, and the registry pins that for any
+ *   verb whose `path` is not `write`.
+ * - A {@link VerbCost} is arithmetic over the basket (`docs/claims.md`). The basket holds
+ *   `{kind, id, name}` and no member counts, so a verb quotes only the request it issues per
+ *   ticked entity. `group-overlap` and `mfa-enrolment` quote one
+ *   `/api/v1/groups/{id}/users?limit=200` page per group. `rule-impact` quotes, per rule, one
+ *   `/api/v1/groups/rules/{id}` read (for the rule's target groups) plus one rules listing,
+ *   which a complete org snapshot serves for free.
+ * - Everything past that is linear in a population not known up front: further member pages for
+ *   a group over 200, one `/factors` read per member, one group-meta read plus one member walk
+ *   per rule target. Those land on the scheduler's plan ledger as they are spent, visible in
+ *   the activity bar. Where a run learns the size of the next phase before paying for it, it
+ *   says so through {@link VerbContext.report}.
+ * - A scan that came back short reports `'partly-done'` and names how many rows it covers. The
+ *   short number is never presented as the whole.
+ * - A fact that did not load is an absent cell, never `0`. `scanGroupMfa` returning no entry
+ *   for a member means "not read", which is a different claim from "no factors".
  *
- * ## How the quoted cost is derived
- *
- * A {@link VerbCost} is arithmetic over the basket, never a guess
- * (`docs/claims.md`). The basket holds `{kind, id, name}` and nothing else — no
- * member counts — so what each verb can state exactly is the request it issues
- * **per ticked entity**:
- *
- * - `group-overlap` — one `/api/v1/groups/{id}/users?limit=200` page per group.
- * - `mfa-enrolment` — the same one page per group, to learn the roster.
- * - `rule-impact` — per rule, one `/api/v1/groups/rules/{id}` read (to learn the
- *   rule's target groups, which the basket does not carry) plus one rules
- *   listing, which a complete org snapshot serves for free.
- *
- * Everything past that is linear in a population **nobody has been told yet**:
- * further member pages for a group over 200, one `/factors` read per member once
- * the roster is known, one group-meta read plus one member walk per rule target.
- * Those land on the scheduler's plan ledger as they are spent, visible in the
- * activity bar, rather than as a number invented up front — the same rule
- * `useOktaApi/ruleImpact` already follows for its target-group walks. Where a
- * run learns the size of the next phase before paying for it, it says so through
- * {@link VerbContext.report} before spending it.
- *
- * ## What a partial answer is allowed to say
- *
- * A scan that came back short reports `'partly-done'` and names exactly how many
- * rows it covers; the short number is never presented as the whole. A fact that
- * did not load is an **absent** cell, never `0` — `scanGroupMfa` returning no
- * entry for a member is "not read", which is a different claim from "no
- * factors".
+ * @see docs/selection-verbs.md
  */
 import type { OktaUser } from '@/shared/types';
 import { createLogger } from '@/shared/utils/logger';
@@ -91,7 +78,7 @@ export const groupOverlapVerb: BasketVerb = {
    * pages, which the walk's plan carries as it spends them.
    *
    * Outside 2–5 groups the run refuses before it reads anything, so the quote is
-   * `0` — a refusal spends nothing.
+   * `0`: a refusal spends nothing.
    */
   cost(basket) {
     const groups = refsOfKind(basket, 'group').length;
@@ -181,8 +168,8 @@ export const mfaEnrolmentVerb: BasketVerb = {
 
   /**
    * One member-listing request per group. The factor reads are one request per
-   * distinct member and are quoted to the reader the moment the roster is known
-   * — the basket carries no member counts, so they cannot be quoted before it.
+   * distinct member and are quoted to the reader the moment the roster is known.
+   * The basket carries no member counts, so they cannot be quoted before it.
    */
   cost(basket) {
     return { requests: refsOfKind(basket, 'group').length, writes: 0 };

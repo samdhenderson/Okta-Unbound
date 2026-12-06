@@ -4,20 +4,16 @@
  * large-group confirmation gate, for
  * {@link module:sidepanel/components/groups/detail/GroupInsightsPane}.
  *
- * Purely presentational — the caller owns `useMemberMfaScan` and passes its
- * state and controls through.
- *
- * **Two cards, because the two questions have different shapes.** Enrollment
- * (`none`/`single`/`multiple`) is a real partition that sums to the scanned
- * count, which earns it a bar and a set of signals. The factor-type tally is
- * not — a member holding Okta Verify and SMS is counted in both rows — so it
- * gets no bar and says so in words rather than leaving a reader to discover
- * arithmetic that does not close.
- *
- * **The denominator is the scan, not the group.** A cancelled scan has learned
- * nothing about the members it never reached, and dividing by the roster would
- * report their absence as coverage. The `partial-scan` signal says so on the
- * card when the two differ.
+ * @remarks
+ * - Purely presentational: the caller owns `useMemberMfaScan` and passes its state and
+ *   controls through.
+ * - There are two cards because the two questions have different shapes. Enrollment
+ *   (`none`/`single`/`multiple`) is a real partition that sums to the scanned count, which
+ *   earns it a bar and a set of signals. The factor-type tally is not: a member holding Okta
+ *   Verify and SMS is counted in both rows, so it gets no bar and says so in words.
+ * - The denominator is the scan, not the group. A cancelled scan has learned nothing about
+ *   the members it never reached, and dividing by the roster would report their absence as
+ *   coverage. The `partial-scan` signal says so on the card when the two differ.
  */
 import React, { useMemo } from 'react';
 import type { ReadFailure } from '../../../../shared/readFailure';
@@ -59,7 +55,7 @@ const SIGNAL_VARIANT: Record<MfaSignalKind, BadgeVariant> = {
 
 /** Props for {@link GroupMfaCoverageSection}. */
 export interface GroupMfaCoverageSectionProps {
-  /** The group's roster — the scan reads exactly these members. */
+  /** The group's roster: the scan reads exactly these members. */
   members: OktaUser[];
   /** Per-member MFA scan results, or `null` before a scan has run/restored. */
   mfaResults: Map<string, MemberMfaResult> | null;
@@ -82,7 +78,7 @@ export interface GroupMfaCoverageSectionProps {
   onFilterMembers?: (filter: MemberFilter) => void;
 }
 
-/** One distribution row, as a line — a real control when it has somewhere to go. */
+/** One distribution row, as a line; a real control when it has somewhere to go. */
 const DistributionRow: React.FC<{
   row: BreakdownRow;
   swatch?: string;
@@ -143,8 +139,6 @@ const DistributionRow: React.FC<{
  *   onFilterMembers={filterMembersBy}
  * />
  * ```
- *
- * @param props - See {@link GroupMfaCoverageSectionProps}.
  */
 const GroupMfaCoverageSection: React.FC<GroupMfaCoverageSectionProps> = ({
   members,
@@ -179,8 +173,7 @@ const GroupMfaCoverageSection: React.FC<GroupMfaCoverageSectionProps> = ({
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
         {/* `min-w-0 flex-1`, so the paragraph is a sized column rather than a
-            flex item that re-wraps as the button's label changes length
-            (`D-053d`). */}
+            flex item that re-wraps as the button's label changes length. */}
         <p className="min-w-0 flex-1 text-sm text-neutral-600">
           {reported
             ? `Scanned ${enrollment.scanned.toLocaleString()} of ${enrollment.total.toLocaleString()} members.`

@@ -3,8 +3,9 @@
  * @description The activity bar's status vocabulary: one label and one colour token per
  * {@link SchedulerStatus}.
  *
- * Lookup maps rather than a `switch`, so a new scheduler status fails to compile until
- * both maps answer for it instead of falling through to a default that reads as "Ready".
+ * @remarks
+ * - Lookup maps rather than a `switch`, so a new scheduler status fails to compile until
+ *   both maps answer for it instead of falling through to a default that reads as "Ready".
  */
 import type { SchedulerStatus } from '../../shared/scheduler/types';
 

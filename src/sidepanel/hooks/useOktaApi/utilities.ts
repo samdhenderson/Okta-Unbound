@@ -1,9 +1,10 @@
 /**
- * @module hooks/useOktaApi/utilities
+ * @module sidepanel/hooks/useOktaApi/utilities
  * @description Shared utility functions for API operations.
  *
- * The pagination primitives (`parseNextLink`, `nextPageUrl`) live in
- * `shared/utils/oktaPagination` and are re-exported here for the barrel.
+ * @remarks
+ * - The pagination primitives (`parseNextLink`, `nextPageUrl`) live in
+ *   `shared/utils/oktaPagination` and are re-exported here for the barrel.
  */
 
 export { parseNextLink, nextPageUrl } from '@/shared/utils/oktaPagination';

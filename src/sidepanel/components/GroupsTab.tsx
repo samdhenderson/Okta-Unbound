@@ -1,32 +1,28 @@
 /**
  * @module sidepanel/components/GroupsTab
- * @description Groups tab shell: browse, search, filter, and bulk-manage Okta groups.
+ * @description The Groups tab: browse, search, filter, and bulk-manage Okta groups.
  *
- * Acts as a thin coordinator that owns cross-cutting shell state (error, live vs.
- * cached search mode, filter/panel visibility) and composes the group hooks
- * (`useGroupsLoader`, `useGroupLiveSearch`, `useGroupFilters`, `useGroupSelection`,
- * `useGroupMembersCache`) with presentational subcomponents (search bar, filter
- * panel, selection bar, list panel). Both list exports forward to the Export tab
- * (ADR-0024's single export path): *Export list* hands over the filtered ids, and
- * *Export* opens on the ticked groups, which the selection basket already holds.
- *
- * **Sub-navigation.** The tab owns a
- * {@link sidepanel/hooks/useViewStack.useViewStack} stack of two rung kinds:
- * {@link GroupDetailView}, and the comparison rung {@link GroupComparisonView} —
- * pushed from a 2–5 tick on the list or from a group rung's picker, never a modal
- * (ADR-0024). The browse body is hidden rather than unmounted while a
- * detail view is open, so filters, selection, the loaded window and per-row
- * expansion survive a push→pop round trip; scroll offset is DOM state that
- * `display: none` destroys, so it is captured before the push and restored after the
- * pop. One `PageHeader` stays mounted throughout and swaps its contents.
- *
- * `App` applies the same treatment one level up, so the tab must stay inert while
- * hidden: `isActive` gates the two things here that can reach Okta without a click —
- * the live-search debounce and the activation top-up of a stale snapshot — and
- * extends scroll preservation to cover the tab-level hide as well as the push/pop one.
- *
- * {@link GroupDetailView} owns its own mutations (the page-level "Export members"
- * action and per-member add/remove); neither is shell state.
+ * @remarks
+ * - A thin coordinator. It owns cross-cutting shell state (error, live vs. cached search mode,
+ *   filter and panel visibility) and composes the group hooks (`useGroupsLoader`,
+ *   `useGroupLiveSearch`, `useGroupFilters`, `useGroupSelection`, `useGroupMembersCache`) with
+ *   presentational subcomponents (search bar, filter panel, selection bar, list panel).
+ * - Both list exports forward to the Export tab, the single export path. *Export list* hands
+ *   over the filtered ids; *Export* opens on the ticked groups, which the selection basket
+ *   already holds.
+ * - The tab owns a {@link sidepanel/hooks/useViewStack.useViewStack} stack of two rung kinds:
+ *   {@link GroupDetailView}, and the comparison rung {@link GroupComparisonView}, pushed from
+ *   a 2-5 tick on the list or from a group rung's picker, never a modal. The browse body is
+ *   hidden rather than unmounted while a rung is open, so filters, selection, the loaded
+ *   window and per-row expansion survive a push and pop. The scroll offset is captured before
+ *   the push and restored after the pop. One `PageHeader` stays mounted throughout and swaps
+ *   its contents.
+ * - `App` hides the tab one level up, so the tab must stay inert while hidden. `isActive`
+ *   gates the two things here that can reach Okta without a click, the live-search debounce
+ *   and the activation top-up of a stale snapshot, and extends scroll preservation to cover
+ *   the tab-level hide as well as the push and pop.
+ * - {@link GroupDetailView} owns its own mutations (the page-level "Export members" action
+ *   and per-member add and remove); neither is shell state.
  */
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import PageHeader from './shared/PageHeader';
@@ -78,27 +74,27 @@ interface GroupsTabProps {
   selectedGroupPane?: GroupDetailTab;
   /**
    * With {@link GroupsTabProps.selectedGroupPane} `'members'`, the filter the
-   * Members pane arrives already applied — a forwarded answer naming the members
+   * Members pane arrives already applied: a forwarded answer naming the members
    * who hold one attribute value.
    */
   selectedGroupMemberFilter?: MemberFilter;
   /**
    * With {@link GroupsTabProps.selectedGroupPane} `'insights'`, the section the
-   * pane arrives at — open, in view, and readied for its next press (for MFA
+   * pane arrives at: open, in view, and readied for its next press (for MFA
    * coverage: the scan's confirm, never the scan).
    */
   selectedGroupSection?: GroupInsightsSection;
   /** Called once the requested group's rung has been pushed, so the parent can clear the request. */
   onGroupSelected?: () => void;
   /**
-   * Opens the Export tab pre-scoped to a group's members — the detail view's
+   * Opens the Export tab pre-scoped to a group's members: the detail view's
    * page-level "Export members" action. Optional only so a story or a test can mount
    * this tab without an Export route; omitting it **omits the action** rather than
    * disabling it.
    */
   onExportGroup?: (groupId: string, groupName: string) => void;
   /**
-   * Opens the Export tab with a request — the list's *Export list* (scoped to the
+   * Opens the Export tab with a request: the list's *Export list* (scoped to the
    * filtered ids) and *Export* (the ticked groups). Optional only so a story or a
    * test can mount this tab without an Export route; omitting it **omits both
    * verbs** rather than disabling them.

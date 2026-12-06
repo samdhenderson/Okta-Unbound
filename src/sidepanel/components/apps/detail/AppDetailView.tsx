@@ -1,28 +1,24 @@
 /**
  * @module sidepanel/components/apps/detail/AppDetailView
- * @description The app detail rung pushed onto the Apps tab's view stack: who
- * gets an app and on what basis (Access), which individual assignments a group
- * could hold instead (Profiles), and who changed it (Activity).
+ * @description The app detail rung pushed onto the Apps tab's view stack: who gets an app and
+ * on what basis (Access), which individual assignments a group could hold instead (Profiles),
+ * and who changed it (Activity).
  *
- * Modelled on `groups/detail/GroupDetailView`: rendered as a **sibling** of the
- * hidden, still-mounted apps list, so the list's search, filters and selection
- * survive the round trip. The header describes the app — its facts come from
- * the same reads as the Access pane, which is why those reads are held by the
- * Apps tab ({@link module:sidepanel/components/apps/detail/useAppDetail}) and
- * handed in here rather than owned by this view. The body never repeats the
- * header.
- *
- * `activeTab` is page-local state, moved by a deep link's {@link AppArrival}
- * ({@link module:sidepanel/components/apps/detail/useAppArrival}), which can
- * also ask for the Profiles scan to start once its offer is up. The Activity read waits for its pane: it is
- * issued the first time Activity is open while the Apps tab is visible. So does
- * the Profiles preflight; its scan runs only when asked, and its state is held
- * here rather than in the pane, so a scan keeps going — and its result stays —
- * while the reader looks at another pane. The Access health check counting
- * individual assignments links into Profiles: that link is the way in.
- *
- * *Add N users to {group}* runs through this rung's one `VerbRunner`, on the
- * Apps tab's one Okta client.
+ * @remarks
+ * - Modelled on `groups/detail/GroupDetailView`. It renders as a sibling of the hidden,
+ *   still-mounted apps list, so the list's search, filters and selection survive the round
+ *   trip.
+ * - The header describes the app, and its facts come from the same reads as the Access pane.
+ *   The Apps tab holds those reads (`useAppDetail`) and hands them in, so this view does not
+ *   own them. The body never repeats the header.
+ * - `activeTab` is page-local state. A deep link's {@link AppArrival} (from `useAppArrival`)
+ *   moves it, and can also ask for the Profiles scan to start once its offer is up.
+ * - The Activity read is issued the first time Activity is open while the Apps tab is
+ *   visible. The Profiles preflight waits the same way, and its scan runs only when asked.
+ * - The Profiles state is held here rather than in the pane, so a scan keeps going, and its
+ *   result stays, while the reader looks at another pane.
+ * - *Add N users to {group}* runs through this rung's one `VerbRunner`, on the Apps tab's one
+ *   Okta client.
  */
 import React, { useCallback, useMemo } from 'react';
 import { Tabs, type TabItem } from '../../shared';
@@ -58,7 +54,7 @@ const APP_DETAIL_TABS: TabItem[] = [
 export interface AppDetailViewProps {
   /** The app being described. */
   app: OktaAppListItem;
-  /** The rung's reads, held by the Apps tab — see {@link useAppDetail}. */
+  /** The rung's reads, held by the Apps tab; see {@link useAppDetail}. */
   detail: Pick<UseAppDetailResult, 'access' | 'people' | 'refresh'>;
   /** Connected Okta tab id; reads are idle while it is `null`. */
   targetTabId: number | null;
@@ -68,7 +64,7 @@ export interface AppDetailViewProps {
   isActive?: boolean;
   /**
    * The Apps tab's one Okta client: the Activity page read, the Profiles scan,
-   * and the add verb's context all go through it — never a second instance.
+   * and the add verb's context all go through it, never a second instance.
    */
   api: VerbApi;
   /**

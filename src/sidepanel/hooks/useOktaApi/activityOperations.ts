@@ -1,21 +1,23 @@
 /**
- * @module hooks/useOktaApi/activityOperations
- * @description System Log reads for an Activity scope — an app's, user's or
- * group's changes, a user's sign-ins, an actor's actions, one request's or one
- * session's events — inside a bounded time window.
+ * @module sidepanel/hooks/useOktaApi/activityOperations
+ * @description System Log reads for an Activity scope: an app's, user's or group's changes, a
+ * user's sign-ins, an actor's actions, one request's or one session's events, inside a bounded
+ * time window.
  *
- * A pane's read is a walk of up to {@link ACTIVITY_READ_PAGES} pages, declared
- * with `coreApi.withPlan` so the activity bar shows it and can stop it: the
- * opening read covers the window or stops at that cap, and each further press
- * reads that many more. Read-only, one `makeApiRequest` per page, scheduled
- * like every other read. The answer is three-valued — `read`, `forbidden`,
- * `failed` — because a refused read and an empty one are different facts
- * (`docs/claims.md`); a walk that read something says how it ended, a stop
- * included, as a typed reason. Nothing here caches; events live in the calling
- * hook's memory only and are discarded with the panel.
+ * @remarks
+ * - A pane's read is a walk of up to {@link ACTIVITY_READ_PAGES} pages, declared with
+ *   `coreApi.withPlan` so the activity bar shows it and can stop it. The opening read covers the
+ *   window or stops at that cap, and each further press reads that many more.
+ * - Read-only: one `makeApiRequest` per page, scheduled like every other read.
+ * - The answer is typed (`read`, `forbidden`, `failed`) because a refused read and an empty one
+ *   are different facts. A walk that read something says how it ended, a stop included, as a
+ *   typed reason.
+ * - Nothing here caches. Events live in the calling hook's memory and are discarded with the
+ *   panel.
+ * - Logging carries the scope kind and outcome only, never an id from a pivot, a name, or an
+ *   event.
  *
- * Logging carries the scope kind and outcome only — never an id from a pivot, a
- * name, or an event.
+ * @see docs/activity.md
  */
 import type { CoreApi } from './core';
 import { parseOktaList, systemLogEventSchema, type SystemLogEvent } from '@/shared/schemas/okta';
@@ -35,23 +37,23 @@ export type { ActivityWindow, LogQuery };
 
 const log = createLogger('useOktaApi');
 
-/** Okta's refusal status — the admin role may not read this. */
+/** Okta's refusal status: the admin role may not read this. */
 const HTTP_FORBIDDEN = 403;
 
-/** Okta's answer to a filter it will not parse — an operator or field it refuses. */
+/** Okta's answer to a filter it will not parse: an operator or field it refuses. */
 const HTTP_BAD_REQUEST = 400;
 
 /** Page size for an activity read: the System Log's own maximum. */
 export const SYSTEM_LOG_PAGE_SIZE = 1000;
 
-/** The three answers a read can give. */
+/** The answers a read can give. */
 export type ActivityReadOutcome<T> =
   | { outcome: 'read'; value: T }
   /** HTTP 403: the signed-in admin role may not read the System Log. */
   | { outcome: 'forbidden' }
-  /** HTTP 400: Okta refused the filter itself — the caller may retry without a clause. */
+  /** HTTP 400: Okta refused the filter itself, so the caller may retry without a clause. */
   | { outcome: 'rejected' }
-  /** Anything else — an unsafe id, a rate limit, a server or transport failure. */
+  /** Anything else: an unsafe id, a rate limit, a server or transport failure. */
   | { outcome: 'failed' };
 
 /**
@@ -62,7 +64,7 @@ export const ACTIVITY_READ_PAGES = 3;
 
 /**
  * How a walk ended:
- * - `end`: the window was read to its start — nothing older exists in it.
+ * - `end`: the window was read to its start; nothing older exists in it.
  * - `cap`: it read its pages; older events remain.
  * - `cancelled`: it was stopped from the activity bar.
  * - `failed`: a page after the first failed to read.
@@ -221,7 +223,7 @@ export function createActivityOperations(coreApi: CoreApi) {
 
   /**
    * Read a scope's events, newest first, page after page, as one declared,
-   * stoppable walk — at most `maxPages` pages. Bounded (`since` and `until`), so
+   * stoppable walk of at most `maxPages` pages. Bounded (`since` and `until`), so
    * paging ends when the window does: the log's polling mode, where `next`
    * never ends, is never used.
    *
@@ -320,9 +322,9 @@ export function createActivityOperations(coreApi: CoreApi) {
   };
 
   /**
-   * Ask several small questions as one declared, cancellable operation — one
+   * Ask several small questions as one declared, cancellable operation: one
    * request each, through `coreApi.runOperation`. Each answer is read, forbidden,
-   * rejected or failed on its own; a query never cancelled is never dropped.
+   * rejected or failed on its own, and every query gets an answer.
    *
    * @param name - The operation's label in the activity bar.
    * @param queries - The questions.

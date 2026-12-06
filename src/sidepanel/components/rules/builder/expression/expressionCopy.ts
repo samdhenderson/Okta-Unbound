@@ -1,14 +1,19 @@
 /**
  * @module sidepanel/components/rules/builder/expression/expressionCopy
- * @description Every word the expression editor shows, keyed by the codes the
- * tree, the catalog and the edits carry (`docs/claims.md`: a decision never
- * reads copy). Function and parameter labels, operator readings, the reason
- * each island is kept as written, and the sentence for each refused edit.
+ * @description Every word the expression editor shows, keyed by the codes the tree, the
+ * catalog and the edits carry.
  *
- * Each sentence asserts or withholds: an island says why the editor keeps the
- * text as written, a refusal says the edit was not applied and why. None
- * guesses what the admin meant. Nothing here is specific to group rules — a
- * surface decides what is offered, and this module only names it.
+ * @remarks
+ * - Covers function and parameter labels, operator readings, the reason each island is kept
+ *   as written, and the sentence for each refused edit.
+ * - A decision never reads this copy; it reads the codes.
+ * - Each sentence asserts or withholds: an island says why the editor keeps the text as
+ *   written, a refusal says the edit was not applied and why. None guesses what the admin
+ *   meant.
+ * - Nothing here is specific to group rules. A surface decides what is offered, and this
+ *   module only names it.
+ *
+ * @see docs/claims.md
  */
 import type { ComparisonOperator } from '../../../../../shared/rules/clauseShape';
 import type {
@@ -23,7 +28,7 @@ import type { TreePrintRefusal } from '../../../../../shared/rules/builder/tree/
 import type { GroupKind, IslandReason } from '../../../../../shared/rules/builder/tree/types';
 
 /**
- * Every code an expression edit can be refused with: the edit engine's own, the
+ * Every code an expression edit can be refused with: the edit engine's own, and the
  * printer's (an `unprintable` edit carries one).
  */
 export type ExpressionRefusalCode = Exclude<TreeEditRefusal, 'unprintable'> | TreePrintRefusal;
@@ -310,7 +315,6 @@ export const VALUE_SLOT_LABEL: Record<CatalogValueType, string> = {
 /**
  * A slot kind's label in a slot that takes `expected`.
  *
- * @param kind - The kind.
  * @param expected - The type the slot takes.
  * @returns The pill's label.
  */
@@ -320,9 +324,9 @@ export function slotKindLabel(kind: SlotKind, expected: CatalogValueType): strin
 
 /**
  * What a comparison with a boolean says about a user with no value for the
- * attribute: an absent attribute is `null` (ADR-0004), and `==`/`!=` are
+ * attribute: an absent attribute is `null`, and `==`/`!=` are
  * null-safe. `!` over `null` throws in SpEL and Okta reports nothing, so the
- * user is not matched (ADR-0004 §4).
+ * user is not matched.
  */
 export type UnsetNoteCode = 'matches-unset' | 'misses-unset' | 'errors-unset';
 

@@ -1,12 +1,12 @@
 /**
  * @module sidepanel/components/export/QueryFilterField
- * @description The Export filter for a list Okta narrows only by a starts-with `q`.
+ * @description The Export filter for a list Okta narrows only by a starts-with `q`. It is one
+ * field, and one sentence stating what it can and cannot narrow (from the descriptor's `reach`).
  *
- * `q` has no operators, no attribute choice, no `and`/`or` and no negation, so
- * there is nothing to build: one field, one sentence stating everything it can
- * and cannot narrow (from the descriptor's `reach`), and the parameter it sends.
- * There is no Advanced disclosure because there is no expression language
- * behind it.
+ * @remarks
+ * - `q` has no operators, no attribute choice, no `and`/`or` and no negation, so there is
+ *   nothing to build. The field shows the parameter it sends.
+ * - There is no Advanced disclosure because there is no expression language behind it.
  */
 import React from 'react';
 import { Input } from '../shared';

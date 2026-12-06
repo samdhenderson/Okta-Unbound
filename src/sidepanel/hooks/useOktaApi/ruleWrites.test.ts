@@ -355,7 +355,7 @@ describe('deactivateGroupRule', () => {
 
 /*
   Rule-cache invalidation lives under the write itself rather than in the calling
-  hooks, so a rule write cannot silently skip it (`D-089`, `D-095`).
+  hooks, so a rule write cannot silently skip it.
 */
 describe('rule-write cache invalidation', () => {
   /** A core whose single request resolves to `response`. */
@@ -516,10 +516,10 @@ describe('rule-write cache invalidation', () => {
 });
 
 /**
- * An id is untrusted input (D-167): one holding `/` must stay a single encoded
+ * An id is untrusted input: one holding `/` must stay a single encoded
  * segment, or it addresses a different endpoint than the operation names.
  */
-describe('hostile ids reach the transport as one encoded segment (D-167)', () => {
+describe('hostile ids reach the transport as one encoded segment', () => {
   it('encodes the rule id on the read, the update and every lifecycle write', async () => {
     const hostile = 'x/lifecycle/deactivate';
     const core = makeCore();

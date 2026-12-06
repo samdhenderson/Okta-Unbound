@@ -1,25 +1,22 @@
 /**
  * @module sidepanel/components/members/useMemberCohort
- * @description Which members survive the explorer's search and facets — the one
- * question two surfaces now have to agree on.
+ * @description Which members survive the explorer's search and facets, derived in one place
+ * so the explorer and the group detail rung's action strip agree.
  *
- * `MemberExplorer` used to own this outright, which was correct while it was the
- * only thing that needed the answer. The group detail rung's action strip now
- * offers a verb scoped to exactly this set, and a strip cannot read state held
- * inside the pane below it. So the derivation moves here and the owner decides
- * where it lives: uncontrolled (the explorer instantiates its own) or lifted
- * (the rung instantiates one and hands it down).
+ * @remarks
+ * - The owner decides where the hook lives: uncontrolled (the explorer instantiates its own)
+ *   or lifted (the rung instantiates one and hands it down). The rung lifts it because its
+ *   action strip offers a verb scoped to exactly this set, and a strip cannot read state held
+ *   inside the pane below it.
+ * - It decides which members, not how they look. The paging window, the drawer's open state,
+ *   the attribute reveal and the basket ticks stay in the explorer, because lifting them would
+ *   make the rung re-render on a scroll.
+ * - Derived during render, never published from an effect. An effect that lifts a derived
+ *   value is a frame stale by construction, and the strip would quote a count for a filter the
+ *   reader had already changed. The explorer's own paging reset works the same way, through
+ *   {@link MemberCohort.resetKey}.
  *
- * **Everything here decides *which members*; nothing here decides how they
- * look.** The paging window, the drawer's open state, the attribute reveal and
- * the basket ticks stay in the explorer — a second surface has no reason to know
- * any of them, and lifting them would make the rung re-render on a scroll.
- *
- * Derived during render, never published from an effect. An effect that lifts a
- * derived value is a frame stale by construction, and the strip would quote a
- * count for a filter the reader had already changed — the confidently-wrong
- * claim `docs/claims.md` forbids. The explorer's own paging reset already works
- * this way ({@link MemberCohort.resetKey}).
+ * @see docs/selection-verbs.md
  */
 import { useCallback, useMemo, useState } from 'react';
 import type { MemberMfaResult, OktaUser } from '../../../shared/types';
@@ -37,7 +34,7 @@ const QUERY_DEBOUNCE_MS = 200;
  */
 const NO_MEMBERS: OktaUser[] = [];
 
-/** Options for {@link useMemberCohort}. */
+/** Options for `useMemberCohort`. */
 export interface UseMemberCohortOptions {
   /**
    * The group's full roster. `null` before the gated member read has run, which
@@ -47,8 +44,8 @@ export interface UseMemberCohortOptions {
   /** Per-member MFA scan results; both `filterMembers` and `sortMembers` read them. */
   mfaResults: Map<string, MemberMfaResult> | null;
   /**
-   * Per-member membership source. Absent ⇒ the source dimension cannot be
-   * evaluated, so a source filter matches nothing rather than everything.
+   * Per-member membership source. Absent ⇒ the source dimension cannot be evaluated, so a
+   * source filter matches nothing rather than everything.
    */
   memberSource?: MemberSourceContext;
   /** A one-shot filter request from a neighbouring pane. See {@link useMemberFilters}. */
@@ -56,10 +53,10 @@ export interface UseMemberCohortOptions {
   /**
    * Whether this instance is the authoritative one. Defaults to `true`.
    *
-   * `false` short-circuits every derivation to the shared empty array — the
-   * inert half of a controlled/uncontrolled pair, never a second opinion about
-   * the same roster. The explorer holds one of these so that a caller-supplied
-   * cohort does not leave it calling a hook conditionally.
+   * `false` short-circuits every derivation to the shared empty array: the inert half of a
+   * controlled/uncontrolled pair, never a second opinion about the same roster. The explorer
+   * holds one of these so that a caller-supplied cohort does not leave it calling a hook
+   * conditionally.
    */
   enabled?: boolean;
 }
@@ -82,9 +79,8 @@ export interface MemberCohort {
   /**
    * {@link MemberCohort.filtered} in the reader's chosen order.
    *
-   * **The cohort every verb means.** Narrowing the list is how the reader says
-   * who they mean, so this — not the full roster — is what Select-all ticks and
-   * what a filter-scoped verb writes to.
+   * The cohort every verb means. Narrowing the list is how the reader says who they mean, so
+   * this, not the full roster, is what Select-all ticks and what a filter-scoped verb writes to.
    */
   sorted: OktaUser[];
   /**

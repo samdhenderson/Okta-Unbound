@@ -2,14 +2,16 @@
  * @module sidepanel/components/ApiExplorerTab
  * @description API Explorer tab: fire a read-only GET request and inspect the response.
  *
- * GET-only: it reuses `makeApiRequest` exactly as every other feature does (same
- * same-origin-path guard, same method allow-list, same scheduler), with no new
- * message action and no write surface. The response viewer defaults to the
- * values-free Shape view; Redacted and Raw are one click away.
+ * @remarks
+ * - GET-only. It reuses `makeApiRequest` exactly as every other feature does (same
+ *   same-origin-path guard, same method allow-list, same scheduler), with no new message
+ *   action and no write surface.
+ * - The response viewer defaults to the values-free Shape view. Redacted and Raw are one click
+ *   away.
+ * - The path field is a combobox over the endpoint and parameter catalog (`apiCatalog/`). It
+ *   suggests and never sends anything on its own.
  *
- * The path field is a combobox over the endpoint and parameter catalog
- * (`apiCatalog/`), so the tab stops assuming its reader has ~60 paths and a
- * parameter vocabulary memorised. It suggests; it never sends anything on its own.
+ * @see docs/api-explorer.md
  */
 import React from 'react';
 import { AlertMessage, Badge, Button, EmptyState, JsonViewer, PageHeader, Tabs } from './shared';
@@ -35,7 +37,7 @@ export interface ApiExplorerTabProps {
   /**
    * The entity the connected Okta tab is showing, when it is showing one. The
    * cheapest answer to a `{groupId}` hole is the group already on screen, and
-   * this is how it gets here — detected once in `App`, not re-detected here.
+   * this is how it gets here, detected once in `App`, not re-detected here.
    */
   tabEntity?: TabEntity | null;
 }

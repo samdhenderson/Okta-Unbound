@@ -2,9 +2,9 @@
  * @module sidepanel/components/users/comparison/ComparisonSearchPhase
  * @description Phase 1 of the comparison surface: search for and pick the second user.
  *
- * The screen is the search box and its results, and nothing else. Any intro card
- * would push the only control below the fold at 360px while restating what the
- * header already says.
+ * @remarks
+ * - The screen is the search box and its results, and nothing else. An intro card would push the
+ *   only control below the fold at 360px while restating what the header already says.
  */
 import React from 'react';
 import Icon from '../../shared/Icon';

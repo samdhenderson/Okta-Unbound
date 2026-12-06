@@ -1,12 +1,14 @@
 /**
  * @module sidepanel/activity/digest/groupFlow
- * @description Who came into a group and who left, by what moved them: a rule,
- * a person, or an import, automation or Okta itself. And who went in and out
- * more than once.
+ * @description Who came into a group and who left, by what moved them: a rule, a person, or an
+ * import, automation or Okta itself. And who went in and out more than once.
  *
- * Only membership changes that landed are counted, and only as the events read
- * state them: a count is the events read, never the group's size, and "in and
- * out" names a pattern in the log, never its cause.
+ * @remarks
+ * - Only membership changes that landed are counted, and only as the events read state them.
+ * - A count is the events read, never the group's size.
+ * - "In and out" names a pattern in the log, never its cause.
+ *
+ * @see docs/activity.md
  */
 import type { ActivityItem } from '../activityItems';
 import type { ActorClass } from '../actorAttribution';

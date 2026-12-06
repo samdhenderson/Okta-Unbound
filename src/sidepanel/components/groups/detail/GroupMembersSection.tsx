@@ -3,30 +3,25 @@
  * @description The Group Detail view's roster: the shared member explorer behind
  * this page's gated read, plus a confirm-gated per-row remove.
  *
- * One gate, one read. `useGroupSource`'s member analysis fetches the roster and
- * classifies it in the same pass. Before it has run, this renders a gated prompt
- * rather than an empty list — an empty list would read as "this group has no
- * members", which is not the same fact as "not read yet".
- *
- * The roster itself is `members/MemberExplorer`. What stays here is the part the
- * shared explorer must not learn: the `SourceStatus` ladder (that vocabulary
- * belongs to `useGroupSource`), the read-only reason below, and the remove
- * confirmation, whose modal outlives the row that opened it. Adding a member is
- * the action bar's job, not this section's.
- *
- * Presentational: the caller owns
- * {@link sidepanel/components/groups/detail/useGroupMembersSection.useGroupMembersSection}
- * and passes its state through, so every mutation state lives outside this
- * component.
- *
- * **`APP_GROUP` and `BUILT_IN` are read-only.** Okta rejects a direct membership
- * write on both — one is imported from the app that owns the group, the other is
- * managed by Okta. Rather than let a write fail at the API, the per-row remove
- * control is withheld entirely and replaced with a one-line explanation.
- *
- * Silent on whether a rule re-adds a removed member: the API reference's claim
- * that it does is unverified, and the Admin Console reportedly writes a rule
- * exclusion instead. Neither sentence ships until one is confirmed.
+ * @remarks
+ * - One gate, one read. `useGroupSource`'s member analysis fetches the roster and classifies
+ *   it in the same pass. Before it has run, this renders a gated prompt rather than an empty
+ *   list, because an empty list would read as "this group has no members", which is not the
+ *   same fact as "not read yet".
+ * - The roster itself is `members/MemberExplorer`. What stays here is the part the shared
+ *   explorer must not learn: the `SourceStatus` ladder (that vocabulary belongs to
+ *   `useGroupSource`), the read-only reason below, and the remove confirmation, whose modal
+ *   outlives the row that opened it. Adding a member is the action bar's job.
+ * - Presentational: the caller owns
+ *   {@link sidepanel/components/groups/detail/useGroupMembersSection.useGroupMembersSection}
+ *   and passes its state through, so every mutation state lives outside this component.
+ * - `APP_GROUP` and `BUILT_IN` are read-only. Okta rejects a direct membership write on both:
+ *   one is imported from the app that owns the group, the other is managed by Okta. Rather
+ *   than let a write fail at the API, the per-row remove control is withheld entirely and
+ *   replaced with a one-line explanation.
+ * - It is silent on whether a rule re-adds a removed member: the API reference's claim that it
+ *   does is unverified, and the Admin Console reportedly writes a rule exclusion instead.
+ *   Neither sentence ships until one is confirmed.
  */
 import React, { useCallback, useMemo, useState } from 'react';
 import {
@@ -74,20 +69,20 @@ const STREAM_PAGE = 50;
 
 /** Props for {@link GroupMembersSection}. */
 export interface GroupMembersSectionProps {
-  /** Determines whether add/remove controls render at all — see the module doc. */
+  /** Determines whether the remove control renders at all; see the module remarks. */
   groupType: GroupSummary['type'];
-  /** The group's name, for the remove confirm. Absent → the confirm says "this group". */
+  /** The group's name, for the remove confirm. Absent: the confirm says "this group". */
   groupName?: string;
   /**
    * The group's member count, used for the pre-analysis cost estimate. `null` when
    * Okta returned no stats: the section then states no count and never says the
-   * group is empty — only a read `0` does that.
+   * group is empty; only a read `0` does that.
    */
   memberCount: number | null;
   /** The roster, once the shared member analysis has populated it. */
   members: OktaUser[] | null;
   /**
-   * Rows to paint while `status` is `'loading'` — the walk's pages so far, or the
+   * Rows to paint while `status` is `'loading'`: the walk's pages so far, or the
    * roster as last read while a walk refreshes it. See `useGroupSource`'s
    * `provisionalRoster`. Absent or empty ⇒ the skeleton shows.
    */
@@ -105,7 +100,7 @@ export interface GroupMembersSectionProps {
 
   /**
    * The analyzed manual-vs-rule split, for the explorer's source meter. `null`
-   * before the analysis has produced one — the meter and the source filter pills
+   * before the analysis has produced one. The meter and the source filter pills
    * are then absent rather than empty.
    */
   breakdown: MemberSourceBreakdown | null;
@@ -114,7 +109,7 @@ export interface GroupMembersSectionProps {
   /** Deep-links a contributing rule in the Rules tab. */
   onNavigateToRule?: (ruleId: string) => void;
   /**
-   * Asks Okta which rules manage one member's membership — one API call, from a
+   * Asks Okta which rules manage one member's membership: one API call, from a
    * click on an already-open row only. Absent ⇒ no row offers the action. Most
    * rows never need it: `expand=group-rules` already returns Okta's own
    * attribution with the roster.
@@ -150,13 +145,13 @@ export interface GroupMembersSectionProps {
   /**
    * A filter the Insights tab has asked the roster to apply. Passed straight
    * through to the explorer, which treats it as a one-shot request rather than
-   * a controlled value — see {@link MemberExplorer}. Ignored when `cohort` is
+   * a controlled value; see {@link MemberExplorer}. Ignored when `cohort` is
    * supplied: the caller's hook owns the request then.
    */
   pendingFilter?: MemberFilter | null;
   /**
-   * The filtered cohort, when the caller owns it — the rung does, because its
-   * action strip offers a verb scoped to exactly this set. Pass-through;
+   * The filtered cohort, when the caller owns it (the rung does, because its
+   * action strip offers a verb scoped to exactly this set). Pass-through;
    * absent ⇒ the explorer derives its own.
    */
   cohort?: MemberCohort;

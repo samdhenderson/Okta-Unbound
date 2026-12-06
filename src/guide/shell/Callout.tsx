@@ -1,15 +1,17 @@
 /**
  * @module guide/shell/Callout
- * @description Numbered markers that tie a spot on the stage to a line of
- * explanation beside it.
+ * @description Numbered markers that tie a spot on the stage to a line of explanation beside
+ * it.
  *
- * `Marker` sits on the frame; `Legend` lists the same numbers with their
- * sentences. A chapter renders one `Legend` per stage and as many `Marker`s
- * as the legend has rows, so the two never drift.
+ * @remarks
+ * - `Marker` sits on the frame. `Legend` lists the same numbers with their sentences. A
+ *   chapter renders one `Legend` per stage and as many `Marker`s as the legend has rows, so
+ *   the two never drift.
+ * - `Legend` rows cascade in after their stage (`.guide-legend` in `guide.css`, on top of
+ *   the shared `rise-in-stagger` family). Markers never animate: a dot that moves is a dot a
+ *   reader loses.
  *
- * `Legend` rows cascade in after their stage (`.guide-legend` in `guide.css`,
- * on top of the shared `rise-in-stagger` family). Markers never animate: a
- * dot that moves is a dot a reader loses.
+ * @see docs/guide.md
  */
 import React from 'react';
 

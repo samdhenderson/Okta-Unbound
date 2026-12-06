@@ -1,23 +1,23 @@
 /**
  * @module shared/requestLog
- * @description Persists a rolling, verbose log of every Okta API request made,
- * grouped by the human-readable reason a caller gave.
+ * @description Persists a rolling, verbose log of every Okta API request made, grouped by the
+ * human-readable reason a caller gave.
  *
- * `recordRequest` is called once per settled request (final success, or final
- * failure after retries) and folds it into an open batch keyed by reason. A
- * batch reaches storage only via {@link flushAllPending}, which the scheduler
- * calls the moment it goes fully idle — the same moment the MV3 worker may
- * suspend, so an open batch is never lost to suspension. Entries live in
- * `chrome.storage.local` under `apiRequestLog`, newest-first, capped at
- * 50 entries; one batch occupies one slot regardless of size.
- *
- * Endpoint strings are redacted with `shared/utils/redact` before reaching
- * storage, because an admin-typed query string can carry PII. Redaction is
- * pattern-based and never URL-decodes, so a request whose query is wholly
- * admin-typed (the rule preview's user search) is scheduled with
- * `logQuery: false` and recorded by its path alone ({@link WITHHELD_QUERY}). A GET coalesced
- * onto an in-flight identical GET is not separately recorded; only the leader
- * that hit the network is.
+ * @remarks
+ * - `recordRequest` is called once per settled request (final success, or final failure after
+ *   retries) and folds it into an open batch keyed by reason.
+ * - A batch reaches storage only via {@link flushAllPending}, which the scheduler calls the
+ *   moment it goes fully idle. That is also the moment the MV3 worker may suspend, so an open
+ *   batch is never lost to suspension.
+ * - Entries live in `chrome.storage.local` under `apiRequestLog`, newest-first, capped at 50
+ *   entries. One batch occupies one slot regardless of size.
+ * - Endpoint strings are redacted with `shared/utils/redact` before reaching storage, because
+ *   an admin-typed query string can carry PII. Redaction is pattern-based and never
+ *   URL-decodes, so a request whose query is wholly admin-typed (the rule preview's user
+ *   search) is scheduled with `logQuery: false` and recorded by its path alone
+ *   ({@link WITHHELD_QUERY}).
+ * - A GET coalesced onto an in-flight identical GET is not separately recorded. Only the leader
+ *   that hit the network is.
  */
 
 import { createLogger } from './utils/logger';
@@ -94,7 +94,7 @@ const pending = new Map<string, PendingBatch>();
 /**
  * Record one settled request, folding it into the open batch for its reason
  * (opening a new batch if none is open). Call once per request, on both
- * success and final failure — never on a mid-flight retry.
+ * success and final failure: never on a mid-flight retry.
  */
 export function recordRequest(request: SettledRequest): void {
   const reason = (request.reason?.trim() || FALLBACK_REASON).slice(0, MAX_REASON_LENGTH);

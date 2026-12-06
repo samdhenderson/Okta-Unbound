@@ -439,9 +439,9 @@ describe('a walk that did not finish', () => {
     expect(meta.walkStartedAt).toBe(NOW);
   });
 
-  it("carries the failing page's HTTP status, so a 403 is distinguishable from a 429 (D-068)", async () => {
+  it("carries the failing page's HTTP status, so a 403 is distinguishable from a 429", async () => {
     // Two walks that both stop early must be distinguishable: a permissions
-    // failure and a rate limit call for different admin-facing copy (D-166),
+    // failure and a rate limit call for different admin-facing copy,
     // and the message string cannot carry that.
     const page2 = '/api/v1/groups?limit=200&after=cur1';
     const { request: forbidden } = scriptedRequest({

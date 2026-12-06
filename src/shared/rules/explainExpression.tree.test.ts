@@ -338,7 +338,7 @@ describe('attribute reads', () => {
 
     // One fact, one value: Okta reports "no value" by omitting the attribute, so an
     // absent key and a present-and-null one are indistinguishable on the wire and
-    // this type no longer splits them (ADR-0004).
+    // this type no longer splits them.
     const [absent, nullable] = connective(tree).children.map((child) => leaf(child).reads);
     expect(absent).toEqual([{ path: 'user.missingAttribute', value: null }]);
     expect(nullable).toEqual([{ path: 'user.nullable', value: null }]);

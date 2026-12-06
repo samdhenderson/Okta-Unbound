@@ -1,11 +1,14 @@
 /**
- * @module hooks/useOktaApi/core
- * @description Core primitives every operation module builds on: side-panel →
- * content-script messaging and scheduler-routed Okta API requests.
+ * @module sidepanel/hooks/useOktaApi/core
+ * @description Core primitives every operation module builds on: side-panel to content-script
+ * messaging and scheduler-routed Okta API requests.
  *
- * `sendMessage` talks directly to the content script; `makeApiRequest` routes
- * through the background `ApiScheduler`. All raw Okta API traffic MUST go
- * through `makeApiRequest`.
+ * @remarks
+ * - `sendMessage` talks directly to the content script. `makeApiRequest` routes through the
+ *   background `ApiScheduler`.
+ * - All raw Okta API traffic MUST go through `makeApiRequest`.
+ *
+ * @see docs/scheduler.md
  */
 
 import type { MessageRequest, MessageResponse, OperationCallbacks } from './types';
@@ -48,7 +51,7 @@ const TRANSIENT_PORT_RETRY_DELAYS_MS = [250, 500];
  * Is `message` one of the transient MV3 service-worker wakeup failures a plain
  * re-send can recover from?
  *
- * Does not match `Extension context invalidated` — the extension was reloaded
+ * Does not match `Extension context invalidated`: the extension was reloaded
  * underneath the panel, which no retry can fix, so it must reach the caller.
  */
 export function isTransientPortError(message: string): boolean {
@@ -114,7 +117,7 @@ export interface RunOperationOptions<T> {
     requestsPerItem?: number;
     /**
      * Hold the fan-out to at most this many requests per rolling minute in the
-     * endpoint's bucket (`PlanLegInput.maxPerMinute`) — for an operation that
+     * endpoint's bucket (`PlanLegInput.maxPerMinute`), for an operation that
      * would otherwise spend most of a low org-wide budget.
      */
     maxPerMinute?: number;
@@ -132,13 +135,13 @@ export interface CoreApi {
   sendMessage: <T = unknown>(message: MessageRequest) => Promise<MessageResponse<T>>;
   /**
    * Enqueue an Okta API request via the background scheduler; `options.priority`
-   * orders it against other in-flight work, and `options.reason` is required —
+   * orders it against other in-flight work, and `options.reason` is required;
    * see {@link MakeApiRequestOptions}.
    */
   makeApiRequest: (endpoint: string, options: MakeApiRequestOptions) => Promise<RequestResult>;
   /**
    * Resolve the signed-in admin (for audit attribution) as a discriminated
-   * {@link Actor}. There is no placeholder identity — branch on `kind`.
+   * {@link Actor}. There is no placeholder identity, so branch on `kind`.
    */
   getCurrentUser: () => Promise<Actor>;
   /** Throws if the caller has requested cancellation; call between iterations in long loops. */
@@ -171,7 +174,7 @@ export interface CoreApi {
    * Run a walk-shaped operation that declares its request budget up front.
    *
    * The counterpart to {@link CoreApi.runOperation} for work that is not a
-   * per-item fan-out — a pagination walk, an export. The callback receives a
+   * per-item fan-out, such as a pagination walk or an export. The callback receives a
    * {@link PlanHandle}: pass `handle.planId` in every request's
    * {@link MakeApiRequestOptions} so the requests are attributed, and call
    * `handle.refine` as pages land so the estimate rises with what is known.
@@ -180,6 +183,7 @@ export interface CoreApi {
    * @param name - Operation label shown in the activity bar.
    * @param legs - One entry per bucket this operation will spend against.
    * @param run - The operation itself.
+   * @returns Whatever `run` returns.
    */
   withPlan: <R>(
     name: string,
@@ -194,7 +198,7 @@ export interface CoreApi {
 export interface PlanHandle {
   /**
    * Pass this in every {@link MakeApiRequestOptions} inside the block. A request
-   * that omits it still runs — the ledger is advisory — but goes uncounted.
+   * that omits it still runs, because the ledger is advisory, but goes uncounted.
    */
   planId: string;
   /**
@@ -214,6 +218,10 @@ function newPlanId(): string {
  * Build the {@link CoreApi} transport surface for a given Okta tab.
  *
  * @param targetTabId - Content-script tab holding the live Okta session, or `null` if not connected.
+ * @param checkCancelled - Throws when the caller has requested cancellation.
+ * @param resetCancellation - Clears any prior cancellation.
+ * @param progress - The progress lifecycle hooks the operation runner drives.
+ * @param callbacks - Progress/result callbacks used to surface operation feedback to the UI.
  * @returns The {@link CoreApi} consumed by every `create*Operations` factory.
  * @remarks `sendMessage` and `makeApiRequest` both throw if `targetTabId` is `null`.
  */
@@ -226,7 +234,7 @@ export function createCoreApi(
 ): CoreApi {
   /**
    * Send a message to the content script and await its response. Logs the
-   * action name only — never the body, which may carry payloads/PII.
+   * action name only, never the body, which may carry payloads/PII.
    */
   const sendMessage = async <T = unknown>(message: MessageRequest): Promise<MessageResponse<T>> => {
     if (!targetTabId) {
@@ -246,7 +254,7 @@ export function createCoreApi(
    *
    * A send that races the MV3 worker's suspension rejects with a dropped message
    * port; those are retried up to {@link TRANSIENT_PORT_MAX_RETRIES} times, but
-   * **only for GET** — a port error does not say whether the request already
+   * **only for GET**, because a port error does not say whether the request already
    * executed, so a write is never re-enqueued. Every other rejection propagates.
    */
   const makeApiRequest = async (
@@ -316,7 +324,7 @@ export function createCoreApi(
    * Resolve the signed-in admin via `/api/v1/users/me`, for audit attribution.
    *
    * Served from a per-tab TTL cache when fresh (see `currentUserCache`). **Only
-   * a `kind: 'resolved'` actor is cached** — caching an unavailable actor would
+   * a `kind: 'resolved'` actor is cached**: caching an unavailable actor would
    * pin it for the whole TTL and mislabel every audited operation in that window.
    */
   const getCurrentUser = async (): Promise<Actor> => {
@@ -346,7 +354,7 @@ export function createCoreApi(
       }
       return actor;
     } catch {
-      // Throws: the current-user request and its zod parse; the message can be Okta's errorSummary. Fixed string only (D-187).
+      // Throws: the current-user request and its zod parse; the message can be Okta's errorSummary. Fixed string only.
       log.error('Failed to get current user');
       return { kind: 'unavailable', reason: 'threw' };
     }
@@ -355,7 +363,7 @@ export function createCoreApi(
   /**
    * Post an `updateOperationPlan` message, swallowing any failure. The ledger is
    * advisory, so an undeliverable update degrades the display, never the
-   * operation — which is why nothing here is awaited.
+   * operation, which is why nothing here is awaited.
    */
   const postPlanUpdate = (message: OperationPlanUpdate): void => {
     void chrome.runtime.sendMessage({ action: 'updateOperationPlan', ...message }).catch(() => {

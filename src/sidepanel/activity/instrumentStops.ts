@@ -1,18 +1,20 @@
 /**
  * @module sidepanel/activity/instrumentStops
- * @description What a press on the Activity instrument can select: **stops**,
- * the glyphs the eye sees at the width the plot is drawn.
+ * @description What a press on the Activity instrument can select: **stops**, the glyphs the
+ * eye sees at the width the plot is drawn.
  *
- * A stop is one mark, or a cluster of marks drawn too close to tell apart. Marks
- * cluster per lane, swept by x: a point, tick or change joins the open stop when
- * its centre is within {@link INSTRUMENT_CLUSTER_PX} of the stop's **first**
- * mark (anchored, so a run of marks 7px apart cannot chain across the plot). A
- * span is always its own stop. A stop is named by its anchor mark
- * ({@link markRef}), so a selection survives a resize: after re-clustering it is
- * whichever stop now holds that mark.
+ * @remarks
+ * - A stop is one mark, or a cluster of marks drawn too close to tell apart. A span is always
+ *   its own stop.
+ * - Marks cluster per lane, swept by x. A point, tick or change joins the open stop when its
+ *   centre is within {@link INSTRUMENT_CLUSTER_PX} of the stop's first mark. Anchoring to the
+ *   first mark means a run of marks 7px apart cannot chain across the plot.
+ * - A stop is named by its anchor mark ({@link markRef}), so a selection survives a resize:
+ *   after re-clustering it is whichever stop now holds that mark.
+ * - Pure: positions are pixels from the caller's `xOf`, times are epoch ms, and nothing here
+ *   reads the clock or the DOM.
  *
- * Pure: positions are pixels from the caller's `xOf`, times are epoch ms, and
- * nothing here reads the clock or the DOM.
+ * @see docs/activity.md
  */
 import { formatTime } from '../../shared/utils/dateFormat';
 import {
@@ -231,7 +233,7 @@ export interface InstrumentSelection {
   /**
    * Another mark on the same lane ({@link markRef}). Set, the selection is every
    * stop on that lane from the one holding this mark to the one holding the
-   * anchor — a run the reader names as one thing, however the plot clusters it.
+   * anchor: a run the reader names as one thing, however the plot clusters it.
    */
   through?: string;
   /**
@@ -326,7 +328,7 @@ export function narrowStop(stop: InstrumentStop, itemIds: readonly string[]): In
 
 /**
  * A selection as the instrument reads it: the stops it covers (its run), and
- * the one stop that stands for it — joined across the run, narrowed to its own
+ * the one stop that stands for it, joined across the run and narrowed to its own
  * events when it names them. `current` is `null` in free time, or when the
  * anchor is not drawn.
  *
@@ -345,8 +347,8 @@ export function resolveSelection(
 }
 
 /**
- * The slider's value in words: the playhead, the selection, and its place —
- * `Thu, Dec 3, 09:03 AM. Groups: 12 changes, …. Stop 14 of 31`.
+ * The slider's value in words: the playhead, the selection, and its place,
+ * as in `Thu, Dec 3, 09:03 AM. Groups: 12 changes, …. Stop 14 of 31`.
  *
  * @param playhead - The playhead.
  * @param selection - {@link resolveSelection}'s answer.

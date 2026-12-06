@@ -1,21 +1,20 @@
 /**
  * @module sidepanel/hooks/useProfileDisplayEditor
- * @description The state behind customize mode in the Profile pane: one local
- * draft {@link ProfileDisplayConfig}, the verbs that transform it, and the
- * pointer/keyboard reorder machine that drives them.
+ * @description The state behind customize mode in the Profile pane: one local draft
+ * {@link ProfileDisplayConfig}, the verbs that transform it, and the pointer and keyboard
+ * reorder machine that drives them.
  *
- * The draft is local until Done: {@link ProfileDisplayEditorApi.commit} hands the
- * whole config back, {@link ProfileDisplayEditorApi.cancel} throws it away, and
- * `Reset to default` acts on the draft too. Nothing persists before Done.
- *
- * Every transform lives in `profileDisplayOps`. This hook decides when a move
- * happens and says what happened; what a move means is a pure function, which is
- * what makes a pointer drop and an arrow-key press the same edit. Both publish the
- * same {@link ProfileDisplayEditorApi.announcement} for an `aria-live` region.
- *
- * Category names, attribute names and attribute values are untrusted tenant data
- * and frequently PII: nothing here logs, and nothing leaves the hook but the config
- * the caller passed in, transformed.
+ * @remarks
+ * - The draft is local until Done. {@link ProfileDisplayEditorApi.commit} hands the whole
+ *   config back, {@link ProfileDisplayEditorApi.cancel} throws it away, and
+ *   `Reset to default` acts on the draft too. Nothing persists before Done.
+ * - Every transform lives in `profileDisplayOps`, a pure function, so a pointer drop and an
+ *   arrow-key press are the same edit. This hook decides when a move happens and says what
+ *   happened. Both publish the same {@link ProfileDisplayEditorApi.announcement} for an
+ *   `aria-live` region.
+ * - Category names, attribute names and attribute values are untrusted tenant data and
+ *   frequently PII. Nothing here logs, and nothing leaves the hook but the config the caller
+ *   passed in, transformed.
  */
 // `React` as a type-only import, and the DOM event types spelled `globalThis.*`:
 // neither is in the ESLint DOM globals allow-list in `eslint.config.js`.
@@ -56,7 +55,7 @@ export interface EditorDrag {
   kind: EditorDragKind;
   /** The attribute's Okta name, or the category's stable key. */
   id: string;
-  /** The lifted thing's human label — what the ghost and the announcement say. */
+  /** The lifted thing's human label, which the ghost and the announcement say. */
   label: string;
   /** `true` when the lift came from the keyboard, so arrow keys drive it. */
   keyboard: boolean;
@@ -90,7 +89,7 @@ export type ProfileDisplayOptionKey = 'layout' | 'showApiNames' | 'showRuleChips
 export interface ProfileDisplayEditorApi {
   /** The configuration being edited. Nothing is persisted until `commit`. */
   draft: ProfileDisplayConfig;
-  /** The draft's categories with Uncategorized pinned last — what the editor maps over. */
+  /** The draft's categories with Uncategorized pinned last, which the editor maps over. */
   sections: ReadonlyArray<ProfileDisplayCategory>;
   /** Set one display toggle on the draft. */
   setOption: <K extends ProfileDisplayOptionKey>(key: K, value: ProfileDisplayConfig[K]) => void;
@@ -140,7 +139,7 @@ export interface ProfileDisplayEditorApi {
 
 /** Arguments to {@link useProfileDisplayEditor}. */
 export interface UseProfileDisplayEditorOptions {
-  /** Every attribute on this profile — the set `assign` and `hidden` must cover. */
+  /** Every attribute on this profile: the set `assign` and `hidden` must cover. */
   attributes: readonly AttributeDescriptor[];
   /** The reconciled configuration the draft starts from. */
   config: ProfileDisplayConfig;

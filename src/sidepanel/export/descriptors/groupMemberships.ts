@@ -1,14 +1,15 @@
 /**
  * @module sidepanel/export/descriptors/groupMemberships
- * @description The Group Memberships export descriptor — members of a chosen group.
+ * @description The Group Memberships export descriptor: the members of a chosen group.
  *
- * A `search-to-select` descriptor: the admin first picks a group (resolved by the
- * Export tab via `deps.searchGroups`, since its context `label` is `'Group'`), then
- * the engine lists that group's users. Members are users, so this descriptor reuses
- * the shared {@link userColumns} catalog and the lenient {@link exportUserSchema}.
- *
- * Its selection-scoped sibling does the same walk for every group ticked in the
- * basket at once, over the same columns.
+ * @remarks
+ * - A `search-to-select` descriptor. The admin first picks a group, which the Export tab
+ *   resolves through `deps.searchGroups` because its context `label` is `'Group'`. The
+ *   engine then lists that group's users.
+ * - Members are users, so the descriptor reuses the shared `userColumns` catalog and the
+ *   lenient `exportUserSchema`.
+ * - The selection-scoped sibling walks every group ticked in the basket at once, over the
+ *   same columns.
  */
 
 import type { EntityExport, ExportColumn } from '../types';
@@ -34,13 +35,12 @@ export const groupMembershipsDescriptor: EntityExport<ExportUser> = {
 };
 
 /**
- * The members of every ticked group, in one file. A `rows: 'list'` selection
- * export: each tick is a paginated member walk over the scheduler path rather
- * than a single-entity read.
+ * The members of every ticked group, in one file. A `rows: 'list'` selection export. Each
+ * tick is a paginated member walk over the scheduler path, not a single-entity read.
  *
- * De-duplicated by user id, because the catalog carries no group column — a
- * person in two ticked groups would otherwise appear as two rows identical in
- * every cell, which reads as a defect rather than as membership of two groups.
+ * @remarks
+ * - Rows are de-duplicated by user id. The catalog has no group column, so a person in two
+ *   ticked groups would otherwise show as two identical rows, which reads as a defect.
  */
 export const selectedGroupMembershipsDescriptor: EntityExport<ExportUser> = {
   id: 'group-memberships-selected',
@@ -90,11 +90,9 @@ const membershipGroupColumns: ExportColumn<ExportMembership>[] = [
 ];
 
 /**
- * One row per membership of every ticked group: each member row carries its
- * group's id and name, so a person in two ticked groups is two rows, one per
- * group. This is the pairs file the Groups tab's old export dialog wrote with
- * "Include member list", now on the engine's escaped, scheduler-routed path
- * (ADR-0024).
+ * One row per membership of every ticked group: each member row carries its group's id and
+ * name, so a person in two ticked groups is two rows, one per group. It runs on the engine's
+ * escaped, scheduler-routed path.
  */
 export const selectedGroupMembershipRowsDescriptor: EntityExport<ExportMembership> = {
   id: 'group-membership-rows-selected',

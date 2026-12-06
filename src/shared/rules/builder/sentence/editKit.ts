@@ -1,13 +1,13 @@
 /**
  * @module shared/rules/builder/sentence/editKit
- * @description What every sentence intent shares: its context, its result
- * (text patches with a status message, or a coded refusal), the status
- * message codes, and finding a row, a group or a value by path in a fresh
- * reading of the document.
+ * @description What every sentence intent shares: its context, its result (text patches with
+ * a status message, or a coded refusal), the status message codes, and finding a row, a group
+ * or a value by path in a fresh reading of the document.
  *
- * An intent never edits a sentence: it reads one to find what the path
- * names, then compiles to the tree edits (`builder/tree/*`), which return
- * text patches. Codes only; the words are `sentenceCopy`'s.
+ * @remarks
+ * - An intent never edits a sentence. It reads one to find what the path names, then compiles
+ *   to the tree edits (`builder/tree/*`), which return text patches.
+ * - Codes only; the words are `sentenceCopy`'s.
  */
 
 import type { RuleConditionFacts } from '../../ruleConditionFacts';
@@ -48,24 +48,24 @@ export interface SentenceContext extends TreeEditContext {
  * Why an intent was refused, beyond the tree edits' own codes. A
  * non-sensitive constant, safe to branch on.
  *
- * - `not-a-sentence` — the document is a value, or does not parse: it has no groups.
- * - `no-such-row` / `no-such-group` / `no-such-value` — the path names no row,
+ * - `not-a-sentence`: the document is a value, or does not parse: it has no groups.
+ * - `no-such-row` / `no-such-group` / `no-such-value`: the path names no row,
  *   group or value in this reading.
- * - `not-a-condition` / `not-a-membership` / `not-by-ids` / `not-a-step` — the
+ * - `not-a-condition` / `not-a-membership` / `not-by-ids` / `not-a-step`: the
  *   intent needs that kind of row or node there.
- * - `operator-not-offered` — the operator does not fit the condition's type,
+ * - `operator-not-offered`: the operator does not fit the condition's type,
  *   or the surface does not offer it (`sentence/availability`).
- * - `step-not-offered` — the surface does not offer the step's function.
- * - `step-does-not-fit` — the value's type is not what the step applies to.
- * - `already-innermost` — the step is applied first already.
- * - `ungroup-none` — ungrouping a `none` group would change what it means.
- * - `already-first` / `already-last` — no move in that direction.
- * - `last-group-id` — a membership must keep at least one group.
- * - `dialect-not-written` — the surface's dialect has no writers yet.
- * - `not-joined` / `not-a-fallback` / `not-a-list` — the part intents
+ * - `step-not-offered`: the surface does not offer the step's function.
+ * - `step-does-not-fit`: the value's type is not what the step applies to.
+ * - `already-innermost`: the step is applied first already.
+ * - `ungroup-none`: ungrouping a `none` group would change what it means.
+ * - `already-first` / `already-last`: no move in that direction.
+ * - `last-group-id`: a membership must keep at least one group.
+ * - `dialect-not-written`: the surface's dialect has no writers yet.
+ * - `not-joined` / `not-a-fallback` / `not-a-list`: the part intents
  *   (`sentence/partIntents`) need joined text, a fallback or a list there.
- * - `last-list-item` — a list keeps at least one item.
- * - `membership-not-offered` — the surface does not offer that membership kind.
+ * - `last-list-item`: a list keeps at least one item.
+ * - `membership-not-offered`: the surface does not offer that membership kind.
  */
 export type SentenceRefusal =
   | 'not-a-sentence'

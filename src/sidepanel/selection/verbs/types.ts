@@ -1,38 +1,28 @@
 /**
  * @module sidepanel/selection/verbs/types
- * @description The declarative contract for a **basket verb** — one thing the
- * selection can be made to do.
+ * @description The declarative contract for a **basket verb**, one thing the selection can be
+ * made to do.
  *
- * A verb is data, never children, for the same reason an `ActionDescriptor` is
- * (`docs/action-bars.md`): the panes render from the descriptor, the run surface
- * executes from the same descriptor, and neither has to know which verb it is
- * holding. Adding a verb is adding a definition module; nothing in the panes
- * changes.
+ * @remarks
+ * - A verb is data, never children, for the same reason an `ActionDescriptor` is
+ *   (`docs/action-bars.md`): the panes render from the descriptor, the run surface executes from
+ *   the same descriptor, and neither has to know which verb it is holding. Adding a verb is
+ *   adding a definition module; nothing in the panes changes.
+ * - `needs` is the whole gating story. A verb declares the basket partitions it acts on, and one
+ *   needing `['user', 'group']` does not appear until both are non-empty. That is how a
+ *   combination verb falls out with no dedicated cross-kind section and no strip that recomposes
+ *   itself as rows are ticked. A verb with no object is omitted, never shipped disabled
+ *   (`docs/claims.md`).
+ * - `path` routes the verb to its pane. `convert` shapes the selection itself and renders in the
+ *   Selection pane beside the roster it edits; a converter is always additive and never unticks
+ *   its own source. `write` changes Okta and renders in the Actions pane. `read` asks Okta a
+ *   question and reports the answer in the Reports pane.
+ * - {@link BasketVerb.cost} is arithmetic over the basket, not an estimate: a count of requests
+ *   this app can state, never a duration it would be guessing at (`docs/claims.md`). `writes` is
+ *   carried separately from `requests` because the two are capped by different things. The
+ *   scheduler budgets requests, and the run cap budgets entities changed.
  *
- * ## `needs` is the whole gating story
- *
- * A verb declares the basket partitions it acts on. A verb needing
- * `['user', 'group']` simply **does not appear** until both are non-empty —
- * which is how a combination verb falls out for free, with no dedicated
- * cross-kind section and no strip that recomposes itself as rows are ticked. A
- * verb with no object is omitted, never shipped disabled (`docs/claims.md`).
- *
- * ## `path` routes the verb to its pane
- *
- * - `convert` shapes the **selection** itself, so it renders in the Selection
- *   pane beside the roster it edits. A converter is always additive: it never
- *   unticks its own source.
- * - `write` changes Okta, so it renders in the Actions pane.
- * - `read` asks Okta a question and reports the answer, so it renders in the
- *   Reports pane.
- *
- * ## Cost is stated before it is spent
- *
- * {@link BasketVerb.cost} is arithmetic over the basket, not an estimate: a
- * count of requests this app can state, never a duration it would be guessing
- * at (`docs/claims.md`). `writes` is carried separately from `requests` because
- * the two are capped by different things — the scheduler budgets requests, and
- * the run cap budgets entities changed.
+ * @see docs/selection-verbs.md
  */
 import type { useOktaApi } from '../../hooks/useOktaApi';
 import type { CellValue } from '../../export/types';
@@ -84,7 +74,7 @@ export interface VerbWalk {
   /** What is walked. See {@link WalkKind}. */
   readonly kind: WalkKind;
   /**
-   * The most follow-on walks each one may fan out to, when the run caps it —
+   * The most follow-on walks each one may fan out to, when the run caps it:
    * `group-name-search` reads at most this many groups' members per search,
    * and reads none above it. Absent when the walk has no fan-out.
    */
@@ -95,12 +85,12 @@ export interface VerbWalk {
  * What one run will spend, stated before the reader agrees to it.
  *
  * `requests` and `writes` are exact arithmetic over the basket. A verb that
- * cannot state its cost exactly has no business quoting one — it should narrow
+ * cannot state its cost exactly has no business quoting one. It should narrow
  * the question until it can, or name the unknown part as a {@link VerbWalk}.
  */
 export interface VerbCost {
   /**
-   * Okta requests whose number is arithmetic over the basket — one per ticked
+   * Okta requests whose number is arithmetic over the basket: one per ticked
    * group, one per member to be removed, and so on.
    */
   requests: number;
@@ -110,7 +100,7 @@ export interface VerbCost {
    * A walk's length is a fact about Okta's data, not about this app's
    * arithmetic, so it is **named** rather than guessed at: "3 requests, and a
    * membership walk for each of 3 groups" is a complete true statement, where
-   * folding an invented page count into `requests` would not be (ADR-0007). Each
+   * folding an invented page count into `requests` would not be. Each
    * walk declares its own estimate to the scheduler page by page, which is how
    * every other walk in this app is priced (`docs/scheduler.md`).
    *
@@ -120,7 +110,7 @@ export interface VerbCost {
    */
   walks?: readonly VerbWalk[];
   /**
-   * Entities the run will change. `0` for every `read` and every `convert` — a
+   * Entities the run will change. `0` for every `read` and every `convert`: a
    * converter moves ticks around in memory and writes nothing to Okta.
    */
   writes: number;
@@ -129,7 +119,7 @@ export interface VerbCost {
 /**
  * The most entities one run may change.
  *
- * A run over more than this **refuses whole** — it never truncates to fit.
+ * A run over more than this **refuses whole**: it never truncates to fit.
  * Truncating would leave Okta holding a change nobody chose while every count
  * on screen still read as complete, which is the confidently-wrong claim
  * `docs/claims.md` forbids. The reader's answer is to narrow the selection,
@@ -144,15 +134,15 @@ export type VerbRefusalCode =
   /**
    * The run is undoable, and its cohort is larger than the prior values that
    * can be captured for it. A distinct code from `over-write-cap` because the
-   * two caps bound different things — one the writes, one what is kept so they
-   * can be put back — and a surface that conflated them would tell the reader
+   * two caps bound different things: one the writes, one what is kept so they
+   * can be put back. A surface that conflated them would tell the reader
    * to narrow for the wrong reason.
    */
   | 'over-capture-cohort'
   /** The preflight found nothing the run would do. */
   | 'nothing-to-do'
   /**
-   * An answer the reader typed is not one the target accepts — a non-number for
+   * An answer the reader typed is not one the target accepts: a non-number for
    * a numeric attribute, a value outside an enumerated set. Distinct from
    * `nothing-to-do` because there *is* something to do; the input is what is
    * wrong, and the reader can fix it by going back and answering again.
@@ -160,7 +150,7 @@ export type VerbRefusalCode =
   | 'invalid-value'
   /**
    * The preflight's fresh read found the entity no longer as the reader saw it
-   * when they composed the run — a rule whose target groups someone else edited.
+   * when they composed the run: a rule whose target groups someone else edited.
    * Distinct from `nothing-to-do` because there may well be something to do; it
    * is the starting point that moved, and the remedy is to look again.
    */
@@ -168,7 +158,7 @@ export type VerbRefusalCode =
   /** No Okta tab is connected, so nothing can be spent at all. */
   | 'not-connected'
   /**
-   * What the run was set up against has changed in Okta since it was shown —
+   * What the run was set up against has changed in Okta since it was shown:
    * a rule's groups, name or condition. Re-measured rather than written over.
    */
   | 'changed-since'
@@ -179,7 +169,7 @@ export type VerbRefusalCode =
   | 'not-allowed';
 
 /**
- * A stop a verb reaches **before** it could measure anything — thrown from
+ * A stop a verb reaches **before** it could measure anything, thrown from
  * {@link BasketVerb.prepareFields}, where there is no {@link VerbPreflight} yet
  * to carry a refusal.
  *
@@ -216,10 +206,10 @@ export interface VerbFieldOption {
   /**
    * How the ticked entities are distributed across this option's current values,
    * as `components/members/memberAnalytics` computes it for the Insights spread.
-   * Omitted when the verb measured none — never rendered as an empty spread.
+   * Omitted when the verb measured none, and never rendered as an empty spread.
    */
   distribution?: readonly BreakdownRow[];
-  /** One short measured phrase beside the label — `4 values · 1 empty`. */
+  /** One short measured phrase beside the label: `4 values · 1 empty`. */
   summary?: string;
 }
 
@@ -227,7 +217,7 @@ export interface VerbFieldOption {
  * One input a verb needs from the reader before it can be measured.
  *
  * Declared as **data**, like the verb itself, so the run surface renders the
- * form without knowing which verb it is configuring — the same reason an
+ * form without knowing which verb it is configuring, the same reason an
  * `ActionDescriptor` carries no JSX (`docs/action-bars.md`). A field that must
  * come from a fixed set carries its `options`; anything else is free text.
  */
@@ -241,7 +231,7 @@ export interface VerbField {
   /** The allowed values, when there is a fixed set. Free text when omitted. */
   options?: readonly VerbFieldOption[];
   /**
-   * How a fixed set is rendered. `select` — the default — is a dropdown, which
+   * How a fixed set is rendered. `select` (the default) is a dropdown, which
    * is right when the choice is only its label. `list` is a row per option, and
    * is what an option carrying a {@link VerbFieldOption.distribution} needs: a
    * dropdown can show a label and nothing else, so a spread inside one would be
@@ -250,14 +240,14 @@ export interface VerbField {
    */
   optionLayout?: 'select' | 'list';
   /**
-   * The spread this field's own answer is being chosen against — what the ticked
+   * The spread this field's own answer is being chosen against: what the ticked
    * entities hold now for the attribute already picked. Rendered above the
    * control, so the value is typed with the current values in view.
    */
   distribution?: readonly BreakdownRow[];
   /**
    * Which control the answer is typed into. Ignored when {@link options} is
-   * present — a fixed set of values is always a picker. There is deliberately no
+   * present. A fixed set of values is always a picker. There is deliberately no
    * `checkbox`: a two-state control cannot say *unanswered*, so a boolean is
    * offered as a two-option picker instead.
    */
@@ -265,7 +255,7 @@ export interface VerbField {
   /**
    * Whether answering this field re-resolves the whole field list.
    *
-   * Some answers decide what the *next* question even is — picking a profile
+   * Some answers decide what the *next* question even is: picking a profile
    * attribute decides whether its value is free text, a number, or one of a
    * fixed set. A field that carries this flag re-runs
    * {@link BasketVerb.prepareFields} with the answers so far, so the dependent
@@ -275,7 +265,7 @@ export interface VerbField {
   refreshesFields?: boolean;
   /** Whether the run may proceed with this left blank. Defaults to `true`. */
   required?: boolean;
-  /** One sentence under the control — the *why*, never a restatement of the label. */
+  /** One sentence under the control: the *why*, never a restatement of the label. */
   help?: string;
 }
 
@@ -283,7 +273,7 @@ export interface VerbField {
  * What a preflight found: the exact shape of the run it authorises.
  *
  * A verb's {@link BasketVerb.cost} can only quote what is knowable from the
- * basket alone, which for a write is rarely the whole story — *how many of these
+ * basket alone, which for a write is rarely the whole story: *how many of these
  * groups' members are deactivated* is not a fact the basket holds. So a write
  * verb reads first, and this is what that read produces: real counts, an exact
  * cost for the write, and the refusal if there is one. The confirm quotes this
@@ -298,21 +288,21 @@ export interface VerbPreflight {
    */
   items: number;
   /**
-   * The findings, one stated fact per line, in reading order — e.g.
-   * `Payments Team — 12 of 340 members are deactivated`. Each line is a
+   * The findings, one stated fact per line, in reading order, e.g.
+   * `Payments Team: 12 of 340 members are deactivated`. Each line is a
    * measured fact, never a projection.
    */
   lines: readonly string[];
   /**
-   * Structured findings rendered under {@link VerbPreflight.lines} — a list of
+   * Structured findings rendered under {@link VerbPreflight.lines}: a list of
    * named entities with the change each undergoes (`+ new` target group, a rule
    * to retire). For a confirm a flat sentence list cannot carry without turning
    * ids and names into prose. Omitted or empty renders nothing.
    */
   sections?: readonly PreflightSection[];
   /**
-   * The confirm's title and its control's label, as the measurement scoped them
-   * — *Remove 2 members from Engineering - All* / *Remove 2 members*. Counts
+   * The confirm's title and its control's label, as the measurement scoped them,
+   * e.g. *Remove 2 members from Engineering - All* / *Remove 2 members*. Counts
    * here are measured, never guessed; a verb that has not measured leaves this
    * absent and the confirm uses {@link BasketVerb.title} / {@link BasketVerb.label}.
    */
@@ -324,13 +314,13 @@ export interface VerbPreflight {
   refusal?: { code: VerbRefusalCode; message: string };
   /**
    * Whatever the preflight measured that the run needs so it does not measure it
-   * again. Opaque to every surface — only the verb that produced it reads it.
+   * again. Opaque to every surface; only the verb that produced it reads it.
    */
   payload?: unknown;
 }
 
 /**
- * One entity in a {@link PreflightSection} — a target group, a rule.
+ * One entity in a {@link PreflightSection}: a target group, a rule.
  *
  * Data, like the verb: the run surface draws it as a `ListRow`, painting `tone`
  * and speaking `badge`, so a staged change is said in words as well as colour.
@@ -338,11 +328,11 @@ export interface VerbPreflight {
 export interface PreflightRow {
   /** The entity's id. Shown, in mono, only when {@link PreflightRow.label} is absent. */
   id: string;
-  /** The entity's name. Absent when this view has no name for it — never the id restated. */
+  /** The entity's name. Absent when this view has no name for it, never the id restated. */
   label?: string;
   /** The staged change this row is part of, if any. */
   tone?: 'added' | 'removed';
-  /** A short word naming the change or role — *New*, *Retired*. Spoken; the tone is paint. */
+  /** A short word naming the change or role: *New*, *Retired*. Spoken; the tone is paint. */
   badge?: string;
 }
 
@@ -350,11 +340,11 @@ export interface PreflightRow {
 export interface PreflightSection {
   /** Stable key, unique within the preflight. */
   id: string;
-  /** The section's eyebrow — *Target groups*, *Retiring 1 rule*. */
+  /** The section's eyebrow: *Target groups*, *Retiring 1 rule*. */
   heading: string;
   /** The entities, in reading order. */
   rows: readonly PreflightRow[];
-  /** One measured sentence under the rows — the consequence of this section's change. */
+  /** One measured sentence under the rows: the consequence of this section's change. */
   note?: string;
 }
 
@@ -365,11 +355,11 @@ export type VerbStatus =
   /** Some items failed; the outcome says how many, and the detail names them. */
   | 'partly-done'
   /**
-   * The run tried and nothing landed — every item is a miss. Distinct from
+   * The run tried and nothing landed: every item is a miss. Distinct from
    * `refused`, which is a run that chose not to try.
    */
   | 'failed'
-  /** Nothing was done, on purpose — the run refused whole rather than truncating. */
+  /** Nothing was done, on purpose: the run refused whole rather than truncating. */
   | 'refused'
   /** Nothing was done because there was nothing to do. Not a failure. */
   | 'nothing-to-do';
@@ -396,16 +386,16 @@ export interface VerbDetail {
  * surface groups by it, and whether a retry is offered is decided from it
  * (`selection/verbs/misses`), never from Okta's error sentence.
  *
- * - `forbidden` — Okta answered 403. A retry gets the same answer.
- * - `not-found` — Okta answered 404/410.
- * - `session-expired` — Okta answered 401: refused before acting.
- * - `rate-limited` — Okta answered 429: refused before acting.
- * - `okta-error` — any other answer Okta gave.
- * - `no-answer` — no HTTP answer at all, so whether it landed is unknown.
- * - `signed-out` — never sent: the scheduler held it because the Okta session
- *   had ended (`wasNotSent`, ADR-0028). Offered again once the admin signs in.
- * - `stopped` — never sent: the reader stopped the run.
- * - `halted` — never sent: the run halted itself (at a permissions wall).
+ * - `forbidden`: Okta answered 403. A retry gets the same answer.
+ * - `not-found`: Okta answered 404/410.
+ * - `session-expired`: Okta answered 401: refused before acting.
+ * - `rate-limited`: Okta answered 429: refused before acting.
+ * - `okta-error`: any other answer Okta gave.
+ * - `no-answer`: no HTTP answer at all, so whether it landed is unknown.
+ * - `signed-out`: never sent. The scheduler held it because the Okta session
+ *   had ended (`wasNotSent`). Offered again once the admin signs in.
+ * - `stopped`: never sent. The reader stopped the run.
+ * - `halted`: never sent. The run halted itself (at a permissions wall).
  */
 export type MissReason = MissReasonCode;
 
@@ -417,11 +407,11 @@ export interface MissRef {
   label?: string;
 }
 
-/** One item a run did not change, and why — *this user, in this group, 403*. */
+/** One item a run did not change, and why: *this user, in this group, 403*. */
 export interface VerbMiss {
-  /** What was to change — the user. */
+  /** What was to change: the user. */
   subject: MissRef;
-  /** Where — the group — when the item is a pair. */
+  /** Where (the group), when the item is a pair. */
   target?: MissRef;
   /** Why it did not change. */
   reason: MissReason;
@@ -439,11 +429,11 @@ export interface VerbOutcome {
   /** One past-tense sentence stating what happened, with real counts. */
   summary: string;
   /**
-   * Further facts, one per line, listed under the summary — *1 group added:
+   * Further facts, one per line, listed under the summary, e.g. *1 group added:
    * Engineering Managers*. Each a past-tense statement of what happened.
    */
   lines?: readonly string[];
-  /** Optional CSV-shaped detail — the rows behind the sentence. */
+  /** Optional CSV-shaped detail: the rows behind the sentence. */
   detail?: VerbDetail;
   /**
    * Every item the run did not change, with its typed reason, in run order.
@@ -464,14 +454,14 @@ export interface VerbOutcome {
    */
   runId?: string;
   /**
-   * The run again over only the items it never sent — offered as **Retry N not
+   * The run again over only the items it never sent, offered as **Retry N not
    * sent**, which goes through its own preflight and confirm. Absent when no
    * miss is retryable: a retry never re-sends a write Okta may have applied.
    */
   retryNotSent?: BasketVerb;
   /**
    * What the reader can do next from the results, in strip order. Omitted or
-   * empty means nothing — the results offer `Close` and, with `detail`, the CSV.
+   * empty means nothing: the results offer `Close` and, with `detail`, the CSV.
    */
   followUps?: readonly VerbFollowUp[];
 }
@@ -480,14 +470,14 @@ export interface VerbOutcome {
  * Where one step of a multi-step run stands.
  *
  * A **code**, not copy: the run surface picks the glyph and the spoken status
- * from it. `unknown` is its own state, distinct from `rejected` — a write Okta
+ * from it. `unknown` is its own state, distinct from `rejected`: a write Okta
  * did not confirm is not a write Okta refused, and a reader told the second
  * when the first is true retries something that may already have landed.
  */
 export type StepStatus = 'waiting' | 'active' | 'done' | 'unknown' | 'rejected';
 
 /**
- * One line of a run's step list — *Paused 0prFAKE…*, *Saving 3 target groups…*.
+ * One line of a run's step list: *Paused 0prFAKE…*, *Saving 3 target groups…*.
  *
  * For a run whose work is a short fixed sequence the reader should see as a
  * sequence (pause, save, resume). A cohort walk reports a progress line instead.
@@ -505,7 +495,7 @@ export interface StepLine {
  * The progress sink a verb is handed.
  *
  * `message` is the one-line progress readout. `steps`, when passed, replaces the
- * whole step list — a verb reports the list as it now stands rather than a
+ * whole step list: a verb reports the list as it now stands rather than a
  * delta, so a late report can never leave two steps both `active`. Omitting it
  * leaves the list as it was.
  */
@@ -516,9 +506,9 @@ export type VerbReport = (message: string, steps?: readonly StepLine[]) => void;
  * colour and its reversibility sentence follow from codes rather than being
  * chosen per verb (`shared/reversibility`).
  *
- * - `effect` — what the write does to its object. {@link WriteEffect}.
- * - `records` — the History entry it writes, or the unrecorded write it is.
- *   The confirm states `reversibilityLine` of it — one sentence, once —
+ * - `effect`: what the write does to its object. {@link WriteEffect}.
+ * - `records`: the History entry it writes, or the unrecorded write it is.
+ *   The confirm states `reversibilityLine` of it (one sentence, once),
  *   and the confirm control takes `writeTone` of the pair.
  *
  * A verb's preflight lines never restate reversibility: the confirm already
@@ -533,7 +523,7 @@ export interface WriteDeclaration {
 }
 
 /**
- * One next step offered from the results — *Undo*, *Retry retiring X*,
+ * One next step offered from the results: *Undo*, *Retry retiring X*,
  * *Resume rule*.
  *
  * Declared on the {@link VerbOutcome} because only the run knows whether there
@@ -562,13 +552,13 @@ export interface VerbFollowUp {
 }
 
 /**
- * The Okta client a verb runs against — the whole flat operations object the
+ * The Okta client a verb runs against: the whole flat operations object the
  * side panel assembles, because a verb may reach any of it.
  *
  * Every call on it routes through the background scheduler, which is the only
  * way API traffic is allowed to leave this panel (`docs/scheduler.md`). A verb
- * therefore never fetches, and never hand-rolls a `Promise.all` over a cohort —
- * a multi-call operation goes through `runOperation`, which declares its request
+ * therefore never fetches, and never hand-rolls a `Promise.all` over a cohort.
+ * A multi-call operation goes through `runOperation`, which declares its request
  * budget before spending it.
  */
 export type VerbApi = ReturnType<typeof useOktaApi>;
@@ -589,7 +579,7 @@ export interface VerbContext {
    * Tick more entities.
    *
    * The one selection mutation a verb gets. Converters are additive by
-   * construction because this is all they can reach — there is deliberately no
+   * construction because this is all they can reach. There is deliberately no
    * `clearKind` here, so no verb can silently discard what the reader ticked.
    */
   addMany: (refs: Omit<SelectionRef, 'pickedAt'>[]) => AddOutcome;
@@ -609,7 +599,7 @@ export interface VerbContext {
    *
    * Deliberately **not** the entity cache. What is parked here seeds an undo
    * capture and decides which users a write skips, so it must be what Okta said
-   * during *this* run — not an entry another surface left minutes ago. Its
+   * during *this* run, not an entry another surface left minutes ago. Its
    * lifetime is the dialog's, which is the window over which that is true.
    *
    * Opaque: keys are the verb's own, and no surface reads it.
@@ -635,9 +625,8 @@ export interface VerbContext {
 }
 
 /**
- * One thing the selection can be made to do.
- *
- * @typeParam Nothing — a verb is monomorphic; its row shapes live inside `run`.
+ * One thing the selection can be made to do. A verb is monomorphic; its row shapes live inside
+ * `run`.
  */
 export interface BasketVerb {
   /** Stable registry key, also the React key and the audit surrogate id. */
@@ -650,7 +639,7 @@ export interface BasketVerb {
    */
   label: string;
   /**
-   * The full sentence, object then effect, from the reader's side — *Add these
+   * The full sentence, object then effect, from the reader's side, e.g. *Add these
    * groups' members to the user selection*. Also the control's accessible name,
    * so the short label is never the only thing a screen reader gets.
    */
@@ -658,7 +647,7 @@ export interface BasketVerb {
   /** Which pane the verb renders in, and what it is allowed to touch. */
   path: VerbPath;
   /**
-   * What a `write` verb's write is, as codes — see {@link WriteDeclaration}.
+   * What a `write` verb's write is, as codes. See {@link WriteDeclaration}.
    * Every `write` verb declares one (`registry.test.ts` fails the build
    * otherwise); `read` and `convert` verbs write nothing to Okta and omit it.
    */
@@ -666,22 +655,22 @@ export interface BasketVerb {
   /**
    * Every partition that must be non-empty for this verb to appear at all.
    *
-   * An empty list means the verb needs no object, which is almost never true —
-   * prefer naming the kinds.
+   * An empty list means the verb needs no object, which is almost never true.
+   * Prefer naming the kinds.
    */
   needs: readonly SelectionKind[];
   /**
    * Optional extra condition, checked **after** `needs`.
    *
    * For the rare verb whose availability is not just "these partitions have
-   * something in them" — *an overlap of one group is not a question*. Most verbs
+   * something in them": *an overlap of one group is not a question*. Most verbs
    * omit it. A verb that declares one must also declare
    * {@link BasketVerb.unavailableReason}.
    */
   isAvailable?(basket: SelectionBasket): boolean;
   /**
    * Why {@link BasketVerb.isAvailable} withholds this verb, in one sentence
-   * naming the condition — *Needs at least two groups.*
+   * naming the condition: *Needs at least two groups.*
    *
    * An empty partition explains itself: the pane can name the kind that is
    * missing. An extra condition cannot be inferred from the basket, so the verb
@@ -694,7 +683,7 @@ export interface BasketVerb {
    *
    * Exact arithmetic, quoted to the reader before anything is spent. For a verb
    * with a {@link BasketVerb.preflight} this is the cost of the **preflight**,
-   * not of the run — the run's cost is not knowable until the preflight has
+   * not of the run: the run's cost is not knowable until the preflight has
    * measured it, and quoting a guess in its place is the thing this contract
    * exists to prevent.
    */
@@ -704,7 +693,7 @@ export interface BasketVerb {
    * measured.
    *
    * A function rather than a static list because the interesting cases are
-   * org-specific — the profile attributes this org actually defines are a
+   * org-specific: the profile attributes this org actually defines are a
    * schema read, not a constant. Omitted by every verb that needs no input,
    * which is most of them.
    */

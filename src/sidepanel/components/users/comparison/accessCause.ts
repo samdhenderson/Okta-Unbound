@@ -2,13 +2,12 @@
  * @module sidepanel/components/users/comparison/accessCause
  * @description Why one user has access another does not, grouped by the remedy that would close it.
  *
- * `cannot-determine` is a first-class answer and never folds into a confident
- * bucket: an unevaluable clause means the user *might* qualify, and reporting it
- * as `blocked-by-attribute` would send an admin to change a value that was never
- * the problem.
- *
- * @see {@link module:shared/rules/explainExpression} — the clause-level engine this builds on.
- * @see {@link module:shared/utils/membershipAnalysis} — the attribution table.
+ * @remarks
+ * - `cannot-determine` is a first-class answer and never folds into a confident bucket. An
+ *   unevaluable clause means the user might qualify, and reporting it as `blocked-by-attribute`
+ *   would send an admin to change a value that was never the problem.
+ * - Builds on the clause-level engine in `shared/rules/explainExpression` and the attribution
+ *   table in `shared/utils/membershipAnalysis`.
  */
 
 import type {
@@ -24,24 +23,24 @@ import type { GroupMembership, MembershipRule, OktaUser } from '../../../../shar
 /**
  * What an admin would DO to close an access difference, most to least actionable.
  *
- * The remedy follows the **provenance** first — how the compared user actually
- * holds the membership (`membershipType`, `attribution`, `group.type`) — and only
+ * The remedy follows the **provenance** first (how the compared user actually
+ * holds the membership: `membershipType`, `attribution`, `group.type`) and only
  * then refines the rule-based case, so a hand-added group never reports a profile
  * fix no rule would have applied.
  *
- * - `blocked-by-attribute` — a rule grants the other user the group and this
+ * - `blocked-by-attribute`: a rule grants the other user the group and this
  *   user's profile fails at least one clause that was actually evaluated. Only
  *   ever assigned on a `fail`, never on a `not-evaluated`.
- * - `needs-group-membership` — the failing clause is an `isMemberOf*` call; no
+ * - `needs-group-membership`: the failing clause is an `isMemberOf*` call; no
  *   profile edit closes it.
- * - `blocked-by-group-membership` — the failing clause is a **negated**
+ * - `blocked-by-group-membership`: the failing clause is a **negated**
  *   `isMemberOf*` call. Outranks `needs-group-membership` when both apply: while
  *   they hold the excluded membership, joining anything else changes nothing.
- * - `excluded-by-rule` — the user is on a targeting rule's exclusion list.
- * - `manual-add` — the other user was added by hand. Claimed whether or not a
+ * - `excluded-by-rule`: the user is on a targeting rule's exclusion list.
+ * - `manual-add`: the other user was added by hand. Claimed whether or not a
  *   rule also targets the group.
- * - `app-managed` — an application masters the group's roster.
- * - `cannot-determine` — a relevant clause was unevaluable, the attribution was
+ * - `app-managed`: an application masters the group's roster.
+ * - `cannot-determine`: a relevant clause was unevaluable, the attribution was
  *   ambiguous, or the rule inventory was unavailable. Never merged into another
  *   bucket, and never presented as a failure.
  */
@@ -65,18 +64,18 @@ export type { UndeterminedReason };
 export interface AccessCause {
   /** The group the compared user has and the context user does not. */
   readonly groupId: string;
-  /** Group display name. **Untrusted** — render escaped, never log. */
+  /** Group display name. **Untrusted**: render escaped, never log. */
   readonly groupName: string;
   /** What to do about it. */
   readonly remedy: AccessRemedy;
   /**
-   * Present exactly when `remedy` is `cannot-determine` — why we could not say.
+   * Present exactly when `remedy` is `cannot-determine`: why we could not say.
    * Absent otherwise.
    */
   readonly undeterminedReason?: UndeterminedReason;
   /** The rule this hinges on, when exactly one is implicated. */
   readonly ruleId?: string;
-  /** Rule display name. **Untrusted** — render escaped, never log. */
+  /** Rule display name. **Untrusted**: render escaped, never log. */
   readonly ruleName?: string;
   /**
    * The individual clauses that actually failed, for `blocked-by-attribute` and
@@ -84,7 +83,7 @@ export interface AccessCause {
    * `not-evaluated` rows.
    *
    * Atomic leaves of the explanation tree, collected by walking only subtrees
-   * whose own verdict is `fail` — so a clause that failed inside a sibling OR the
+   * whose own verdict is `fail`, so a clause that failed inside a sibling OR the
    * verdict never needed is not listed.
    *
    * **PII:** `resolvedValue` and `reads[].value` are profile data. Render
@@ -92,7 +91,7 @@ export interface AccessCause {
    */
   readonly failingClauses: readonly LeafClauseNode[];
   /**
-   * The groups a failing `isMemberOf*` clause asks about — ones to join.
+   * The groups a failing `isMemberOf*` clause asks about: ones to join.
    *
    * Every candidate is listed with its own `satisfied` flag, not only the
    * unsatisfied ones. Non-empty exactly when a failing clause named groups, which
@@ -104,7 +103,7 @@ export interface AccessCause {
   readonly requiredGroups?: readonly ClauseGroupReference[];
   /**
    * The groups a failing **negated** `isMemberOf*` clause excludes and this user
-   * is in — ones to leave.
+   * is in: ones to leave.
    *
    * Unlike {@link requiredGroups} this is filtered to the **satisfied**
    * references, since a rule may exclude twenty groups of which the user is in
@@ -119,15 +118,15 @@ export interface AccessCause {
 /** Input for {@link classifyAccessCauses}. */
 export interface AccessCauseInput {
   /**
-   * Memberships the compared user has that the context user does not — the
+   * Memberships the compared user has that the context user does not: the
    * `onlyCompared` bucket from `bucketGroups`.
    */
   readonly onlyCompared: readonly GroupMembership[];
-  /** The user who LACKS the access — the one whose profile is evaluated. */
+  /** The user who LACKS the access: the one whose profile is evaluated. */
   readonly contextUser: OktaUser;
   /**
    * **All** of the context user's group memberships, which turn `isMemberOf*`
-   * clauses into real verdicts. Must be the complete set — a clause finding no
+   * clauses into real verdicts. Must be the complete set: a clause finding no
    * match here is reported as an actionable failure. Omit it rather than passing
    * a subset.
    */
@@ -141,7 +140,7 @@ export interface AccessCauseInput {
 }
 
 /**
- * Classify each access difference by the action that would close it. Pure — no
+ * Classify each access difference by the action that would close it. Pure: no
  * API calls, no logging, no I/O.
  *
  * @returns One {@link AccessCause} per input membership, in input order.
@@ -175,12 +174,12 @@ function causeFor(membership: GroupMembership): Pick<AccessCause, 'groupId' | 'g
   return { groupId: membership.group.id, groupName: membership.group.profile.name };
 }
 
-/** A cause with no clause evidence — every remedy decided from provenance alone. */
+/** A cause with no clause evidence: every remedy decided from provenance alone. */
 function plainCause(membership: GroupMembership, remedy: AccessRemedy): AccessCause {
   return { ...causeFor(membership), remedy, failingClauses: [] };
 }
 
-/** A `cannot-determine` cause — the only remedy that carries a reason. */
+/** A `cannot-determine` cause: the only remedy that carries a reason. */
 function undetermined(
   membership: GroupMembership,
   reason: UndeterminedReason,
@@ -196,7 +195,7 @@ function undetermined(
 }
 
 /**
- * Classify one membership. **Provenance decides first** — how the compared user
+ * Classify one membership. **Provenance decides first**: how the compared user
  * holds the group is a fact on the membership, whereas what a rule would do to
  * the context user only matters once a rule is known to have granted the access.
  *

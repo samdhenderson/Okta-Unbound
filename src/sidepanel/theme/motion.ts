@@ -1,22 +1,23 @@
 /**
  * @module sidepanel/theme/motion
- * @description Reads the motion scale back out of `tailwind.css` for the few
- * pieces of motion JavaScript has to drive itself — a frame clock, a Web
- * Animations API flight — so they are timed by the same tokens as the CSS
- * primitives and no duration or curve is written down twice.
+ * @description Reads the motion scale back out of `tailwind.css` for the few pieces of
+ * motion JavaScript has to drive itself, such as a frame clock or a Web Animations API
+ * flight. They are timed by the same tokens as the CSS primitives, so no duration or curve
+ * is written down twice.
  *
- * jsdom parses no stylesheet, so every token reads back as absent there; that is
- * {@link motionAvailable}'s probe, and the reason every JS-driven motion has an
- * instant path that lands on its final state.
+ * @remarks
+ * - jsdom parses no stylesheet, so every token reads back as absent there. That is
+ *   {@link motionAvailable}'s probe, and the reason every JS-driven motion has an instant
+ *   path that lands on its final state.
  */
 
 /**
- * Whether JS-driven motion should run in the current environment. No when the
- * motion scale is absent (jsdom, a page without the stylesheet) or an ancestor
- * sets `[data-motion='off']` (every Storybook story). `prefers-reduced-motion` is
- * the caller's answer, via `useReducedMotion` — a hook, so it stays live.
+ * Whether JS-driven motion should run in the current environment. `prefers-reduced-motion`
+ * is the caller's answer, via `useReducedMotion`, which is a hook and so stays live.
  *
- * @returns `true` when the scale is loaded and nothing has switched motion off.
+ * @returns `true` when the scale is loaded and nothing has switched motion off. `false`
+ * when the scale is absent (jsdom, a page without the stylesheet) or an ancestor sets
+ * `[data-motion='off']` (every Storybook story).
  */
 export function motionAvailable(): boolean {
   if (typeof document === 'undefined' || typeof getComputedStyle !== 'function') return false;
@@ -34,7 +35,7 @@ function readToken(name: string): string {
  *
  * @param name - A duration-valued custom property: `--dur-*` or `--stagger-*`.
  * @returns Its value in milliseconds, or `null` when it is absent or not a
- * `ms`/`s` length — the caller then takes its instant path.
+ * `ms`/`s` length. The caller then takes its instant path.
  */
 export function readDurationMs(name: `--dur-${string}` | `--stagger-${string}`): number | null {
   const raw = readToken(name);

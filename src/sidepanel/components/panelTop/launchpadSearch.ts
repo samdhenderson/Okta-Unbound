@@ -1,11 +1,14 @@
 /**
  * @module sidepanel/components/panelTop/launchpadSearch
- * @description Pure derivations behind the launchpad's search mode: which line
- * to show under the results, and how the resolver's flat rows become the
- * eyebrowed groups the launchpad renders.
+ * @description Pure derivations behind the launchpad's search mode: which line to show under
+ * the results, and how the resolver's flat rows become the eyebrowed groups the launchpad
+ * renders.
  *
- * Kept I/O-free so the rules are testable without an API client — the hook that
- * feeds them is {@link module:sidepanel/components/panelTop/useLaunchpadSearch}.
+ * @remarks
+ * - I/O-free, so the rules are testable without an API client. The hook that feeds them is
+ *   {@link module:sidepanel/components/panelTop/useLaunchpadSearch}.
+ *
+ * @see docs/page-shell.md
  */
 import type { JumpKind, JumpMode, JumpResult } from '../../hooks/useJumpResolver';
 import type {
@@ -17,15 +20,15 @@ import type {
 } from './launchpadModel';
 
 /**
- * The most rows any one search source returns: the live `q=` searches send
- * `limit=20`, and the snapshot's `searchByName` and the policy filter cap at the
- * same figure. A group at or past it may be holding rows back.
+ * The most rows any one search source returns: the live `q=` searches send `limit=20`, and the
+ * snapshot's `searchByName` and the policy filter cap at the same figure. A group at or past
+ * it may be holding rows back.
  */
 export const SEARCH_PAGE_SIZE = 20;
 
 /**
- * Result groups in render order. Fixed rather than sorted by count: a list
- * whose groups reorder as you type is unreadable.
+ * Result groups in render order. Fixed rather than sorted by count: a list whose groups
+ * reorder as you type is unreadable.
  */
 export const RESULT_GROUP_ORDER: ReadonlyArray<{ kind: JumpKind; label: string }> = [
   { kind: 'group', label: 'Groups' },
@@ -60,8 +63,8 @@ export interface SearchStatusInput {
 }
 
 /**
- * Where search stands. A settled answer only counts when it answered the query
- * in the box — rows for "eng" must not be described as the answer to "engi".
+ * Where search stands. A settled answer only counts when it answered the query in the box:
+ * rows for "eng" must not be described as the answer to "engi".
  */
 export function deriveSearchStatus({
   trimmed,
@@ -100,7 +103,7 @@ export function groupCount(n: number, pageSize: number = SEARCH_PAGE_SIZE): Laun
 export interface BuildResultGroupsInput {
   /** The trimmed query. Empty shows Recent. */
   trimmed: string;
-  /** Entity rows to group — the settled rows, held while a refinement runs. */
+  /** Entity rows to group: the settled rows, held while a refinement runs. */
   results: ReadonlyArray<JumpResult>;
   /** Recently opened entities, current one already excluded. */
   recents: ReadonlyArray<LaunchpadEntity>;
@@ -109,9 +112,9 @@ export interface BuildResultGroupsInput {
 }
 
 /**
- * Group search rows for the launchpad: Groups → Users → Apps → Rules →
- * Policies, then the Panel commands whose label matches. Empty groups are
- * omitted. With an empty query, the one group is Recent.
+ * Group search rows for the launchpad: Groups → Users → Apps → Rules → Policies, then the
+ * Panel commands whose label matches. Empty groups are omitted. With an empty query, the one
+ * group is Recent.
  */
 export function buildResultGroups({
   trimmed,

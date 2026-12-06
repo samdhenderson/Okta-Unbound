@@ -1,13 +1,16 @@
 /**
  * @module sidepanel/components/shared/ActionBarAction
- * @description One `ActionBar` descriptor rendered as a button, wrapped so the
- * wrapper can carry the measurement and focus-recovery handles.
+ * @description One `ActionBar` descriptor rendered as a button inside a wrapper that
+ * carries the measurement and focus-recovery handles.
  *
- * `Button` takes an explicit prop list, so `data-action-id` cannot go on it
- * directly. An `inline-flex` span is the width of the button it holds, so
- * measuring the wrapper measures the button. Shared by the page row, its
- * measurement probe, the tier and the selection bar, so a verb renders the same
- * wherever it lands.
+ * @remarks
+ * - `Button` takes an explicit prop list, so `data-action-id` cannot go on it directly.
+ *   The wrapper is an `inline-flex` span the width of the button, so measuring the
+ *   wrapper measures the button.
+ * - The page row, its measurement probe, the tier and the selection bar all render
+ *   through this, so a verb looks the same wherever it lands.
+ *
+ * @see docs/action-bars.md
  */
 import React from 'react';
 import Button, { type ButtonSize, type ButtonVariant } from './Button';
@@ -16,15 +19,15 @@ import type { ActionDescriptor } from './actionBarTypes';
 /** Props for {@link ActionBarAction}. */
 export interface ActionBarActionProps {
   action: ActionDescriptor;
-  /** Drop the icon — set for every bar action at once, or not at all. */
+  /** Drop the icon. Set it for every bar action at once, or not at all. */
   compact?: boolean;
   /** `full` / `compact` mark the two probe copies; omitted in the visible row. */
   measure?: 'full' | 'compact';
   /** Overridden to `secondary` in the tier, so the disclosure holds no second focal point. */
   variant?: ButtonVariant;
-  /** `xs` in the selection register; `sm` — the strip's default — everywhere else. */
+  /** `xs` in the selection register. `sm`, the strip's default, everywhere else. */
   size?: ButtonSize;
-  /** Extra classes for the wrapper — layout only. */
+  /** Extra classes for the wrapper. Layout only. */
   className?: string;
 }
 

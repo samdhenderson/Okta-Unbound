@@ -1,12 +1,14 @@
 /**
  * @module shared/storage/presetStore
- * @description IndexedDB-backed store for Export tab column presets and per-entity
- * last-used selections.
+ * @description IndexedDB-backed store for Export tab column presets and per-entity last-used
+ * selections. Reach for the {@link presetStore} singleton to save, list or delete them.
  *
- * Mirrors {@link module:shared/storage/auditStore}: a lazily-opened reused
- * connection, an `idb` `DBSchema`, and a singleton export ({@link presetStore}).
- * Every method is fire-and-forget — failures are logged and never propagate,
- * and reads degrade to `[]`/`null`. Only non-sensitive UI preferences live here.
+ * @remarks
+ * - Mirrors `shared/storage/auditStore`: a lazily-opened reused connection, an `idb`
+ *   `DBSchema`, and a singleton export.
+ * - Every method is fire-and-forget. Failures are logged and never propagate, and reads
+ *   degrade to `[]` or `null`.
+ * - Only non-sensitive UI preferences live here.
  */
 
 import { openDB, DBSchema, IDBPDatabase } from 'idb';
@@ -100,7 +102,7 @@ class PresetStore {
       const presets = await db.getAllFromIndex(PRESETS_STORE, 'entityId', entityId);
       return presets.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
     } catch {
-      // Throws: IndexedDB open/read/write failures only. Fixed string only (D-187).
+      // Throws: IndexedDB open/read/write failures only. Fixed string only.
       log.error('Failed to list presets');
       return [];
     }
@@ -126,7 +128,7 @@ class PresetStore {
       await db.put(PRESETS_STORE, preset);
       return preset;
     } catch {
-      // Throws: IndexedDB open/read/write failures only. Fixed string only (D-187).
+      // Throws: IndexedDB open/read/write failures only. Fixed string only.
       log.error('Failed to save preset');
       return null;
     }
@@ -142,7 +144,7 @@ class PresetStore {
       const db = await this.getDB();
       await db.delete(PRESETS_STORE, id);
     } catch {
-      // Throws: IndexedDB open/read/write failures only. Fixed string only (D-187).
+      // Throws: IndexedDB open/read/write failures only. Fixed string only.
       log.error('Failed to delete preset');
     }
   }
@@ -158,7 +160,7 @@ class PresetStore {
       const db = await this.getDB();
       return (await db.get(LAST_USED_STORE, entityId)) ?? null;
     } catch {
-      // Throws: IndexedDB open/read/write failures only. Fixed string only (D-187).
+      // Throws: IndexedDB open/read/write failures only. Fixed string only.
       log.error('Failed to read last-used selection');
       return null;
     }
@@ -179,12 +181,12 @@ class PresetStore {
         updatedAt: new Date(),
       });
     } catch {
-      // Throws: IndexedDB open/read/write failures only. Fixed string only (D-187).
+      // Throws: IndexedDB open/read/write failures only. Fixed string only.
       log.error('Failed to save last-used selection');
     }
   }
 }
 
-/** Shared export-preset store singleton — use this rather than `new PresetStore()`. */
+/** Shared export-preset store singleton; use this rather than `new PresetStore()`. */
 export const presetStore = new PresetStore();
 export default presetStore;

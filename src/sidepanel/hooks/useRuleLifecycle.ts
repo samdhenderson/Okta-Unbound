@@ -1,21 +1,19 @@
 /**
  * @module sidepanel/hooks/useRuleLifecycle
- * @description Activate/deactivate a group rule, with undo + audit logging.
+ * @description Activate or deactivate a group rule, with undo and audit logging.
  *
- * Both flows run through one `runLifecycle(ruleId, kind)`: the current-user
- * lookup via the facade's `getCurrentUser()` and the mutation via
- * `activateGroupRule`/`deactivateGroupRule`, both scheduler-routed.
- *
- * Audit attribution is written verbatim — a resolved admin's email, or
- * `performedBy: null` with `actorResolution: 'unavailable'`. There is no
- * placeholder identity, and an unresolved actor never blocks the rule change
- * (`D-013`/`D-013b`); the hook raises
- * {@link UseRuleLifecycleReturn.actorNotice} instead, so the gap is not
- * discovered later in an export (`D-013c`).
- *
- * The write layer drops the org-wide rules snapshot as part of a successful
- * write ({@link module:hooks/useOktaApi/ruleWrites}), so this hook makes no
- * invalidation call of its own.
+ * @remarks
+ * - Both flows run through one `runLifecycle(ruleId, kind)`: the current-user lookup via the
+ *   facade's `getCurrentUser()` and the mutation via `activateGroupRule` or
+ *   `deactivateGroupRule`, both routed through the scheduler.
+ * - Audit attribution is written verbatim: a resolved admin's email, or `performedBy: null`
+ *   with `actorResolution: 'unavailable'`. There is no placeholder identity, and an unresolved
+ *   actor never blocks the rule change. The hook raises
+ *   {@link UseRuleLifecycleReturn.actorNotice} instead, so the gap is not discovered later in
+ *   an export.
+ * - The write layer drops the org-wide rules snapshot as part of a successful write
+ *   ({@link module:hooks/useOktaApi/ruleWrites}), so this hook makes no invalidation call of
+ *   its own.
  */
 
 import { useCallback } from 'react';
@@ -76,7 +74,7 @@ interface UseRuleLifecycleReturn {
   deactivateRule: (ruleId: string) => Promise<void>;
   /**
    * Non-blocking notice shown when the last run could not name the acting admin,
-   * or `null` when it could. The rule change happens either way (`D-013c`).
+   * or `null` when it could. The rule change happens either way.
    */
   actorNotice: AlertMessageData | null;
   /** Dismiss {@link UseRuleLifecycleReturn.actorNotice}. */
@@ -119,7 +117,7 @@ export function useRuleLifecycle({
         // Resolve the acting admin for audit attribution. No placeholder
         // identity on failure.
         actor = await getCurrentUser();
-        // Informational only: the notice never gates the mutation (`D-013c`).
+        // Informational only: the notice never gates the mutation.
         noteActor(actor);
 
         // Find the rule to get its name for undo logging
@@ -161,7 +159,7 @@ export function useRuleLifecycle({
             },
           };
           auditStore.logOperation(auditEntry).catch(() => {
-            // Throws: an IndexedDB audit write; no Okta text. Fixed string only (D-187).
+            // Throws: an IndexedDB audit write; no Okta text. Fixed string only.
             log.error('Failed to log audit entry');
           });
 
@@ -208,7 +206,7 @@ export function useRuleLifecycle({
             },
           };
           auditStore.logOperation(auditEntry).catch(() => {
-            // Throws: an IndexedDB audit write; no Okta text. Fixed string only (D-187).
+            // Throws: an IndexedDB audit write; no Okta text. Fixed string only.
             log.error('Failed to log audit entry');
           });
         }
@@ -241,7 +239,7 @@ export function useRuleLifecycle({
           },
         };
         auditStore.logOperation(auditEntry).catch(() => {
-          // Throws: an IndexedDB audit write; no Okta text. Fixed string only (D-187).
+          // Throws: an IndexedDB audit write; no Okta text. Fixed string only.
           log.error('Failed to log audit entry');
         });
       }

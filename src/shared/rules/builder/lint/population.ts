@@ -1,19 +1,20 @@
 /**
  * @module shared/rules/builder/lint/population
- * @description The data-backed lints: findings computed from users the
- * builder's preview already holds ({@link LintContext.population}) — a string
- * `==` whose value is held in other cases, and a clause no held user
- * matches.
+ * @description The data-backed lints: findings computed from users the builder's preview already
+ * holds ({@link LintContext.population}). They report a string `==` whose value is held in other
+ * cases, and a clause no held user matches.
  *
- * **Nothing is read and nothing is guessed.** Without a population, or with one
- * read for other condition text, both lints are silent. Every count is exact over
- * the users held, and the finding names whose users those are
- * ({@link PopulationScope}). `zero-matches` is emitted only where the population
- * is complete for the clause's question; a partial one says nothing.
+ * @remarks
+ * - Nothing is read and nothing is guessed. Without a population, or with one read for other
+ *   condition text, both lints are silent.
+ * - Every count is exact over the users held, and the finding names whose users those are
+ *   ({@link PopulationScope}). `zero-matches` is emitted only where the population is complete
+ *   for the clause's question; a partial one says nothing.
+ * - Values are read by the evaluator itself (`evaluateRuleNode`), so an attribute resolves here
+ *   exactly as it does in the preview.
+ * - Pure, and it logs nothing. Users and their values are tenant PII.
  *
- * Values are read by the evaluator itself (`evaluateRuleNode`), so an attribute
- * resolves here exactly as it does in the preview. Pure; logs nothing. Users and
- * their values are tenant PII.
+ * @see docs/rule-builder.md
  */
 
 import type jsep from 'jsep';
@@ -69,10 +70,6 @@ function scopeOf(population: HeldPopulation, users: number): PopulationScope {
 /**
  * The deepest group a clause may sit in and still take the Aa fix; the root
  * group is depth 1.
- *
- * Carried over from the retired row model, which showed a clause only that
- * deep (a deeper and/or chain was an island with no fix); keeping the bound
- * keeps the fix offered on exactly the clauses it was offered on before.
  */
 const MAX_FIX_GROUP_DEPTH = 2;
 
@@ -89,10 +86,10 @@ function isFixableClause(root: TreeNode, path: NodePath): boolean {
 }
 
 /**
- * The Aa fix for a comparison — `String.toLowerCase(user.x) == "literal"`
- * written over the clause's extent — when the clause is one the fix rewrites
+ * The Aa fix for a comparison, `String.toLowerCase(user.x) == "literal"`
+ * written over the clause's extent, when the clause is one the fix rewrites
  * ({@link isFixableClause}). The patch is the tree's own "ignore case" edit
- * (`tree/caseEdits`), the one the visual editor's toggle makes: it prints only
+ * (`tree/caseEdits`), the one the visual editor's toggle makes. It prints only
  * through the proved printer, writes the attribute first, keeps a computed key
  * computed, and returns patches only when the patched text parses.
  */
@@ -116,7 +113,7 @@ function ignoreCaseFix(
 }
 
 /**
- * `case-variants`: a bare `user.x == "Literal"` (no case fold — a transformed
+ * `case-variants`: a bare `user.x == "Literal"` (no case fold: a transformed
  * subject is not an attribute comparison) where held users hold a value equal to
  * the literal ignoring case but spelled differently. The finding carries the
  * exact count for the literal and for each other spelling. The fix is the Aa
@@ -186,7 +183,7 @@ function placedClauses(node: SpannedExpression, impliesRoot = true): PlacedClaus
   return [{ clause: node, impliesRoot }];
 }
 
-/** Whether the evaluator decides `no-match` for every user — never `match`, never unevaluable. */
+/** Whether the evaluator decides `no-match` for every user: never `match`, never unevaluable. */
 function matchesNobody(clause: SpannedExpression, users: readonly OktaUser[]): boolean {
   for (const user of users) {
     if (evaluateParsedRule(clause as jsep.Expression, { user }).outcome !== 'no-match')
@@ -204,7 +201,7 @@ function matchesNobody(clause: SpannedExpression, users: readonly OktaUser[]): b
  *   decides `no-match` for every one of them matches no member of that group;
  * - complete candidates are a superset of every user the whole condition can
  *   match, so they answer only for a clause each of whose matches is a match of
- *   the whole condition — one reached from the root through `or` alone.
+ *   the whole condition: one reached from the root through `or` alone.
  *
  * A capped, cancelled or partial population, a clause under an `and` on the
  * candidate path, and any clause the evaluator cannot decide for some user emit

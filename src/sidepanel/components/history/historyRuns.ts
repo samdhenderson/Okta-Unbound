@@ -1,12 +1,15 @@
 /**
  * @module sidepanel/components/history/historyRuns
- * @description The History tab's pure view model: entries grouped into runs, and the
- * search + filter that narrow them.
+ * @description The History tab's pure view model: entries grouped into runs, and the search and
+ * filter that narrow them.
  *
- * A run is one verb pressed once. Entries sharing a `runId` are one run; an entry
- * without one — every entry written before runs existed, and every single write —
- * is a run of its own (`shared/undoManager`'s `runKeyOf`). The filters read the
- * entry's status and its undoability verdict, never a row's copy (`docs/claims.md`).
+ * @remarks
+ * - A run is one verb pressed once. Entries sharing a `runId` are one run. An entry without
+ *   one (every entry written before runs existed, and every single write) is a run of its own
+ *   (`runKeyOf` in `shared/undoManager`).
+ * - The filters read the entry's status and its undoability verdict, never a row's copy.
+ *
+ * @see docs/claims.md
  */
 
 import type { UndoAction } from '../../../shared/undoTypes';

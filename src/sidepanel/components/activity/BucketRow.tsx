@@ -1,29 +1,22 @@
 /**
  * @module sidepanel/components/activity/BucketRow
- * @description One lane in the activity bar's bucket **rack**: an Okta
- * rate-limit family drawn as a label line above a full-width track, where the
- * track is that family's *remaining rate-limit budget*.
+ * @description One lane in the activity bar's bucket rack: an Okta rate-limit family drawn as
+ * a label line above a full-width track, where the track is that family's remaining
+ * rate-limit budget.
  *
- * Okta enforces quotas per endpoint family, so lanes of identical geometry are
- * what make the families comparable at a glance. The track's denominator is
- * `remaining`, never `limit`: running requests fill from the left, queued and
- * planned work continues as a dashed extension, and the pale tail is the
- * headroom left once this work drains. Work that exceeds the budget saturates
- * the track and the tail disappears.
- *
- * A remembered-idle bucket reports true zero counts and a `null` budget, so the
- * lane has four mutually exclusive forms and two of them draw no scale at all:
- *
- * | Form                    | Track                              | Words                         |
- * | ----------------------- | ---------------------------------- | ----------------------------- |
- * | gated                   | {@link COOLDOWN_HATCH}, whole      | `cooling down · 24s`          |
- * | working, budget known   | running → queued → pale headroom   | `4 running · 61 queued`       |
- * | working, budget unknown | {@link UNKNOWN_HATCH}, whole       | `2 running · 8 queued`        |
- * | at rest                 | empty                              | `at rest · 40s ago`           |
- *
- * No lane prints a `remaining/limit` pair; the exact figures sit on the track's
- * accessible name. Nothing here needs hue to be legible — every magnitude the
- * track draws is also stated in words, and every pattern is static.
+ * @remarks
+ * - Okta enforces quotas per endpoint family, so lanes of identical geometry are what make the
+ *   families comparable at a glance.
+ * - The track's denominator is `remaining`, never `limit`. Running requests fill from the
+ *   left, queued and planned work continues as a dashed extension, and the pale tail is the
+ *   headroom left once this work drains. Work that exceeds the budget saturates the track and
+ *   the tail disappears.
+ * - A remembered-idle bucket reports true zero counts and a `null` budget, so the lane has
+ *   four mutually exclusive forms ({@link LaneForm}) and two of them draw no scale at all.
+ * - No lane prints a `remaining/limit` pair; the exact figures sit on the track's accessible
+ *   name.
+ * - Nothing here needs hue to be legible: every magnitude the track draws is also stated in
+ *   words, and every pattern is static.
  */
 import React from 'react';
 import type { BucketState } from '@/shared/scheduler/types';
@@ -77,7 +70,7 @@ export function sinceLabel(ms: number): string {
 }
 
 /**
- * How much of this bucket's quota is left, as a percentage — or `null` when Okta
+ * How much of this bucket's quota is left, as a percentage, or `null` when Okta
  * has not reported on it. `null` is not zero: an unobserved bucket has an
  * unknown budget, and colouring it as exhausted would be a claim.
  */
@@ -112,7 +105,16 @@ export function budgetDenominator(bucket: BucketState): number | null {
   return remaining;
 }
 
-/** The four mutually exclusive forms a lane can take. */
+/**
+ * The four mutually exclusive forms a lane can take.
+ *
+ * | Form                    | Track                              | Words                         |
+ * | ----------------------- | ---------------------------------- | ----------------------------- |
+ * | gated                   | {@link COOLDOWN_HATCH}, whole      | `cooling down · 24s`          |
+ * | working, budget known   | running → queued → pale headroom   | `4 running · 61 queued`       |
+ * | working, budget unknown | {@link UNKNOWN_HATCH}, whole       | `2 running · 8 queued`        |
+ * | at rest                 | empty                              | `at rest · 40s ago`           |
+ */
 export type LaneForm = 'gated' | 'working' | 'unmeasured' | 'at-rest';
 
 /**
@@ -137,8 +139,6 @@ export function laneWidths(
 
 /**
  * Render one bucket's lane.
- *
- * @param props - See {@link BucketRowProps}.
  */
 const BucketRow: React.FC<BucketRowProps> = ({ bucket, lowThresholdPercent, now }) => {
   const percent = headroomPercent(bucket);

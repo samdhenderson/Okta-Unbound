@@ -1,16 +1,16 @@
 /**
  * @module sidepanel/components/apps/profiles/FitGroupsSection
- * @description *One group away*: per assigned group, the people who would hold
- * exactly their app profile through it if they joined — with *Add N users to
- * {group}*, or the reason people can't be added to that group stated inline.
+ * @description *One group away*: per assigned group, the people who would hold exactly their
+ * app profile through it if they joined, with *Add N users to {group}* or the reason people
+ * can't be added to that group stated inline.
  *
- * The refusal is decided by the group's **type code** (`OKTA_GROUP`), never its
- * name, through the verb's own `addRefusal`, so the row and the confirm can't
- * disagree. A group whose type the snapshot does not hold still offers the add:
- * the verb's preflight reads the type fresh and refuses there.
- *
- * The add is omitted — never disabled — when there is no wired run (no Okta
- * tab, or a write already made this scan stale).
+ * @remarks
+ * - The refusal is decided by the group's type code (`OKTA_GROUP`), never its name, through the
+ *   verb's own `addRefusal`, so the row and the confirm can't disagree.
+ * - A group whose type the snapshot does not hold still offers the add. The verb's preflight
+ *   reads the type fresh and refuses there.
+ * - The add is omitted, never disabled, when there is no wired run (no Okta tab, or a write
+ *   already made this scan stale).
  */
 import React from 'react';
 import { Button, DetailSection, ListRow } from '../../shared';
@@ -47,8 +47,6 @@ function fitLine(fit: FitGroup, attributeTitle: (name: string) => string): strin
 
 /**
  * The groups one join away.
- *
- * @param props - See {@link FitGroupsSectionProps}.
  */
 const FitGroupsSection: React.FC<FitGroupsSectionProps> = ({
   fits,

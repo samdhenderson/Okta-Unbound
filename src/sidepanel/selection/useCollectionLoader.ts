@@ -1,32 +1,27 @@
 /**
  * @module sidepanel/selection/useCollectionLoader
- * @description Putting a saved collection back in the basket: the half of
- * {@link module:sidepanel/selection/collectionNames} that has to touch the org.
+ * @description Puts a saved collection back in the basket: the half of
+ * {@link module:sidepanel/selection/collectionNames} that has to touch the org. The planner
+ * decides what a load will cost without spending anything; this hook supplies the local lookup
+ * the planner reads, then spends what the plan says is needed.
  *
- * The planner decides what a load will cost without spending anything. This hook
- * supplies the local lookup the planner reads, and then spends what the plan
- * says is needed.
+ * @remarks
+ * - Group, rule and app names come from `useOrgEntityIndex.lookup`, O(1) over the org snapshot.
+ *   When it cannot answer, a group or app costs one `getGroupById` / `getAppById`. A rule has
+ *   no by-id read, so it waits for the snapshot.
+ * - Policy names come from the Policies rung's own cached list. When it cannot answer, one
+ *   `listPolicies` names the whole set.
+ * - Users have no local source, because the snapshot holds no user rows. Each costs one
+ *   `getUserById`. Every `GET /api/v1/users/{id}` keys to the same scheduler bucket, which
+ *   admits four at a time, so a collection saved without display names costs one request per
+ *   user to reopen. The surface states that cost before it is spent, as a count of requests (a
+ *   fact) rather than a duration (a guess).
+ * - The index answers three ways, and the difference is load-bearing. A `miss` from an
+ *   *authoritative* collection means the entity is gone and no request will bring it back.
+ *   `unknown` means the snapshot has not walked that collection yet and a request would answer.
+ *   Spending a request on the first, or giving up on the second, are both wrong.
  *
- * ## Where a local name comes from, by kind
- *
- * | Kind | Local source | If it cannot answer |
- * | --- | --- | --- |
- * | group, rule, app | `useOrgEntityIndex.lookup` — O(1) over the org snapshot | one `getGroupById` / `getAppById`; a rule has no by-id read, so it waits for the snapshot |
- * | policy | the Policies rung's own cached list | one `listPolicies` for the whole set |
- * | user | nothing — the snapshot deliberately holds no user rows | one `getUserById` each |
- *
- * The index answers three ways and the difference is load-bearing: a `miss` from
- * an *authoritative* collection means the entity is gone and no request will
- * bring it back, while `unknown` means the snapshot has not walked that
- * collection yet and a request would answer. Spending a request on the first, or
- * giving up on the second, are both wrong in ways the reader would feel.
- *
- * ## The user fan-out is the expensive one, and it is stated before it is spent
- *
- * Every `GET /api/v1/users/{id}` keys to the same scheduler bucket, which admits
- * four at a time. A collection saved without display names therefore costs one
- * request per user to reopen, and the surface says so — as a count of requests,
- * which is a fact, rather than a duration, which would be a guess.
+ * @see docs/selection-verbs.md
  */
 import { useCallback } from 'react';
 import { useOktaApi } from '../hooks/useOktaApi';
@@ -51,7 +46,7 @@ export interface LoadResult {
   /**
    * Rows that could not be named, and therefore blocked the whole load.
    *
-   * A cohort is loaded entire or not at all — see `collectionNames`' module doc.
+   * A cohort is loaded entire or not at all (see `collectionNames`).
    */
   unnamed: CollectionRow[];
 }
@@ -71,13 +66,12 @@ const nameKey = (kind: SelectionKind, id: string) => `${kind}:${id}`;
  * Resolve a saved collection's ids back to basket entries.
  *
  * @param options - `targetTabId` for the API, and the org origin.
- * @returns See {@link CollectionLoader}.
  *
  * @example
  * ```tsx
  * const loader = useCollectionLoader({ targetTabId, oktaOrigin });
  * const plan = loader.plan(collection);
- * if (!isImmediate(plan)) await confirmCost(userFetchCount(plan));
+ * if (userFetchCount(plan) > 0) await confirmCost(userFetchCount(plan));
  * const { refs, unnamed } = await loader.load(collection);
  * ```
  */

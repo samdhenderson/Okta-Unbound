@@ -1,25 +1,26 @@
 /**
  * @module sidepanel/components/shared/ValueChip
- * @description The inline value token of the rule builder's sentence rows — an
- * attribute, a function step, an empty slot, or a fragment kept as written —
- * which opens a `Popover` when pressed.
+ * @description The inline value token of the rule builder's sentence rows (an attribute, a
+ * function step, an empty slot, or a fragment kept as written), which opens a `Popover` when
+ * pressed.
  *
- * It is a real `<button>` rendered here, the way `TextLink` and `FilterPill`
- * render theirs: the chip *is* the primitive, and `Button` cannot carry it —
- * `Button` centres its content, sets the heading face and a 24px-minimum height
- * scale, and has no ref or `aria-haspopup`. Feature code renders `ValueChip`,
- * never a raw button styled like one.
+ * @remarks
+ * - It is a real `<button>` rendered here, the way `TextLink` and `FilterPill` render theirs:
+ *   the chip is the primitive. `Button` cannot carry it, because `Button` centres its content,
+ *   sets the heading face and a 24px-minimum height scale, and has no ref or `aria-haspopup`.
+ *   Feature code renders `ValueChip`, never a raw button styled like one.
+ * - The label is tenant-authored (an attribute name, a literal) and untrusted, so it renders as
+ *   React text only.
+ * - An attribute name is never truncated. A long one breaks onto a second line instead, because
+ *   a clipped `user.depa…` names nothing. A long label also carries a `title`.
  *
- * The label is tenant-authored (an attribute name, a literal) and untrusted: it
- * renders as React text only, and an attribute name is never truncated — a long
- * one breaks onto a second line instead, because a clipped `user.depa…` names
- * nothing. A long label also carries a `title`.
+ * @see docs/rule-builder.md
  */
 import React from 'react';
 
 /**
- * `attribute` a mono chip on `neutral-100` (`user.department`, `appuser.roles` —
- * the source prefix stays); `step` a white chip with a leading ▸ that tucks under
+ * `attribute` a mono chip on `neutral-100` (`user.department`, `appuser.roles`; the
+ * source prefix stays); `step` a white chip with a leading ▸ that tucks under
  * the chip before it ("▸ lower case"); `empty` a dashed `primary-text` slot
  * ("Choose an attribute"); `raw` a dashed mono chip for a fragment kept as written.
  */
@@ -34,7 +35,7 @@ export interface ValueChipProps {
   variant: ValueChipVariant;
   /** The visible text. Untrusted; rendered as text, never truncated. */
   label: string;
-  /** Surface override — `warning` for an unknown attribute. Omit for the variant's own. */
+  /** Surface override: `warning` for an unknown attribute. Omit for the variant's own. */
   tone?: ValueChipTone;
   /** Open the chip's popover. */
   onClick: () => void;
@@ -54,7 +55,7 @@ export interface ValueChipProps {
    * {@link LONG_LABEL} characters, and to nothing otherwise.
    */
   title?: string;
-  /** Ref to the button — the popover's `returnFocusTo`. */
+  /** Ref to the button; the popover's `returnFocusTo`. */
   ref?: React.Ref<HTMLButtonElement>;
 }
 

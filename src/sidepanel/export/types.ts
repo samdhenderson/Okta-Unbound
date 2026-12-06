@@ -1,14 +1,14 @@
 /**
  * @module sidepanel/export/types
- * @description The declarative contract for the descriptor-driven Export Engine.
+ * @description The declarative contract for the descriptor-driven Export Engine. An
+ * {@link EntityExport} describes one exportable Okta entity; you write one to add an export.
  *
- * An {@link EntityExport} fully describes one exportable Okta entity — where to
- * fetch it, how to validate each row, which columns are available, how it is
- * scoped, and how to deep-link a row back into the Okta Admin Console. The engine
- * and the Export tab are 100% descriptor-driven: adding a new export means
- * writing a descriptor, not touching a pipeline.
- *
- * @see {@link module:sidepanel/export/registry} for how descriptors are assembled.
+ * @remarks
+ * - A descriptor fully describes an export: where to fetch it, how to validate each row, which
+ *   columns exist, how it is scoped, and how to deep-link a row into the Okta Admin Console.
+ * - The engine and the Export tab consume nothing entity-specific beyond the descriptor, so a
+ *   new export is a new descriptor and not a change to a pipeline.
+ * - Descriptors are assembled in {@link module:sidepanel/export/registry}.
  */
 
 import type { z } from 'zod';
@@ -34,7 +34,7 @@ export type CellValue = string | number | boolean | null | undefined;
  * @typeParam Row - The validated row shape (the descriptor's `z.infer<schema>`).
  */
 export interface ExportColumn<Row> {
-  /** Stable id — persisted in presets and last-used selections; never rename. */
+  /** Stable id, persisted in presets and last-used selections; never rename. */
   id: string;
   /** CSV header text and picker-chip label. */
   label: string;
@@ -80,7 +80,7 @@ export interface SelectionTarget {
 /**
  * Scoping an export to the entities currently ticked in the selection basket.
  *
- * The row set is **exactly** the accepted partitions of the basket — never a
+ * The row set is **exactly** the accepted partitions of the basket, never a
  * superset and never a truncated subset. There is no picker and no filter box:
  * a filter could only remove ticked rows, and an export that silently ships
  * fewer rows than were ticked is the confidently-wrong claim `docs/claims.md`
@@ -96,15 +96,15 @@ export interface FromSelectionContext<Row = unknown> {
   kind: 'from-selection';
   /**
    * Which basket partitions this export can be built from. Entries of any other
-   * kind are ignored — a ticked rule is not a user this export could fetch.
+   * kind are ignored: a ticked rule is not a user this export could fetch.
    */
   kinds: readonly SelectionKind[];
   /** Plural noun for the ticked entities, used in copy and the filename stem. */
   label: string;
   /**
    * What one ticked entity yields:
-   * - `entity` — a single object (`/api/v1/users/{id}`), one row per tick.
-   * - `list` — a paginated collection to walk (`/api/v1/groups/{id}/users`),
+   * - `entity`: a single object (`/api/v1/users/{id}`), one row per tick.
+   * - `list`: a paginated collection to walk (`/api/v1/groups/{id}/users`),
    *   many rows per tick.
    *
    * This is the analogue of {@link EntityRowSource}'s endpoint-vs-snapshot axis
@@ -135,7 +135,7 @@ export interface FromSelectionContext<Row = unknown> {
    */
   identity?(row: Row): string;
   /**
-   * Shape one fetched row with the ticked entity it was read under — the
+   * Shape one fetched row with the ticked entity it was read under. This is the
    * one-row-per-membership mode, where a member row carries its group. Applied
    * before {@link FromSelectionContext.identity}, so a person in two ticked groups
    * stays two rows when the identity includes the parent. Omitted means rows are
@@ -159,10 +159,10 @@ export interface SelectionParent extends SelectionTarget {
 /**
  * How an entity is scoped before its rows are fetched.
  *
- * - `whole-org` — export everything (all users, all apps); no picker.
- * - `search-to-select` — the admin first picks a parent entity via off-page
+ * - `whole-org`: export everything (all users, all apps); no picker.
+ * - `search-to-select`: the admin first picks a parent entity via off-page
  *   search, and the list endpoint is built from that entity's id.
- * - `from-selection` — the rows are the entities already ticked in the selection
+ * - `from-selection`: the rows are the entities already ticked in the selection
  *   basket; see {@link FromSelectionContext}.
  *
  * @typeParam Row - The validated row shape this descriptor's columns read.
@@ -191,11 +191,11 @@ export type FilterOperator = 'eq' | 'sw' | 'co' | 'lt' | 'gt';
 
 /**
  * How a filterable attribute's value is written and validated:
- * - `string` — a double-quoted JSON string.
- * - `enum` — a double-quoted string chosen from {@link FilterField.values}.
- * - `date` — an ISO-8601 instant at UTC midnight, double-quoted.
- * - `number` — an unquoted numeric literal.
- * - `boolean` — unquoted `true` / `false`.
+ * - `string`: a double-quoted JSON string.
+ * - `enum`: a double-quoted string chosen from {@link FilterField.values}.
+ * - `date`: an ISO-8601 instant at UTC midnight, double-quoted.
+ * - `number`: an unquoted numeric literal.
+ * - `boolean`: unquoted `true` / `false`.
  */
 export type FilterFieldType = 'string' | 'enum' | 'date' | 'number' | 'boolean';
 
@@ -205,7 +205,7 @@ export type FilterFieldType = 'string' | 'enum' | 'date' | 'number' | 'boolean';
  *
  * `operators` maps each offered operator to the citation that documents it
  * (`export/filter/citations.ts`). An operator with no citation is not declared,
- * and an undeclared pair is never offered — Okta can ignore an unsupported
+ * and an undeclared pair is never offered, because Okta can ignore an unsupported
  * attribute and answer 200 with every row.
  */
 export interface FilterField {
@@ -226,10 +226,10 @@ export interface FilterField {
 /**
  * How an export can be narrowed before its rows are fetched.
  *
- * - `none` — no filter: the rows are the whole scope.
- * - `q` — Okta's starts-with `q=`, which has no operators and no attribute choice.
+ * - `none`: no filter: the rows are the whole scope.
+ * - `q`: Okta's starts-with `q=`, which has no operators and no attribute choice.
  *   One field, and one sentence stating its reach.
- * - `search` / `filter` — an expression appended as `search=` / `filter=`, built by
+ * - `search` / `filter`: an expression appended as `search=` / `filter=`, built by
  *   the condition builder from {@link FilterField}s (and, with `profileSchema`,
  *   the org's custom user attributes), or typed by hand under Advanced.
  */
@@ -265,7 +265,7 @@ export type FilterSupport =
  * whether they may be published at all.
  *
  * The resolution is not advisory. `status: 'unavailable'` means there is no
- * export — not an empty CSV and not a partial one — and the source returns no
+ * export (not an empty CSV and not a partial one), and the source returns no
  * rows in that state, so the verdict cannot leak names even if a caller ignores it.
  *
  * @typeParam Row - The row shape this descriptor's columns read.
@@ -312,7 +312,7 @@ export type EntityRowSource<Row> =
       /**
        * Join the rows out of the snapshot, synchronously.
        *
-       * Read-only by construction — {@link module:sidepanel/export/snapshot.OrgSnapshotView}
+       * Read-only by construction: {@link module:sidepanel/export/snapshot.OrgSnapshotView}
        * exposes no `sync`. Declared as a method for the same bivariance reason as
        * {@link ExportColumn.accessor}.
        */
@@ -326,8 +326,8 @@ export interface IdLinkify<Row = unknown> {
   /**
    * Build the deep-link target from the **raw row**, not from the projected cell.
    *
-   * A target is not always one field — an app's route is
-   * `/admin/app/{name}/instance/{id}`, and `name` may be a disabled column — so
+   * A target is not always one field. An app's route is
+   * `/admin/app/{name}/instance/{id}`, and `name` may be a disabled column, so
    * reading the row keeps the link working whichever columns are enabled.
    *
    * Declared as a method for the same bivariance reason as
@@ -339,7 +339,7 @@ export interface IdLinkify<Row = unknown> {
 }
 
 /**
- * The single source of truth for one exportable entity. One descriptor ≈ one
+ * The single source of truth for one exportable entity: one descriptor is one
  * export. The engine and Export tab consume nothing entity-specific beyond this.
  *
  * @typeParam Row - The validated row shape produced by `schema` (`z.infer`).
@@ -375,7 +375,6 @@ export interface EntityExport<Row = unknown> {
   /** Zod list-item schema; each fetched row is validated with `parseOktaList`. */
   schema: z.ZodTypeAny;
 
-  /** The grouped catalog of available columns. */
   /**
    * The Okta id of a row, which an id-scoped export (`ExportRequest.ids`, the
    * Groups list's *Export list*) keeps or drops it by. Omitted means the
@@ -383,6 +382,7 @@ export interface EntityExport<Row = unknown> {
    * reason as {@link ExportColumn.accessor}.
    */
   rowId?(row: Row): string;
+  /** The grouped catalog of available columns. */
   columnCatalog: ExportColumn<Row>[];
 
   /** Raw filter-box behavior. */

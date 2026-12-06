@@ -1,10 +1,15 @@
 /**
  * @module sidepanel/components/ErrorBoundary
- * @description Top-level React error boundary for the side panel.
+ * @description The side panel's top-level error boundary. A render or lifecycle error
+ * in the app shows a recovery screen in place of the app.
  *
- * Catches render/lifecycle errors from its subtree, logs them via the shared
- * logger, and shows a recoverable fallback with expandable error details plus
- * "Try Again" (reset state) and "Reload Extension" actions.
+ * @remarks
+ * - Logs the caught error through the shared logger, then shows the fallback.
+ * - Try Again clears the error and renders the children again.
+ * - Reload Extension calls `window.location.reload()`, which reloads the panel page.
+ *   It does not reload the extension.
+ *
+ * @see docs/ux-guidelines.md
  */
 import { Component, ErrorInfo, ReactNode } from 'react';
 import { Button } from './shared';

@@ -1,30 +1,22 @@
 /**
  * @module shared/utils/password
- * @description Generate a password an admin can hand over without inventing one.
+ * @description Generates a password an admin can hand over without inventing one.
  *
- * Break-glass is exactly the moment a person reaches for a password they can
- * remember, which is the one they should not use. This exists so the affordance
- * next to the field is "generate", not "think of something".
- *
- * Two properties matter and both are deliberate:
- *
- * - **`crypto.getRandomValues`, never `Math.random`.** The latter is seeded,
- *   predictable, and not a source of secrets. MV3 gives us Web Crypto in every
- *   context this runs in.
- * - **Rejection sampling, never modulo.** `byte % alphabet.length` biases toward
- *   the first `256 % length` characters. The bias is small and the reason to
- *   avoid it is that nobody auditing this later should have to work out whether
- *   it mattered.
- *
- * Nothing here logs, and the returned value is the caller's to hold briefly and
- * drop — see `hooks/useOktaApi/passwordOperations` for the handling rules.
+ * @remarks
+ * - Randomness comes from `crypto.getRandomValues`, never `Math.random`, which is seeded,
+ *   predictable, and not a source of secrets. MV3 provides Web Crypto in every context this
+ *   runs in.
+ * - Characters are drawn by rejection sampling, never modulo. `byte % alphabet.length` biases
+ *   toward the first `256 % length` characters.
+ * - Nothing here logs, and the returned value is the caller's to hold briefly and drop. See
+ *   `hooks/useOktaApi/passwordOperations` for the handling rules.
  */
 
 /**
  * Character classes, kept separate so one of each can be guaranteed.
  *
  * Deliberately excludes the characters a person misreads when reading a password
- * aloud or copying it off a screen — `O`/`0`, `l`/`1`/`I` — because that is the
+ * aloud or copying it off a screen (`O`/`0`, `l`/`1`/`I`), because that is the
  * situation this value is generated for.
  */
 const CLASSES = [
@@ -66,7 +58,7 @@ function pick(alphabet: string): string {
  *
  * @param length - How many characters. Clamped up to {@link MIN_GENERATED_LENGTH}.
  * @returns The generated value. Never logged, never stored by this module.
- * @remarks An org's password policy is still the authority — a generated value
+ * @remarks An org's password policy is still the authority: a generated value
  * can be refused, and Okta's rejection message names the rule it broke.
  * @example
  * ```ts

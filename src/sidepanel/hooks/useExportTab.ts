@@ -1,25 +1,26 @@
 /**
  * @module sidepanel/hooks/useExportTab
- * @description Orchestration hook for the descriptor-driven Export tab.
+ * @description Orchestration hook for the descriptor-driven Export tab. It owns the
+ * `pick | configure` state machine and every piece of export state the tab's presentational
+ * components render.
  *
- * Owns the `pick | configure` state machine and every piece of export state the
- * tab's presentational components render. All Okta reads route through the injected
- * `api` (the rate-limited scheduler path); the hook never calls Okta directly, and
- * it is generic over the descriptor contract — a new
- * {@link module:sidepanel/export/types.EntityExport} needs no change here.
- *
- * A descriptor either names a list endpoint or declares `source: { kind: 'snapshot' }`
- * and joins its rows out of the already-mounted org snapshot; this hook is the single
- * place that branch lives. The snapshot path issues nothing — it reads handles that
- * expose no `sync` — and never probes for a match-count. Its source returns a
- * `CountResolution`, and an `unavailable` verdict means there is no export:
- * {@link UseExportTab.block} is `snapshot-unavailable` and the tab renders
- * {@link UseExportTab.snapshotNote} instead of the footer.
- *
- * The filter (builder rows, hand-typed text or a `q` value) is `useExportFilter`;
- * its expression drives a debounced first-page probe whose answer is a count,
- * Okta's 400 (`rejection`), or a failure. Every reason Preview and Download are
- * off is one typed {@link UseExportTab.block}; no gate reads copy.
+ * @remarks
+ * - All Okta reads route through the injected `api` (the rate-limited scheduler path); the hook
+ *   never calls Okta directly.
+ * - It is generic over the descriptor contract: a new
+ *   {@link module:sidepanel/export/types.EntityExport} needs no change here.
+ * - A descriptor either names a list endpoint or declares `source: { kind: 'snapshot' }` and
+ *   joins its rows out of the already-mounted org snapshot; this hook is the single place that
+ *   branch lives.
+ * - The snapshot path issues nothing (it reads handles that expose no `sync`) and never probes
+ *   for a match-count. Its source returns a `CountResolution`, and an `unavailable` verdict
+ *   means there is no export: {@link UseExportTab.block} is `snapshot-unavailable` and the tab
+ *   renders {@link UseExportTab.snapshotNote} instead of the footer.
+ * - The filter (builder rows, hand-typed text or a `q` value) is `useExportFilter`; its
+ *   expression drives a debounced first-page probe whose answer is a count, Okta's 400
+ *   (`rejection`), or a failure.
+ * - Every reason Preview and Download are off is one typed {@link UseExportTab.block}; no gate
+ *   reads copy.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -259,7 +260,7 @@ export interface UseExportTab {
   hasConnectedTab: boolean;
 
   /**
-   * How many entities are ticked for a `from-selection` descriptor — the exact
+   * How many entities are ticked for a `from-selection` descriptor: the exact
    * number of rows-worth of entities this export will read, known before a
    * single request. `null` for every other scoping mode: an export that is not
    * selection-scoped has no tick count, and absent is not zero.
@@ -281,15 +282,15 @@ export interface UseExportTab {
   selectionShortfall: { requested: number; missing: number } | null;
 
   /**
-   * For a snapshot-sourced descriptor, whether its answer may be published —
-   * `null` for every endpoint descriptor.
+   * For a snapshot-sourced descriptor, whether its answer may be published,
+   * or `null` for every endpoint descriptor.
    *
    * `'reading'` means wait, `'unavailable'` means there is no export, and
    * `'partial'` means the rows ship with the shortfall stated on each one.
    */
   snapshotStatus: OrgFigureStatus | null;
   /**
-   * The sentence explaining {@link UseExportTab.snapshotStatus} — what the
+   * The sentence explaining {@link UseExportTab.snapshotStatus}: what the
    * number is out of, or which read is missing. `null` when there is nothing to
    * say.
    */

@@ -1,7 +1,14 @@
 /**
  * @module content/userHandlers
- * @description Resolves the current page's user, API-first with a page-scrape
- * fallback for the name. Records are zod-validated at the boundary.
+ * @description Reads the user on the current Okta user page: ID, name, email and
+ * status. The content script answers the side panel's `getUserInfo` message with it.
+ *
+ * @remarks
+ * - The API is read first. The name falls back to the page when the API read fails
+ *   or returns no name. The name is `Unknown` when neither has one.
+ * - The API record is zod-validated (`parseOkta`) before any field is read.
+ *
+ * @see docs/architecture.md
  */
 
 import type { MessageResponse, UserInfo, UserStatus } from '../shared/types';
@@ -17,7 +24,8 @@ const log = createLogger('Content');
  *
  * Prefers zod-validated API data, falling back to page scraping for the name.
  *
- * @returns A response carrying {@link UserInfo}, or an error when not on a user page.
+ * @returns A response carrying {@link UserInfo}, or an error when the page is not a
+ * user page or reading the page fails.
  */
 export async function handleGetUserInfo(): Promise<MessageResponse<UserInfo>> {
   log.debug('Processing getUserInfo request');
@@ -59,7 +67,7 @@ export async function handleGetUserInfo(): Promise<MessageResponse<UserInfo>> {
         });
       }
     } catch {
-      // Throws: handleMakeApiRequest and parseOkta; its message can echo Okta field values. Fixed string only (D-187).
+      // Throws: handleMakeApiRequest and parseOkta; its message can echo Okta field values. Fixed string only.
       log.warn('Failed to fetch user details from API');
     }
 
@@ -86,7 +94,7 @@ export async function handleGetUserInfo(): Promise<MessageResponse<UserInfo>> {
       data: result,
     };
   } catch (error) {
-    // Throws: page extraction, plus the user read already caught above; no Okta text reaches here. Fixed string only (D-187).
+    // Throws: page extraction, plus the user read already caught above; no Okta text reaches here. Fixed string only.
     log.error('getUserInfo error');
     return {
       success: false,

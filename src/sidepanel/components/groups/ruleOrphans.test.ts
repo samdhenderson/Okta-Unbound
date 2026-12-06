@@ -340,7 +340,7 @@ describe('resolveDormantAnchor', () => {
 
   it('refuses a collection that has never been fully walked', () => {
     // Not a softer claim, a withheld one: with no complete walk behind it every
-    // stored membership date could be frozen at any age (`D-076`).
+    // stored membership date could be frozen at any age.
     expect(resolveDormantAnchor(null, NOW)).toEqual({
       usable: false,
       at: null,

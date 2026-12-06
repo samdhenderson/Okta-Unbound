@@ -1,13 +1,15 @@
 /**
  * @module sidepanel/hooks/useUndoConfirm
- * @description The confirm flow around an undo, shared by every surface that
- * offers one — the History tab and the rule builder's Undo after a save.
+ * @description The confirm flow around an undo, shared by every surface that offers one: the
+ * History tab and the rule builder's Undo after a save.
  *
- * One contract, written once: a drift refusal keeps the dialog open (the
- * explanation is the dialog), a failure shows in it as `danger`, and a finished
- * undo closes it and states the outcome once as a notice. The sentence is the
- * caller's: it passes an outcome-to-notice function, so each surface keeps its
- * own copy while the state machine cannot diverge. Logs nothing.
+ * @remarks
+ * - One contract, written once: a drift refusal keeps the dialog open (the explanation is the
+ *   dialog), a failure shows in it as `danger`, and a finished undo closes it and states the
+ *   outcome once as a notice.
+ * - The sentence is the caller's. It passes an outcome-to-notice function, so each surface
+ *   keeps its own copy while the state machine cannot diverge.
+ * - Logs nothing.
  */
 import { useCallback, useState } from 'react';
 import type { UndoAction } from '../../shared/undoTypes';
@@ -15,7 +17,7 @@ import type { AlertMessageData } from '../components/shared';
 import type { AuditLogUndoModalProps } from '../components/AuditLogUndoModal';
 import type { UndoOutcome, UseUndoActionReturn } from './useUndoAction';
 
-/** An undo that ran to a conclusion — neither refused for drift nor failed. */
+/** An undo that ran to a conclusion: neither refused for drift nor failed. */
 export type SettledUndoOutcome = Exclude<UndoOutcome, { kind: 'drifted' | 'failed' }>;
 
 /** Options for {@link useUndoConfirm}. */
@@ -44,8 +46,6 @@ export interface UndoConfirm {
 
 /**
  * Drive an undo's confirm dialog: state, callbacks and the modal's props.
- *
- * @param options - See {@link UseUndoConfirmOptions}.
  */
 export function useUndoConfirm({
   undo,

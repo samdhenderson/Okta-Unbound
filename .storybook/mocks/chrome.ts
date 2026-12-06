@@ -135,7 +135,7 @@ const sampleGroups = [
  * explorer with no real page — and which keeps container tabs in their empty
  * state instead of auto-loading a phantom entity. A scene stages a value here
  * to film the panel as it looks when you are actually *on* a group or user page,
- * which is the context the whole extension is built around (ADR-0032).
+ * which is the context the whole extension is built around.
  */
 const pageContext: Record<string, unknown> = {};
 

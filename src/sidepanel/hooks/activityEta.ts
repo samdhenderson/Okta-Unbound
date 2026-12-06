@@ -1,13 +1,15 @@
 /**
  * @module sidepanel/hooks/activityEta
- * @description The activity bar's time-remaining estimate, as a range rather than
- * a point.
+ * @description The activity bar's time-remaining estimate, as a range rather than a point.
  *
- * Observed throughput over the items left sets the floor; the longest armed
- * scheduler gate — `max`, never `sum`, since gates elapse concurrently — widens
- * the ceiling. Below {@link MIN_SAMPLES} settled items there is no throughput to
- * extrapolate and the result is {@link EtaUnknown}, which carries words rather
- * than an optimistic number.
+ * @remarks
+ * - Observed throughput over the items left sets the floor. The longest armed scheduler gate
+ *   widens the ceiling.
+ * - Gates are combined with `max`, never `sum`, because gates elapse concurrently.
+ * - Below {@link MIN_SAMPLES} settled items there is no throughput to extrapolate, and the
+ *   result is {@link EtaUnknown}, which carries words rather than an optimistic number.
+ *
+ * @see docs/scheduler.md
  */
 
 /**

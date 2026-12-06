@@ -1,11 +1,14 @@
 /**
  * @module sidepanel/components/panelTop/connectionBannerModel
- * @description The connection banner's copy and action per session state: one
- * sentence, at most one action, or no banner at all.
+ * @description The connection banner's copy and action per session state: one sentence, at
+ * most one action, or no banner at all.
  *
- * Keyed by the same `OktaSession` the Okta pill and the launchpad's session line
- * read, so the three can never disagree about which state the panel is in. The
- * sentence is copy only; nothing branches on it (`docs/claims.md`).
+ * @remarks
+ * - Keyed by the same `OktaSession` that the Okta pill and the launchpad's session line read.
+ *   So the three cannot disagree about which state the panel is in.
+ * - The sentence is copy only. Nothing branches on it (`docs/claims.md`).
+ *
+ * @see docs/page-shell.md
  */
 import type { OktaSession } from './resolveOktaContext';
 
@@ -25,8 +28,9 @@ export interface ConnectionBannerCopy {
 /**
  * The banner per session state; `null` where there is nothing to say.
  *
- * No Okta tab has no button: the panel cannot open an admin page without guessing
- * the org, so the sentence is the instruction.
+ * @remarks
+ * - The `no-tab` state has no button. The panel cannot open an admin page without guessing the
+ *   org, so the sentence is the instruction.
  */
 export const CONNECTION_BANNER: Readonly<Record<OktaSession, ConnectionBannerCopy | null>> = {
   live: null,

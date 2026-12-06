@@ -1,9 +1,11 @@
 /**
  * @module sidepanel/components/rules/builder/sentence/SentenceRow
- * @description One row of a group, by kind: a condition, a membership, a
- * function, a value, text kept as written, or a group — which the editor root
- * renders (`SentenceContextValue.renderGroup`), so groups and rows never
- * import each other in a cycle.
+ * @description One row of a group, by kind: a condition, a membership, a function, a value,
+ * text kept as written, or a group.
+ *
+ * @remarks
+ * - A group is rendered by the editor root through `SentenceContextValue.renderGroup`, so
+ *   groups and rows never import each other in a cycle.
  */
 import React from 'react';
 import type { Placed } from '../../../../../shared/rules/builder/sentence/editKit';
@@ -20,11 +22,7 @@ interface SentenceRowProps {
   depth: number;
 }
 
-/**
- * A row, by kind.
- *
- * @param props - See {@link SentenceRowProps}.
- */
+/** A row, by kind. */
 const SentenceRow: React.FC<SentenceRowProps> = ({ placed, depth }) => {
   const { renderGroup } = useSentence();
   const { item } = placed;

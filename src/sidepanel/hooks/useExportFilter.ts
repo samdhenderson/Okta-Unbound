@@ -2,22 +2,19 @@
  * @module sidepanel/hooks/useExportFilter
  * @description The Export tab's filter state: builder rows, hand-typed text, or a `q` value.
  *
- * One of three shapes, chosen by the descriptor's `filter.kind`:
- *
- * - `search` / `filter` — a {@link FilterDraft} compiled live by
- *   {@link compileDraft}, or, once Advanced is edited by hand, the raw text
- *   (`mode: 'raw'`). The rows are set aside, not discarded, so "Use the
- *   conditions again" restores them.
- * - `q` — a single starts-with value.
- * - `none` — nothing.
- *
- * {@link UseExportFilter.expression} is exactly what is sent. A saved preset
- * stores that text; {@link UseExportFilter.load} parses it back into rows, and
- * text the parser cannot represent opens in raw mode with its typed
- * {@link ParseRefusal} — never altered, never dropped.
- *
- * A day count is fixed to a date when the expression compiles: the compile
- * instant is taken when the draft changes, so the date shown is the date sent.
+ * @remarks
+ * - The shape is chosen by the descriptor's `filter.kind`. `search` and `filter` hold a
+ *   {@link FilterDraft} compiled live by {@link compileDraft}. `q` holds a single starts-with
+ *   value. `none` holds nothing.
+ * - Once Advanced is edited by hand, `search` and `filter` hold the raw text instead
+ *   (`mode: 'raw'`). The rows are set aside, not discarded, so "Use the conditions again"
+ *   restores them.
+ * - {@link UseExportFilter.expression} is exactly what is sent. A saved preset stores that
+ *   text, and {@link UseExportFilter.load} parses it back into rows.
+ * - Text the parser cannot represent opens in raw mode with its typed {@link ParseRefusal},
+ *   never altered and never dropped.
+ * - A day count is fixed to a date when the expression compiles. The compile instant is taken
+ *   when the draft changes, so the date shown is the date sent.
  */
 import { useCallback, useMemo, useState } from 'react';
 import type { FilterField, FilterSupport } from '../export/types';

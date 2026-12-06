@@ -1,14 +1,17 @@
 /**
  * @module sidepanel/components/shared/IconButton
- * @description Icon-only button primitive (close, remove, clear, expand) — requires an accessible `label`.
+ * @description Icon-only button primitive (close, remove, clear, expand). It requires an
+ * accessible `label`.
  *
- * Three low-emphasis variants and two sizes. Can act as a toggle via `active`
- * (reflected as `aria-pressed`) or as a disclosure trigger via `expanded` +
- * `controls` (`aria-expanded` + `aria-controls`). For text CTAs use `Button`; for
- * filter chips use `FilterPill`.
+ * @remarks
+ * - Three low-emphasis variants plus `bare`, and two sizes.
+ * - Can act as a toggle via `active` (reflected as `aria-pressed`) or as a disclosure trigger via
+ *   `expanded` + `controls` (`aria-expanded` + `aria-controls`). For text CTAs use `Button`; for
+ *   filter chips use `FilterPill`.
+ * - Carries the shared `.press` class plus `active:brightness-90` for a third, darker background
+ *   step beyond hover.
  *
- * Carries the shared `.press` class plus `active:brightness-90` for a third,
- * darker background step beyond hover.
+ * @see docs/components.md
  */
 import React from 'react';
 
@@ -24,7 +27,7 @@ export type IconButtonVariant = 'ghost' | 'subtle' | 'danger' | 'bare';
 export type IconButtonSize = 'sm' | 'md';
 
 interface IconButtonProps {
-  /** Accessible name — required. Also the default tooltip. */
+  /** Accessible name, required. Also the default tooltip. */
   label: string;
   onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void;
   /** The icon to render (an `<svg>` or `<Icon />`); it controls its own dimensions. */
@@ -35,19 +38,22 @@ interface IconButtonProps {
   type?: 'button' | 'submit' | 'reset';
   /** Tooltip text; defaults to `label`. */
   title?: string;
-  /** For toggle buttons — reflected as `aria-pressed`. */
+  /** For toggle buttons, reflected as `aria-pressed`. */
   active?: boolean;
-  /** For disclosure triggers — reflected as `aria-expanded`. Pair with {@link IconButtonProps.controls}. */
+  /**
+   * For disclosure triggers, reflected as `aria-expanded`. Pair with
+   * {@link IconButtonProps.controls}.
+   */
   expanded?: boolean;
-  /** `id` of the region this button shows/hides — reflected as `aria-controls`. */
+  /** `id` of the region this button shows/hides, reflected as `aria-controls`. */
   controls?: string;
   /**
-   * The kind of popup this button opens — reflected as `aria-haspopup`. Pair with
+   * The kind of popup this button opens, reflected as `aria-haspopup`. Pair with
    * {@link IconButtonProps.expanded}.
    */
   hasPopup?: 'menu' | 'dialog' | 'listbox';
   /**
-   * Pointer-enter handler — the hook a `Tooltip` uses to show its chip on its
+   * Pointer-enter handler: the hook a `Tooltip` uses to show its chip on its
    * trigger (see {@link IconButtonProps.onFocus}). Never a way to open a menu: a
    * menu trigger opens on click and the keyboard only.
    */
@@ -64,18 +70,18 @@ interface IconButtonProps {
   onBlur?: (e: React.FocusEvent<HTMLButtonElement>) => void;
   /**
    * Pointer-down handler, for a button that starts a gesture rather than firing
-   * on click — a drag handle. A click still fires `onClick` as usual.
+   * on click, such as a drag handle. A click still fires `onClick` as usual.
    */
   onPointerDown?: (e: React.PointerEvent<HTMLButtonElement>) => void;
   /**
-   * Key handler, for a button that owns a keyboard interaction beyond activation
-   * — a drag handle stepping with the arrow keys while it holds focus.
+   * Key handler, for a button that owns a keyboard interaction beyond activation,
+   * such as a drag handle stepping with the arrow keys while it holds focus.
    */
   onKeyDown?: (e: React.KeyboardEvent<HTMLButtonElement>) => void;
-  /** Extra accessible description — `id` of the element explaining the control. */
+  /** Extra accessible description: `id` of the element explaining the control. */
   describedBy?: string;
   /**
-   * Ref to the underlying `<button>` — for a control that has to take focus back
+   * Ref to the underlying `<button>`, for a control that has to take focus back
    * after the list around it re-renders (a drag handle mid-keyboard-reorder).
    */
   buttonRef?: React.Ref<HTMLButtonElement>;

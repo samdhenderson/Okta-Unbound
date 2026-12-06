@@ -1,21 +1,19 @@
 /**
  * @module sidepanel/components/users/profileAttributes
- * @description Builds the complete attribute inventory for one user — including the attributes that are empty on that user.
+ * @description Builds the complete attribute inventory for one user, including the attributes that
+ * are empty on that user.
  *
- * Pure: no React and no I/O. The inventory is the union of three sources, because
- * no single one is complete:
- * - the user's **top-level** lifecycle fields, which are not part of `profile`;
- * - the **org's schema** (`getUserProfileSchema`), the only source that knows an
- *   attribute exists when the user has no value for it, and the only source of
- *   human titles for custom attributes;
- * - the user's **own profile keys**, which catch anything the schema did not
- *   mention.
- *
- * Empty attributes are kept, flagged {@link AttributeDescriptor.isEmpty}, so the
- * pane can answer "does this org define X?".
- *
- * Security: every candidate key, whatever its source, is filtered through
- * {@link isExcludedProfileField} before it is emitted.
+ * @remarks
+ * - Pure: no React and no I/O.
+ * - The inventory is the union of three sources, because no single one is complete: the user's
+ *   top-level lifecycle fields, which are not part of `profile`; the org's schema
+ *   (`getUserProfileSchema`), the only source that knows an attribute exists when the user has no
+ *   value for it and the only source of human titles for custom attributes; and the user's own
+ *   profile keys, which catch anything the schema did not mention.
+ * - Empty attributes are kept, flagged {@link AttributeDescriptor.isEmpty}, so the pane can answer
+ *   "does this org define X?".
+ * - Every candidate key, whatever its source, is filtered through {@link isExcludedProfileField}
+ *   before it is emitted.
  */
 import type { OktaUser } from '../../../shared/types';
 import type { OktaUserProfileSchema, OktaUserSchemaProperty } from '../../../shared/schemas/okta';
@@ -28,18 +26,24 @@ import {
 /**
  * Where an attribute comes from.
  *
- * - `system` — a top-level user field, not part of `user.profile`.
- * - `base` — an Okta-defined profile attribute (`definitions.base`).
- * - `custom` — an org-defined attribute (`definitions.custom`), or a profile key
+ * - `system`: a top-level user field, not part of `user.profile`.
+ * - `base`: an Okta-defined profile attribute (`definitions.base`).
+ * - `custom`: an org-defined attribute (`definitions.custom`), or a profile key
  *   the schema did not describe.
  */
 export type AttributeKind = 'system' | 'base' | 'custom';
 
 /** One attribute of a user's profile, present or not. */
 export interface AttributeDescriptor {
-  /** Stable key. Top-level fields use the bare name (`'id'`); profile fields use `'profile.<key>'`. */
+  /**
+   * Stable key. Top-level fields use the bare name (`'id'`); profile fields use
+   * `'profile.<key>'`.
+   */
   key: string;
-  /** The attribute's own Okta name, without the `profile.` prefix — what a rule expression references. */
+  /**
+   * The attribute's own Okta name, without the `profile.` prefix: what a rule expression
+   * references.
+   */
   name: string;
   /** Human label: the schema's `title` when present, else a humanized name. */
   label: string;
@@ -49,13 +53,13 @@ export interface AttributeDescriptor {
   value: string;
   /** The untouched value, so a future editor can round-trip a non-string attribute. */
   raw: unknown;
-  /** `true` when the user has no value for this attribute — the row still renders. */
+  /** `true` when the user has no value for this attribute: the row still renders. */
   isEmpty: boolean;
   /** Render the value in a monospace font (ids and similar). */
   mono?: boolean;
   /**
    * The attribute's schema property, when the org's schema described it. Absent
-   * for `system` attributes and for profile keys the schema never mentioned — and
+   * for `system` attributes and for profile keys the schema never mentioned, and
    * an attribute we cannot describe is one we decline to edit.
    */
   property?: OktaUserSchemaProperty;
@@ -129,8 +133,8 @@ function systemDescriptor(row: SystemRow): AttributeDescriptor {
 }
 
 /**
- * The user's lifecycle dates — Created, Activated, Status Changed, Last Login,
- * Last Updated, Password Changed — in that order, formatted for display.
+ * The user's lifecycle dates (Created, Activated, Status Changed, Last Login,
+ * Last Updated, Password Changed) in that order, formatted for display.
  *
  * Exported so the group member row and the user page list the same dates under
  * the same labels in the same order. An unset date is kept with `isEmpty: true`
@@ -219,7 +223,7 @@ function profileAttribute(
 }
 
 /**
- * Every attribute of a user's profile — the ones with values and the ones without.
+ * Every attribute of a user's profile: the ones with values and the ones without.
  *
  * @param user - The user being viewed.
  * @param schema - The org's profile schema from `getUserProfileSchema`, or `null`

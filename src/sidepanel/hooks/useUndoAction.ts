@@ -1,32 +1,28 @@
 /**
  * @module sidepanel/hooks/useUndoAction
- * @description The undo executor for the writes that can be put back: profile
- * writes (single and bulk) and in-place edits of a rule's target groups or its
- * condition.
+ * @description The undo executor for the writes that can be put back: profile writes (single and
+ * bulk) and in-place edits of a rule's target groups or its condition.
  *
- * Okta has no rollback, so an undo is a new forward write that sets the prior
- * values. It can fail like any other write; it earns its own history entry, linked
- * to the original through `metadata.undoOfActionId` and back through
- * `undoneByActionId`; and it runs only if the attribute is still what the original
- * write set, so every undo re-reads the user first and refuses on drift.
- *
- * The drift check asks "is it still what we wrote?", never "does it still differ
- * from before?" — the second would wave through an attribute a third party had
- * already set back to the old value. It compares through {@link toDisplay}, the
- * stringifier the editor and the capture both used, so `5` and `'5'` cannot
- * disagree and refuse a valid undo.
- *
- * A rule-target edit is undone by running the same edit with the previous list
- * ({@link executeRuleTargetWrite}): the drift check is that executor's
- * changed-since refusal, with the post-edit list as what it expects to find.
- * A rule condition edit is undone the same way through `executeRuleEdit`: the
- * whole previous definition — name, groups and expression — written forward,
- * expecting the rule to be exactly what the edit left, expression byte for byte.
- * It restores the definition only; a rule the edit turned on stays on.
- * The results Undo and the Audit log's Undo both arrive here.
- *
- * Attribute names and values are tenant PII: nothing here logs one, and
- * `UndoOutcome.attributeNames` exists to be rendered, never logged.
+ * @remarks
+ * - Okta has no rollback, so an undo is a new forward write that sets the prior values. It can
+ *   fail like any other write. It earns its own history entry, linked to the original through
+ *   `metadata.undoOfActionId` and back through `undoneByActionId`. It runs only if the
+ *   attribute is still what the original write set, so every undo re-reads the user first and
+ *   refuses on drift.
+ * - The drift check asks "is it still what we wrote?", never "does it still differ from
+ *   before?", because the second would wave through an attribute a third party had already set
+ *   back to the old value. It compares through {@link toDisplay}, the stringifier the editor
+ *   and the capture both used, so `5` and `'5'` cannot disagree and refuse a valid undo.
+ * - A rule-target edit is undone by running the same edit with the previous list
+ *   ({@link executeRuleTargetWrite}). The drift check is that executor's changed-since
+ *   refusal, with the post-edit list as what it expects to find.
+ * - A rule condition edit is undone the same way through `executeRuleEdit`: the whole previous
+ *   definition (name, groups and expression) is written forward, expecting the rule to be
+ *   exactly what the edit left, expression byte for byte. It restores the definition only; a
+ *   rule the edit turned on stays on. The results Undo and the Audit log's Undo both arrive
+ *   here.
+ * - Attribute names and values are tenant PII: nothing here logs one, and
+ *   `UndoOutcome.attributeNames` exists to be rendered, never logged.
  */
 
 import { useCallback, useState } from 'react';
@@ -145,7 +141,7 @@ function notUndoable(code: NotUndoableCode): UndoOutcome {
   return { kind: 'not-undoable', code, reason: NOT_UNDOABLE_TEXT[code].long };
 }
 
-/** The Okta client this hook runs against — the same facade every surface holds. */
+/** The Okta client this hook runs against: the same facade every surface holds. */
 type UndoApi = ReturnType<typeof useOktaApi>;
 
 /** Options for {@link useUndoAction}. */
@@ -160,7 +156,7 @@ export interface UseUndoActionOptions {
 
 /** What {@link useUndoAction} returns. */
 export interface UseUndoActionReturn {
-  /** Re-read, drift-check, restore, and record — see {@link UndoOutcome}. */
+  /** Re-read, drift-check, restore, and record. See {@link UndoOutcome}. */
   undo: (action: UndoAction) => Promise<UndoOutcome>;
   /** Id of the action currently being undone, or null. */
   undoingActionId: string | null;
@@ -229,7 +225,7 @@ function restorableUsers(
  * Refusing whole on drift is the difference from the single-user path, and it is
  * deliberate. A bulk entry holds only writes Okta confirmed, so an attribute that
  * is no longer what the run set is a third party's change, not our own
- * uncertainty — and a partial restore would leave the cohort split between two
+ * uncertainty, and a partial restore would leave the cohort split between two
  * values with no record of which person got which.
  *
  * @param api - The Okta client.
@@ -237,7 +233,7 @@ function restorableUsers(
  * @param metadata - That metadata, already narrowed.
  * @returns See {@link UndoOutcome}. `skipped` counts users whose prior value the
  * capture policy dropped, plus the users whose original write was never
- * confirmed — neither is restored, and both are stated.
+ * confirmed. Neither is restored, and both are stated.
  */
 async function undoBulkProfileRun(
   api: UndoApi,
@@ -513,7 +509,7 @@ async function undoRuleTargetEdit(
 
 /**
  * Undo one recorded rule condition edit: write the whole previous definition
- * forward, expecting to find the rule exactly as the edit left it — its groups,
+ * forward, expecting to find the rule exactly as the edit left it: its groups,
  * its name, and its expression byte for byte.
  *
  * @param api - The Okta client.
@@ -623,8 +619,7 @@ async function undoRuleConditionEdit(
 /**
  * Undo one recorded profile write, as a new, drift-checked forward write.
  *
- * @param options - See {@link UseUndoActionOptions}.
- * @returns {@link UseUndoActionReturn} — the executor, the in-flight id, and the
+ * @returns {@link UseUndoActionReturn}: the executor, the in-flight id, and the
  * pure eligibility test a row uses to decide whether to offer the action at all.
  *
  * @example

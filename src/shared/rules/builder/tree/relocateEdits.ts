@@ -1,16 +1,20 @@
 /**
  * @module shared/rules/builder/tree/relocateEdits
- * @description Relocating a node to any position of any group — what a drag
- * drops — as a pure function from a {@link RuleDoc} and node paths to text
- * patches, or a coded refusal.
+ * @description Relocates a node to any position of any group, which is what a drag
+ * drops. A pure function: a document and node paths in, text patches or a coded
+ * refusal out.
  *
- * The moved node's text is carried exactly as written, its own parentheses
- * included. Within one group the children's texts are re-ordered in place,
- * so every connective token stays where it was. Across groups the node is
- * first inserted at its destination (joined with that group's own connective,
- * parenthesised where precedence needs it) and then removed from where it
- * was, taking one connective with it — so a group left with one child
- * collapses exactly as `deleteNode` collapses it, and no group is left empty.
+ * @remarks
+ * - The moved node's text is carried as written, its own parentheses included.
+ * - Within one group the children are re-ordered in place, so every connective token
+ *   stays where it was.
+ * - Across groups the node is inserted at its destination (joined with that group's
+ *   own connective, parenthesised where precedence needs it), then removed from where
+ *   it was, taking one connective with it.
+ * - A group left with one child collapses exactly as `deleteNode` collapses it, so no
+ *   group is left empty.
+ *
+ * @see docs/rule-builder.md
  */
 
 import type { RuleDoc } from '../document';
@@ -73,7 +77,7 @@ function reorder(
 /**
  * Move a group's child to a position in any group: re-ordered in place within
  * its own group, otherwise inserted at the destination and removed from where
- * it was (see the module notes).
+ * it was (see the module remarks).
  *
  * @param doc - The document.
  * @param ctx - The surface and schema.

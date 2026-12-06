@@ -1,22 +1,20 @@
 /**
  * @module shared/rules/builder/preview/scopeProjection
- * @description What the group-scoped preview keeps of each member it walks, and
- * whether what it kept still answers an edited condition.
+ * @description What the group-scoped preview keeps of each member it walks, and whether what
+ * it kept still answers an edited condition.
  *
- * A held member is either **whole** (every profile attribute, the full-profile
- * mode) or **projected**: identity fields plus only the profile attributes a
- * condition reads. A projected member cannot tell "this user has no value" from
- * "this attribute was dropped", and the evaluator reads an absent profile
- * attribute as `null` (ADR-0004). So a projection carries the set of names it
- * kept, and {@link missingReads} names every attribute an edited condition reads
- * that the projection dropped. A non-empty answer means the held members cannot
- * decide that condition, never that the attribute is unset.
- *
- * Both modes drop what no condition can read and the panel never shows:
- * `credentials` and `managedBy`. The top-level fields a rule may name
- * (`USER_TOP_LEVEL_FIELDS`) are kept in both, because each is a short string.
- *
- * Pure: no I/O, no logging. Users are tenant PII.
+ * @remarks
+ * - A held member is either whole (every profile attribute, the full-profile mode) or
+ *   projected: identity fields plus only the profile attributes a condition reads.
+ * - A projected member cannot tell "this user has no value" from "this attribute was
+ *   dropped", and the evaluator reads an absent profile attribute as `null`. So a projection
+ *   carries the set of names it kept, and {@link missingReads} names every attribute an
+ *   edited condition reads that the projection dropped. A non-empty answer means the held
+ *   members cannot decide that condition, never that the attribute is unset.
+ * - Both modes drop what no condition can read and the panel never shows: `credentials` and
+ *   `managedBy`. The top-level fields a rule may name (`USER_TOP_LEVEL_FIELDS`) are kept in
+ *   both, because each is a short string.
+ * - Pure: no I/O, no logging. Users are tenant PII.
  */
 import type jsep from 'jsep';
 import { USER_TOP_LEVEL_FIELDS } from '../../../ruleEvaluator';

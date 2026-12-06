@@ -1,24 +1,23 @@
 /**
  * @module sidepanel/apiCatalog/resolve
- * @description Answers "which parameters does this endpoint take", so no caller
- * does scope arithmetic.
+ * @description Answers "which parameters does this endpoint take", so no caller does
+ * scope arithmetic.
  *
- * A library parameter declares the endpoints it belongs to; an endpoint may add
- * its own and may correct the library's. This is the one place those three facts
- * are combined, and the order is fixed: library parameters first in name order,
- * then the endpoint's own, with overrides applied on the way past. An endpoint's
- * own parameter of the same name wins outright — an override adjusts a value, a
- * local parameter replaces the entry.
+ * @remarks
+ * - A library parameter declares the endpoints it belongs to. An endpoint may add its own
+ *   parameters and may correct the library's. This is the one place those three facts are
+ *   combined.
+ * - The order is fixed: library parameters first, in name order, then the endpoint's own,
+ *   with overrides applied on the way past.
+ * - An endpoint's own parameter of the same name wins outright. An override adjusts a
+ *   value. A local parameter replaces the entry.
+ *
+ * @see docs/api-explorer.md
  */
 import { CATALOG_ENDPOINTS_BY_ID, CATALOG_PARAMS } from './registry';
 import type { CatalogEndpoint, CatalogParam, ParamScope } from './types';
 
-/**
- * Whether a scope covers an endpoint.
- *
- * @param scope - The parameter's declared scope.
- * @param endpoint - The endpoint being resolved.
- */
+/** Whether a scope covers an endpoint. */
 function scopeCovers(scope: ParamScope, endpoint: CatalogEndpoint): boolean {
   switch (scope.kind) {
     case 'all-collections':
@@ -38,7 +37,7 @@ function scopeCovers(scope: ParamScope, endpoint: CatalogEndpoint): boolean {
  * @example
  * ```ts
  * resolveParams('groups.members.list').find((p) => p.name === 'limit')?.defaultValue;
- * // '1000' — this collection's default, not the API-wide 200
+ * // '1000': this collection's default, not the API-wide 200
  * ```
  */
 export function resolveParams(endpointId: string): readonly CatalogParam[] {

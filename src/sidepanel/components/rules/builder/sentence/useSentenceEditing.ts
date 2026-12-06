@@ -1,27 +1,27 @@
 /**
  * @module sidepanel/components/rules/builder/sentence/useSentenceEditing
- * @description The sentence editor's plumbing: reads the document as a
- * sentence (`shared/rules/builder/sentence`), runs a lens intent's result, and
- * writes the patched text through the host's setter — so the draft store sees
- * an edit exactly like a keystroke, and text stays the source of truth. A
- * value's keystroke goes through the host's `typeSource`, so typing a value is
- * one undo entry.
+ * @description The sentence editor's plumbing. It reads the document as a sentence
+ * (`shared/rules/builder/sentence`), runs a lens intent's result, and writes the patched text
+ * through the host's setter.
  *
- * Its contract:
+ * @remarks
+ * - The draft store sees an edit exactly like a keystroke, and text stays the source of truth.
+ *   A value's keystroke goes through the host's `typeSource`, so typing a value is one undo
+ *   entry.
+ * - A refused intent changes nothing and leaves a {@link SentenceNotice} on the row it was
+ *   refused on, worded by `refusalText`. Dismissing it returns focus to that row.
+ * - An applied intent sets the status line (`statusText`). A keystroke clears it. After an
+ *   edit that moves, adds or removes a row, {@link SentenceEditing.focusTarget} names the row
+ *   focus belongs on (`sentenceFocus`).
+ * - An edit can ask for a picker to open next ({@link PanelRequest}). Adding a step that takes
+ *   an argument opens that step's picker.
+ * - A row with no subject yet ({@link PendingRow}) lives here, not in the text, because Okta's
+ *   expression language has no empty value to write one with.
+ * - The notice, status line, focus target, picker request and pending row are each pinned to
+ *   the text they were raised against. Any later change to the text, from either editor,
+ *   retires them without an effect.
  *
- * - A refused intent changes nothing and leaves a {@link SentenceNotice} on the
- *   row it was refused on, worded by `refusalText`. Dismissing it returns focus
- *   to that row.
- * - An applied intent sets the status line (`statusText`); a keystroke clears it.
- * - After an edit that moves, adds or removes a row, {@link SentenceEditing.focusTarget}
- *   names the row focus belongs on (`sentenceFocus`).
- * - An edit can ask for a picker to open next ({@link PanelRequest}): adding a
- *   step that takes an argument opens that step's picker.
- * - A row with no subject yet ({@link PendingRow}) lives here, not in the text:
- *   Okta's expression language has no empty value to write one with.
- *
- * Each of these is pinned to the text it was raised against, so any later
- * change to the text — from either editor — retires it without an effect.
+ * @see docs/rule-builder.md
  */
 import { useCallback, useMemo, useState } from 'react';
 import type { Surface } from '../../../../../shared/rules/dialect/catalog';
@@ -50,7 +50,7 @@ import type { FocusRule } from './sentenceFocus';
 
 /** The part of the builder the editor writes through. */
 export interface SentenceEditingHost {
-  /** Replace the expression text — the builder's draft-writing setter. */
+  /** Replace the expression text; the builder's draft-writing setter. */
   setSource: (next: string) => void;
   /** Write a value's keystroke, which the draft history may fold. Omitted: `setSource`. */
   typeSource?: (next: string) => void;
@@ -160,7 +160,7 @@ const live = <T>(pinned: Pinned<T> | null, source: string): T | null =>
 /**
  * Drive the sentence editor over a document.
  *
- * @param doc - The document — `createDoc(source)`.
+ * @param doc - The document, as `createDoc(source)` returns it.
  * @param host - Where an applied edit's text is written.
  * @param options - See {@link UseSentenceEditingOptions}.
  * @returns The editor's state and its `run`.

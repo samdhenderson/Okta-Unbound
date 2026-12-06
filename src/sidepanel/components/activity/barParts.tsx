@@ -1,12 +1,15 @@
 /**
  * @module sidepanel/components/activity/barParts
- * @description The three pieces the activity bar's condensed and full trees both
- * need: the status dot, the progress track, and the collapse chevron.
+ * @description The three pieces the activity bar's condensed and full trees both need: the
+ * status dot, the progress track, and the collapse chevron.
  *
- * The two layouts are separate trees that are **swapped, not cross-faded**, so
- * anything common to both has to be a component to avoid duplication at the call
- * site. A crossfade would need both trees mounted at once, duplicating the
- * Cancel control and the bar's `role="status"` live region.
+ * @remarks
+ * - The two layouts are separate trees that are swapped, not cross-faded. Anything common
+ *   to both has to be a component, to avoid duplication at the call site.
+ * - The swap keeps one mounted Cancel control and one `role="status"` live region. A
+ *   crossfade would mount both trees at once and duplicate them.
+ *
+ * @see docs/activity.md
  */
 import React from 'react';
 import Icon from '../shared/Icon';
@@ -17,7 +20,7 @@ import Icon from '../shared/Icon';
  * `prefers-reduced-motion`.
  */
 export const StatusDot: React.FC<{
-  /** Whether to pulse — anything other than fully idle. */
+  /** Whether to pulse: anything other than fully idle. */
   busy: boolean;
   /** A design-token CSS custom-property expression for the dot's colour. */
   colorVar: string;
@@ -55,7 +58,7 @@ export const ProgressTrack: React.FC<{
 );
 
 /**
- * Chevron glyph that points right when collapsed and down when expanded — one
+ * Chevron glyph that points right when collapsed and down when expanded: one
  * glyph rotated, not two swapped. Decorative: the wrapping `IconButton` carries
  * the accessible name.
  */

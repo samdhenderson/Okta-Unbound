@@ -1,21 +1,16 @@
 /**
  * @module shared/appProfiles/profileValues
- * @description Canonical form for one app-profile attribute value, so two
- * values compare by what they hold rather than by how Okta happened to send
- * them.
+ * @description Canonical form for one app-profile attribute value, so two values compare by what
+ * they hold rather than by how Okta happened to send them.
  *
- * Three distinctions are kept on purpose:
- *
- * - **Absent is `null`.** A missing key and an explicit `null` are the same
- *   fact — Okta reports "no value" as `null` — and both canonicalise to `null`.
- * - **Empty is not absent.** `""` and `[]` are values a user can hold (Okta:
- *   never-populated is `null`, populated-then-cleared is `""`), so neither
- *   collapses into `null`.
- * - **An array is a set.** Order and duplicates carry no meaning for a
- *   multi-valued app attribute, so arrays are de-duplicated and sorted by
- *   {@link valueKey}.
- *
- * Values are app-profile data — **PII**. Render them; never log them.
+ * @remarks
+ * - **Absent is `null`.** A missing key and an explicit `null` are the same fact (Okta reports
+ *   "no value" as `null`), and both canonicalise to `null`.
+ * - **Empty is not absent.** `""` and `[]` are values a user can hold (Okta: never-populated is
+ *   `null`, populated-then-cleared is `""`), so neither collapses into `null`.
+ * - **An array is a set.** Order and duplicates carry no meaning for a multi-valued app
+ *   attribute, so arrays are de-duplicated and sorted by {@link valueKey}.
+ * - Values are app-profile data, which is **PII**. Render them; never log them.
  */
 
 /** A scalar an app-profile attribute can hold. */
@@ -23,8 +18,8 @@ export type ProfileScalar = string | number | boolean;
 
 /**
  * A canonical attribute value: `null` (absent), a scalar, a sorted
- * de-duplicated array of scalars, or — for a value of a shape the schema did
- * not promise (an object, a nested array) — its stable JSON, so it still
+ * de-duplicated array of scalars, or, for a value of a shape the schema did
+ * not promise (an object, a nested array), its stable JSON, so it still
  * compares by content and never equals a scalar.
  */
 export type CanonicalValue =

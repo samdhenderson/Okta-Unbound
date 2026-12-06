@@ -3,35 +3,29 @@
  * @description A single Okta group rule as a list row: name, status, the relations it has
  * to the group you arrived from, and its condition. Pressing it opens the rule's rung.
  *
- * The rule's detail lives in {@link sidepanel/components/rules/RuleDetailView} under a
- * real `ActionBar`; what is here is a row — the facts you scan a list for, and a way in.
- *
- * **Two consumers, two behaviours.** The Rules tab has a rule rung to push, so it wires
- * `onOpenRule`. The Group Detail rules section's stack is showing a *group*, so it wires
- * `onOpenInRulesTab` and the row deep-links across tabs. Exactly one is ever present,
- * and a row with neither is inert by design.
- *
- * **The status is stated in text, not hue**, from `ruleUtils.ruleStatusBadge` — an
- * exhaustive map over Okta's three-state `GroupRuleStatus`, so an `INVALID` rule reads
- * **Broken** in `danger` rather than as a second flavour of Inactive (D-085).
- *
- * **The row opens through a `StretchedButton`, not a click handler on its box** — a real
- * invisible `<button>` covering the row, so Enter/Space, focus and disabled semantics
- * come for free and the heading and badges stay plain content. The overlay carries its
- * own `:active` state layer, so the row needs no `.press` of its own.
- *
- * The row is {@link sidepanel/components/shared/ListRow}, and `affectsCurrentGroup` maps
- * onto its shared `selected` state. That tint therefore means two things — this rule
- * touches the group you are looking at, or you ticked it — and they are deliberately not
- * split apart by colour: a ticked row is told apart by its selection mark, which stays
- * drawn while the rule is ticked.
- *
- * `selected`/`onToggleSelect` follow {@link sidepanel/components/groups/GroupListItem}'s
- * treatment: the row hands `ListRow` a `selection` and the shared row draws the mark,
- * above the `StretchedButton` overlay, and takes over the whole card as a tick target in
- * the list's Select mode. A caller wires this to the shared basket via
- * `useRungSelection('rule', …)`, which is what makes ticking a rule here and on another
- * rung one basket entry rather than two.
+ * @remarks
+ * - The rule's detail lives in {@link sidepanel/components/rules/RuleDetailView} under a real
+ *   `ActionBar`. This is a row: the facts you scan a list for, and a way in.
+ * - Two consumers, two behaviours. The Rules tab has a rule rung to push, so it wires
+ *   `onOpenRule`. The Group Detail rules section's stack is showing a group, so it wires
+ *   `onOpenInRulesTab` and the row deep-links across tabs. Exactly one is ever present, and a
+ *   row with neither is inert by design.
+ * - The status is stated in text, not hue, from `ruleUtils.ruleStatusBadge`, an exhaustive map
+ *   over Okta's three-state `GroupRuleStatus`, so an `INVALID` rule reads **Broken** in
+ *   `danger` rather than as a second flavour of Inactive.
+ * - The row opens through a `StretchedButton`, not a click handler on its box: a real invisible
+ *   `<button>` covering the row, so Enter, Space, focus and disabled semantics come for free
+ *   and the heading and badges stay plain content. The overlay carries its own `:active` state
+ *   layer, so the row needs no `.press` of its own.
+ * - The row is {@link sidepanel/components/shared/ListRow}, and `affectsCurrentGroup` maps onto
+ *   its shared `selected` state. That tint means two things, this rule touches the group you
+ *   are looking at or you ticked it, and they are deliberately not split apart by colour: a
+ *   ticked row is told apart by its selection mark, which stays drawn while the rule is ticked.
+ * - `selected` and `onToggleSelect` follow {@link sidepanel/components/groups/GroupListItem}'s
+ *   treatment: the row hands `ListRow` a `selection`, and the shared row draws the mark above
+ *   the `StretchedButton` overlay and takes over the whole card as a tick target in the list's
+ *   Select mode. A caller wires this to the shared basket via `useRungSelection('rule', ...)`,
+ *   so ticking a rule here and on another rung is one basket entry, not two.
  */
 import React, { useState, useCallback, useEffect, useId, useRef, memo } from 'react';
 import type { FormattedRule } from '../../shared/types';
@@ -42,7 +36,7 @@ import { pluralNoun } from '../../shared/utils/plural';
 
 /**
  * Upper bound on the arrival-flash hold, in milliseconds. Mirrors `--dur-tell`, the
- * duration of the `animate-affirm-flash` keyframes in `tailwind.css` — keep the two
+ * duration of the `animate-affirm-flash` keyframes in `tailwind.css`; keep the two
  * in step if that token moves. The class is removed on `animationend` or this
  * timeout, whichever lands first; the fallback matters because `animationend` never
  * fires in jsdom and lasts ~1ms under reduced motion.
@@ -76,9 +70,10 @@ interface RuleCardProps {
 /**
  * Memoised row for a single group rule.
  *
- * **Default shallow compare — no custom comparator.** A hand-listed field comparator
+ * @remarks
+ * Default shallow compare, no custom comparator. A hand-listed field comparator
  * drifts from what the render reads and goes stale when group names resolve after the
- * first paint (D-039). Being over-broad costs only a re-render.
+ * first paint. Being over-broad costs only a re-render.
  */
 const RuleCard: React.FC<RuleCardProps> = memo(
   ({ rule, onOpenRule, onOpenInRulesTab, isHighlighted = false, selected, onToggleSelect }) => {
@@ -125,7 +120,7 @@ const RuleCard: React.FC<RuleCardProps> = memo(
     // a rung on the stack you are on, the other leaves this tab entirely.
     const opensInRulesTab = !onOpenRule && Boolean(onOpenInRulesTab);
     const hasConflicts = Boolean(rule.conflicts && rule.conflicts.length > 0);
-    // A rule assigning into a group the org no longer has does nothing (D-061). The
+    // A rule assigning into a group the org no longer has does nothing. The
     // producer decides whether the question could be asked at all — `missingGroupIds` is
     // `undefined` when the group walk had not finished — so an absent list is silence,
     // never a clean bill of health drawn from a half-read inventory.

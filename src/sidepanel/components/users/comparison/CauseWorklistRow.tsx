@@ -1,19 +1,17 @@
 /**
  * @module sidepanel/components/users/comparison/CauseWorklistRow
- * @description One row of the cause worklist: a group, the rule it hinges on, the evidence, and the way into the full clause checklist.
+ * @description One row of the cause worklist: a group, the rule it hinges on, the evidence, and
+ * the way into the full clause checklist.
  *
- * Pure: no I/O, no logging. An undetermined row states its
- * {@link UndeterminedReason} in the neutral palette, never `danger` or
- * `warning` — nothing resolved to false, we simply could not tell.
- *
- * Every failing leaf renders through {@link ClauseLedgerClause}, the same
- * presentation `ClauseLedger`'s tree view uses, which is what surfaces a clause's
- * attribute reads and names group ids inside the expression text off the same
- * resolver the group lists use.
- *
- * `groupName`, `ruleName`, `expressionText`, `resolvedValue` and attribute-read
- * values are untrusted tenant data and PII: rendered through React's escaping,
- * never logged.
+ * @remarks
+ * - Pure: no I/O, no logging.
+ * - An undetermined row states its {@link UndeterminedReason} in the neutral palette, never
+ *   `danger` or `warning`: nothing resolved to false, the panel could not tell.
+ * - Every failing leaf renders through {@link ClauseLedgerClause}, the presentation
+ *   `ClauseLedger`'s tree view uses, which surfaces a clause's attribute reads and names group
+ *   ids inside the expression text off the same resolver the group lists use.
+ * - `groupName`, `ruleName`, `expressionText`, `resolvedValue` and attribute-read values are
+ *   untrusted tenant data and PII: render them through React's escaping, and never log them.
  */
 import React from 'react';
 import { Button, ClauseLedgerClause, type GroupNameResolver } from '../../shared';
@@ -50,7 +48,7 @@ const CLAUSE_PREVIEW_LIMIT = 3;
 
 /** Props for {@link CauseWorklistRow}. */
 interface CauseWorklistRowProps {
-  /** The classified difference. Its group and rule names are untrusted — render only. */
+  /** The classified difference. Its group and rule names are untrusted: render only. */
   cause: AccessCause;
   /**
    * Opens the full clause checklist for this cause. Omitted (the host cannot
@@ -60,14 +58,14 @@ interface CauseWorklistRowProps {
   /** Display name of the user who LACKS the access, for the prerequisite copy. */
   contextName?: string;
   /**
-   * Optional per-prerequisite-group action — the "Add" that grants the group a
+   * Optional per-prerequisite-group action: the "Add" that grants the group a
    * failing `isMemberOf*` clause asks for. A render prop because only the host
    * can turn a rule's group *reference* into a real `OktaGroup`. Returning `null`
    * for an unresolvable group is expected; the row still names it.
    */
   renderGroupAction?: (reference: ClauseGroupReference) => React.ReactNode;
   /**
-   * Optional per-blocking-group action — for a group the user must *leave*.
+   * Optional per-blocking-group action: for a group the user must *leave*.
    * Separate from {@link renderGroupAction} because the two are opposite
    * operations and must never be wired to the same handler by accident.
    */
@@ -83,7 +81,7 @@ interface CauseWorklistRowProps {
 /**
  * Every group reference of one polarity across a cause's failing clauses. Read
  * off the clauses, not the cause's `blockingGroups`, which is filtered to the
- * satisfied entries — the list needs the whole excluded set to count the rest.
+ * satisfied entries: the list needs the whole excluded set to count the rest.
  */
 function referencesOfPolarity(
   cause: AccessCause,
@@ -173,7 +171,7 @@ const clauseGroupNames =
       (reference) => reference.match === 'id' && reference.value === groupId,
     )?.matchedGroupName;
 
-/** The failing-clause evidence, capped — the checklist jump carries the rest. */
+/** The failing-clause evidence, capped: the checklist jump carries the rest. */
 const FailingClauses: React.FC<{
   clauses: readonly LeafClauseNode[];
   resolveGroupName?: GroupNameResolver;

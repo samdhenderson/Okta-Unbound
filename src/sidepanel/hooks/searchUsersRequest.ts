@@ -2,15 +2,15 @@
  * @module sidepanel/hooks/searchUsersRequest
  * @description Scheduler-routed Okta user search with the multi-strategy fallback.
  *
- * Each fetch goes through the rate-limited scheduler (`makeApiRequest`) at `interactive`
- * priority so a type-ahead search stays snappy. `q=` and `search=` are issued together
- * (one round-trip window), with `q=` preferred; the email `filter=` stays a serial last
- * resort. The preference order and the `{ success, data, truncated }` result shape are
- * what consumers depend on.
- *
- * Every strategy asks for one page of {@link PAGE_SIZE}, so a page that is full is not
- * the same fact as a complete result. The winning response's `Link` header settles
- * which one it is, at no extra request — see {@link SearchUsersResult.truncated}.
+ * @remarks
+ * - Each fetch goes through the rate-limited scheduler (`makeApiRequest`) at `interactive`
+ *   priority so a type-ahead search stays snappy.
+ * - `q=` and `search=` are issued together (one round-trip window), with `q=` preferred. The
+ *   email `filter=` stays a serial last resort. Consumers depend on that preference order and
+ *   on the `{ success, data, truncated }` result shape.
+ * - Every strategy asks for one page of `PAGE_SIZE`, so a full page is not the same fact as a
+ *   complete result. The winning response's `Link` header settles which one it is, at no extra
+ *   request. See {@link SearchUsersResult.truncated}.
  */
 
 import type { OktaUser } from '../../shared/types';
@@ -24,14 +24,14 @@ const log = createLogger('searchUsersRequest');
 /** The scheduler-routed request function (`useOktaApi().makeApiRequest`). */
 type MakeApiRequest = CoreApi['makeApiRequest'];
 
-/** Result of {@link searchUsersRequest}, mirroring the old content-script response. */
+/** Result of {@link searchUsersRequest}. */
 export interface SearchUsersResult {
   success: boolean;
   data?: OktaUser[];
   /**
-   * Whether Okta has more matches than `data` holds — read from the winning
+   * Whether Okta has more matches than `data` holds. Read from the winning
    * response's `Link` header, never inferred from `data.length`. A page of exactly
-   * {@link PAGE_SIZE} rows is the shape of both "twenty matches" and "the first
+   * `PAGE_SIZE` rows is the shape of both "twenty matches" and "the first
    * twenty of five hundred"; only the header tells them apart.
    *
    * `false` on a failed search: there is no result to be a truncation of.
@@ -41,8 +41,8 @@ export interface SearchUsersResult {
 }
 
 /**
- * Rows one search asks for. Deliberately small — this is a type-ahead, not a
- * report — which is exactly why {@link SearchUsersResult.truncated} has to exist.
+ * Rows one search asks for. Deliberately small: this is a type-ahead, not a
+ * report, which is exactly why {@link SearchUsersResult.truncated} has to exist.
  */
 const PAGE_SIZE = 20;
 
@@ -56,7 +56,7 @@ const SEARCHED_FIELDS = [
 
 /**
  * Quote a value as a SCIM string literal. The query is end-user input, so escaping `\`
- * and `"` is what keeps a stray quote from becoming a malformed — or attacker-shaped —
+ * and `"` is what keeps a stray quote from becoming a malformed or attacker-shaped
  * filter.
  */
 function scimString(value: string): string {
@@ -65,7 +65,7 @@ function scimString(value: string): string {
 
 /**
  * Build the SCIM expression for strategy 2: the whole query as a prefix of any one of
- * {@link SEARCHED_FIELDS}, plus — for a multi-word query — a first-token/last-token pair,
+ * `SEARCHED_FIELDS`, plus, for a multi-word query, a first-token/last-token pair,
  * since no single field holds both halves of "Ada Lovelace".
  *
  * @returns An unencoded SCIM expression for the `search` query parameter.
@@ -86,12 +86,13 @@ function nameSearchExpression(query: string): string {
 /**
  * Search Okta users through the scheduler, preferring up to three strategies in order: a
  * flexible `q=` match, then a `search=` SCIM expression over the name, login and email
- * fields, then — only when the query looks like an email and nothing matched — an exact
- * `profile.email` filter. The first strategy with results wins. The first two are
+ * fields, then an exact `profile.email` filter, only when the query looks like an email and
+ * nothing matched. The first strategy with results wins. The first two are
  * requested concurrently, so a `q=` miss costs one round-trip window, not two.
  *
- * @returns `{ success: true, data, count }`, or `{ success: false, error }` if a request
- *   throws.
+ * @returns `{ success: true, data, truncated }`, or `{ success: false, truncated: false, error }`
+ *   if a request throws.
+ *   `data` is empty when no strategy matched.
  */
 export async function searchUsersRequest(
   makeApiRequest: MakeApiRequest,

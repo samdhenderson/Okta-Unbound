@@ -1,48 +1,34 @@
 /**
  * @module sidepanel/components/shared/ListCountLine
- * @description The one place a selectable list writes its own numbers as prose.
+ * @description The line of prose a selectable list writes about itself: how many rows are on
+ * screen, and how many the reader has ticked.
  *
- * Every rung with a selection needs to say two things: how much of the list is
- * on screen, and how much of it the reader has ticked. This says both, in one
- * line, above the list — and it is the reason the controls below carry no counts
- * of their own. A number stated twice is a number that can disagree with itself;
- * `Select all` names what it takes in its `title`, not in its label
- * (`docs/action-bars.md`).
+ * @remarks
+ * - The controls below the line carry no counts of their own, so no number is stated twice.
+ *   `Select all` names what it takes in its `title`, not in its label.
+ * - Omit `of` when the list is a page and no honest total exists. The line reads `Showing 20`
+ *   and stops, because a page size rendered as a total is a wrong number.
+ * - With no selection the clause is omitted rather than rendered `0 selected`.
+ * - `tabular-nums` keeps the line from shifting as digits change while rows are ticked and
+ *   filtered.
  *
- * Two absences are deliberate and are not the same absence:
- *
- * - **No `of`** — the list is a page and no honest total exists. The line says
- *   `Showing 20` and stops. A page size rendered as a total is a confidently
- *   wrong number, which is the one thing this app refuses to ship
- *   (`docs/claims.md`).
- * - **No selection** — the clause is omitted entirely rather than rendered
- *   `0 selected`. An empty basket is an absence, not a figure the reader asked
- *   for.
- *
- * `tabular-nums` is load-bearing: these digits change as rows are ticked and
- * filtered, and proportional figures would shift the line under the reader.
+ * @see docs/component-primitives.md
  */
 import React from 'react';
 
 /** Props for {@link ListCountLine}. */
 export interface ListCountLineProps {
-  /**
-   * Rows on screen right now — after filtering, and after paging where the list
-   * pages. This is what the reader can actually see.
-   */
+  /** Rows on screen right now, after filtering and after paging where the list pages. */
   shown: number;
   /**
-   * The population {@link ListCountLineProps.shown} was drawn from. **Omit it
-   * when no honest total exists** — a server-side search that returns one page
-   * knows how many rows it fetched and nothing about how many matched.
+   * The population {@link ListCountLineProps.shown} was drawn from. Omit it when no honest
+   * total exists: a server-side search that returns one page knows how many rows it fetched
+   * and nothing about how many matched.
    */
   of?: number;
-  /**
-   * How many rows of this list's kind are ticked. `0` or omitted renders no
-   * clause at all.
-   */
+  /** How many rows of this list's kind are ticked. `0` or omitted renders no clause. */
   selected?: number;
-  /** Extra classes — layout and spacing only (`mb-2`, `shrink-0`), never type or colour. */
+  /** Extra classes: layout and spacing only (`mb-2`, `shrink-0`), never type or colour. */
   className?: string;
   /** Optional test handle. */
   testId?: string;

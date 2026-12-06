@@ -1,18 +1,20 @@
 /**
  * @module sidepanel/components/shared/ScrollableList
- * @description Independently scrollable list container with built-in loading and empty states.
+ * @description An independently scrollable list container with built-in loading and empty
+ * states.
  *
- * Renders a {@link LoadingSpinner} while `loading`, the `emptyState` node when it
- * has no children, otherwise a scroll region (its own scrollbar) that by default
- * flex-grows to fill available space so surrounding chrome stays visible. A caller
- * whose loading state has a known shape (a list of rows, a stat grid) can pass a
- * `Skeleton` (`shared/Skeleton`) via the optional `skeleton` prop instead of the
- * default spinner.
+ * @remarks
+ * - It renders a {@link LoadingSpinner} while `loading`, the `emptyState` node when it has no
+ *   children, and otherwise a scroll region (its own scrollbar) that by default flex-grows to
+ *   fill available space so surrounding chrome stays visible.
+ * - A caller whose loading state has a known shape (a list of rows, a stat grid) can pass a
+ *   `Skeleton` (`shared/Skeleton`) via the `skeleton` prop instead of the default spinner.
+ * - All three states occupy the same box. The caller's `className`, `maxHeight` and flex
+ *   behaviour apply to the loading and empty branches exactly as they do to the populated one,
+ *   so a placeholder stands where the rows will and nothing shifts when content resolves. Only
+ *   the overflow rule differs (see `boxClasses`).
  *
- * **All three states occupy the same box.** The caller's `className`, `maxHeight`
- * and flex behaviour apply to the loading and empty branches exactly as they do to
- * the populated one, so a placeholder stands where the rows will and nothing shifts
- * when content resolves. Only the overflow rule differs — see `boxClasses` below.
+ * @see docs/components.md
  */
 import React from 'react';
 import LoadingSpinner from './LoadingSpinner';
@@ -40,7 +42,7 @@ interface ScrollableListProps {
   fillAvailable?: boolean;
   /**
    * If true (default), the populated branch is its own scroll box. Pass `false`
-   * where the list is meant to scroll the **page** instead — a rung that gave up
+   * where the list is meant to scroll the page instead, as in a rung that gave up
    * its nested scroller so its sticky bands can dock (`GroupsListPanel`). The
    * loading and empty branches never scrolled and are unaffected.
    *
@@ -81,7 +83,7 @@ const ScrollableList: React.FC<ScrollableListProps> = ({
   const isEmpty = childArray.length === 0;
 
   /**
-   * The box every state shares — the caller's `className`, its flex behaviour, and
+   * The box every state shares: the caller's `className`, its flex behaviour, and
    * its `maxHeight`. Only the leading overflow rule and the contents differ, so
    * nothing shifts when content resolves. Height parity is not the goal; box
    * parity is.

@@ -1,24 +1,13 @@
 /**
  * @module sidepanel/hooks/useGroupSource
- * @description Loads the "why does this group exist?" insight for one group.
+ * @description Loads the "why does this group exist?" insight for one group: the rules that feed it and, on request, how its members split between manual adds and rule placement. Read-only.
  *
- * Two tiers, read-only: opening a group loads its feeding rules (cheap,
- * cache-backed); the manual-vs-rule member split is an opt-in analysis that
- * paginates the group's members and classifies each with the shared membership
- * heuristic.
- *
- * The only place a member-source breakdown is computed. Each result is banked in
- * {@link module:sidepanel/cache/memberSourceCache} so the groups list's row meters
- * cost nothing. Both halves read through a cache — `RulesCache` for the rules,
- * `['groupMembers', groupId]` for the members — so re-opening a group is free.
- *
- * `open` is a lifecycle event, not a refresh: it resets the member analysis along
- * with the rules. `refreshRules` reloads the rules half alone.
- *
- * The roster paints before the analysis can answer, as `provisionalRoster`: a
- * revisited group whose cached roster is past its TTL shows that roster at once
- * while one walk refreshes it, and a cold walk shows each page as it lands. The
- * classification — every whole-group answer — runs once, on the fresh complete set.
+ * @remarks
+ * - Two tiers. `open` loads the feeding rules (cheap, cache-backed). `analyzeMembers` is the opt-in half: it paginates the group's members and classifies each with the shared membership heuristic.
+ * - The only place a member-source breakdown is computed. Each result is banked in {@link module:sidepanel/cache/memberSourceCache} so the groups list's row meters cost nothing.
+ * - Both halves read through a cache (`RulesCache` for the rules, `['groupMembers', groupId]` for the members), so re-opening a group is free.
+ * - `open` is a lifecycle event, not a refresh: it resets the member analysis along with the rules. `refreshRules` reloads the rules alone.
+ * - The roster paints before the analysis can answer, as `provisionalRoster`. Nothing that states a whole-group fact may read it. The classification runs once, on the fresh complete set.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -55,7 +44,10 @@ const MAX_ROSTER_READS = 3;
  * Read the roster the cache now holds as current. A stale entry is a miss here,
  * so it waits for the walk. A walk invalidated part-way (a membership write
  * landed mid-read) returns a result the cache refused to store, because it may
- * predate the write; that result is discarded and the roster is read again.
+ * predate the write; that result is discarded and the roster is read again, up to
+ * `MAX_ROSTER_READS` reads in all.
+ *
+ * @throws When the roster is still changing after the last read.
  */
 async function readCurrentRoster(
   key: EntityKey,
@@ -86,7 +78,8 @@ export type FeedingRule = FormattedRule;
  * the current roster: a `streaming` set is a prefix of it, and a `stale` set is
  * the roster as it stood at `readAt`, shown while one walk refreshes it. Nothing
  * that states a fact about the whole group (a count, the source split, a verb's
- * scope) may read either.
+ * scope) may read either. A revisited group whose cached roster is past its TTL
+ * shows `stale` at once; a cold walk shows each page as it lands as `streaming`.
  */
 export type ProvisionalRoster =
   | { kind: 'streaming'; members: OktaUser[] }
@@ -114,7 +107,7 @@ export interface UseGroupSourceReturn {
    */
   memberSourceIndex: MemberSourceIndex | null;
   /**
-   * Rows to paint while `memberStatus` is `'loading'` — see
+   * Rows to paint while `memberStatus` is `'loading'`; see
    * {@link ProvisionalRoster}. `null` when there is nothing yet, and always once
    * the analysis settles.
    */
@@ -135,8 +128,8 @@ export interface UseGroupSourceReturn {
    * Reload only the feeding rules for the group already open, leaving the
    * member-source analysis as it stands.
    *
-   * {@link UseGroupSourceReturn.open} is not a refresh — it resets `breakdown`,
-   * `memberSourceIndex` and `memberStatus` — so using it to pick up a rule the
+   * {@link UseGroupSourceReturn.open} is not a refresh: it resets `breakdown`,
+   * `memberSourceIndex` and `memberStatus`, so using it to pick up a rule the
    * admin just created would discard a member walk they already paid for. A rules
    * write changes the rules, not the roster.
    *
@@ -242,7 +235,7 @@ export function useGroupSource(targetTabId?: number): UseGroupSourceReturn {
 
     // Announce `loading` only when there is nothing on screen to preserve:
     // `GroupRulesSection` renders its spinner instead of the list, so a refresh
-    // over a populated pane would blank every row (I-031). The empty-state case
+    // over a populated pane would blank every row. The empty-state case
     // still shows the spinner — holding the empty message would read as "the rule
     // did not land".
     if (feedingRules.length === 0) setRulesStatus('loading');

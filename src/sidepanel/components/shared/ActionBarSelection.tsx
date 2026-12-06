@@ -1,29 +1,27 @@
 /**
  * @module sidepanel/components/shared/ActionBarSelection
- * @description The selection bar an `ActionBar` crossfades into while rows are
- * ticked on the page: *× · N selected · the selection's verbs · More*.
+ * @description The selection bar an `ActionBar` crossfades into while rows are ticked on the
+ * page: *× · N selected · the selection's verbs · More*.
  *
- * It occupies the **same grid cell** as the page's own action row, so the two
- * swap in place and nothing below the strip moves. The swap is one recipe in
- * `tailwind.css` (`.bar-swap` / `.bar-layer`): the leaving layer slides up and
- * fades over `--dur-quick` on the exit curve, the arriving one rises into the
- * space over `--dur-move` on the entrance curve, and `visibility` is held for the
- * exit so the leaving layer stays painted while it fades. Under reduced motion
- * the blanket rule shortens both to `1ms` and the hold is zeroed with it.
+ * @remarks
+ * - It occupies the same grid cell as the page's own action row, so the two swap in place and
+ *   nothing below the strip moves. The swap is one recipe in `tailwind.css` (`.bar-swap` /
+ *   `.bar-layer`): the leaving layer slides up and fades over `--dur-quick` on the exit curve,
+ *   the arriving one rises into the space over `--dur-move` on the entrance curve, and
+ *   `visibility` is held for the exit so the leaving layer stays painted while it fades. Under
+ *   reduced motion the blanket rule shortens both to `1ms` and the hold is zeroed with it.
+ * - The title is *N selected*, and `note` carries the caller's one sentence of scope beneath it
+ *   (*3 more on other pages, not included*), a fact the shared strip cannot know. While the bar
+ *   leaves, it keeps showing the last count it had, so the fade is of the bar the reader was
+ *   looking at rather than of *0 selected*.
+ * - A `flex` verb sits in the bar at the default width and moves behind the bar's own **More**
+ *   below 400px (the same `width < 400px` line the density scope uses; the panel root is the
+ *   viewport). A `tier` verb always lives there, and `expansion` follows them for what a
+ *   descriptor cannot carry, such as the consequence sentence beside a danger verb.
+ * - The bar's tier is its own region, separate from the page's, because the two hold different
+ *   verbs over different objects. Only one of them can be open.
  *
- * What the bar states is the reader's: the title is *N selected*, and `note`
- * carries the caller's one sentence of scope beneath it (*3 more on other
- * pages, not included*) — a fact the shared strip cannot know. While the bar
- * leaves, it keeps showing the last count it had, so the fade is of the bar the
- * reader was looking at rather than of *0 selected*.
- *
- * The verbs are descriptors like the page row's. A `flex` verb sits in the bar
- * at the default width and moves behind the bar's own **More** below 400px (the
- * same `width < 400px` line the density scope uses — the panel root is the
- * viewport); a `tier` verb always lives there, and `expansion` follows them for
- * what a descriptor cannot carry — the consequence sentence beside a danger
- * verb. The bar's tier is its own region, separate from the page's, because the
- * two hold different verbs over different objects; only one of them can be open.
+ * @see docs/action-bars.md
  */
 import React from 'react';
 import Button from './Button';
@@ -42,10 +40,10 @@ export interface ActionSelectionBar {
    * on are ticked; false crossfades back to the page's own verbs.
    */
   active: boolean;
-  /** How many rows the bar acts on — the title's *N selected*. */
+  /** How many rows the bar acts on: the title's *N selected*. */
   count: number;
   /**
-   * One sentence of scope under the title, written by the caller —
+   * One sentence of scope under the title, written by the caller, such as
    * *3 more elsewhere, not included*. Omit when there is nothing to add.
    */
   note?: string;
@@ -58,11 +56,11 @@ export interface ActionSelectionBar {
   /**
    * The selection's verbs. `flex` sits in the bar at the default width and moves
    * behind the bar's **More** below 400px; `tier` always lives there. No label
-   * carries a count — the title states it once.
+   * carries a count: the title states it once.
    */
   actions: readonly ActionDescriptor[];
   /**
-   * Arbitrary UI after the tier's verbs — what a descriptor cannot carry, such as
+   * Arbitrary UI after the tier's verbs, for what a descriptor cannot carry, such as
    * a danger verb with its consequence stated beside it.
    */
   expansion?: React.ReactNode;
@@ -77,9 +75,9 @@ const WIDE_ONLY = '[@media(width<400px)]:hidden';
 /** Props for {@link SelectionBarLayer}. */
 interface SelectionBarLayerProps {
   bar: ActionSelectionBar;
-  /** The count to show — held at its last value while the bar leaves. */
+  /** The count to show, held at its last value while the bar leaves. */
   shownCount: number;
-  /** The note to show — held with the count. */
+  /** The note to show, held with the count. */
   shownNote: string | undefined;
   /** The selection tier's id, for **More**'s `aria-controls`. */
   tierId: string;

@@ -1,15 +1,16 @@
 /**
  * @module sidepanel/components/users/comparison/ComparisonHero
- * @description Compact header naming both users, with their overall Jaccard match as a standard overlap bar.
+ * @description Compact header naming both users, with their overall Jaccard match as a standard
+ * overlap bar.
  *
- * The percentage uses the same full-width `h-2 rounded-full` track every other
- * proportion in the extension does, rather than a split screen: at side-panel
- * width two `1fr` columns cannot hold an avatar, a label, a name and an email.
- * The bar is `aria-hidden` because it duplicates the percentage rendered as text
- * above it, so nothing is conveyed by width or colour alone.
- *
- * Display names and emails are untrusted Okta data: escaped React text,
- * truncated rather than overflowing, full value on `title`, never logged.
+ * @remarks
+ * - The percentage uses the same full-width `h-2 rounded-full` track every other proportion in
+ *   the extension does, not a split screen: at side-panel width two `1fr` columns cannot hold an
+ *   avatar, a label, a name and an email.
+ * - The bar is `aria-hidden` because it duplicates the percentage rendered as text above it, so
+ *   nothing is conveyed by width or colour alone.
+ * - Display names and emails are untrusted Okta data: escaped React text, truncated rather than
+ *   overflowing, full value on `title`, never logged.
  */
 import React from 'react';
 import { initialsOf, hueFromId } from '../../../../shared/utils/userDisplay';
@@ -30,7 +31,7 @@ interface ComparisonHeroProps {
   /** Overall similarity as a whole percent (0–100), shown as the bar's fill. */
   similarity: number;
   /**
-   * What the percentage covers when that is less than everything — `"groups
+   * What the percentage covers when that is less than everything: `"groups
    * only"` while the app half could not be read. Appended to the `Match` label so
    * the qualifier travels with the number; omitted, the label reads `Match`.
    */

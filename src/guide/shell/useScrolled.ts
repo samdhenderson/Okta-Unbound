@@ -1,13 +1,16 @@
 /**
  * @module guide/shell/useScrolled
- * @description Whether the page has scrolled past a threshold.
+ * @description Whether the page has scrolled past a threshold. The dock reads it to frost its
+ * backdrop once the page moves under it.
  *
- * One passive `scroll` listener; the dock reads it to frost its backdrop once
- * the page moves under it. Starts from the real scroll position, so a reload
- * mid-page does not flash the resting state.
+ * @remarks
+ * - One passive `scroll` listener.
+ * - Starts from the real scroll position, so a reload mid-page does not flash the resting
+ *   state.
  */
 import { useEffect, useState } from 'react';
 
+/** True once `window.scrollY` is past `threshold` pixels. */
 export function useScrolled(threshold: number): boolean {
   const [scrolled, setScrolled] = useState(
     () => typeof window !== 'undefined' && window.scrollY > threshold,

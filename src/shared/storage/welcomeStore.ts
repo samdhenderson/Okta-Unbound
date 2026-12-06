@@ -1,13 +1,16 @@
 /**
  * @module shared/storage/welcomeStore
- * @description Whether the reader has answered Home's invitation to the user
- * guide — the welcome a new reader sees above Home's tasks.
+ * @description Whether the reader has answered Home's invitation to the user guide: the
+ * welcome a new reader sees above Home's tasks.
  *
- * One boolean under one `chrome.storage.local` key. It is written only by an
- * explicit button (`docs/guide.md`): closing the panel, or connecting to an org,
- * does not count as having read it. The ⌘K "Replay the welcome" command clears
- * it. The key predates Home's invitation — it was the full-panel welcome screen's —
- * and is kept so a reader who dismissed that screen is not invited again.
+ * @remarks
+ * - One boolean under one `chrome.storage.local` key. It is written only by an explicit
+ *   button. Closing the panel, or connecting to an org, does not count as having read it.
+ * - The ⌘K "Replay the welcome" command clears it.
+ * - The key came from an earlier full-panel welcome screen. It is kept so a reader who
+ *   dismissed that screen is not invited again.
+ *
+ * @see docs/guide.md
  */
 import { createLogger } from '../utils/logger';
 
@@ -22,7 +25,7 @@ export async function readWelcomeSeen(): Promise<boolean> {
     const stored = await chrome.storage.local.get(WELCOME_SEEN_STORAGE_KEY);
     return stored[WELCOME_SEEN_STORAGE_KEY] === true;
   } catch {
-    // Throws: chrome.storage.local failures only. Fixed string only (D-187).
+    // Throws: chrome.storage.local failures only. Fixed string only.
     log.error('Failed to read welcome flag');
     return false;
   }
@@ -33,7 +36,7 @@ export async function markWelcomeSeen(): Promise<void> {
   try {
     await chrome.storage.local.set({ [WELCOME_SEEN_STORAGE_KEY]: true });
   } catch {
-    // Throws: chrome.storage.local failures only. Fixed string only (D-187).
+    // Throws: chrome.storage.local failures only. Fixed string only.
     log.error('Failed to write welcome flag');
   }
 }
@@ -43,7 +46,7 @@ export async function resetWelcomeSeen(): Promise<void> {
   try {
     await chrome.storage.local.remove(WELCOME_SEEN_STORAGE_KEY);
   } catch {
-    // Throws: chrome.storage.local failures only. Fixed string only (D-187).
+    // Throws: chrome.storage.local failures only. Fixed string only.
     log.error('Failed to clear welcome flag');
   }
 }

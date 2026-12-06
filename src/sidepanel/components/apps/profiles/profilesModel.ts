@@ -3,12 +3,13 @@
  * @description The Profiles pane's results, arranged by the group that fits:
  * who is already covered, who is one group away, and who can't move as-is.
  *
- * Pure: an analysis and its scan in, sections out. Every count is taken from a
- * completed scan's outcomes, so nothing here renders before one exists, and a
- * withheld alignment yields no group sections at all — only the clusters, which
- * are read rather than modelled.
- *
- * Values are **PII** — rendered, never logged.
+ * @remarks
+ * - Pure: an analysis and its scan in, sections out.
+ * - Every count is taken from a completed scan's outcomes, so nothing here renders before one
+ *   exists.
+ * - A withheld alignment yields no group sections, only the clusters, which are read rather
+ *   than modelled.
+ * - Values are PII: rendered, never logged.
  */
 import type { GroupType } from '@/shared/types';
 import type { AssignmentScanData, ScannedPerson } from '@/shared/appProfiles/assignmentScan';
@@ -60,7 +61,7 @@ export interface NearGroup {
   /** `null` for the groups the users are already in. */
   readonly groupId: string | null;
   readonly users: readonly NearUser[];
-  /** The attributes that differ, in first-seen order — what joining would change. */
+  /** The attributes that differ, in first-seen order: what joining would change. */
   readonly attributes: readonly string[];
 }
 

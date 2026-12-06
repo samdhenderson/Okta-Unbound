@@ -1,12 +1,14 @@
 /**
  * @module sidepanel/components/home/GuideLinkRow
- * @description The last row on Home: the two ways out of the panel that are not
- * an Okta entity, the user guide and the feedback form.
+ * @description The last row on Home: the two ways out of the panel that are not an Okta
+ * entity, the user guide and the feedback form.
  *
- * A quiet row, not a card. The guide opens in a new tab through the caller's
- * handler (the row knows nothing about `chrome.tabs`, so it renders in Storybook
- * unmocked); the feedback link is a plain anchor to a pre-titled GitHub issue,
- * styled to sit beside the `link` button as its equal.
+ * @remarks
+ * - A quiet row, not a card.
+ * - The guide opens through the caller's handler. The row knows nothing about `chrome.tabs`,
+ *   so it renders in Storybook unmocked.
+ * - The feedback link is a plain anchor to a pre-titled GitHub issue, styled to sit beside the
+ *   `link` button as its equal.
  */
 import React from 'react';
 import { Button } from '../shared';

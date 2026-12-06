@@ -1,5 +1,5 @@
 /**
- * Tests for Home with the Okta session signed out (D-212's half that Home's task
+ * Tests for Home with the Okta session signed out (the half of the signed-out state that Home's task
  * list owns): the rows are plain text and the Okta tab's chip is not offered,
  * because nothing they lead to can run without a session. The panel top states
  * the expiry once, globally; Home grows no message of its own. The search is not

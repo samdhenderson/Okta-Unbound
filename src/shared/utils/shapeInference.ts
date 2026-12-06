@@ -1,16 +1,18 @@
 /**
  * @module shared/utils/shapeInference
- * @description Infer a type-only structural outline from an arbitrary JSON value.
+ * @description Infers a type-only structural outline from an arbitrary JSON value, for the
+ * API Explorer's "Shape" view.
  *
- * Built for the API Explorer's "Shape" view: field names and primitive/array/
- * object types with **no actual values**, which is why that view is immune to
- * any gap in `redact.ts` and is what the Explorer opens on.
+ * @remarks
+ * - A shape holds field names and primitive, array and object types, never a value. The Shape
+ *   view is therefore immune to any gap in `redact.ts`, and the Explorer opens on it.
+ * - Array items merge into one representative shape. A field present in only some items is
+ *   optional, and items whose shapes disagree collapse to a union.
  *
- * Array items merge into one representative shape: a field present in only some
- * items is optional, and items whose shapes disagree collapse to a union.
+ * @see docs/api-explorer.md
  */
 
-/** A structural type node — never carries a value, only shape. */
+/** A structural type node. It never carries a value, only shape. */
 export type ShapeType =
   | { kind: 'string' }
   | { kind: 'number' }
@@ -121,7 +123,7 @@ export function mergeShapes(shapes: ShapeType[]): ShapeType {
 }
 
 /**
- * Render a {@link ShapeType} as a readable, TypeScript-like type outline —
+ * Render a {@link ShapeType} as a readable, TypeScript-like type outline:
  * field names and structure only, no values.
  *
  * @example
@@ -156,7 +158,7 @@ export function formatShape(shape: ShapeType, indent = 0): string {
   }
 }
 
-/** Infer and render a value's shape outline in one call — the API Explorer's Shape view. */
+/** Infer and render a value's shape outline in one call, as the API Explorer's Shape view does. */
 export function shapeOutline(value: unknown): string {
   return formatShape(inferShape(value));
 }

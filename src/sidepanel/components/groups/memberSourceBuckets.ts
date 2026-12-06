@@ -2,23 +2,20 @@
  * @module sidepanel/components/groups/memberSourceBuckets
  * @description Folds a {@link MemberSourceBreakdown} into ordered display buckets for the meter.
  *
- * Pure and I/O-free so the meter stays a dumb renderer: this module owns the
- * bucket order, labels, token classes and percentage maths. It sits above
- * `detail/` because both the full-size meter and the compact row meter project
- * through it.
- *
- * **`ruleBased` is not rendered as-is.** {@link MemberSourceBreakdown} carries
- * `unattributed` as a *subset* of `ruleBased` (`direct + ruleBased === total`,
- * `unattributed <= ruleBased`), so the confirmed bucket is
- * `ruleBased - unattributed`. Summing the raw fields would double-count every
- * indeterminate member.
- *
- * Three projections: {@link toMemberSourceBuckets} (coarse three),
- * {@link toMemberSourceSegments} (one per attributing rule) and
- * {@link toRuleAttributionRows} (the "Attributed to" list). Per-rule colours
- * come from {@link module:sidepanel/theme/chartPalette}; the ramp's length caps
- * how many rules are named, and the tail aggregates with its dropped count
- * stated rather than being truncated silently.
+ * @remarks
+ * - Pure and I/O-free, so the meter stays a dumb renderer: this module owns the bucket order,
+ *   labels, token classes and percentage maths. It sits above `detail/` because both the
+ *   full-size meter and the compact row meter project through it.
+ * - `ruleBased` is not rendered as-is. {@link MemberSourceBreakdown} carries `unattributed` as
+ *   a *subset* of `ruleBased` (`direct + ruleBased === total`, `unattributed <= ruleBased`), so
+ *   the confirmed bucket is `ruleBased - unattributed`. Summing the raw fields would
+ *   double-count every indeterminate member.
+ * - Three projections: {@link toMemberSourceBuckets} (coarse three),
+ *   {@link toMemberSourceSegments} (one per attributing rule) and
+ *   {@link toRuleAttributionRows} (the "Attributed to" list).
+ * - Per-rule colours come from {@link module:sidepanel/theme/chartPalette}. The ramp's length
+ *   caps how many rules are named, and the tail aggregates with its dropped count stated
+ *   rather than being truncated silently.
  */
 
 import type { MemberSourceBreakdown } from '../../../shared/membership/groupSource';
@@ -64,7 +61,7 @@ export interface MemberSourceBucket {
 }
 
 /**
- * The bucket keys that carry fixed presentation — everything except the
+ * The bucket keys that carry fixed presentation: everything except the
  * per-rule `rule:<ruleId>` segments, whose label and colour are per-rule.
  */
 export type StaticMemberSourceBucketKey = 'ruleBased' | 'direct' | 'unattributed' | 'multiRule';
@@ -106,7 +103,7 @@ const BUCKET_META: Record<StaticMemberSourceBucketKey, MemberSourceBucketMeta> =
   },
 };
 
-/** Bucket order — largest-signal first, indeterminate last. */
+/** Bucket order: largest-signal first, indeterminate last. */
 const BUCKET_ORDER: ('ruleBased' | 'direct' | 'unattributed')[] = [
   'ruleBased',
   'direct',
@@ -119,11 +116,11 @@ const BUCKET_ORDER: ('ruleBased' | 'direct' | 'unattributed')[] = [
  * one.
  *
  * Keyed by the union via `satisfies`, so widening `MembershipAttribution` is a
- * compile error here — at the point where someone has to decide how honest the
+ * compile error here, at the point where someone has to decide how honest the
  * new answer is. Only `exact` may map to `ruleBased`; every guessing class maps
  * to `unattributed`.
  *
- * @see `shared/utils/membershipAnalysis.ATTRIBUTION_SEMANTICS` — the sibling
+ * @see `shared/utils/membershipAnalysis.ATTRIBUTION_SEMANTICS`, the sibling
  * exhaustive table the group aggregation uses.
  */
 export const ATTRIBUTION_BUCKET = {
@@ -198,7 +195,7 @@ function splitRuleBased(breakdown: MemberSourceBreakdown): {
  * caller's counts disagree with the reported total.
  *
  * @param breakdown - The analyzed split, in which `unattributed` is a subset of
- *   `ruleBased` (see the module header).
+ *   `ruleBased` (see the module remarks).
  * @returns `ruleBased` → `direct` → `unattributed`.
  */
 export function toMemberSourceBuckets(breakdown: MemberSourceBreakdown): MemberSourceBucket[] {
@@ -316,7 +313,7 @@ export type RuleAttributionProvenance = 'okta' | 'inferred' | 'mixed';
 
 /** One row of the Group Detail view's "Attributed to" list. */
 export interface RuleAttributionRow {
-  /** Okta rule id — the deep-link target and React key. */
+  /** Okta rule id: the deep-link target and React key. */
   ruleId: string;
   /** Rule name, as Okta returned it. */
   ruleName: string;

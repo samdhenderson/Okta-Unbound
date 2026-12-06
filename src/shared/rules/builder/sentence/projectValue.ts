@@ -1,14 +1,15 @@
 /**
  * @module shared/rules/builder/sentence/projectValue
- * @description Reads a value node as a sentence value: an attribute, a
- * literal, a list, a chain of steps, joined text, a fallback, a choice, a
- * generic call, a condition standing in a value slot, or text kept as
- * written. Every value carries its node's path.
+ * @description Reads a value node as a sentence value: an attribute, a literal, a list, a
+ * chain of steps, joined text, a fallback, a choice, a generic call, a condition standing in a
+ * value slot, or text kept as written. Every value carries its node's path.
  *
- * A step chain is read outermost-in and listed innermost first, so
- * `String.toLowerCase(String.substringAfter(user.email, "@"))` is
- * `email ▸ part after "@" ▸ lower case`. Its base is any value — an
- * attribute, joined text, a literal — never only an attribute.
+ * @remarks
+ * - A step chain is read outermost-in and listed innermost first, so
+ *   `String.toLowerCase(String.substringAfter(user.email, "@"))` is
+ *   `email ▸ part after "@" ▸ lower case`.
+ * - A chain's base is any value (an attribute, joined text, a literal), never only an
+ *   attribute.
  */
 
 import { acceptsArgCount, FUNCTION_CATALOG, type SourceId } from '../../dialect/catalog';
@@ -83,6 +84,7 @@ function literalType(
  * @param path - Its path.
  * @param ctx - The context.
  * @returns The value.
+ * @throws When the node is an `index`: every index is a step, so a chain has read it first.
  */
 export function projectValue(node: TreeNode, path: NodePath, ctx: ValueContext): SentenceValue {
   const chain = chainOf(node, path, ctx);

@@ -1,27 +1,25 @@
 /**
  * @module sidepanel/components/groups/detail/GroupAccessSection
- * @description "What does membership in this group actually buy?" — the apps
- * this group is assigned to, plus any admin roles it grants to every member.
+ * @description What membership in this group actually buys: the apps the group is assigned
+ * to, plus any admin roles it grants to every member.
  *
- * Presentational: the caller owns
- * {@link sidepanel/hooks/useGroupAccessGrants.useGroupAccessGrants} and passes
- * its state through, so this can be storied in every state without a network.
- *
- * **Roles carry a caveat, never a bare claim.** `GET /api/v1/groups/{id}/roles`
- * reports the role *type* but not which apps or groups it is scoped to, so each
- * role renders as a {@link Badge} labelled "role assigned (scope not shown)"
- * rather than as a resolved permission.
- *
- * Apps are {@link GroupAppRow} disclosures fed by the pure
- * {@link module:sidepanel/components/groups/groupAppSource}, at no extra request:
- * the app-assignment read already carries status, sign-on mode and timestamps.
- * Push mappings are joined in as an annotation; {@link GroupPushSection} stays
- * authoritative, because a group can be pushed to an app it is not assigned to.
- *
- * **"Unavailable" is not "no roles".** The roles read commonly `403`s for a
- * non-super-admin session, so `'unavailable'` hides the subsection entirely —
- * distinct from `'available'` with an empty list, a confirmed "this group
- * carries no admin role", which renders as explicit text.
+ * @remarks
+ * - Presentational: the caller owns
+ *   {@link sidepanel/hooks/useGroupAccessGrants.useGroupAccessGrants} and passes its state
+ *   through, so this can be storied in every state without a network.
+ * - Roles carry a caveat, never a bare claim. `GET /api/v1/groups/{id}/roles` reports the
+ *   role *type* but not which apps or groups it is scoped to, so each role renders as a
+ *   {@link Badge} labelled "role assigned (scope not shown)" rather than as a resolved
+ *   permission.
+ * - Apps are {@link GroupAppRow} disclosures fed by the pure
+ *   {@link module:sidepanel/components/groups/groupAppSource}, at no extra request: the
+ *   app-assignment read already carries status, sign-on mode and timestamps.
+ * - Push mappings are joined in as an annotation. {@link GroupPushSection} stays
+ *   authoritative, because a group can be pushed to an app it is not assigned to.
+ * - "Unavailable" is not "no roles". The roles read commonly `403`s for a non-super-admin
+ *   session, so `'unavailable'` hides the subsection entirely. That is distinct from
+ *   `'available'` with an empty list, a confirmed "this group carries no admin role", which
+ *   renders as explicit text.
  */
 import React, { useCallback, useMemo, useState } from 'react';
 import { Badge, DetailSection, EmptyState, LoadingSpinner, ReadFailureAlert } from '../../shared';
@@ -64,7 +62,7 @@ interface GroupAccessSectionProps {
 const ROLE_SCOPE_CAVEAT =
   "Okta's group-roles listing reports the role type but not which apps or groups it applies to, so this is not the full grant.";
 
-/** One granted role: its type label plus a caveat badge — never the label alone. */
+/** One granted role: its type label plus a caveat badge, never the label alone. */
 const RoleRow: React.FC<{ role: RoleGrant }> = ({ role }) => (
   <li className="flex items-center justify-between gap-2">
     <span className="text-sm text-neutral-700">{role.label}</span>

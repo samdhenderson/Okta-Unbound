@@ -2,9 +2,10 @@
  * @module sidepanel/components/members/BreakdownDetailsModal
  * @description Modal showing the full value distribution for one composition dimension.
  *
- * Displays every value (including those collapsed into "Other" in the summary) as
- * a scrollable {@link BreakdownReport}, with a "Copy all" of the real value labels.
- * Each row toggles a member-list filter when the caller wires one.
+ * @remarks
+ * - It displays every value (including those collapsed into "Other" in the summary) as a
+ *   scrollable {@link BreakdownReport}, with a "Copy all" of the real value labels.
+ * - Each row toggles a member-list filter when the caller wires one.
  */
 import React from 'react';
 import Modal from '../shared/Modal';
@@ -34,7 +35,7 @@ interface BreakdownDetailsModalProps {
    */
   onRowClick?: (row: BreakdownRow) => void;
   /**
-   * What a row's activation does — see {@link BreakdownReport}. `navigate`
+   * What a row's activation does; see {@link BreakdownReport}. `navigate`
    * changes both the lead sentence and every row, so the reveal states that it
    * is a way *out* of this surface before anyone takes it.
    */
@@ -42,8 +43,8 @@ interface BreakdownDetailsModalProps {
 }
 
 /**
- * Shows the full value distribution for a composition dimension — including the
- * values that were collapsed into the "Other" row — in a scrollable modal.
+ * Shows the full value distribution for a composition dimension, including the
+ * values that were collapsed into the "Other" row, in a scrollable modal.
  * Each value is clickable to toggle it as a filter when `onRowClick` is wired;
  * without it the modal is a read-only reveal.
  */

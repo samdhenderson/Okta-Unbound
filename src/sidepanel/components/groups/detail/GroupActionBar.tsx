@@ -2,69 +2,26 @@
  * @module sidepanel/components/groups/detail/GroupActionBar
  * @description The group-detail rung's action strip.
  *
- * *Add* is the `primary`: its object is the group, it opens a modal that writes,
- * and an add is undone by a remove, so it owes no confirmation. *Compare* stays
- * in the row because it reads two rosters and writes nothing, and so does *Why
- * not a member* — a read-only check that fetches one user whole (two requests)
- * and assesses every feeding rule against them; it names that cost in its
- * `title`, is never `primary`, and is omitted without a tab (ADR-0010).
- * *Export members*
- * is `tier` under the flat export rule — it forwards to the Export tab rather
- * than producing a file in place — and is omitted entirely when
- * {@link GroupActionBarProps.onExportGroup} is absent, never shipped disabled.
+ * @remarks
+ * - *Add* is the `primary`: its object is the group, it opens a modal that writes, and an add
+ *   is undone by a remove, so it owes no confirmation. *Compare* stays in the row because it
+ *   reads two rosters and writes nothing.
+ * - *Why not a member* also stays in the row: a read-only check that fetches one user whole
+ *   (two requests) and assesses every feeding rule against them. It names that cost in its
+ *   `title`, is never `primary`, and is omitted without a tab.
+ * - *Export members* is `tier` under the flat export rule, because it forwards to the Export
+ *   tab rather than producing a file in place. It is omitted entirely when
+ *   {@link GroupActionBarProps.onExportGroup} is absent, never shipped disabled.
+ * - The tier holds the rung's two verbs with no symmetric undo. `ActionBar` renders overflow
+ *   descriptors first and {@link ActionBarProps.expansion} after them, so the declaration
+ *   order below is the reading order. The tier's open state is left to `ActionBar`; this
+ *   component only decides what sits on each side of it.
+ * - *Remove deprovisioned*, *Set attribute on N members* and *Create feeding rule* are the
+ *   tier's other verbs. Each one's contract is on its prop in {@link GroupActionBarProps}.
+ * - While members are ticked in this group's Members list, the row crossfades into the
+ *   strip's selection bar (`groupSelectionBar`); see {@link GroupActionBarProps.selection}.
  *
- * The tier holds the rung's two verbs with no symmetric undo. `ActionBar`
- * renders overflow descriptors first and {@link ActionBarProps.expansion} after
- * them, so the declaration order below is the reading order.
- *
- * **Remove deprovisioned** is a `tier` descriptor that opens the shared write
- * flow (`VerbRunner`, mounted by the rung): it measures, confirms with the
- * derived reversibility line, stays open through the run, and reports every
- * member it did not remove by reason. The strip owns no modal of its own. The
- * descriptor is absent, not disabled, whenever it cannot honestly run: no wire,
- * an `APP_GROUP` (the verb refuses those — membership is mastered by the app),
- * or a `deprovisionedCount` of `0` or `undefined`. `undefined` is the
- * pre-analysis state and must not render as zero. It is `secondary`: pressing it
- * opens a confirm and writes nothing, and red is spent on the confirm alone.
- *
- * **Set attribute on N members** is the rung's one *filter-scoped* verb, and the
- * documented exception to the rule that a verb whose object is not the whole page
- * belongs to a section (`docs/action-bars.md`). It is a tier carve-out, never a
- * row one, and it pays for itself four ways: the filter belongs to a pane of this
- * rung, the label carries the measured surviving count, the descriptor is absent
- * unless that pane is the one on screen, and `expansion` carries the sentence
- * naming the scope — because a descriptor carries no JSX and "members" alone
- * would read as all of them.
- *
- * It is absent rather than disabled with no tab connected, which **diverges from
- * *Remove deprovisioned* deliberately**: "N members are deprovisioned" stays a
- * true statement about a loaded roster whatever the connection, so that row may
- * grey. This one names a live filter *and* a write path that does not exist
- * without a tab, so by rule 2 of *Where a new verb goes* it does not exist yet.
- *
- * The strip states the capture bound but does not enforce it: over it, the run
- * surface refuses whole in the verb's own words, with a remedy no descriptor
- * could carry. Pre-empting here would collapse three different facts — not
- * loaded, nothing matched, too many — into one indistinguishable absence.
- *
- * **Create feeding rule** lives in `expansion` because it ships a line of prose
- * beside it and a descriptor carries no JSX. A rule grants memberships as it
- * matches, and deleting it afterwards leaves every membership it made in place;
- * that consequence is stated next to the control, not only at the confirm. The
- * control hands off to the Rules tab's builder on a new rule targeting this group,
- * whose **Create** confirms the write; with no builder route the block is omitted.
- *
- * The tier's open state is left to `ActionBar`, which owns every disclosure
- * mechanic; this component only decides what sits on each side of it.
- *
- * **The selection bar.** While members are ticked in this group's Members list
- * ({@link GroupActionBarProps.selection}), the row crossfades into the strip's
- * selection bar (`groupSelectionBar`): *× · N selected*, a note counting people
- * ticked elsewhere (never acted on), *Set attribute* over the ticked members, and
- * *Remove from this group* behind the bar's **More**. While it shows, the
- * filter-scoped *Set attribute on N members* is omitted outright — it lives in
- * the row the bar replaces, and two *Set attribute* verbs over two different
- * sets of people must never be reachable at once (ADR-0027).
+ * @see docs/action-bars.md
  */
 import React from 'react';
 import { ActionBar, Button, Eyebrow, type ActionDescriptor } from '../../shared';
@@ -95,41 +52,79 @@ export interface GroupActionBarProps {
   onWhyNotMember?: () => void;
   /**
    * How many of this group's members are `DEPROVISIONED`, counted from the
-   * already-loaded roster. `undefined` means *not yet known* — the gated member
-   * analysis has not run — and, like `0`, omits the action.
+   * already-loaded roster. `undefined` means *not yet known* (the gated member
+   * analysis has not run) and must not render as zero. Like `0`, it omits the action.
    */
   deprovisionedCount?: number;
   /**
-   * Opens the shared write flow on the bulk removal. Without it the action is
-   * omitted entirely rather than shipped disabled.
+   * Opens the shared write flow (`VerbRunner`, mounted by the rung) on the bulk removal:
+   * it measures, confirms with the derived reversibility line, stays open through the
+   * run, and reports every member it did not remove by reason. The strip owns no modal of
+   * its own.
+   *
+   * The `tier` descriptor is absent, not disabled, whenever it cannot honestly run: no
+   * wire, an `APP_GROUP` (the verb refuses those, because membership is mastered by the
+   * app), or a `deprovisionedCount` of `0` or `undefined`. It is `secondary`: pressing it
+   * opens a confirm and writes nothing, and red is spent on the confirm alone.
    */
   onRemoveDeprovisioned?: () => void;
   /**
    * How many members survive the Members tab's current search and filters,
-   * counted from the already-loaded roster — never projected from
+   * counted from the already-loaded roster, never projected from
    * `group.memberCount`.
    *
    * `undefined` means *the reader is not looking at that roster*: another pane
    * is on screen, or the gated member read has not run. Like `0`, it omits the
-   * action — a count quoting a filter the reader cannot see is a claim with no
-   * visible referent (`docs/claims.md`).
+   * action, because a count quoting a filter the reader cannot see is a claim
+   * with no visible referent (`docs/claims.md`).
    */
   filteredMemberCount?: number;
   /**
    * Opens the run surface for the bulk profile write, scoped to those members.
    * Without it the action is omitted entirely rather than shipped disabled.
+   *
+   * *Set attribute on N members* is the rung's one filter-scoped verb, and the
+   * documented exception to the rule that a verb whose object is not the whole page
+   * belongs to a section (`docs/action-bars.md`). It is a tier carve-out, never a row
+   * one: the filter belongs to a pane of this rung, the label carries the measured
+   * surviving count, the descriptor is absent unless that pane is the one on screen, and
+   * `expansion` carries the sentence naming the scope, because a descriptor carries no
+   * JSX and "members" alone would read as all of them.
+   *
+   * It is absent rather than disabled with no tab connected, which diverges from
+   * *Remove deprovisioned* deliberately: "N members are deprovisioned" stays a true
+   * statement about a loaded roster whatever the connection, so that row may grey. This
+   * one names a live filter and a write path that does not exist without a tab, so by
+   * rule 2 of *Where a new verb goes* it does not exist yet. While the selection bar
+   * shows it is omitted outright, so two *Set attribute* verbs over two different sets of
+   * people are never reachable at once.
+   *
+   * The strip states the capture bound but does not enforce it: over it, the run surface
+   * refuses whole in the verb's own words, with a remedy no descriptor could carry.
+   * Pre-empting here would collapse three different facts (not loaded, nothing matched,
+   * too many) into one indistinguishable absence.
    */
   onSetProfileAttribute?: () => void;
   /**
-   * Opens the Rules tab's builder on a new rule targeting this group. The verb
-   * lives behind **More**, because a rule's grants outlive the rule. Without it
-   * the *Automated intake* block is omitted rather than shipped dead.
+   * Opens the Rules tab's builder on a new rule targeting this group, whose **Create**
+   * confirms the write. Without it the *Automated intake* block is omitted rather than
+   * shipped dead.
+   *
+   * The control lives in `expansion` because it ships a line of prose beside it and a
+   * descriptor carries no JSX. A rule grants memberships as it matches, and deleting it
+   * afterwards leaves every membership it made in place; that consequence is stated next
+   * to the control, not only at the confirm.
    */
   onCreateFeedingRule?: () => void;
   /**
    * The members ticked in this group's list, and what the selection bar does
    * with them. Omit on a surface with no tickable roster; pass it in every state
-   * otherwise — `active` decides which row the strip shows.
+   * otherwise: `active` decides which row the strip shows.
+   *
+   * While members are ticked, the row crossfades into the selection bar
+   * (`groupSelectionBar`): *× · N selected*, a note counting people ticked elsewhere
+   * (never acted on), *Set attribute* over the ticked members, and *Remove from this
+   * group* behind the bar's **More**.
    */
   selection?: GroupSelectionState;
   /**
@@ -140,8 +135,8 @@ export interface GroupActionBarProps {
 }
 
 /**
- * The group-detail rung's action strip: *Add* and *Compare* in the row, and —
- * behind **More** — *Export members*, *Remove deprovisioned* (which opens the
+ * The group-detail rung's action strip: *Add* and *Compare* in the row, and,
+ * behind **More**, *Export members*, *Remove deprovisioned* (which opens the
  * write flow), and *Create feeding rule*.
  *
  * @example

@@ -2,13 +2,13 @@
  * @module sidepanel/export/registry
  * @description Auto-assembles the available {@link EntityExport} descriptors.
  *
- * Every module under `./descriptors/` that default-exports an
- * {@link EntityExport}, an array of them, or a `(deps) => …` factory is
- * registered automatically via `import.meta.glob`. Adding an export is adding
- * one descriptor file — nothing here changes.
- *
- * The array form is for sibling descriptors that share a row shape and a join,
- * so they can live in one file.
+ * @remarks
+ * - Every module under `./descriptors/` that default-exports an {@link EntityExport}, an
+ *   array of them, or a `(deps) => ...` factory is registered automatically via
+ *   `import.meta.glob`. Adding an export is adding one descriptor file; nothing here
+ *   changes.
+ * - The array form is for sibling descriptors that share a row shape and a join, so they
+ *   can live in one file.
  */
 
 import { EMPTY_BASKET, type SelectionBasket } from '@/sidepanel/selection/selectionStore';
@@ -55,8 +55,8 @@ export function buildRegistry(deps: ExportApiDeps): Record<string, EntityExport>
  * A `from-selection` descriptor is listed only while the basket actually holds
  * an entity of a kind it accepts: an export of nothing is **absent**, not a
  * disabled row (`docs/claims.md`). Omitting `basket` therefore omits every
- * `from-selection` descriptor — a caller that cannot see the basket cannot know
- * such an export is available.
+ * `from-selection` descriptor, because a caller that cannot see the basket cannot
+ * know such an export is available.
  *
  * @param registry - The built descriptor registry.
  * @param basket - The current selection basket, when the caller has one.
@@ -74,10 +74,10 @@ export function listDescriptors(
  * The hub section a descriptor belongs to. Decided by structure, never by name,
  * so renaming a report cannot move it:
  *
- * - `selection` — `context.kind === 'from-selection'`: the ticked entities.
- * - `report` — `source.kind === 'snapshot'`: a finding joined out of the snapshot.
- * - `one-entity` — `context.kind === 'search-to-select'`: rows inside one group or app.
- * - `whole-org` — everything else: a whole-org list endpoint.
+ * - `selection`: the ticked entities (`context.kind === 'from-selection'`).
+ * - `report`: a finding joined out of the snapshot (`source.kind === 'snapshot'`).
+ * - `one-entity`: rows inside one group or app (`context.kind === 'search-to-select'`).
+ * - `whole-org`: everything else, a whole-org list endpoint.
  */
 export type ExportHubSection = 'selection' | 'whole-org' | 'one-entity' | 'report';
 
@@ -113,7 +113,7 @@ export interface ExportHubGroup {
  * Group an already-listed descriptor set into hub sections, in display order
  * (selection, whole org, one entity, reports). A section with nothing in it is
  * omitted, so `selection` appears only while the basket feeds a selection
- * export. Order within a section is the input order — display name, from
+ * export. Order within a section is the input order, which is display name, from
  * {@link listDescriptors}.
  *
  * @param descriptors - The output of {@link listDescriptors}.

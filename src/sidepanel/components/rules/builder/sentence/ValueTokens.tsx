@@ -1,18 +1,20 @@
 /**
  * @module sidepanel/components/rules/builder/sentence/ValueTokens
- * @description One value as tokens in a sentence row's wrapping token run:
+ * @description One value as tokens in a sentence row's wrapping token run.
  *
- * - an attribute — its chip, then a chip per function step;
- * - text or a number — a field as wide as its value, with a ▾ for the picker;
- *   true or false — a select;
- * - a list — a field per item with ×, then "+ value";
- * - joined text — its parts separated by "+", then "+ part";
- * - a fallback — "first if not set, use then";
- * - a function call — its chip, whose picker holds its arguments;
- * - an empty slot — "Choose an attribute" or "Choose a value";
- * - anything else — kept as written, a chip that opens in Text.
+ * @remarks
+ * - An attribute: its chip, then a chip per function step. A function call: its chip, whose
+ *   picker holds its arguments.
+ * - Text or a number: a field as wide as its value, with a ▾ for the picker. True or false:
+ *   a select.
+ * - A list: a field per item with ×, then "+ value". Joined text: its parts separated by
+ *   "+", then "+ part".
+ * - A fallback: "first if not set, use then". An empty slot: "Choose an attribute" or
+ *   "Choose a value".
+ * - Anything else is kept as written, as a chip that opens in Text.
+ * - Tokens are fragments: the row's flex run lays them out and wraps them.
  *
- * Tokens are fragments: the row's flex run lays them out and wraps them.
+ * @see docs/rule-builder.md
  */
 import React, { useRef } from 'react';
 import { IconButton, TextLink } from '../../../shared';
@@ -95,8 +97,6 @@ const KeptOrNull: React.FC<{ value: SentenceValue }> = ({ value }) => {
 
 /**
  * A value as tokens.
- *
- * @param props - See {@link ValueTokensProps}.
  */
 const ValueTokens: React.FC<ValueTokensProps> = (props) => {
   const { value, row, place, label, control } = props;

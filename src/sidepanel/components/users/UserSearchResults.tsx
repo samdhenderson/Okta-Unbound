@@ -1,33 +1,26 @@
 /**
  * @module sidepanel/components/users/UserSearchResults
- * @description Clickable list of user search results with status badges, and the
- * checkbox that turns a sequence of searches into one cohort.
+ * @description Clickable list of user search results with status badges, and the checkbox that
+ * turns a sequence of searches into one cohort.
  *
- * The match count is a quiet {@link sidepanel/components/shared/Eyebrow} rendered
- * as a `div`: it labels the region rather than titling a section, so it stays out
- * of the document outline under the page's `<h1>`. Rows are `ListRow` at `compact`
- * density.
- *
- * **The count line never states a total it does not have.** One search fetches one
- * capped page, so `results.length` is the number of rows on screen and not the
- * number of people who match. When
- * {@link UserSearchResultsProps.truncated} says Okta held rows back, the line says
- * so and claims no total; otherwise the page *is* the answer and the count is
- * stated flat (`docs/claims.md`).
- *
- * The row's click target is a full-bleed
- * {@link sidepanel/components/shared/StretchedButton}, not `as="button"`: a
- * `<button>` cannot legally contain the checkbox, which axe reports as
- * `nested-interactive`. The row is ticked through `ListRow`'s `selection`, whose
- * mark sits above the overlay; in the list's Select mode a tap anywhere ticks.
- * The overlay's name is {@link UserSearchResultsProps.actionLabel} because what
- * the row does differs by host.
- *
- * `searchUsers` is one query capped at twenty rows, so there is no Select-all
- * here. The basket is keyed by `{kind, id}` and lives outside this
- * list (see {@link module:sidepanel/selection/selectionStore}), so the next query
- * wiping these rows takes nothing with it; this component holds no selection
- * state of its own. `onToggleSelect` absent ⇒ no checkbox at all.
+ * @remarks
+ * - The match count is a quiet {@link sidepanel/components/shared/Eyebrow} rendered as a `div`:
+ *   it labels the region rather than titling a section, so it stays out of the document outline
+ *   under the page's `<h1>`. Rows are `ListRow` at `compact` density.
+ * - The count line never states a total it does not have. One search fetches one capped page, so
+ *   `results.length` is the number of rows on screen and not the number of people who match. When
+ *   `truncated` says Okta held rows back, the line says so and claims no total. Otherwise the
+ *   page is the answer and the count is stated flat (`docs/claims.md`).
+ * - The row's click target is a full-bleed {@link sidepanel/components/shared/StretchedButton},
+ *   not `as="button"`, because a `<button>` cannot legally contain the checkbox, which axe
+ *   reports as `nested-interactive`. The overlay's name is `actionLabel`, because what the row
+ *   does differs by host.
+ * - The row is ticked through `ListRow`'s `selection`, whose mark sits above the overlay. In the
+ *   list's Select mode a tap anywhere ticks. `onToggleSelect` absent means no checkbox at all.
+ * - `searchUsers` is one query capped at twenty rows, so there is no Select-all here.
+ * - The basket is keyed by `{kind, id}` and lives outside this list (see
+ *   {@link module:sidepanel/selection/selectionStore}), so the next query wiping these rows takes
+ *   nothing with it. This component holds no selection state of its own.
  */
 import React from 'react';
 import { useStaggerReveal } from '../../hooks/useStaggerReveal';
@@ -49,7 +42,7 @@ interface UserSearchResultsProps {
   /** Matching users to render; an empty array renders nothing. */
   results: OktaUser[];
   /**
-   * Whether Okta has more matches than `results` holds — its own answer, read
+   * Whether Okta has more matches than `results` holds, in its own answer, read
    * from the search response's `Link` header. Required rather than defaulted:
    * a host that has not worked out the truth would otherwise silently publish
    * "these are all of them", which is the defect this prop exists to end.
@@ -66,7 +59,7 @@ interface UserSearchResultsProps {
   selectedIds?: ReadonlySet<string>;
   /**
    * Tick or untick one result, called with that user's id. **Omitted means no
-   * checkbox is rendered at all** — the comparison flow picks a single user and
+   * checkbox is rendered at all**: the comparison flow picks a single user and
    * assembles no cohort.
    */
   onToggleSelect?: (userId: string) => void;
@@ -79,7 +72,7 @@ interface UserSearchResultsProps {
 }
 
 /**
- * Displays a list of user search results as compact rows — each one a whole-row
+ * Displays a list of user search results as compact rows, each one a whole-row
  * click target, and optionally a checkbox that adds the user to the selection
  * basket. Renders nothing when there are no results.
  */

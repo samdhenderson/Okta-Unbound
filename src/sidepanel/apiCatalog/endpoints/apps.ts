@@ -1,17 +1,18 @@
 /**
  * @module sidepanel/apiCatalog/endpoints/apps
- * @description The `/api/v1/apps` family — the integration, who can reach it, and
- * by which path.
+ * @description The `/api/v1/apps` endpoints: the integration, who can reach it, and by
+ * which path.
  *
- * Transcribed from `.claude/skills/okta-api/references/apps-and-policies.md` and
- * `references/request-optimization.md`. **A change to either updates this file in
- * the same commit.**
+ * @remarks
+ * - Transcribed from `.claude/skills/okta-api/references/apps-and-policies.md` and
+ *   `references/request-optimization.md`. A change to either updates this file in the
+ *   same commit.
+ * - An app-user's `scope` says `USER` when a direct assignment exists. Okta reports one
+ *   scope per app-user, even when both a direct assignment and a group path exist.
+ *   "Assigned directly" therefore does not mean "only directly", and establishing that
+ *   no group path exists takes intersecting this app's groups with the user's.
  *
- * The one thing to carry into reading a response here: an app-user's `scope` says
- * `USER` when a direct assignment exists, and Okta reports one scope per app-user
- * even when both a direct assignment and a group path do. "Assigned directly"
- * therefore does not mean "only directly", and establishing that no group path
- * exists takes intersecting this app's groups with the user's.
+ * @see docs/api-explorer.md
  */
 import type { CatalogEndpoint } from '../types';
 

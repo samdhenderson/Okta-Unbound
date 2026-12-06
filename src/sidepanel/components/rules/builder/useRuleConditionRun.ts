@@ -1,29 +1,27 @@
 /**
  * @module sidepanel/components/rules/builder/useRuleConditionRun
- * @description Runs the builder's **Save** and **Create** through the house
- * `VerbRunner`, and reacts to how each run ends.
+ * @description Runs the builder's **Save** and **Create** through the house `VerbRunner`, and
+ * reacts to how each run ends.
  *
- * The shape is `useRuleTargetRun`'s: an ad-hoc basket (the one rule, or none for a
- * create), one `useVerbRun` machine, and the verb factories from
- * `selection/verbs/ruleCondition` built from the draft at press time. Whether a verb
- * is offered at all is {@link builderSaveGate}'s; this hook binds only what the gate
- * offers, so a withheld verb has no handler to wire.
- *
- * The verb host:
- *
- * - **writes** through `executeRuleEdit` / `executeRuleCreate`, bound to the rung's
- *   one Okta client — never a second instance mounted here;
- * - **settles** by re-reading the rules (the tab's after-write reload) once anything
- *   was sent, and, once a save landed, by dropping the draft and moving the editor's
- *   baseline to the saved text until the reloaded rule catches up
- *   ({@link useSavedBaseline});
- * - **follows up**: *Undo* opens the history's own confirm over the recorded entry
- *   ({@link useRuleConditionUndo}); *Resume* / *Activate* go through the tab's rule
- *   lifecycle; *Review* / *Open rule* open the rule's rung; *Back to edit* closes the
+ * @remarks
+ * - The shape is `useRuleTargetRun`'s: an ad-hoc basket (the one rule, or none for a create),
+ *   one `useVerbRun` machine, and the verb factories from `selection/verbs/ruleCondition`
+ *   built from the draft at press time.
+ * - Whether a verb is offered at all is {@link builderSaveGate}'s. This hook binds only what
+ *   the gate offers, so a withheld verb has no handler to wire.
+ * - The verb host writes through `executeRuleEdit` and `executeRuleCreate`, bound to the
+ *   rung's one Okta client. No second instance is mounted here.
+ * - The verb host settles by re-reading the rules (the tab's after-write reload) once anything
+ *   was sent. Once a save landed, it also drops the draft and moves the editor's baseline to
+ *   the saved text until the reloaded rule catches up ({@link useSavedBaseline}).
+ * - The verb host follows up. *Undo* opens the history's own confirm over the recorded entry
+ *   ({@link useRuleConditionUndo}). *Resume* and *Activate* go through the tab's rule
+ *   lifecycle. *Review* and *Open rule* open the rule's rung. *Back to edit* closes the
  *   results and returns focus to the editor, where the draft still is.
+ * - The confirm quotes the preview only when it was run on the exact text being saved. The
+ *   byte-equal guard is applied here and again inside the verb.
  *
- * The confirm quotes the preview only when it was run on the exact text being saved —
- * the byte-equal guard is applied here and again inside the verb.
+ * @see docs/rule-builder.md
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormattedRule } from '../../../../shared/types';
@@ -55,13 +53,13 @@ import { useRuleConditionUndo, type RuleConditionUndo } from './useRuleCondition
 export interface RuleBuilderSaveHost {
   /** The tab's one Okta client. */
   api: ReturnType<typeof useOktaApi>;
-  /** The connected Okta tab, or `null` — with none, nothing is offered. */
+  /** The connected Okta tab, or `null`. With none, nothing is offered. */
   targetTabId: number | null;
   /** The connected org's origin, for the verb context. */
   oktaOrigin?: string | null;
   /** Re-read the rules after a write. */
   onWriteSettled: () => void;
-  /** Turn a rule on — the tab's `useRuleLifecycle.activateRule`. */
+  /** Turn a rule on; the tab's `useRuleLifecycle.activateRule`. */
   onActivateRule: (ruleId: string) => void;
   /** Open a rule's rung, once the list holds it. */
   onOpenRule: (ruleId: string) => void;

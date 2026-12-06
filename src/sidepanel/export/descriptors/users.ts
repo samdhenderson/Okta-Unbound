@@ -1,14 +1,14 @@
 /**
  * @module sidepanel/export/descriptors/users
- * @description The Users export descriptor — the reference whole-org descriptor.
+ * @description The Users export descriptor: the reference whole-org descriptor.
  *
- * Exports every user in the org (optionally narrowed by a `search` expression the
- * condition builder compiles from {@link USER_FILTER_FIELDS} and the org's custom
- * attributes) with base identity + profile columns. Serves as the worked example
- * every other descriptor follows.
- *
- * Its selection-scoped sibling exports exactly the users ticked in the basket,
- * over the same columns — the row set is scoped, the catalog is not.
+ * @remarks
+ * - Exports every user in the org, optionally narrowed by a `search` expression. The
+ *   condition builder compiles that expression from {@link USER_FILTER_FIELDS} and the org's
+ *   custom attributes. Rows carry base identity and profile columns.
+ * - It is the worked example that every other descriptor follows.
+ * - Its selection-scoped sibling exports exactly the users ticked in the basket, over the
+ *   same columns. The row set is scoped; the catalog is not.
  */
 
 import type { EntityExport, FilterField } from '../types';
@@ -45,12 +45,15 @@ function profileContains(path: string, label: string): FilterField {
 
 /**
  * The attributes the Users filter builder offers, each with only the operators
- * `GET /api/v1/users` `search` documents for it. Withheld, and why:
- * - `lastLogin` — not among the documented `search` properties (`id`, `status`,
- *   `created`, `activated`, `statusChanged`, `lastUpdated`, profile attributes).
- * - date `gt` on `created`, date `lt` on `lastUpdated`, and every `ge` / `le` / `pr`
- *   — the operator sentence names only `sw`, `eq`, `co`; the date operators are
- *   cited from the endpoint's own examples, for exactly the pairs they show.
+ * `GET /api/v1/users` `search` documents for it.
+ *
+ * @remarks
+ * Withheld, and why:
+ * - `lastLogin`: not among the documented `search` properties (`id`, `status`, `created`,
+ *   `activated`, `statusChanged`, `lastUpdated`, profile attributes).
+ * - Date `gt` on `created`, date `lt` on `lastUpdated`, and every `ge`, `le` and `pr`. The
+ *   operator sentence names only `sw`, `eq` and `co`. The date operators are cited from the
+ *   endpoint's own examples, for exactly the pairs they show.
  */
 export const USER_FILTER_FIELDS: readonly FilterField[] = [
   {
@@ -105,14 +108,15 @@ export const usersDescriptor: EntityExport<ExportUser> = {
 };
 
 /**
- * The ticked users, and only those. One `GET /api/v1/users/{id}` per tick over
- * the scheduler path — there is no list endpoint that takes a set of ids, and a
- * whole-org walk filtered down client-side would read the org to publish a
- * cohort. A ticked user who has since been deleted 404s and is **counted** as
- * missing rather than dropped (see
- * {@link module:sidepanel/export/fromSelection.collectSelectionRows}).
+ * The ticked users, and only those.
  *
- * No filter box: a filter could only remove rows the reader explicitly ticked.
+ * @remarks
+ * - One `GET /api/v1/users/{id}` per tick, over the scheduler path. No list endpoint takes a
+ *   set of ids, and a whole-org walk filtered down on the client would read the whole org to
+ *   publish a cohort.
+ * - A ticked user who has since been deleted 404s. That user is **counted** as missing rather
+ *   than dropped. See `collectSelectionRows` in `sidepanel/export/fromSelection`.
+ * - There is no filter box. A filter could only remove rows the reader explicitly ticked.
  */
 export const selectedUsersDescriptor: EntityExport<ExportUser> = {
   id: 'users-selected',

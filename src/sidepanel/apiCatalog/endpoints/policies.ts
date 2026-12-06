@@ -1,15 +1,17 @@
 /**
  * @module sidepanel/apiCatalog/endpoints/policies
- * @description The `/api/v1/policies` family — the rules that decide whether a
- * sign-in is allowed, and what it has to prove first.
+ * @description The `/api/v1/policies` endpoints: the rules that decide whether a sign-in
+ * is allowed, and what it has to prove first.
  *
- * Transcribed from `.claude/skills/okta-api/references/apps-and-policies.md`.
- * **A change to that reference updates this file in the same commit.**
+ * @remarks
+ * - Transcribed from `.claude/skills/okta-api/references/apps-and-policies.md`. A change
+ *   to that reference updates this file in the same commit.
+ * - `type` is required on the list endpoint. There is no "every policy" listing, and
+ *   omitting `type` is a 400, not an empty page.
+ * - The whole family commonly answers 403 for an admin who is not a super admin. That is
+ *   a statement about the reader's role, not about the org.
  *
- * Two things shape every call here. `type` is **required** on the list endpoint —
- * there is no "every policy" listing, and omitting it is a 400, not an empty page.
- * And the whole family commonly answers 403 for an admin who is not a super
- * admin, which is a statement about the reader's role rather than about the org.
+ * @see docs/api-explorer.md
  */
 import type { CatalogEndpoint } from '../types';
 

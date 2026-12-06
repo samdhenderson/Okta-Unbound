@@ -1,26 +1,24 @@
 /**
  * @module sidepanel/components/shared/FilterPill
- * @description Small toggle pill for filter panels — solid primary when active, outlined when not.
+ * @description Small toggle pill for filter panels: solid primary when active, outlined when not.
  *
- * A two-state toggle button that reflects its state as `aria-pressed`. For
- * icon-only buttons use `IconButton`; for text CTAs use `Button`.
+ * @remarks
+ * - A two-state toggle button that reflects its state as `aria-pressed`. For icon-only buttons
+ *   use `IconButton`; for text CTAs use `Button`.
+ * - There are two ways of standing a pill down, and they are not interchangeable. `disabled` is
+ *   the native attribute: dimmed, click-proof, and out of the tab order. Use it only when the
+ *   pill's own label already says why it cannot be used (`Conflicts (0)`).
+ * - `unavailableReason` is for a pill whose label does not carry the reason. It renders
+ *   `aria-disabled` instead, so the pill keeps its place in the tab order, and wires the reason to
+ *   it as an accessible description. A keyboard user tabs onto it and hears "Used by rules,
+ *   toggle button, unavailable" followed by the sentence. Activation is suppressed in the
+ *   handler, because `aria-disabled` does not stop a click the way the native attribute does.
+ * - Carries the shared `.press` class plus `active:brightness-90` for a third, darker background
+ *   step beyond hover, and a focus ring matching `Button`/`IconButton`. Active and inactive both
+ *   carry a 1px border, so a pill keeps one height (30px, an `sm` `Input`'s) whichever state it is
+ *   in.
  *
- * Two ways of standing a pill down, and they are not interchangeable:
- *
- * - `disabled` is the native attribute — dimmed, click-proof, **and out of the tab
- *   order**. Use it only when the pill's own label already says why it cannot be
- *   used (`Conflicts (0)`).
- * - `unavailableReason` is for a pill whose label does *not* carry the reason. It
- *   renders `aria-disabled` instead, so the pill keeps its place in the tab order,
- *   and wires the reason to it as an accessible description. A keyboard user tabs
- *   onto it and hears "Used by rules, toggle button, unavailable" followed by the
- *   sentence. Activation is suppressed in the handler, because `aria-disabled`
- *   does not stop a click the way the native attribute does.
- *
- * Carries the shared `.press` class plus `active:brightness-90` for a third,
- * darker background step beyond hover, and a focus ring matching
- * `Button`/`IconButton`. Active and inactive both carry a 1px border, so a pill
- * keeps one height (30px, an `sm` `Input`'s) whichever state it is in.
+ * @see docs/components.md
  */
 import React, { useId } from 'react';
 
@@ -32,7 +30,7 @@ interface FilterPillProps {
   children: React.ReactNode;
   title?: string;
   /**
-   * When true the pill is dimmed and natively `disabled` — click-proof and
+   * When true the pill is dimmed and natively `disabled`: click-proof and
    * skipped by Tab. Only for a pill that explains itself, since nothing a
    * native-disabled control carries is reachable by keyboard. When there is a
    * reason to state, use {@link FilterPillProps.unavailableReason} instead.
@@ -40,7 +38,7 @@ interface FilterPillProps {
   disabled?: boolean;
   /**
    * Why this pill cannot be used, as one plain sentence. Present means the pill
-   * stands down: dimmed, `aria-disabled`, activation suppressed — but still
+   * stands down: dimmed, `aria-disabled`, activation suppressed. It stays
    * focusable, with this sentence as its accessible description. Absent means the
    * pill is operable.
    */

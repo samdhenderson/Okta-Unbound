@@ -77,7 +77,7 @@ describe('ruleIdentity status', () => {
     ]);
   });
 
-  it('marks an INVALID rule Broken, never Inactive (D-085)', () => {
+  it('marks an INVALID rule Broken, never Inactive', () => {
     // `isPaused = status !== 'ACTIVE'` gave a rule Okta can no longer evaluate
     // the inactive word, asserting a decision no admin made.
     const identity = ruleIdentity(rule({ status: 'INVALID' }));

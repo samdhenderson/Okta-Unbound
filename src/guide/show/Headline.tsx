@@ -1,11 +1,14 @@
 /**
  * @module guide/show/Headline
- * @description Display type for a show: one sentence, its words arriving in
- * sequence, and a subline a beat behind.
+ * @description The large heading of a show: one sentence whose words arrive in sequence,
+ * with a subline a beat behind.
  *
- * The words are split into spans so `guide.css` can cascade them on
- * `--guide-i`. The heading itself carries the whole sentence as its
- * accessible name, so a screen reader hears one line, not a list of words.
+ * @remarks
+ * - The words are split into spans so `guide.css` can cascade them on `--guide-i`.
+ * - The heading carries the whole sentence as its accessible name, so a screen reader hears
+ *   one line, not a list of words.
+ *
+ * @see docs/guide.md
  */
 import React from 'react';
 

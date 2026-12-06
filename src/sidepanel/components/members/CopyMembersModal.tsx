@@ -2,9 +2,10 @@
  * @module sidepanel/components/members/CopyMembersModal
  * @description Modal for copying the current member list as a chosen identifier, one per line.
  *
- * The user picks a format (full name, email, username, or "name &lt;email&gt;"); the
- * modal renders a live preview and copies the full list via the shared CopyButton.
- * Blank identifiers are dropped so the count reflects only copyable lines.
+ * @remarks
+ * - The user picks a format (full name, email, username, or "name &lt;email&gt;"). The modal
+ *   renders a live preview and copies the full list through the shared `CopyButton`.
+ * - Blank identifiers are dropped, so the count reflects only copyable lines.
  */
 import React, { useMemo, useState } from 'react';
 import type { OktaUser } from '../../../shared/types';
@@ -13,7 +14,7 @@ import Button from '../shared/Button';
 import CopyButton from '../shared/CopyButton';
 import { memberFullName } from './memberAnalytics';
 
-/** Props for {@link CopyMembersModal}. */
+/** Props for the copy-members modal. */
 interface CopyMembersModalProps {
   /** Whether the modal is open. */
   isOpen: boolean;

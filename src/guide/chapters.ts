@@ -1,17 +1,19 @@
 /**
  * @module guide/chapters
- * @description The guide's table of contents: every chapter, in reading order.
+ * @description The guide's table of contents: every chapter, in reading order. Reach for it to
+ * add, reorder or retitle a chapter.
  *
- * Single source of truth for the chapter id union, the order the contents
- * rail shows, and each chapter's title and one-line question. The hash in the
- * URL is a chapter id (`#/rules`), so adding a chapter means adding one entry
- * here, one component under `chapters/`, and one line in `chapters/index.ts`.
+ * @remarks
+ * - Single source of truth for the chapter id union, the order the contents rail shows, and
+ *   each chapter's title and one-line question.
+ * - The hash in the URL is a chapter id (`#/rules`). Adding a chapter means adding one entry
+ *   here, one component under `chapters/`, and one line in `chapters/index.ts`.
+ * - The spine is tab by tab, matching `sidepanel/tabs.ts`: one chapter per tab and no deeper. A
+ *   tab with a second job worth explaining gets another scene, not a chapter under a chapter,
+ *   because the contents are a flat list of places and an indented row reads as a place you can
+ *   only reach from somewhere else.
  *
- * The spine is tab by tab, matching `sidepanel/tabs.ts`, one chapter per tab
- * and no deeper. A tab with a second job worth explaining gets another scene,
- * not a chapter under a chapter: the contents are a flat list of places, and
- * an indented row in it reads as a place you can only reach from somewhere
- * else, which is not how any of this works.
+ * @see docs/guide.md
  */
 
 import type { IconType } from '../sidepanel/components/shared/Icon';

@@ -1,10 +1,12 @@
 /**
  * @module sidepanel/components/members/memberSourceContext
- * @description What the member explorer needs to show — and filter by — where each member's membership came from.
+ * @description What the member explorer needs to show, and filter by, for where each member's
+ * membership came from.
  *
- * Its own module because both the explorer and the filter drawer it renders need
- * the shape, and having the drawer import it from the explorer made the two a
- * cycle (`knip:circular`).
+ * @remarks
+ * - Kept in its own module because both the explorer and the filter drawer it renders need the
+ *   shape. The drawer imports it from here, so importing it from the explorer would form a
+ *   cycle (`knip:circular`).
  */
 import type { MemberSourceIndex } from '../../../shared/membership/memberSourceIndex';
 import type { MemberSourceBreakdown } from '../../../shared/membership/groupSource';
@@ -26,15 +28,15 @@ export interface MemberSourceContext {
 }
 
 /**
- * Bundle an analysis's per-member index with the segments a meter should draw
- * for it — index *and* breakdown, or neither.
+ * Bundle an analysis's per-member index with the segments a meter should draw for it. Index
+ * and breakdown come together, or neither does.
  *
- * One without the other is either a meter nothing can filter or a filter with
- * nothing to label it, so a half-answer is `undefined` rather than a context
- * that would render a lie. Lives here rather than beside
- * `toMemberSourceSegments` because `memberSourceBuckets` may not import this
- * module: it is the one this module imports from, and the pair became a cycle
- * once before (`knip:circular`).
+ * @remarks
+ * - One without the other is either a meter nothing can filter or a filter with nothing to
+ *   label it. So a half-answer is `undefined` rather than a context that would render a lie.
+ * - This lives here, not beside `toMemberSourceSegments`. `memberSourceBuckets` must not import
+ *   this module, because this module imports from it and the two would form a cycle
+ *   (`knip:circular`).
  *
  * @param breakdown - The analyzed manual-vs-rule split, or `null` before the
  *   member analysis has produced one.

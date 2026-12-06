@@ -1,16 +1,14 @@
 /**
  * @module sidepanel/components/users/comparison/AppScopeIndicator
- * @description The per-row marker on an app diff row: how Okta reports the assignment, or why it cannot be reported.
+ * @description The marker on an app diff row that says how Okta reports the assignment, or why it
+ * cannot be reported.
  *
- * Four states, and the visual language separates two of them from the other two:
- * a **chip** is an answer Okta actually gave (`Direct`, `Via group`), and **muted
- * italic text** is a non-answer (`Source unknown`, `Source not compared`). A row
- * therefore never leaves the reader to infer a source from the *absence* of a
- * chip — the absence is itself spelled out.
- *
- * Neither answer is styled as good or bad. A group-granted assignment is not a
- * problem, so both chips share one neutral recipe and differ only in their words
- * (which also means the distinction is never carried by colour alone).
+ * @remarks
+ * - Four states in two visual groups: a chip is an answer Okta gave (`Direct`, `Via group`), and
+ *   muted italic text is a non-answer (`Source unknown`, `Source not compared`). The absence of a
+ *   chip is spelled out, never left for the reader to infer.
+ * - Neither answer is styled as good or bad: both chips share one neutral recipe and differ only
+ *   in their words, so the distinction is never carried by colour alone.
  */
 import React from 'react';
 import type { AppAssignmentScope } from '../../../../shared/schemas/okta';
@@ -18,12 +16,12 @@ import type { AppAssignmentScope } from '../../../../shared/schemas/okta';
 /**
  * What one app row can honestly say about where its assignment comes from.
  *
- * - `'USER'` / `'GROUP'` — the {@link AppAssignmentScope} Okta reported for the
+ * - `'USER'` / `'GROUP'`: the {@link AppAssignmentScope} Okta reported for the
  *   user this row is about.
- * - `'unknown'` — Okta reported no usable scope for this row. It is **not** a
+ * - `'unknown'`: Okta reported no usable scope for this row. It is **not** a
  *   synonym for `'GROUP'`, and not a synonym for "no direct assignment"; it means
  *   the answer is missing.
- * - `'notCompared'` — the row is about *both* users but only one user's scope is
+ * - `'notCompared'`: the row is about *both* users but only one user's scope is
  *   in hand (the shared bucket is derived from the compared user's assignments
  *   alone), so stating it would describe one user as if it described both.
  */
@@ -32,7 +30,7 @@ export type AppScopeIndicatorState = AppAssignmentScope | 'unknown' | 'notCompar
 /** Classes shared by every state; each state adds its own chip or non-answer treatment. */
 const baseClasses = 'shrink-0 whitespace-nowrap text-xs';
 
-/** The neutral chip recipe, used identically by both answers — no scope is the "good" one. */
+/** The neutral chip recipe, used identically by both answers. */
 const chipClasses =
   'rounded-md border border-neutral-200 bg-neutral-100 px-2 py-0.5 font-medium text-neutral-700';
 
@@ -79,9 +77,9 @@ const stateStyles: Record<
 /** Props for {@link AppScopeIndicator}. */
 interface AppScopeIndicatorProps {
   /**
-   * Which of the four things this row can say — see
-   * {@link AppScopeIndicatorState}. Callers holding an optional scope pass
-   * `scope ?? 'unknown'`; a missing scope must never be collapsed into `'GROUP'`.
+   * Which of the four things this row can say; see {@link AppScopeIndicatorState}. Callers
+   * holding an optional scope pass `scope ?? 'unknown'`; a missing scope is never collapsed
+   * into `'GROUP'`.
    */
   state: AppScopeIndicatorState;
 }

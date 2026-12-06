@@ -1,25 +1,26 @@
 /**
  * @module shared/rules/dialect/groupRule
- * @description The Okta group-rule expression dialect, as typed data for the
- * rule builder: which variables and internal properties a condition may read,
- * the role each Okta EL function plays in a visual row, which operators a
- * subject of each type offers, and the limits Okta enforces on a rule.
+ * @description The Okta group-rule expression dialect, as typed data for the rule builder:
+ * which variables and internal properties a condition may read, the role each Okta EL
+ * function plays in a visual row, which operators a subject of each type offers, and the
+ * limits Okta enforces on a rule.
  *
- * A view over the function catalog (`./catalog`): the variables, internal
- * properties and refused functions are the catalog's `groupRule` surface, and a
- * transform's arity and types are read off its catalog signature. What this
- * module adds is the row grammar — the `role` each allowed function plays in a
- * visual row — which stays until the expression tree retires the rows.
+ * @remarks
+ * - It is a view over the function catalog (`./catalog`): the variables, internal properties
+ *   and refused functions are the catalog's `groupRule` surface, and a transform's arity and
+ *   types are read off its catalog signature.
+ * - What this module adds is the row grammar, the `role` each allowed function plays in a
+ *   visual row, which stays until the expression tree retires the rows.
+ * - Evaluability is not declared here. Whether the panel can evaluate a function is owned by
+ *   the evaluator (`SUPPORTED_FUNCTIONS`, `GROUP_MEMBERSHIP_FUNCTIONS` in
+ *   `shared/ruleEvaluator`) and read through {@link evaluabilityOf} / {@link isEvaluable},
+ *   so the two cannot drift.
+ * - The table only says how the builder models a function; the co-located test pins every
+ *   modelled function as evaluator-supported and every refused one as not.
+ * - The refused set mirrors the permanent-refusal list in `docs/claims.md` ("Every withheld
+ *   answer is scheduled work"); the test reads that paragraph.
  *
- * **Evaluability is not declared here.** Whether the panel can evaluate a
- * function is owned by the evaluator (`SUPPORTED_FUNCTIONS`,
- * `GROUP_MEMBERSHIP_FUNCTIONS` in `shared/ruleEvaluator`) and read through
- * {@link evaluabilityOf} / {@link isEvaluable}, so the two cannot drift. The
- * table only says how the builder _models_ a function; the co-located test pins
- * every modelled function as evaluator-supported and every refused one as not.
- *
- * The refused set mirrors the permanent-refusal list in `docs/claims.md`
- * ("Every withheld answer is scheduled work"); the test reads that paragraph.
+ * @see docs/rule-expression.md
  */
 
 import { MAX_EXPRESSION_LENGTH } from '../ruleParser';
@@ -59,8 +60,8 @@ export const OPERATOR_IDS = [
 export type OperatorId = (typeof OPERATOR_IDS)[number];
 
 /**
- * A function that rewrites a subject before it is compared — rendered as a
- * pill on the row's attribute (`String.toLowerCase(user.email)`).
+ * A function that rewrites a subject before it is compared, rendered as a pill on the
+ * row's attribute (`String.toLowerCase(user.email)`).
  */
 interface TransformFunction {
   readonly role: 'transform';
@@ -76,7 +77,7 @@ interface TransformFunction {
   readonly label: string;
 }
 
-/** A function that answers a yes/no question — rendered as a row's operator. */
+/** A function that answers a yes/no question, rendered as a row's operator. */
 interface TestFunction {
   readonly role: 'test';
   /** Plain-English operator label. */
@@ -192,25 +193,24 @@ const REFUSED_ROLES: Readonly<Partial<Record<CatalogName, RefusedFunction>>> = O
 /**
  * The group-rule dialect. Function keys are fully-qualified Okta EL names; a key
  * ending in `.*` (or a bare namespace such as `Instant`) refuses the whole
- * namespace — match a call with {@link functionRoleOf}, not a direct lookup.
+ * namespace, so match a call with {@link functionRoleOf}, not a direct lookup.
  */
 export const GROUP_RULE_DIALECT = {
   surface: 'groupRule',
   /** Variables a condition may read. */
   variables: SURFACES.groupRule.sources,
   /**
-   * Internal properties readable through `accessor`. Not yet evaluable: the
-   * evaluator does not support `getInternalProperty`, and
-   * {@link isEvaluable}(`'getInternalProperty'`) reports so — the builder must
-   * not claim a status clause evaluable until it does.
+   * Internal properties readable through `accessor`. Not yet evaluable: the evaluator does
+   * not support `getInternalProperty`, and {@link isEvaluable}(`'getInternalProperty'`)
+   * reports so, so the builder must not claim a status clause evaluable until it does.
    */
   internalProperties: SURFACES.groupRule.internalProperties,
   /** Allowed functions in their row roles, then the surface's refusals. */
   functions: { ...ROW_ROLES, ...REFUSED_ROLES },
   /**
    * Operators a row offers per subject type. Relational operators are not
-   * offered on strings: the evaluator declines a relational string comparison
-   * (I-054), so a row built from one could never be previewed.
+   * offered on strings: the evaluator declines a relational string comparison,
+   * so a row built from one could never be previewed.
    */
   operatorsByType: {
     string: ['eq', 'ne', 'is-set', 'not-set'],
@@ -241,8 +241,8 @@ export const GROUP_RULE_DIALECT = {
 
 /**
  * The dialect role of a called function, or `undefined` for a name the dialect
- * does not know. Matches namespace refusals (`Time.now` → `Time.*`, `Instant.x`
- * → `Instant`) as well as exact keys.
+ * does not know. Matches namespace refusals (`Time.now` → `Time.*`, `Instant.x` →
+ * `Instant`) as well as exact keys.
  */
 export function functionRoleOf(name: string): DialectFunction | undefined {
   const key = catalogNameOf(name);

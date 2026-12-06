@@ -1,11 +1,14 @@
 /**
  * @module sidepanel/components/qualification/qualificationText
- * @description Every sentence a qualification check puts on screen, keyed by
- * the typed verdicts in `shared/membership/qualificationTypes`. The engine
- * carries no copy; a surface never branches on a string written here
- * (`docs/claims.md`).
+ * @description Every sentence a qualification check puts on screen, keyed by the typed
+ * verdicts in `shared/membership/qualificationTypes`.
  *
- * Voice: state the fact, or name the absence and its reason. No hedges.
+ * @remarks
+ * - The engine carries no copy. A surface never branches on a string written here
+ *   (`docs/claims.md`).
+ * - Voice: state the fact, or name the absence and its reason. No hedges.
+ *
+ * @see docs/claims.md
  */
 
 import type { BadgeVariant } from '../shared';
@@ -19,7 +22,7 @@ import type { ExclusionRoute } from '../../../shared/utils/membershipAnalysis';
 
 /** The headline mark and the sentence under it, per {@link RuleUserHeadline}. */
 export interface HeadlinePresentation {
-  /** A word or two — the badge. */
+  /** A word or two, for the badge. */
   readonly label: string;
   readonly variant: BadgeVariant;
   /** One sentence stating what the headline means for this user. */
@@ -59,7 +62,7 @@ export function headlinePresentation(headline: RuleUserHeadline): HeadlinePresen
   return HEADLINES[headline];
 }
 
-/** Why the headline is `undetermined` — appended to the headline sentence. */
+/** Why the headline is `undetermined`. Appended to the headline sentence. */
 export function undeterminedSentence(reason: QualificationUndeterminedReason): string {
   return reason === 'no-condition'
     ? 'The rule carries no condition expression.'

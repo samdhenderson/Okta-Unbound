@@ -1,11 +1,12 @@
 /**
  * @module sidepanel/export/descriptors/devices
- * @description The Devices export descriptor — a whole-org device inventory export.
+ * @description The Devices export descriptor: a whole-org device inventory export.
  *
- * Exports every device in the org (optionally narrowed by a built `search`
- * expression) with base lifecycle + profile (platform/model/serial) columns. Uses
- * a local lenient schema so org-specific device profile fields pass through
- * untouched.
+ * @remarks
+ * - Exports every device in the org, optionally narrowed by a built `search` expression,
+ *   with base lifecycle and profile (platform, model, serial) columns.
+ * - Validates with a local lenient schema, so org-specific device profile fields pass
+ *   through untouched.
  */
 
 import { z } from 'zod';

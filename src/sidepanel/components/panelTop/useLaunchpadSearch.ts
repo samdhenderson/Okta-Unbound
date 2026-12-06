@@ -1,14 +1,15 @@
 /**
  * @module sidepanel/components/panelTop/useLaunchpadSearch
- * @description The launchpad's data half: the org search behind search mode,
- * shaped into the groups {@link module:sidepanel/components/panelTop/Launchpad}
- * renders.
+ * @description The launchpad's data half: the org search behind search mode, shaped into the
+ * groups {@link module:sidepanel/components/panelTop/Launchpad} renders.
  *
- * Three sources (`useOrgEntityIndex`, `useEntitySearchSources`,
- * `useJumpResolver`), with their cost gated on `enabled`: a closed menu issues
- * no search, and closing clears the resolver so a reopened menu starts clean.
- * The shell passes the menu's open state into `OrgEntityIndexContext`'s
- * `enabled` as well.
+ * @remarks
+ * - Reads three sources (`useOrgEntityIndex`, `useEntitySearchSources`, `useJumpResolver`),
+ *   with their cost gated on `enabled`: a closed menu issues no search, and closing clears the
+ *   resolver so a reopened menu starts clean.
+ * - The shell passes the menu's open state into `OrgEntityIndexContext`'s `enabled` as well.
+ *
+ * @see docs/page-shell.md
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useOktaApi } from '../../hooks/useOktaApi';
@@ -33,8 +34,8 @@ import type {
 } from './launchpadModel';
 
 /**
- * The kinds the launchpad searches — every kind the panel can open.
- * Module-level because `useEntitySearchSources` memoizes on this reference.
+ * The kinds the launchpad searches: every kind the panel can open. Module-level because
+ * `useEntitySearchSources` memoizes on this reference.
  */
 const LAUNCHPAD_KINDS = ['group', 'app', 'rule', 'policy', 'user'] as const;
 
@@ -50,7 +51,7 @@ export interface UseLaunchpadSearchOptions {
   enabled: boolean;
   /** The search box's value, from `useLaunchpad`. */
   query: string;
-  /** Recently opened entities, current one excluded — shown when the box is cleared. */
+  /** Recently opened entities, current one excluded. Shown when the box is cleared. */
   recents: ReadonlyArray<LaunchpadEntity>;
   /** Panel commands, which search also matches on label. */
   commands: ReadonlyArray<LaunchpadVerb>;
@@ -76,18 +77,13 @@ export interface UseLaunchpadSearchResult {
   sourceNotes: ReadonlyArray<SearchSourceNote>;
   /** Shortest name query the org search acts on. */
   minChars: number;
-  /** Resolve an Okta id in the box — Enter with nothing highlighted. */
+  /** Resolve an Okta id in the box. Enter with nothing highlighted. */
   submitId: () => void;
   /** Open an entity in the panel. */
   openEntity: (entity: LaunchpadEntity) => void;
 }
 
-/**
- * Wire the launchpad's search to the org.
- *
- * @param options - See {@link UseLaunchpadSearchOptions}.
- * @returns See {@link UseLaunchpadSearchResult}.
- */
+/** Wire the launchpad's search to the org. */
 export function useLaunchpadSearch({
   enabled,
   query,

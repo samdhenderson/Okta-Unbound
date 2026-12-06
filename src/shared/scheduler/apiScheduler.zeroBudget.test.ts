@@ -1,5 +1,5 @@
 /**
- * Tests for `D-094`: a rate-limit budget of `0` must not read as spare capacity.
+ * Tests that a rate-limit budget of `0` must not read as spare capacity.
  *
  * `X-Rate-Limit-Limit: 0` parses finitely and is recorded, so the fail-open is
  * at the **division**: `(n / 0) * 100` is `Infinity` or `NaN`, and neither is

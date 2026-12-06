@@ -1,13 +1,14 @@
 /**
  * @module shared/rules/builder/sentence/rowIntents
- * @description The sentence editor's row intents — change a condition's
- * operator, ignore case, delete or duplicate a row — each from a {@link RuleDoc} and a row path to text
+ * @description The sentence editor's row intents: change a condition's operator, ignore case,
+ * delete or duplicate a row. Each takes a {@link RuleDoc} and a row path and returns text
  * patches with a status message, or a coded refusal.
  *
- * Every intent compiles to the tree edits. A row's subject, its right side
- * and a duplicated row are carried as written (`keep`), so their bytes never
- * change; only the text the intent rewrites is printed, through the proved
- * printer.
+ * @remarks
+ * - Every intent compiles to the tree edits.
+ * - A row's subject, its right side and a duplicated row are carried as written (`keep`), so
+ *   their bytes never change. Only the text the intent rewrites is printed, through the proved
+ *   printer.
  */
 
 import { SURFACES } from '../../dialect/catalog';
@@ -43,7 +44,11 @@ import type {
   SentenceValue,
 } from './types';
 
-/** The node a sentence value or row was read from. */
+/**
+ * The node a sentence value or row was read from.
+ *
+ * @throws When the path leads to no node in the tree.
+ */
 export function nodeOf(tree: TreeNode, path: NodePath): TreeNode {
   const node = nodeAt(tree, path);
   if (!node) throw new Error('sentence: a read path leads nowhere');
@@ -52,7 +57,7 @@ export function nodeOf(tree: TreeNode, path: NodePath): TreeNode {
 
 /**
  * A row's text as it moves or is copied: its full extent, parentheses
- * included — except the operand of a `!`, whose parentheses belong to the
+ * included, except the operand of a `!`, whose parentheses belong to the
  * `!(…)` around it and stay there.
  *
  * @param tree - The tree the row was read from.
@@ -86,9 +91,9 @@ function adaptRight(
 
 /**
  * A condition rewritten with another operator, as a draft: the subject kept
- * as written on its side, the right side adapted to the operator's shape —
- * dropped for one that takes none, made a list for `oneOf`, its first item
- * kept on leaving it.
+ * as written on its side, the right side adapted to the operator's shape
+ * (dropped for one that takes none, made a list for `oneOf`, its first item
+ * kept on leaving it).
  *
  * @returns The draft, or `undefined` when the surface's dialect has no writers.
  */
@@ -202,8 +207,8 @@ export function rowAt(
 }
 
 /**
- * The path a row's removal deletes: the row, or — when it is the lone child
- * of a group with no text of its own (a `!` around one thing) — that group,
+ * The path a row's removal deletes: the row, or, when it is the lone child
+ * of a group with no text of its own (a `!` around one thing), that group,
  * and so on up, so no group is ever left empty.
  */
 export function removalPath(sentence: Sentence, path: NodePath): NodePath {
@@ -235,7 +240,7 @@ export function deleteRow(doc: RuleDoc, ctx: SentenceContext, path: NodePath): S
 
 /**
  * Put a draft into a group at a position: joined with the group's own
- * connective, or — for a group of one lone child — written as a new `||`
+ * connective, or, for a group of one lone child, written as a new `||`
  * (for `none`) or `&&` group of the child and the draft.
  *
  * @param doc - The document.

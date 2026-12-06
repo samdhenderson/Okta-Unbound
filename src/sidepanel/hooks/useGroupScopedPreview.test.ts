@@ -269,7 +269,7 @@ describe('useGroupScopedPreview', () => {
     expect(other.rows.every((row) => row.result.outcome === 'unevaluable')).toBe(true);
   });
 
-  it('decides a roster member of another named group as a match in a mixed group-or-attribute condition (I-064)', async () => {
+  it('decides a roster member of another named group as a match in a mixed group-or-attribute condition', async () => {
     const { request } = groupOf(4);
     // OTHER_ID's roster is member 1 alone (Sales: the attribute side says no).
     const serve = vi.fn(async (url: string) => {
@@ -306,7 +306,7 @@ describe('useGroupScopedPreview', () => {
     ]);
   });
 
-  it('holds no roster for another group whose read failed, and leaves its clauses unevaluable (I-064)', async () => {
+  it('holds no roster for another group whose read failed, and leaves its clauses unevaluable', async () => {
     const { request } = groupOf(4);
     const serve = vi.fn(async (url: string) => {
       if (url.startsWith(`/api/v1/groups/${OTHER_ID}/users`)) {
@@ -326,7 +326,7 @@ describe('useGroupScopedPreview', () => {
     expect(evaluation.rows.some((row) => row.result.outcome === 'unevaluable')).toBe(true);
   });
 
-  it('quotes one membership walk more for each other literal group id not yet held (I-064)', async () => {
+  it('quotes one membership walk more for each other literal group id not yet held', async () => {
     const { request } = groupOf(4);
     const { result } = setup(request);
     await act(() => result.current.pick(SALES));

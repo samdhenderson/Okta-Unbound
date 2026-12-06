@@ -1,25 +1,21 @@
 /**
  * @module sidepanel/components/rules/DuplicatesRung
- * @description The Rules tab's **Duplicates** rung: every set of rules that
- * share a condition, pushed from the list strip's **View duplicates**.
+ * @description The Rules tab's **Duplicates** rung: every set of rules that share a condition,
+ * pushed from the list strip's **View duplicates**.
  *
- * A pushed rung rather than a modal or an inline panel, so back returns to the
- * list with its scroll and filter, and **View** on a member pushes that rule's
- * detail on top of this rung. One card per set:
- *
- * - **Mergeable** (same condition, same exclusions) — `DuplicateSetCard`: pick
+ * @remarks
+ * - It is a pushed rung, so back returns to the list with its scroll and filter, and **View** on a
+ *   member pushes that rule's detail on top of this rung.
+ * - One card per set. **Mergeable** (same condition, same exclusions) is `DuplicateSetCard`: pick
  *   the kept rule, optionally rename it, read what it gains, **Review merge**.
- * - **Not mergeable** (same condition, different exclusions) — the exact
- *   difference, rule by rule, and no merge verb at all.
- * - **Merged** — a set merged in this visit, collapsed to what happened, with
- *   `affirm-flash` as it lands.
- *
- * A set keeps its number while the rung is open: a merged set stays *Set 1*
- * after the reload drops it from detection, so the numbering never shifts
- * under the reader.
- *
- * A leaf: it reads nothing and writes nothing. The merge itself is the host's
- * (`hooks/useRuleMerge`), which renders the `VerbRunner` confirm.
+ * - **Not mergeable** (same condition, different exclusions) shows the exact difference, rule by
+ *   rule, and has no merge verb.
+ * - **Merged** is a set merged in this visit, collapsed to what happened, with `affirm-flash` as it
+ *   lands.
+ * - A set keeps its number while the rung is open: a merged set stays *Set 1* after the reload
+ *   drops it from detection.
+ * - A leaf: it reads nothing and writes nothing. The merge itself is the host's
+ *   (`hooks/useRuleMerge`), which renders the `VerbRunner` confirm.
  */
 import React, { useState } from 'react';
 import { AlertMessage, EmptyState } from '../shared';
@@ -49,7 +45,7 @@ export interface DuplicatesRungProps {
    * every card then shows its facts and no **Review merge**.
    */
   onReviewMerge?: (request: MergeSetRequest) => void;
-  /** A notice about the last merge — the actor that could not be named. */
+  /** A notice about the last merge: the actor that could not be named. */
   notice?: AlertMessageData | null;
   /** Dismiss {@link DuplicatesRungProps.notice}. */
   onDismissNotice?: () => void;

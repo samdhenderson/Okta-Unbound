@@ -1,9 +1,11 @@
 /**
  * @module sidepanel/components/rules/builder/sentence/valueTargets
- * @description What a value token knows about its value: its type (for the
- * steps it takes), the words on its chip, and the picker target it opens —
- * and, for an open step or function picker, the step or call as the current
- * text reads it, so a field in the picker never shows a stale value.
+ * @description What a value token knows about its value: its type (for the steps it takes),
+ * the words on its chip, and the picker target it opens. For an open step or function picker
+ * it also reads the step or call as the current text has it, so a field in the picker never
+ * shows a stale value.
+ *
+ * @see docs/rule-builder.md
  */
 import {
   allPlaced,

@@ -1,10 +1,12 @@
 /**
  * @module sidepanel/components/members/memberFacts
- * @description Builds the fact rows a member row's disclosure lists: browseable profile attributes and lifecycle dates.
+ * @description Builds the fact rows a member row's disclosure lists: browseable profile
+ * attributes and lifecycle dates.
  *
- * Pure: no React and no I/O. The lifecycle rows come from
- * `users/profileAttributes`' `lifecycleAttributes`, so the member row and the
- * user page share labels and order.
+ * @remarks
+ * - Pure: no React and no I/O.
+ * - The lifecycle rows come from `users/profileAttributes`' `lifecycleAttributes`, so the member
+ *   row and the user page share labels and order.
  */
 import type { OktaUser } from '../../../shared/types';
 import { lifecycleAttributes } from '../users/profileAttributes';
@@ -12,8 +14,8 @@ import { EXCLUDED_ATTRIBUTES, dimensionTitle } from './memberAnalytics';
 import type { MemberFact } from './MemberFactList';
 
 /**
- * The member's browseable profile attributes — the same set the composition
- * facets offer, so a value that looks wrong in a row can be filtered on.
+ * The member's browseable profile attributes: the same set the composition facets offer, so a
+ * value that looks wrong in a row can be filtered on.
  *
  * @returns Facts with a non-empty scalar value, key-sorted.
  */

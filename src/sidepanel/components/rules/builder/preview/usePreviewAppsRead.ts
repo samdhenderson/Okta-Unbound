@@ -1,23 +1,25 @@
 /**
  * @module sidepanel/components/rules/builder/preview/usePreviewAppsRead
- * @description The impact panel's quoted read of every app assigned to each
- * target group: `GET /api/v1/groups/{id}/apps?limit=200`, one Link-header walk per
- * group, all inside one `coreApi.runOperation` (a leg per group, with the activity
- * bar's Cancel).
+ * @description The impact panel's quoted read of every app assigned to each target group:
+ * `GET /api/v1/groups/{id}/apps?limit=200`.
  *
- * **Never reads unasked.** The snapshot's Group Push list is the free answer; this
- * runs only when the reader presses the offer, and only while the rung is active.
- * The offer's quote names one app-assignment walk per group not yet read.
+ * @remarks
+ * - One Link-header walk per group, all inside one `coreApi.runOperation` (a leg per group,
+ *   with the activity bar's Cancel).
+ * - Never reads unasked. The snapshot's Group Push list is the free answer; this runs only
+ *   when the reader presses the offer, and only while the rung is active. The offer's quote
+ *   names one app-assignment walk per group not yet read.
+ * - A group's list is held only when whole. A group whose walk failed, was cancelled, or
+ *   dropped a row that failed validation is left unread (its Group Push list stays the
+ *   answer for it) and the offer returns, so a partial list is never shown as the assigned
+ *   apps.
+ * - The offer reads "Retry" only while a group still wanted has actually failed, tracked per
+ *   group: adding a group the read never tried does not turn the offer into a retry.
+ * - Each row is validated with `oktaAppListItemSchema` at the boundary and reduced to id and
+ *   label.
+ * - Held in React state only, per org, never persisted. Logs carry codes and counts.
  *
- * **A group's list is held only when whole.** A group whose walk failed, was
- * cancelled, or dropped a row that failed validation is left unread (its Group
- * Push list stays the answer for it) and the offer returns, so a partial list is
- * never shown as the assigned apps. The offer reads "Retry" only while a group
- * still wanted has actually failed, tracked per group: adding a group the read
- * never tried does not turn the offer into a retry. Each row is validated with
- * `oktaAppListItemSchema` at the boundary and reduced to id and label.
- *
- * Held in React state only, per org, never persisted; logs carry codes and counts.
+ * @see docs/rule-builder.md
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { oktaAppListItemSchema } from '../../../../../shared/schemas/okta';
@@ -77,8 +79,6 @@ interface Held {
 
 /**
  * Own the full app-assignment read for the open builder's target groups.
- *
- * @param options - See {@link UsePreviewAppsReadOptions}.
  */
 export function usePreviewAppsRead({
   api,

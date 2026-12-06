@@ -1,9 +1,11 @@
 /**
  * @module sidepanel/components/rules/builder/sentence/AddGroupPopover
- * @description The membership row's "+ Group" picker: the org's group search,
- * leaving out the groups the row already names. Picking one adds its id to
- * the row — or, on a row that names groups by name, switches it to these
- * groups by id.
+ * @description The membership row's "+ Group" picker: the org's group search, leaving out the
+ * groups the row already names.
+ *
+ * @remarks
+ * - Picking one adds its id to the row. On a row that names groups by name, it switches the
+ *   row to these groups by id.
  */
 import React, { useState } from 'react';
 import { Popover } from '../../../shared';
@@ -22,11 +24,7 @@ interface AddGroupPopoverProps {
   control: RowPanelControl;
 }
 
-/**
- * The add-group picker.
- *
- * @param props - See {@link AddGroupPopoverProps}.
- */
+/** The add-group picker. */
 const AddGroupPopover: React.FC<AddGroupPopoverProps> = ({ item, control }) => {
   const { actions, searchGroups, rememberGroup } = useSentence();
   const [query, setQuery] = useState('');

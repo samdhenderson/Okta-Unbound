@@ -456,7 +456,7 @@ describe('useOktaTabContext reload recovery', () => {
     expect(sendCount()).toBe(afterFirstAttempt);
     // Guards a retry timer firing after teardown. React 19 deleted the
     // "unmounted component" warning in favour of the act() one, so only the act()
-    // message can actually fire and only it is named here. (D-022)
+    // message can actually fire and only it is named here.
     expect(
       consoleError.mock.calls.filter(([first]) => /not wrapped in act/i.test(String(first))),
     ).toEqual([]);

@@ -315,7 +315,7 @@ describe('RulesTab characterization', () => {
   });
 
   /*
-    Okta's rule engine only ever adds (D-052): activating writes memberships into
+    Okta's rule engine only ever adds: activating writes memberships into
     every target group, and pausing the rule again removes none of them. With no
     symmetric undo the verb sits behind **More** with a confirm, and the endpoint
     fires only on confirm.
@@ -367,8 +367,8 @@ describe('RulesTab characterization', () => {
   });
 
   /*
-    Deactivation sits in the rung's **More** tier for the same D-052 reason as
-    activation. Its gate is `RuleImpactModal`, which names who is affected rather
+    Deactivation sits in the rung's **More** tier for the same reason as
+    activation (Okta does not retract membership on deactivate). Its gate is `RuleImpactModal`, which names who is affected rather
     than describing it — so the verb needs no second dialog of its own.
   */
   it('gates deactivation behind the impact modal, committing only on confirm', async () => {
@@ -448,9 +448,9 @@ describe('RulesTab characterization', () => {
     expect(screen.queryByTestId('rule-r2')).not.toBeInTheDocument();
   });
 
-  it('keeps a broken rule reachable — it is neither active nor hidden (D-085)', async () => {
+  it('keeps a broken rule reachable — it is neither active nor hidden', async () => {
     // An INVALID rule is one Okta can no longer evaluate. It is not active, so it
-    // must be reachable through its own Status pill, Broken (ADR-0024).
+    // must be reachable through its own Status pill, Broken.
     rulesFetchResponse = () => ({
       success: true,
       data: [...DEFAULT_RAW_RULES, rawRule({ id: 'r3', name: 'Broken Rule', status: 'INVALID' })],

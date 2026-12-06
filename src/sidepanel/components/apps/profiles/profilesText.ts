@@ -2,12 +2,14 @@
  * @module sidepanel/components/apps/profiles/profilesText
  * @description Every sentence the Profiles pane says, each derived from a code.
  *
- * Nothing here decides anything: a reason code, a step, a value comes in and a
- * sentence goes out, so copy can be rewritten without moving a gate
- * (`docs/claims.md`). Counts and paces only — never a duration, which would be
- * a forecast of other traffic the panel does not know.
+ * @remarks
+ * - Nothing here decides anything: a reason code, a step or a value comes in and a sentence
+ *   goes out, so copy can be rewritten without moving a gate.
+ * - It states counts and paces only, never a duration, which would be a forecast of other
+ *   traffic the panel does not know.
+ * - Values are PII: rendered, never logged.
  *
- * Values are **PII** — rendered, never logged.
+ * @see docs/claims.md
  */
 import { pluralize } from '@/shared/utils/plural';
 import type {
@@ -38,9 +40,10 @@ export function offerSentence(appLabel: string): string {
 
 /**
  * The offer's cost line: pages and pace, then the membership walks, then that
- * nothing is written. `null` cost — the counts could not be read — says that.
+ * nothing is written.
  *
- * @param cost - The paced cost, or `null`.
+ * @param cost - The paced cost, or `null` when the counts could not be read; the line then says
+ *   so.
  */
 export function scanCostText(cost: AssignmentScanCost | null): string {
   const tail = 'then the members of each assigned group. Nothing is written to Okta.';
@@ -73,11 +76,10 @@ export function exclusionText(reason: AttributeExclusionReason): string {
 }
 
 /**
- * Nothing comparable is only ever stated when **every** attribute is personal
- * to the user; any other exclusion leaves the reason on screen instead.
+ * Whether the pane may say "nothing to scan". That is stated only when **every** attribute is
+ * personal to the user; any other exclusion leaves the reason on screen instead.
  *
  * @param attributes - The preflight's split.
- * @returns Whether the pane may say "nothing to scan".
  */
 export function everyAttributePersonal(attributes: ComparableAttributeSet): boolean {
   return (

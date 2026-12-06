@@ -2,15 +2,16 @@
  * @module sidepanel/components/export/FilterConditionRow
  * @description One condition of the Export filter builder: attribute, comparison, value.
  *
- * The attribute and comparison pickers list only what the export declares —
- * every comparison carries a doc citation in its descriptor, and a custom
- * attribute comes from the org's profile schema. The value control follows the
- * attribute's type: a list for an enum or boolean, a date picker for a date, a
- * day count for the "days ago" comparisons, text otherwise. A row that cannot
- * compile says why under its value, from a typed {@link ConditionIssue}.
- *
- * At 480px the three controls sit on one line; at 360px they stack, with the
- * remove button beside the attribute.
+ * @remarks
+ * - The attribute and comparison pickers list only what the export declares: every
+ *   comparison carries a doc citation in its descriptor, and a custom attribute comes from
+ *   the org's profile schema.
+ * - The value control follows the attribute's type: a list for an enum or boolean, a date
+ *   picker for a date, a day count for the "days ago" comparisons, text otherwise.
+ * - A row that cannot compile says why under its value, from a typed
+ *   {@link ConditionIssue}.
+ * - At 480px the three controls sit on one line; at 360px they stack, with the remove
+ *   button beside the attribute.
  */
 import React from 'react';
 import { IconButton, Input, Select } from '../shared';

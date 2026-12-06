@@ -418,7 +418,7 @@ describe('makeApiRequest response shapes', () => {
   });
 
   // A 429's `x-rate-limit-reset` is the scheduler's only authoritative statement
-  // of when it may come back, so the failure arm must carry it (D-064).
+  // of when it may come back, so the failure arm must carry it.
   it('non-ok response carries its headers, so the scheduler can read rate-limit headers on 429', async () => {
     fetchMock.mockResolvedValue(
       res({}, { status: 429, headers: { 'x-rate-limit-reset': '1700000000' } }),
@@ -431,7 +431,7 @@ describe('makeApiRequest response shapes', () => {
   });
 
   // The failure arm of `RequestResult` guarantees a status, so a throw reports the
-  // explicit no-HTTP-response sentinel rather than omitting the field (D-007a).
+  // explicit no-HTTP-response sentinel rather than omitting the field.
   // Headers and data stay absent.
   it('fetch rejects → success:false with the message and the no-HTTP-status sentinel', async () => {
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
@@ -821,7 +821,7 @@ describe('getAppInfo', () => {
     await expect(send({ action: 'getAppInfo' }).response).resolves.toEqual({
       success: true,
       // `appLabel` is deliberately undefined here: the DOM cannot supply it and the
-      // fetch that could is skipped, because nothing reads the field (D-059).
+      // fetch that could is skipped, because nothing reads the field.
       data: { appId: APP_ID, appName: 'Page App', appLabel: undefined },
     });
     expect(fetchedEndpoints()).toEqual([]);
@@ -850,10 +850,10 @@ describe('getAppInfo', () => {
     });
   });
 
-  it('a payload that fails validation degrades to "Unknown" instead of being read raw (D-062)', async () => {
+  it('a payload that fails validation degrades to "Unknown" instead of being read raw', async () => {
     setPageUrl(`/admin/app/${APP_ID}`);
     // No `id` — `oktaAppListItemSchema` requires it, so `parseOkta` throws and the
-    // handler degrades exactly as a failed request does (D-062).
+    // handler degrades exactly as a failed request does.
     routeFetch([[`/api/v1/apps/${APP_ID}`, () => res({ label: 'Only Label' })]]);
 
     await expect(send({ action: 'getAppInfo' }).response).resolves.toEqual({

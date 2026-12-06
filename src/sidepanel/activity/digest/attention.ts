@@ -1,8 +1,13 @@
 /**
  * @module sidepanel/activity/digest/attention
- * @description What makes a fact worth a look, and in what order a view shows
- * those facts first. Each reason is a logged fact (a failure, Okta's own
- * verdict, ThreatInsight's flag), never an inference about intent.
+ * @description What makes a fact worth a look, and in what order a view shows those facts
+ * first.
+ *
+ * @remarks
+ * - Each reason is a logged fact (a failure, Okta's own verdict, ThreatInsight's flag), never
+ *   an inference about intent.
+ *
+ * @see docs/activity.md
  */
 
 /** Why a fact is worth a look. */

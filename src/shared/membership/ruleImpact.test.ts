@@ -184,7 +184,7 @@ describe('classifyGroupImpact', () => {
   });
 
   /**
-   * The naming defect D-052 fixed: this population is the same three ways, and
+   * Guards a naming defect: this population is the same three ways, and
    * only one of the three verbs moves anybody. The engine must not answer the
    * deactivate question with a set named for access loss.
    */
@@ -235,7 +235,7 @@ describe('summarizeRuleImpact', () => {
     expect(summary.emptyRuleInventory).toBe(false);
   });
 
-  // D-047: `totalHeldSolely === 0` alone cannot tell an admin "there was
+  // `totalHeldSolely === 0` alone cannot tell an admin "there was
   // nothing to check this rule against" apart from "this was checked against
   // the full inventory and nothing collides" — both leave it at 0. The flag
   // must distinguish them.

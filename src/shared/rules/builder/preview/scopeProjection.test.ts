@@ -31,7 +31,7 @@ const member = {
   },
 } satisfies OktaUser;
 
-describe('heldMember type (I-058)', () => {
+describe('heldMember type', () => {
   const typed = { ...member, type: { id: 'otyFAKE0000000000001' } } as OktaUser;
 
   it('keeps type.id in both modes, so the custom-type count can read it', () => {

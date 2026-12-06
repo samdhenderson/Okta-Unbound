@@ -1,7 +1,9 @@
 /**
  * @module sidepanel/components/entityActivity/byWhom
- * @description Who made a change, in words: a rule by name, a person by name,
- * themself, or the class of actor Okta logged.
+ * @description Names who made a change: a rule by name, a person by name, themself, or
+ * the class of actor Okta logged.
+ *
+ * @see docs/activity.md
  */
 import type { ActorAttribution } from '../../activity/actorAttribution';
 import { ACTOR_CLASS_LABELS } from './activityCopy';
@@ -9,7 +11,6 @@ import { ACTOR_CLASS_LABELS } from './activityCopy';
 /**
  * Who made a change, in words.
  *
- * @param attribution - The change's attribution.
  * @param ruleNames - Group-rule names by id.
  */
 export function byWhom(

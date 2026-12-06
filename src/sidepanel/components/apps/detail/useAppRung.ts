@@ -1,13 +1,14 @@
 /**
  * @module sidepanel/components/apps/detail/useAppRung
- * @description The Apps tab's sub-navigation: one view stack whose pushed view
- * is an app's detail rung, the reads that rung and the tab's header share, and
- * the one-shot deep link that opens it — at a pane, when the link names one.
+ * @description The Apps tab's sub-navigation: one view stack whose pushed view is an app's
+ * detail rung, the reads that rung and the tab's header share, and the one-shot deep link that
+ * opens it, at a pane when the link names one.
  *
- * Held by the tab rather than the rung because the header is the tab's: its
- * facts — the assignment counts, the certificate — come from
- * {@link module:sidepanel/components/apps/detail/useAppDetail}, so the reads live
- * where both the header and the rung can see them.
+ * @remarks
+ * - Held by the tab rather than the rung because the header is the tab's. Its facts (the
+ *   assignment counts, the certificate) come from
+ *   {@link module:sidepanel/components/apps/detail/useAppDetail}, so the reads live where both
+ *   the header and the rung can see them.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { AppDestination } from '../../../contexts/NavigationContext';
@@ -20,7 +21,7 @@ import type { AppArrival } from './useAppArrival';
 
 /** Options for {@link useAppRung}. */
 export interface UseAppRungOptions {
-  /** The full app inventory — a deep link and a pushed app resolve against it. */
+  /** The full app inventory. A deep link and a pushed app resolve against it. */
   apps: readonly OktaAppListItem[];
   oktaOrigin: string | null | undefined;
   targetTabId: number | null;
@@ -34,7 +35,7 @@ export interface UseAppRungOptions {
   selectedAppId?: string | null;
   /**
    * Where in {@link UseAppRungOptions.selectedAppId}'s rung to land. Read at the
-   * moment the id is applied — {@link UseAppRungOptions.onAppSelected} clears it.
+   * moment the id is applied, because {@link UseAppRungOptions.onAppSelected} clears it.
    */
   selectedAppDestination?: AppDestination | null;
   /** Invoked once {@link UseAppRungOptions.selectedAppId} has been applied. */
@@ -45,7 +46,7 @@ export interface UseAppRungOptions {
 export interface UseAppRungResult {
   /** The tab's view stack; at the root, the list is on screen. */
   nav: ViewStack<OktaAppListItem>;
-  /** The pushed rung's container — focus moves here on a push. */
+  /** The pushed rung's container. Focus moves here on a push. */
   detailViewRef: React.RefObject<HTMLDivElement | null>;
   /** The open app, re-resolved against the live inventory; `undefined` at the root. */
   detailApp: OktaAppListItem | undefined;
@@ -65,8 +66,6 @@ const appCrumbKey = (app: OktaAppListItem): string => app.id;
 
 /**
  * Own the Apps tab's rung navigation.
- *
- * @param options - See {@link UseAppRungOptions}.
  */
 export function useAppRung({
   apps,

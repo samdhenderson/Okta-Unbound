@@ -1,26 +1,24 @@
 /**
  * @module shared/rules/consolidation
- * @description Pure detection of duplicate group rules (Feature A4): rules that
- * match exactly the same people, and rules that share a condition but differ in
- * who they exclude.
+ * @description Pure detection of duplicate group rules: rules that match exactly the same
+ * people, and rules that share a condition but differ in who they exclude.
  *
- * A merge keeps one rule, saves the union of the set's target groups onto it in
- * place, and retires the others. Two rules may be merged only when they match
- * the same people — the same parsed expression **and** the same exclusions — so
- * the merged rule changes nobody's membership. {@link findMergeableRuleGroups}
- * finds those sets; {@link findExclusionDifferRuleGroups} finds the near misses
- * (same condition, different exclusions) a reader should see but cannot merge.
- *
- * All pure. The writes, their order and their audit live in `hooks/useRuleMerge`.
- *
- * @see {@link findMergeableRuleGroups}
- * @see {@link findExclusionDifferRuleGroups}
+ * @remarks
+ * - A merge keeps one rule, saves the union of the set's target groups onto it in place, and
+ *   retires the others.
+ * - Two rules may be merged only when they match the same people (the same parsed expression
+ *   and the same exclusions), so the merged rule changes nobody's membership.
+ *   {@link findMergeableRuleGroups} finds those sets.
+ * - {@link findExclusionDifferRuleGroups} finds the near misses (same condition, different
+ *   exclusions) a reader should see but cannot merge.
+ * - Everything here is pure. The writes, their order and their audit live in
+ *   `hooks/useRuleMerge`.
  */
 
 import type { OktaGroupRule } from '../types';
 import { parseRuleExpression } from '../ruleEvaluator';
 
-/** The `POST /api/v1/groups/rules` body — the create-a-rule write's payload. */
+/** The `POST /api/v1/groups/rules` body: the create-a-rule write's payload. */
 export interface CreateRulePayload {
   type: string;
   name: string;
@@ -56,16 +54,13 @@ function expressionKey(rule: OktaGroupRule): string | null {
 /**
  * The identity a rule must share with another for the two to be merged: its
  * parsed match expression plus its excluded users, excluded groups and included
- * groups. Two rules are merge-safe only when every one of these is identical —
- * the expression alone decides nothing, because an exclusion list changes who a
- * rule matches.
+ * groups. Two rules are merge-safe only when every one of these is identical: the
+ * expression alone decides nothing, because an exclusion list changes who a rule matches.
  *
- * The expression is compared as a **parse tree**, not as text: whitespace falls
- * out of the tree, and string literals and attribute names keep their case, since
- * Okta compares both case-sensitively. An expression the parser rejects is
- * compared as its exact trimmed text. Either way the comparison errs towards
- * "different": two rules this key separates may still match the same people, but
- * two rules it joins always do.
+ * The expression is compared as {@link conditionKey} does (a parse tree, or the exact
+ * trimmed text when the parser rejects it). The comparison errs towards "different": two
+ * rules this key separates may still match the same people, but two rules it joins always
+ * do.
  *
  * @param rule - A raw rule, or one rebuilt with its `conditions.people` intact.
  * @returns The key, or `null` for a rule with no expression (never merge-safe).
@@ -90,8 +85,8 @@ function sortedIds(value: unknown): string[] {
 }
 
 /**
- * Whether every rule shares one {@link mergeIdentityKey} — the gate a merge
- * re-checks on freshly read raw rules before it writes anything.
+ * Whether every rule shares one {@link mergeIdentityKey}: the gate a merge re-checks on
+ * freshly read raw rules before it writes anything.
  *
  * Requiring 2+ rules is {@link findMergeableRuleGroups}'s job, not this gate's.
  *
@@ -106,7 +101,7 @@ export function haveIdenticalConditions(rules: OktaGroupRule[]): boolean {
 
 /** A set of rules that share identical conditions. */
 export interface MergeableRuleGroup {
-  /** The shared match expression, verbatim from the set's first rule — for display only. */
+  /** The shared match expression, verbatim from the set's first rule. For display only. */
   expression: string;
   /** The rules sharing it (2+). */
   rules: OktaGroupRule[];
@@ -115,10 +110,9 @@ export interface MergeableRuleGroup {
 }
 
 /**
- * Group rules by {@link mergeIdentityKey}, keeping only groups of 2+ — these
- * match exactly the same people, so they merge into one rule carrying the union
- * of their target groups with no change to who is matched. Rules with an empty
- * expression are ignored.
+ * Group rules by {@link mergeIdentityKey}, keeping only groups of 2+. These match exactly
+ * the same people, so they merge into one rule carrying the union of their target groups
+ * with no change to who is matched. Rules with an empty expression are ignored.
  *
  * @param rules - All group rules to scan, with `conditions.people` intact.
  * @returns One {@link MergeableRuleGroup} per multi-rule cluster.
@@ -157,12 +151,12 @@ export function findMergeableRuleGroups(rules: OktaGroupRule[]): MergeableRuleGr
 }
 
 /**
- * A set of rules that share a match expression but not their exclusions — the
- * near miss a merge must refuse. Merging them would copy one rule's exclusions
- * onto the others' groups and change who is matched.
+ * A set of rules that share a match expression but not their exclusions: the near miss a
+ * merge must refuse. Merging them would copy one rule's exclusions onto the others' groups
+ * and change who is matched.
  */
 export interface ExclusionDifferRuleGroup {
-  /** The shared match expression, verbatim from the set's first rule — for display only. */
+  /** The shared match expression, verbatim from the set's first rule. For display only. */
   expression: string;
   /** Every rule carrying that expression (2+), in input order. */
   rules: OktaGroupRule[];
@@ -170,7 +164,7 @@ export interface ExclusionDifferRuleGroup {
 
 /**
  * Group rules by match expression alone, and keep each group whose rules do not
- * all share one {@link mergeIdentityKey} — same condition, different exclusions.
+ * all share one {@link mergeIdentityKey}: same condition, different exclusions.
  *
  * The sibling of {@link findMergeableRuleGroups}. A group that holds a mergeable
  * pair **and** a third rule with other exclusions appears in both answers: the

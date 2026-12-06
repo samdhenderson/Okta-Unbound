@@ -1,9 +1,10 @@
 /**
  * @module sidepanel/components/rules/builder/sentence/MappingRows
- * @description A profile mapping's value rows: **Use** (and, after a
- * condition, **Otherwise use**), each a 96px label column then the value's
- * tokens, separated by a top border. Not draggable and without a ⋯ menu: a
- * value row is not one of a group's rows.
+ * @description A profile mapping's value rows: **Use**, and after a condition, **Otherwise
+ * use**. Each is a 96px label column, then the value's tokens, separated by a top border.
+ *
+ * @remarks
+ * - Not draggable and without a ⋯ menu. A value row is not one of a group's rows.
  */
 import React from 'react';
 import type { SentenceValue } from '../../../../../shared/rules/builder/sentence/types';
@@ -20,11 +21,7 @@ interface MappingRowProps {
   value: SentenceValue;
 }
 
-/**
- * One value row.
- *
- * @param props - See {@link MappingRowProps}.
- */
+/** One value row. */
 export const MappingRow: React.FC<MappingRowProps> = ({ which, value }) => {
   const control = useRowPanel();
   const label = MAPPING_ROW_LABEL[which];

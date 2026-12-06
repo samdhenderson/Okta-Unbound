@@ -1,18 +1,16 @@
 /**
  * @module sidepanel/components/users/UserProfileAttributeList
- * @description Renders one block's worth of profile attributes in whichever of the
- * three layouts the admin chose — the label/value half of `UserProfilePane`.
+ * @description Renders one block's worth of profile attributes in whichever of the three layouts
+ * the admin chose: the label/value half of `UserProfilePane`.
  *
- * **No truncation, ever.** Every layout wraps (`break-words` plus `text-pretty`)
- * and the value column takes whatever height it needs; a `truncate` here would be
- * a regression, since the values most likely to overflow — a street address, a
- * long login — are the ones an admin opened the profile to read.
- *
- * Edit mode is a swapped `<dd>`, not a second component: with a `cells` map the
- * matching `<dd>` renders through
- * {@link module:sidepanel/components/users/ProfileEditCell}, the same cell the
- * Compare view uses. An attribute with no cell renders the read-only markup
- * unchanged.
+ * @remarks
+ * - Values are never truncated. Every layout wraps (`break-words` plus `text-pretty`) and the
+ *   value column takes whatever height it needs. A `truncate` here would be a regression, since
+ *   the values most likely to overflow, such as a street address or a long login, are the ones an
+ *   admin opened the profile to read.
+ * - Edit mode is a swapped `<dd>`, not a second component. With a `cells` map the matching `<dd>`
+ *   renders through {@link module:sidepanel/components/users/ProfileEditCell}, the same cell the
+ *   Compare view uses. An attribute with no cell renders the read-only markup unchanged.
  */
 import React from 'react';
 import { Badge } from '../shared';
@@ -37,7 +35,7 @@ export interface UserProfileAttributeListProps {
   showRuleChips: boolean;
   /**
    * Attribute Okta name → the rule names that read it. An attribute absent from
-   * the map gets no chip, and `undefined` — no rule was consulted at all — gets no
+   * the map gets no chip, and `undefined` (no rule was consulted at all) gets no
    * chip anywhere, since a chip is a positive claim that a rule reads the value.
    */
   ruleReads: ProfileRuleReads | undefined;
@@ -80,7 +78,7 @@ const labelClasses: Record<ProfileAttributeLayout, string> = {
 };
 
 /**
- * The value cell — also the flex line the rules chip shares with the value. One
+ * The value cell, also the flex line the rules chip shares with the value. One
  * gap for all three layouts: a value-to-chip pairing is the same role whichever
  * layout is chosen.
  */
@@ -96,7 +94,7 @@ const LABEL_TYPE = 'text-xs font-medium text-neutral-600';
 /** The value type recipe. `break-words`/`text-pretty` are the no-truncation contract. */
 const VALUE_TYPE = 'min-w-0 break-words text-pretty text-sm font-medium text-neutral-900';
 
-/** `1 rule` / `3 rules` — the chip never says "rules" for one. */
+/** `1 rule` / `3 rules`. The chip never says "rules" for one. */
 function ruleChipLabel(count: number): string {
   return count === 1 ? '1 rule' : `${count} rules`;
 }

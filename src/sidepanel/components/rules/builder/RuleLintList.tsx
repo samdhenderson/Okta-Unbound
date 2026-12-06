@@ -1,18 +1,17 @@
 /**
  * @module sidepanel/components/rules/builder/RuleLintList
- * @description The builder's findings beneath the condition editor, grouped by
- * severity — problems, then warnings, then notes.
+ * @description The builder's findings beneath the condition editor, grouped by severity: problems,
+ * then warnings, then notes.
  *
- * Each row states the finding in plain words ({@link lintCopy}), offers its
- * location as `line:column` (selecting the span in the editor), names any other
- * rule it is about as an openable chip, and carries its fix as one button. The
- * region is static: rows are not announced per keystroke. A single polite status
- * line says how many issues there are, and says nothing when there are none —
- * a lint whose input has not loaded is silent, so zero findings is not asserted
- * as a clean draft.
- *
- * Severity drives the glyph colour through a `Record`, never a string branch; the
- * words come from `lintCopy`, so nothing here gates on copy.
+ * @remarks
+ * - Each row states the finding in plain words ({@link lintCopy}), offers its location as
+ *   `line:column` (selecting the span in the editor), names any other rule it is about as an
+ *   openable chip, and carries its fix as one button.
+ * - The region is static: rows are not announced per keystroke. A single polite status line says
+ *   how many issues there are, and says nothing when there are none. A lint whose input has not
+ *   loaded is silent, so zero findings is not asserted as a clean draft.
+ * - Severity drives the glyph colour through a `Record`, never a string branch. The words come from
+ *   `lintCopy`, so nothing here gates on copy.
  */
 import React from 'react';
 import { Button, EntityLink, ListRow, type GroupNameResolver } from '../../shared';
@@ -142,11 +141,7 @@ const LintRow: React.FC<LintRowProps> = ({
   );
 };
 
-/**
- * The findings list.
- *
- * @param props - See {@link RuleLintListProps}.
- */
+/** The findings list. */
 const RuleLintList: React.FC<RuleLintListProps> = ({ findings, ...rowProps }) => {
   const groups = SEVERITY_ORDER.map((severity) => ({
     severity,

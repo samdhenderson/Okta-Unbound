@@ -87,7 +87,7 @@ type Story = StoryObj<typeof meta>;
 export const Default: Story = {};
 
 /**
- * A row opens its app (ADR-0024); the list reads nothing per row. Retargeted from
+ * A row opens its app; the list reads nothing per row. Retargeted from
  * "expanding a row fetches counts": the counts are the app rung's header facts.
  */
 export const OpeningARow: Story = {

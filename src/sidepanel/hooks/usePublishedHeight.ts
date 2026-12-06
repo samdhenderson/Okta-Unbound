@@ -1,22 +1,21 @@
 /**
  * @module sidepanel/hooks/usePublishedHeight
- * @description Publish an element's measured height as a CSS custom property on an ancestor.
+ * @description Publish an element's measured height as a CSS custom property on an ancestor,
+ * so the band next to it can offset itself by exactly that height.
  *
- * The mechanism behind the side panel's sticky stack and the bottom reserve the docked
- * activity bar needs. Bands compete for the edges of the one shared scroller, and
- * whatever sits next to one has to clear it exactly: rather than hard-code an offset,
- * each band measures itself and publishes its height, and its neighbour consumes that
- * variable in its own `top` or `padding-bottom`. One owner per variable, always measured,
- * so it cannot drift when padding, font size or wrapping changes.
- *
- * Every tab stays mounted, so all page headers exist at once and one publishing to a
- * shared root would be overwritten by whichever hidden tab measured last. `scopeSelector`
- * lets a per-tab band publish to its own `TabPanel`; singletons pass no
- * selector and publish to the document root.
- *
- * Within one tab, several rungs stay mounted too, each with its own action strip, so a
- * strip publishing to its `TabPanel` shares the variable with the hidden rungs' strips.
- * `shared` makes them take turns — see {@link UsePublishedHeightOptions.shared}.
+ * @remarks
+ * - Bands compete for the edges of the one shared scroller. Each band measures itself and
+ *   publishes its height, and its neighbour consumes that variable in its own `top` or
+ *   `padding-bottom`. One owner per variable, always measured, so it cannot drift when
+ *   padding, font size or wrapping changes. The side panel's sticky stack and the bottom
+ *   reserve the docked activity bar needs both use it.
+ * - Every tab stays mounted, so all page headers exist at once, and one publishing to a
+ *   shared root would be overwritten by whichever hidden tab measured last.
+ *   `scopeSelector` lets a per-tab band publish to its own `TabPanel`. Singletons pass no
+ *   selector and publish to the document root.
+ * - Within one tab several rungs stay mounted too, each with its own action strip, so a strip
+ *   publishing to its `TabPanel` shares the variable with the hidden rungs' strips. `shared`
+ *   makes them take turns (see {@link UsePublishedHeightOptions.shared}).
  */
 import { useEffect, type RefObject } from 'react';
 
@@ -33,12 +32,12 @@ export interface UsePublishedHeightOptions {
    */
   enabled?: boolean;
   /**
-   * Several bands in one scope publish the same variable, only one of them on screen —
-   * the action strips of a tab's mounted rungs. Defaults to `false`.
+   * Several bands in one scope publish the same variable, only one of them on screen,
+   * as with the action strips of a tab's mounted rungs. Defaults to `false`.
    *
    * When set, a band publishes only while it has a box, and a band that loses its box
    * or unmounts removes the variable only if it was the last to publish it. Without
-   * this, a hidden rung's strip — measuring zero — would overwrite the visible one's
+   * this, a hidden rung's strip, measuring zero, would overwrite the visible one's
    * height, and a strip leaving the screen would leave its height behind on a rung
    * with no strip.
    */
@@ -86,7 +85,7 @@ export function usePublishedHeight(
     }
     const byScope = owners;
 
-    /** Withdraw the variable — in `shared` mode, only if this band holds it. */
+    /** Withdraw the variable; in `shared` mode, only if this band holds it. */
     const release = () => {
       if (shared && byScope.get(variable) !== node) return;
       byScope.delete(variable);

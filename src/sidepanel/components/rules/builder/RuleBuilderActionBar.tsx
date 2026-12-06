@@ -1,38 +1,31 @@
 /**
  * @module sidepanel/components/rules/builder/RuleBuilderActionBar
- * @description The builder rung's verb strip: save the condition, or create the rule,
- * copy the expression, step the draft's edits back and forward, and discard the draft.
+ * @description The builder rung's verb strip: save the condition, or create the rule, copy the
+ * expression, step the draft's edits back and forward, and discard the draft.
  *
- * Follows `UserActionBar`'s reference shape: the subject plus one callback per verb
- * in, the `ActionDescriptor[]` out, and no disclosure button of its own — `ActionBar`
- * owns **More**. A verb whose callback is absent is **omitted**, never disabled: the
- * rung's save gate (`ruleBuilderSave.builderSaveGate`) decides what is offered and the
- * rung states once why the rest is not.
+ * @remarks
+ * - It follows `UserActionBar`'s reference shape: the subject plus one callback per verb in, the
+ *   `ActionDescriptor[]` out. `ActionBar` owns **More**. A verb whose callback is absent is
+ *   omitted, never disabled: the rung's save gate (`ruleBuilderSave.builderSaveGate`) decides what
+ *   is offered and the rung states once why the rest is not.
+ * - **Save** (object: the rule) opens the confirm, then writes, and undo is offered from the
+ *   results. **Create** (object: the new rule) opens the confirm, and Okta creates it inactive, so
+ *   it adds no one yet. Both are in the row, `primary`. They never coexist (a subject is a rule or
+ *   it is new), so the strip has at most one `primary`. With neither offered it has none, and Copy
+ *   stays `secondary` rather than being promoted into the slot.
+ * - **Save & activate** and **Create & activate** are in the tier. Activation adds everyone who
+ *   matches and deactivating again removes no one, so there is no symmetric undo. Their confirm
+ *   (the verb's own preflight) states that the rule is turned on.
+ * - **Copy expression** (object: the text) writes nothing. It is in the row, `secondary`, and
+ *   omitted while there is no text to copy.
+ * - **Undo edit** and **Redo edit** (object: the draft's text) each step one entry of the draft's
+ *   history, and the other undoes it, so each is reversible and has no confirm. Each is in the
+ *   row, `secondary`, and omitted while there is no entry to step to.
+ * - **Discard draft** (object: the draft: condition, name and groups) drops the draft and its
+ *   history with no symmetric undo, so it sits behind **More** and opens a confirm `Modal` that
+ *   states what is dropped. It is omitted when there is no draft.
  *
- * Every verb this rung offers in any state, and where each lands
- * (`docs/action-bars.md`):
- *
- * - **Save** — object: the rule. Opens the confirm, then writes; undo is offered from
- *   the results. Row, `primary`.
- * - **Save & activate** — object: the rule. Activation adds everyone who matches and
- *   deactivating again removes no one, so there is no symmetric undo. Tier.
- * - **Create** — object: the new rule. Opens the confirm; Okta creates it inactive, so
- *   it adds no one yet. Row, `primary`.
- * - **Create & activate** — the same asymmetry as Save & activate. Tier.
- * - **Copy expression** — object: the text. Writes nothing. Row, `secondary`. Omitted
- *   while there is no text to copy.
- * - **Undo edit** / **Redo edit** — object: the draft's text. Each steps one entry of
- *   the draft's history, and the other undoes it, so each is reversible: no confirm.
- *   Row, `secondary`; each is omitted while there is no entry to step to.
- * - **Discard draft** — object: the draft (condition, name and groups). It drops the
- *   draft and its history with no symmetric undo, so it sits behind **More** and opens
- *   a confirm `Modal` that states what is dropped. Omitted when there is no draft.
- *
- * Save and Create never coexist (one subject is a rule or it is new), so the strip has
- * at most one `primary`; with neither offered it has none, and Copy stays `secondary`
- * rather than being promoted into the slot. The two "& activate" verbs change the
- * rule's state with no symmetric undo, so they start behind **More**, and their
- * confirm (the verb's own preflight) states that the rule is turned on.
+ * @see docs/action-bars.md
  */
 import React, { useState } from 'react';
 import { ActionBar, Button, Modal, type ActionDescriptor } from '../../shared';

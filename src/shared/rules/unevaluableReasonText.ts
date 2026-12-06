@@ -1,18 +1,16 @@
 /**
  * @module shared/rules/unevaluableReasonText
- * @description Plain-language sentences for the reasons a rule expression could
- * not be evaluated here.
+ * @description Plain-language sentences for the reasons a rule expression could not be
+ * evaluated here. Reach for it to say why a clause was not evaluated.
  *
- * Shared so `ClauseLedger`, the blast-radius report and every other consumer say the
- * same thing about the same reason code.
- *
- * No sentence reads as "the user did not qualify": a clause this panel declines to
- * evaluate is *not evaluated*, never *failed*. Rendering them in a danger palette
- * would restate in colour what the words avoid saying.
- *
- * Reason codes are non-sensitive constants — unlike the expression text and
- * resolved values they sit beside, which are end-user-controllable tenant data
- * and must never be logged.
+ * @remarks
+ * - Shared so `ClauseLedger`, the blast-radius report and every other consumer say the same
+ *   thing about the same reason code.
+ * - No sentence reads as "the user did not qualify": a clause this panel declines to evaluate
+ *   is not evaluated, never failed. Rendering them in a danger palette would restate in colour
+ *   what the words avoid saying.
+ * - Reason codes are non-sensitive constants. The expression text and resolved values beside
+ *   them are end-user-controllable tenant data and must never be logged.
  */
 import type { RuleUnevaluableReason } from '../ruleEvaluator';
 

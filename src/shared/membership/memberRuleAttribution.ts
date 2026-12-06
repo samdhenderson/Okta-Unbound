@@ -1,31 +1,23 @@
 /**
  * @module shared/membership/memberRuleAttribution
- * @description Okta's **own** per-member rule attribution, read off the group
- * membership listing.
+ * @description Okta's own per-member rule attribution, read off the group membership listing.
+ * It is the primary source for `shared/membership/groupSource`.
  *
- * `GET /api/v1/groups/{id}/users?expand=group-rules` embeds each member's feeding
- * rules as `_embedded['group-rules']`, an array of `{ id, name }` references. It is
- * the same request the app already makes to list members, so the attribution costs
- * zero extra requests.
- *
- * This is authoritative where `shared/utils/membershipAnalysis` only guesses, so it
- * is the primary source for {@link module:shared/membership/groupSource}. The
- * heuristic stays as the fallback: `expand=group-rules` is a private,
- * undocumented admin-console parameter that an org may not honour.
- *
- * **Three states, never two.** An empty array is Okta asserting a *manual* add; an
- * absent key is Okta saying nothing. See {@link MemberRuleAttribution}.
- *
- * `unknown` is also the predicate for "are the group and user views allowed to
- * disagree about this member?" — the user view has no equivalent embed, so
- * `unknown` is the only state it sees by default (pinned by
- * `attributionParity.test.ts`). The per-membership endpoint
- * `GET /api/v1/groups/{groupId}/users/{userId}/group-rules` lets a reader convert
- * one guess into Okta's own answer; it returns the references unnested, so it
- * shares this module's {@link interpretGroupRules} rather than its unwrapping.
- *
- * @see {@link readEmbeddedGroupRules}
- * @see {@link interpretGroupRules}
+ * @remarks
+ * - `GET /api/v1/groups/{id}/users?expand=group-rules` embeds each member's feeding rules as
+ *   `_embedded['group-rules']`, an array of `{ id, name }` references. It is the request the
+ *   app already makes to list members, so the attribution costs no extra request.
+ * - It is authoritative where `shared/utils/membershipAnalysis` only guesses. The heuristic
+ *   stays as the fallback because `expand=group-rules` is a private, undocumented
+ *   admin-console parameter that an org may not honour.
+ * - Three states, never two. An empty array is Okta asserting a manual add; an absent key is
+ *   Okta saying nothing. See {@link MemberRuleAttribution}.
+ * - `unknown` is also the predicate for "may the group and user views disagree about this
+ *   member?". The user view has no equivalent embed, so `unknown` is the only state it sees by
+ *   default (pinned by `attributionParity.test.ts`).
+ * - `GET /api/v1/groups/{groupId}/users/{userId}/group-rules` lets a reader convert one guess
+ *   into Okta's own answer. It returns the references unnested, so it shares
+ *   {@link interpretGroupRules} rather than the unwrapping in {@link readEmbeddedGroupRules}.
  */
 
 import { z } from 'zod';
@@ -48,7 +40,7 @@ export const GROUP_RULES_EXPAND = 'group-rules';
  * `_embedded` is `z.unknown()` and never a `z.object`, and that is load-bearing:
  * `parseOktaList` **drops** a row that fails validation, so a stricter `_embedded`
  * would let one malformed embed delete a real person from a group's membership.
- * Readers validate what they pull out of it — see {@link readEmbeddedGroupRules}.
+ * Readers validate what they pull out of it: see {@link readEmbeddedGroupRules}.
  */
 export const memberWithGroupRulesSchema = oktaUserListItemSchema.extend({
   _embedded: z.unknown().optional(),
@@ -59,7 +51,7 @@ export type MemberWithGroupRules = z.infer<typeof memberWithGroupRulesSchema>;
 
 /** A rule reference as Okta embeds it against a member. */
 export interface EmbeddedGroupRule {
-  /** Rule id (`0pr…` — a rule id, *not* a group id). */
+  /** Rule id (`0pr…`, a rule id and *not* a group id). */
   id: string;
   /** Rule name, exactly as Okta returned it. */
   name: string;
@@ -72,13 +64,13 @@ export interface EmbeddedGroupRule {
 const embeddedGroupRuleSchema = z.object({ id: z.string(), name: z.string() }).passthrough();
 
 /**
- * What the embed says about one member — **three** distinct states.
+ * What the embed says about one member: **three** distinct states.
  *
- * - `rules` — Okta named the feeding rule(s). Authoritative; two or more entries
+ * - `rules`: Okta named the feeding rule(s). Authoritative; two or more entries
  *   is a genuine multi-rule member, not an error.
- * - `no-rules` — Okta positively asserted that *no* rule feeds this member: an
+ * - `no-rules`: Okta positively asserted that *no* rule feeds this member: an
  *   authoritative manual (DIRECT) add. **An empty array is not "unknown".**
- * - `unknown` — Okta told us nothing (key absent, or the embed was malformed).
+ * - `unknown`: Okta told us nothing (key absent, or the embed was malformed).
  *   The caller must fall back to the client-side heuristic for this member.
  */
 export type MemberRuleAttribution =
@@ -112,7 +104,7 @@ export function readEmbeddedGroupRules(member: unknown): MemberRuleAttribution {
 }
 
 /**
- * Interpret a bare list of rule references — the three-state reading, without the
+ * Interpret a bare list of rule references: the three-state reading, without the
  * `_embedded` unwrapping.
  *
  * Shared by both ways Okta answers "which rules manage this membership": the
@@ -122,7 +114,7 @@ export function readEmbeddedGroupRules(member: unknown): MemberRuleAttribution {
  *
  * @param raw - The rule-reference array, exactly as Okta sent it.
  * @returns The corresponding {@link MemberRuleAttribution}. An **empty array is
- * `no-rules`** — Okta positively asserting a manual add — while a non-array, or
+ * `no-rules`**, Okta positively asserting a manual add, while a non-array, or
  * an array whose every entry is unusable, is `unknown`. Duplicate rule ids are
  * collapsed.
  */

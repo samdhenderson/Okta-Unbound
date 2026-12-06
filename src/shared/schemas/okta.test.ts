@@ -39,7 +39,7 @@ describe('oktaUserSchema / parseOkta', () => {
     expect((user.profile as Record<string, unknown>).customBadgeId).toBe('X-4412');
   });
 
-  it('keeps type.id, and nothing else of type (I-058)', () => {
+  it('keeps type.id, and nothing else of type', () => {
     const user = parseOkta(
       oktaUserSchema,
       { ...validUser, type: { id: 'otyFAKE0000000000001', extra: 'dropped' } },
@@ -795,7 +795,7 @@ describe('extractAppGrantGroupId (_embedded.user._links.group.href)', () => {
 // Okta's `GroupRuleStatus` has three values, not two. `INVALID` — Okta's signal
 // that a rule references something that no longer exists — must validate, or
 // every rules walk silently drops the one status a rules surface most needs.
-describe('oktaGroupRuleSchema status vocabulary (D-085)', () => {
+describe('oktaGroupRuleSchema status vocabulary', () => {
   /** A minimal rules row, with the status under test. */
   const ruleWith = (status: string) => ({
     id: '0prFAKE000000000001',

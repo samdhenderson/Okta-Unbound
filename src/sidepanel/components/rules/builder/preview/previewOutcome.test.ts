@@ -138,7 +138,7 @@ describe('outcomeFromScope', () => {
     expect(outcome.stepDown.wouldBe).toEqual({ state: 'known', n: 1 });
   });
 
-  it('states the custom-type count only when the default type and every match type were read (I-058)', () => {
+  it('states the custom-type count only when the default type and every match type were read', () => {
     const typed = (row: PreviewRow, id: string): PreviewRow => ({ ...row, userTypeId: id });
     const typedRows = [
       typed(match(1), 'otyFAKEDEFAULT'),

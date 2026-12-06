@@ -1,16 +1,19 @@
 /**
  * @module sidepanel/components/shared/Skeleton
- * @description Shimmering placeholder for known-shape content — member lists, rule
- * cards, stat grids.
+ * @description A shimmering placeholder for known-shape content: member lists, rule cards, stat
+ * grids.
  *
- * For unknown-shape or unknown-duration work — the `Suspense` fallbacks in
- * `TabPanel.tsx`, every error path — use {@link LoadingSpinner} instead.
+ * @remarks
+ * - For unknown-shape or unknown-duration work (the `Suspense` fallbacks in `TabPanel.tsx`,
+ *   every error path) use {@link LoadingSpinner} instead.
+ *
+ * @see docs/ux-guidelines.md
  */
 import React from 'react';
 
 /** Placeholder shape: `text` a single line, `row` a list-row block, `card` a stat/summary card block. */
 export type SkeletonVariant = 'text' | 'row' | 'card';
-/** Size scale — controls line thickness (`text`) or block padding (`row`/`card`). */
+/** Size scale: controls line thickness (`text`) or block padding (`row`/`card`). */
 export type SkeletonSize = 'sm' | 'md' | 'lg';
 
 interface SkeletonProps {

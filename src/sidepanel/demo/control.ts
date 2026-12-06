@@ -1,16 +1,16 @@
 /**
  * @module sidepanel/demo/control
- * @description The surface the film script drives a scene through.
+ * @description The surface the film script drives a scene through, published on
+ * `globalThis.__OKTA_DEMO__`.
  *
- * A `Demo/` scene carries no `play` function: the story only sets the stage, and
- * all choreography happens from Playwright. That means the beats a scene needs
- * — seed the org, make a loading state last long enough to see, push the
- * progress bar, flip the connected page context — have to be reachable from
- * outside the page. This module publishes them on `globalThis.__OKTA_DEMO__`, so
- * the script can `page.evaluate(() => __OKTA_DEMO__.setLatency(600))`.
+ * @remarks
+ * - A `Demo/` scene carries no `play` function: the story only sets the stage, and all
+ *   choreography happens from Playwright. The beats a scene needs (seed the org, make a
+ *   loading state last, push the progress bar) are reachable from outside the page, for
+ *   example `page.evaluate(() => __OKTA_DEMO__.setLatency(600))`.
+ * - Nothing here runs in the extension. Only `scenes.stories.tsx` imports it.
  *
- * Nothing here runs in the extension: it is imported only by
- * `scenes.stories.tsx`.
+ * @see docs/component-explorer.md
  */
 import { orgSnapshotStore } from '../../shared/snapshot/orgSnapshotStore';
 import { PARSE_VERSIONS } from '../../shared/snapshot/parseVersions';
@@ -23,7 +23,7 @@ import { DEMO_GROUP_COUNT, currentGroups, demoAppGroups, demoApps, demoRules } f
  * that would resolve in 3ms is visible on camera.
  *
  * A mutable module-level number rather than a baked-in delay, because the facade
- * mock's return value must stay a stable singleton — rebuilding it would give
+ * mock's return value must stay a stable singleton. Rebuilding it would give
  * every operation a new identity and loop any consumer effect that depends on
  * one.
  */
@@ -130,7 +130,7 @@ export async function seedDemoSnapshotPartial(groupCount: number): Promise<void>
  * Re-publish the group rows after a write, and tell the panel they moved.
  *
  * A profile edit re-derives every rule-fed membership, but the panel reads the
- * IndexedDB rows `seedDemoSnapshot` wrote, not `memberships.ts` — so the rows are
+ * IndexedDB rows `seedDemoSnapshot` wrote, not `memberships.ts`, so the rows are
  * written again and the app's own `snapshotUpdated` broadcast is fired. The
  * repaint a viewer sees is therefore the one a background walk produces against
  * a live org, travelling the same listener in `useOrgSnapshot`.

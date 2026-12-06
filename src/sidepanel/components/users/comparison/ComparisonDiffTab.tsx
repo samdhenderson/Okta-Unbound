@@ -1,22 +1,21 @@
 /**
  * @module sidepanel/components/users/comparison/ComparisonDiffTab
- * @description One list where every row states the comparison: two sides, an equality marker, and the action that closes the gap.
+ * @description One list where every row states the comparison: two sides, an equality marker, and
+ * the action that closes the gap. Used for both the Groups and Apps tabs.
  *
- * Reused for both the Groups and Apps tabs; `noun`, the empty-state string and
- * the two side actions come from the parent, so this stays presentational.
- *
- * Every cell names its user in every state and the action says `Add <recipient>`,
- * so which user receives the item is never inferred from which side the button
- * sits on. The middle cell is inert — `role="img"`, not focusable — and `=`/`≠`
- * are different glyphs, so state never depends on colour.
- *
- * The strip is a grid, not `flex-1` cells: grid tracks size independently of a
- * cell's own padding and border, which is what keeps the marker on the centre
- * line down the list. Cells carry `min-h-9` and the meta line is a reserved slot,
- * so a shared row and a difference row are the same height.
- *
- * Row labels are untrusted tenant data: rendered through React's escaping, never
- * logged.
+ * @remarks
+ * - `noun`, the empty-state string and the two side actions come from the parent, so this stays
+ *   presentational.
+ * - Every cell names its user in every state and the action says `Add <recipient>`, so which user
+ *   receives the item is never inferred from which side the button sits on.
+ * - The middle cell is inert (`role="img"`, not focusable), and `=`/`≠` are different glyphs, so
+ *   state never depends on colour.
+ * - The strip is a grid, not `flex-1` cells: grid tracks size independently of a cell's own
+ *   padding and border, which keeps the marker on the centre line down the list. Cells carry
+ *   `min-h-9` and the meta line is a reserved slot, so a shared row and a difference row are the
+ *   same height.
+ * - Row labels are untrusted tenant data: render them through React's escaping, and never log
+ *   them.
  */
 import React, { useMemo, useState } from 'react';
 import Icon from '../../shared/Icon';
@@ -29,9 +28,9 @@ export type ParityFilter = 'differences' | 'shared' | 'all';
 
 /** Props for {@link ComparisonDiffTab}. */
 interface ComparisonDiffTabProps {
-  /** Display name of the context user (baseline) — the LEFT side of every row. */
+  /** Display name of the context user (baseline): the LEFT side of every row. */
   contextName: string;
-  /** Display name of the compared user — the RIGHT side of every row. */
+  /** Display name of the compared user: the RIGHT side of every row. */
   comparedName: string;
   /** Every item either user holds, in display order (differences first). */
   rows: ParityRow[];
@@ -44,14 +43,14 @@ interface ComparisonDiffTabProps {
    * `null` renders a plain unmet marker, which is what an app row and an
    * app-mastered group both do.
    *
-   * `recipientName` is **this cell's own user** — the one who would receive the
+   * `recipientName` is **this cell's own user**: the one who would receive the
    * item. Put it in the control's label so the row states who receives.
    */
   renderContextAction?: (row: ParityRow, recipientName: string) => React.ReactNode;
   /** Optional action for the RIGHT cell of a row the compared user lacks. */
   renderComparedAction?: (row: ParityRow, recipientName: string) => React.ReactNode;
   /**
-   * Optional per-row detail under the label — today, how the membership was
+   * Optional per-row detail under the label: today, how the membership was
    * granted. On a shared row it describes only one of the two users.
    */
   renderMeta?: (row: ParityRow) => React.ReactNode;
@@ -218,7 +217,7 @@ const cellClasses =
   'flex min-h-9 min-w-0 items-center justify-center gap-1 rounded-md border px-2 py-1 text-xs';
 
 /**
- * One side of a row: a third of the strip. Names its user in every state — held,
+ * One side of a row: a third of the strip. Names its user in every state: held,
  * lacking-and-actionable, or lacking-with-no-action (an app row, an app-mastered
  * group), which gets a stated non-answer rather than a button that would fail.
  */

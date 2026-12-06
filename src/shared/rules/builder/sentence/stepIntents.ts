@@ -1,11 +1,12 @@
 /**
  * @module shared/rules/builder/sentence/stepIntents
- * @description The sentence editor's step intents — add a step to a value,
- * remove one, apply one a place earlier, set one of a step's own arguments —
- * each from a {@link RuleDoc} and a node path to text patches with a status
- * message, or a coded refusal. Each applies the type-change rule
- * (`sentence/valueIntents`): a step that changes a subject's type resets its
- * condition's operator in the same patch.
+ * @description The sentence editor's step intents: add a step to a value, remove one, apply
+ * one a place earlier, set one of a step's own arguments. Each takes a {@link RuleDoc} and a
+ * node path and returns text patches with a status message, or a coded refusal.
+ *
+ * @remarks
+ * - Each applies the type-change rule (`sentence/valueIntents`): a step that changes a
+ *   subject's type resets its condition's operator in the same patch.
  */
 
 import { SURFACES } from '../../dialect/catalog';

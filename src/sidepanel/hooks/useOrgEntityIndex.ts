@@ -1,23 +1,22 @@
 /**
  * @module sidepanel/hooks/useOrgEntityIndex
- * @description The panel's one read of the background-owned org snapshot: an
- * id → entity lookup over groups, rules and apps, a local name search over the
- * same rows, and the app-group assignments the snapshot card joins against. Every
- * answer here costs zero requests.
+ * @description The panel's one read of the background-owned org snapshot: an id to entity lookup
+ * over groups, rules and apps, a local name search over the same rows, and the app-group
+ * assignments the snapshot card joins against. Every answer here costs zero requests.
  *
- * The mount belongs to exactly one owner,
- * {@link module:sidepanel/contexts/OrgEntityIndexContext} in `App`, which is the
- * only caller of {@link useOrgEntityIndexSource}; surfaces read the published value
- * through `useOrgEntityIndex`. The IndexedDB reads themselves are shared per
- * `(origin, collection)` by {@link module:sidepanel/cache/snapshotReader}, so a
- * second mount would not add reads — it would rebuild the three id Maps below
- * for every repaint (`I-033`).
- *
- * `complete` is load-bearing: an interrupted walk leaves real rows behind, and an
- * id not in them yet is indistinguishable from one that does not exist. So
- * {@link OrgEntityIndex.isAuthoritative} gates every negative answer — a miss on an
- * incomplete collection is `'unknown'`, and the caller spends a request. A positive
- * hit needs no gate: the row came from Okta either way.
+ * @remarks
+ * - The mount belongs to exactly one owner, {@link module:sidepanel/contexts/OrgEntityIndexContext}
+ *   in `App`, which is the only caller of {@link useOrgEntityIndexSource}. Surfaces read the
+ *   published value through `useOrgEntityIndex`.
+ * - The IndexedDB reads are shared per `(origin, collection)` by
+ *   {@link module:sidepanel/cache/snapshotReader}, so a second mount would not add reads, but it
+ *   would rebuild the three id Maps for every repaint.
+ * - `complete` is load-bearing: an interrupted walk leaves real rows behind, and an id not in
+ *   them yet is indistinguishable from one that does not exist.
+ *   {@link OrgEntityIndex.isAuthoritative} therefore gates every negative answer: a miss on an
+ *   incomplete collection is `'unknown'`, and the caller spends a request. A positive hit needs
+ *   no gate, because the row came from Okta either way.
+ * - Users are not indexed. A user id always answers `'unknown'`.
  */
 import { useCallback, useMemo } from 'react';
 import { useOrgSnapshot, type UseOrgSnapshotResult } from '../cache/useOrgSnapshot';
@@ -27,16 +26,16 @@ import { ruleStatusBadge } from '../../shared/ruleUtils';
 import type { OktaAppGroupAssignment, OktaAppListItem } from '../../shared/schemas/okta';
 import type { RawOktaGroup } from '../components/groups/groupSummary';
 
-/** The collections this index covers. `user` is deliberately absent — see below. */
+/** The collections this index covers. `user` is deliberately absent: `lookup` answers `'unknown'`. */
 export type IndexedKind = Extract<OktaIdKind, 'group' | 'rule' | 'app'>;
 
 /**
  * Whether a rule is actually running, as the secondary line of its jump-result row.
  *
- * Exhaustive over {@link GroupRuleStatus}, never a two-way ternary (D-085): a
+ * Exhaustive over {@link GroupRuleStatus}, never a two-way ternary: a
  * ternary has no arm for `INVALID` and defaults a rule Okta can no longer evaluate
  * into *Active*. Every word comes from {@link ruleStatusBadge}, the one place that
- * names a rule's status (Active, Inactive, Broken — `docs/claims.md`).
+ * names a rule's status (Active, Inactive, Broken; `docs/claims.md`).
  *
  * @param status - The rule's status exactly as Okta reported it.
  * @returns The secondary line for the rule's jump-result row.
@@ -56,7 +55,7 @@ export interface IndexedEntity {
   kind: IndexedKind;
   /** The Okta id. */
   id: string;
-  /** Display name — a group's profile name, a rule's name, an app's label. */
+  /** Display name: a group's profile name, a rule's name, an app's label. */
   name: string;
   /**
    * One extra fact worth showing, when the collection cheaply carries one: a
@@ -65,7 +64,7 @@ export interface IndexedEntity {
    */
   secondary?: string;
   /**
-   * An app row's Okta `name` — the app type key (`oidc_client`, `salesforce`),
+   * An app row's Okta `name`, the app type key (`oidc_client`, `salesforce`),
    * which {@link name} hides behind the human label. Only `kind: 'app'` rows carry
    * it, and only when the snapshot row reported one. The Admin Console's app route
    * is `/admin/app/{appName}/instance/{id}`, which cannot be built from the id.
@@ -101,7 +100,7 @@ export interface OrgEntityIndex {
    * Scans the same flattened {@link IndexedEntity} rows {@link lookup} returns, so
    * a row found by name and one found by id carry the same fallbacks. Returns rows
    * and nothing else: it cannot report absence, because a collection whose walk
-   * never finished still matches what it has — see {@link isAuthoritative}.
+   * never finished still matches what it has; see {@link isAuthoritative}.
    *
    * @param kind - Which collection to scan.
    * @param query - Case-insensitive substring of the entity's name. Blank
@@ -128,7 +127,7 @@ export interface OrgEntityIndex {
   apps: UseOrgSnapshotResult<OktaAppListItem>;
   /**
    * App-group assignments, keyed `${appId}::${groupId}`. Read through
-   * {@link UseOrgSnapshotResult.records}, never `rows` — Okta returns only the
+   * {@link UseOrgSnapshotResult.records}, never `rows`: Okta returns only the
    * group's id on an assignment, so which app it belongs to exists in the key
    * alone.
    */
@@ -143,7 +142,7 @@ export interface UseOrgEntityIndexSourceOptions {
   targetTabId: number | null;
   /**
    * When `false` the store is still read and broadcasts still tracked, but no
-   * sync is issued — a hidden tab must not drive org-wide traffic.
+   * sync is issued, because a hidden tab must not drive org-wide traffic.
    */
   enabled?: boolean;
 }
@@ -168,9 +167,9 @@ function appName(app: OktaAppListItem): string {
 /**
  * Index one org's groups, rules and apps from the local snapshot.
  *
- * Call this from `OrgEntityIndexProvider` and nowhere else: it is the mount — four
+ * Call this from `OrgEntityIndexProvider` and nowhere else: it is the mount: four
  * `useOrgSnapshot` subscriptions and the id Maps derived from them. Surfaces read the
- * provider's published value with `useOrgEntityIndex` — see
+ * provider's published value with `useOrgEntityIndex`; see
  * {@link module:sidepanel/contexts/OrgEntityIndexContext}.
  *
  * @param options - See {@link UseOrgEntityIndexSourceOptions}.

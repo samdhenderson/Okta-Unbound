@@ -1,14 +1,18 @@
 /**
  * @module background/snapshotBridge
- * @description Seam where `shared/snapshot/snapshotSync` (which owns no transport
- * and touches no `chrome.*`) meets the background `ApiScheduler` and the side panel.
+ * @description The seam where `shared/snapshot/snapshotSync` (which owns no transport and
+ * touches no `chrome.*`) meets the background `ApiScheduler` and the side panel.
  *
- * Adapts {@link PageRequest} onto `scheduleRequest` at `low` priority so a walk
- * cannot starve a user-typed search, holds one sync per origin so a second caller
- * joins rather than duplicates, and broadcasts `snapshotUpdated` per page so the
- * panel paints mid-walk, and once per collection as each one settles. The
- * background cannot fetch Okta itself — every request exits through the content
- * script in a live Okta tab, hence the required `tabId`.
+ * @remarks
+ * - Adapts {@link PageRequest} onto `scheduleRequest` at `low` priority, so a walk cannot starve
+ *   a user-typed search.
+ * - Holds one sync per origin, so a second caller joins the run rather than duplicating it.
+ * - Broadcasts `snapshotUpdated` per page, so the panel paints mid-walk, and once per collection
+ *   as each one settles.
+ * - The background cannot fetch Okta itself. Every request exits through the content script in a
+ *   live Okta tab, hence the required `tabId`.
+ *
+ * @see docs/architecture.md
  */
 
 import type { ApiScheduler } from '../shared/scheduler/apiScheduler';
@@ -21,8 +25,8 @@ import { oktaOriginOf } from '../shared/utils/oktaUrl';
 const log = createLogger('SnapshotBridge');
 
 /**
- * Broadcast telling the side panel a collection grew. Carries counts only —
- * never rows, which are read back from IndexedDB by the panel itself.
+ * Broadcast telling the side panel a collection grew. Carries counts only, never rows,
+ * which the panel reads back from IndexedDB itself.
  */
 export interface SnapshotUpdatedMessage {
   action: 'snapshotUpdated';
@@ -72,7 +76,7 @@ function broadcast(message: SnapshotUpdatedMessage): void {
  * @returns A {@link PageRequest} issuing `GET`s at `low` priority.
  * @remarks A rejected schedule becomes a `success: false` result rather than
  * throwing, so the walk records an incomplete page and keeps its resume cursor.
- * Both arms relay the response headers and `RequestResult.status` (D-068), so a
+ * Both arms relay the response headers and `RequestResult.status`, so a
  * caller can tell a 401/403 from a 429 or a dropped connection; a rejected
  * schedule has no HTTP status and reports `status` absent.
  */
@@ -83,7 +87,7 @@ export function createSchedulerPageRequest(scheduler: ApiScheduler, tabId: numbe
       // `error` lives only on the failure arm of `RequestResult`, so narrow
       // before projecting into the walk's page shape. The failure arm's headers
       // have no reader in `snapshotSync` today but are relayed anyway: the
-      // content script forwards only a five-key allow-list (D-087), so they cost
+      // content script forwards only a five-key allow-list, so they cost
       // no metadata the success arm does not already carry.
       return result.success
         ? { success: true, data: result.data, headers: result.headers, status: result.status }
@@ -106,7 +110,7 @@ export function createSchedulerPageRequest(scheduler: ApiScheduler, tabId: numbe
  * @param now - Epoch millis; injected so the walk's mark stays testable.
  * @param force - Skip the cheap modes; what the Refresh button means.
  * @returns One {@link WalkOutcome} per collection.
- * @throws Error when `tabId` is not on `origin` — see {@link tabIsOnOrigin}. A
+ * @throws Error when `tabId` is not on `origin` (checked by `tabIsOnOrigin`). A
  * rejection rather than a no-op, so the caller is never told a walk succeeded.
  */
 export async function syncSnapshot(

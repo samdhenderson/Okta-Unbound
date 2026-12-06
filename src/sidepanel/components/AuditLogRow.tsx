@@ -1,18 +1,17 @@
 /**
  * @module sidepanel/components/AuditLogRow
- * @description One entry in the action history: what happened, when, and — for a
- * profile write — the way back.
+ * @description One entry in the action history: what happened, when, and for a profile write
+ * the way back.
  *
- * Shared `ListRow` owns the card and its `body` slot holds the disclosure; a real
- * IconButton` carries `aria-expanded`/`aria-controls`. **Every row states its
- * reversibility on the row**: an **Undo** button when
- * {@link AuditLogRowProps.undoability} says the entry can be undone, otherwise
- * "Not undoable · <short reason>" from the entry's typed reason code
- * (`shared/reversibility`), never a disabled control. The full sentence sits in the
- * expanded body.
- *
- * Security: group, rule, user and attribute names and values in this metadata are
- * tenant PII, rendered through React's escaping. This component logs nothing.
+ * @remarks
+ * - Shared `ListRow` owns the card and its `body` slot holds the disclosure. An `IconButton`
+ *   carries `aria-expanded` and `aria-controls`.
+ * - Every row states its reversibility on the row: an **Undo** button when
+ *   {@link AuditLogRowProps.undoability} says the entry can be undone, otherwise
+ *   "Not undoable · <short reason>" from the entry's typed reason code (`shared/reversibility`),
+ *   never a disabled control. The full sentence sits in the expanded body.
+ * - Group, rule, user and attribute names and values in this metadata are tenant PII, rendered
+ *   through React's escaping. This component logs nothing.
  */
 import React, { useId } from 'react';
 import { Badge, Button, IconButton, ListRow } from './shared';
@@ -64,7 +63,7 @@ export interface AuditLogRowProps {
   onToggle: (actionId: string) => void;
   /**
    * Opens the undo confirmation for this entry. Omitted, no Undo button is
-   * rendered at all — a surface that cannot undo does not offer to.
+   * rendered at all: a surface that cannot undo does not offer to.
    */
   onUndo?: (action: UndoAction) => void;
   /**
@@ -204,8 +203,6 @@ const ChangeRow: React.FC<{ change: CapturedAttribute }> = ({ change }) => (
 /**
  * One row of the action history: description, type, time, and a disclosure
  * holding the per-type detail.
- *
- * @param props - See {@link AuditLogRowProps}.
  */
 const AuditLogRow: React.FC<AuditLogRowProps> = ({
   action,

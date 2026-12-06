@@ -1,9 +1,13 @@
 /**
  * @module sidepanel/components/entityActivity/ReadMorePress
- * @description The one press that reads past where an Activity read stopped:
- * *Read 3 more pages*, with its cost stated beside it. The list's foot, the
- * picture's readout in the unread part, and About's withheld lists all offer
- * this same press, so one verb reads older events everywhere.
+ * @description The one press that reads past where an Activity read stopped: *Read 3 more
+ * pages*, with its cost stated beside it.
+ *
+ * @remarks
+ * - The list's foot, the picture's readout in the unread part, and About's withheld lists
+ *   all offer this same press. One verb reads older events everywhere.
+ *
+ * @see docs/activity.md
  */
 import React from 'react';
 import { Button } from '../shared';

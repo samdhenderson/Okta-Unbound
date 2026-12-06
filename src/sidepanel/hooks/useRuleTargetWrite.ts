@@ -1,35 +1,28 @@
 /**
  * @module sidepanel/hooks/useRuleTargetWrite
- * @description Runs an in-place edit of a group rule's target groups (and,
- * optionally, its name): re-read, refuse on change, pause → save → resume,
- * then record it.
+ * @description Runs an in-place edit of a group rule's target groups (and, optionally, its
+ * name): re-read, refuse on change, pause, save, resume, then record it.
  *
- * The planning is pure and lives in `shared/rules/ruleTargets`. This module owns
- * the side effects, in a fixed order:
- *
- * 1. **Re-read the rule.** The editor started from a list that may be stale. If
- *    the rule's groups (or, when given, its name) no longer match what the
- *    editor started from, the run refuses as `changed-since` and writes nothing.
- * 2. **Plan** from that fresh read, so the `PUT` body carries the conditions
- *    Okta holds now.
- * 3. **Write** the plan's steps through `coreApi.runOperation`, one at a time.
- *    A pause that does not land halts the run. A save that does not land still
- *    resumes the rule, so a rejected edit leaves the rule as it was found
- *    rather than paused.
- * 4. **Record** it: an undo-history entry (`UPDATE_RULE_TARGETS`) when the groups
- *    were saved or may have been, and an audit-trail entry with the resolved
- *    actor whenever a write was attempted — the same attribution rules as
- *    `useRuleLifecycle` (`D-013`): a resolved admin's email, or `null` with
- *    `actorResolution: 'unavailable'`, never a placeholder.
- *
- * {@link executeRuleTargetWrite} is the whole sequence as a plain function. It
- * is a target-and-name view of `executeRuleEdit` (`./ruleEditRun`), which owns
- * the steps for every in-place rule write — a condition edit included — so
- * this edit and a condition edit cannot drift apart.
- *
- * Every step answers in three states (`done` | `rejected` | `unknown`); an
- * `unknown` may have applied and is never reported as a rejection. The log
- * carries the rule id and step outcomes only — no name, no group id.
+ * @remarks
+ * - Re-read the rule first. The editor started from a list that may be stale. If the rule's
+ *   groups (or, when given, its name) no longer match what the editor started from, the run
+ *   refuses as `changed-since` and writes nothing.
+ * - Plan from that fresh read, so the `PUT` body carries the conditions Okta holds now. The
+ *   planning is pure and lives in `shared/rules/ruleTargets`. This module owns the side
+ *   effects.
+ * - Write the plan's steps through `coreApi.runOperation`, one at a time. A pause that does
+ *   not land halts the run. A save that does not land still resumes the rule, so a rejected
+ *   edit leaves the rule as it was found rather than paused.
+ * - Record it: an undo-history entry (`UPDATE_RULE_TARGETS`) when the groups were saved or may
+ *   have been, and an audit-trail entry with the resolved actor whenever a write was
+ *   attempted. Attribution follows `useRuleLifecycle`: a resolved admin's email, or `null`
+ *   with `actorResolution: 'unavailable'`, never a placeholder.
+ * - {@link executeRuleTargetWrite} is the whole sequence as a plain function. It is a
+ *   target-and-name view of `executeRuleEdit` (`./ruleEditRun`), which owns the steps for
+ *   every in-place rule write, a condition edit included, so the two cannot drift apart.
+ * - Every step answers in three states (`done` | `rejected` | `unknown`). An `unknown` may
+ *   have applied and is never reported as a rejection. The log carries the rule id and step
+ *   outcomes only, with no name and no group id.
  */
 
 import { useCallback } from 'react';
@@ -59,9 +52,9 @@ export type StepReport = RuleStepReport<TargetEditStep>;
 /**
  * What happened to the rule's target groups.
  *
- * - `saved`     — Okta confirmed the save.
- * - `unchanged` — the save was rejected or never sent; the groups are as found.
- * - `unknown`   — the save was sent and not confirmed; it may have applied.
+ * - `saved`: Okta confirmed the save.
+ * - `unchanged`: the save was rejected or never sent; the groups are as found.
+ * - `unknown`: the save was sent and not confirmed; it may have applied.
  */
 export type GroupsOutcome = DefinitionOutcome;
 
@@ -90,7 +83,7 @@ export type RuleTargetWriteResult =
       groups: GroupsOutcome;
       ruleStatus: RuleStatusOutcome;
       before: RuleTargetsState;
-      /** The groups and name the rule has now — as Okta returned them when it confirmed the save. */
+      /** The groups and name the rule has now, as Okta returned them when it confirmed the save. */
       after: RuleTargetsState;
       /** The undo-history entry, or `null` when the groups did not change. */
       entry: UndoAction | null;
@@ -113,11 +106,11 @@ export interface RuleTargetWriteInput {
   takenNames?: readonly string[];
   /** Set when this write undoes an earlier history entry. */
   undoOfActionId?: string;
-  /** Called as each step starts (`active`) and settles — for the running stage's lines. */
+  /** Called as each step starts (`active`) and settles, for the running stage's lines. */
   onStep?: (step: TargetEditStep, status: StepStatus | 'active') => void;
 }
 
-/** The groups and name of a state — this edit never reports the expression. */
+/** The groups and name of a state. This edit never reports the expression. */
 function targetsOf(state: RuleEditState): RuleTargetsState {
   return { groupIds: state.groupIds, name: state.name };
 }
@@ -126,7 +119,6 @@ function targetsOf(state: RuleEditState): RuleTargetsState {
  * Re-read, check, plan, write and record one edit of a rule's target groups.
  *
  * @param api - The Okta client slice (see {@link RuleTargetWriteApi}).
- * @param input - See {@link RuleTargetWriteInput}.
  * @returns A {@link RuleTargetWriteResult}. Never throws for an Okta outcome.
  */
 export async function executeRuleTargetWrite(
@@ -184,7 +176,7 @@ export interface UseRuleTargetWriteOptions {
 export interface UseRuleTargetWriteReturn {
   /** Run one edit. See {@link executeRuleTargetWrite}. */
   writeTargets: (input: RuleTargetWriteInput) => Promise<RuleTargetWriteResult>;
-  /** Non-blocking notice when the last run could not name the acting admin (`D-013c`). */
+  /** Non-blocking notice when the last run could not name the acting admin. */
   actorNotice: AlertMessageData | null;
   /** Dismiss {@link UseRuleTargetWriteReturn.actorNotice}. */
   dismissActorNotice: () => void;
@@ -194,7 +186,6 @@ export interface UseRuleTargetWriteReturn {
  * Bind {@link executeRuleTargetWrite} to the rung's Okta client and raise
  * the actor notice when the run could not name the admin.
  *
- * @param options - See {@link UseRuleTargetWriteOptions}.
  *
  * @example
  * ```ts

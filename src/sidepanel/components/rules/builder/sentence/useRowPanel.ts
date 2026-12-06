@@ -1,13 +1,16 @@
 /**
  * @module sidepanel/components/rules/builder/sentence/useRowPanel
- * @description The one picker or menu a row has open, below the row: its ⋯
- * menu, a value's picker, a step's picker, a function's arguments, or the
- * add-group search. Opening one closes the other; Escape or a choice hands
- * focus back to whatever opened it.
+ * @description Holds the one picker or menu a row has open, below the row: its ⋯ menu, a
+ * value's picker, a step's picker, a function's arguments, or the add-group search.
  *
- * An edit can ask for a picker to open next (`useSentenceEditing`'s
- * `PanelRequest`): the token at the requested path opens itself
- * ({@link useOpenOnRequest}) once the new text renders.
+ * @remarks
+ * - A row has one panel open at a time. Opening one replaces the other.
+ * - Escape or a choice hands focus back to whatever opened the panel.
+ * - An edit can ask for a picker to open next (`useSentenceEditing`'s `PanelRequest`). The
+ *   token at the requested path opens itself ({@link useOpenOnRequest}) once the new text
+ *   renders.
+ *
+ * @see docs/rule-builder.md
  */
 import { useCallback, useEffect, useId, useRef, useState, type RefObject } from 'react';
 import type { NodePath } from '../../../../../shared/rules/builder/tree/types';

@@ -1,42 +1,29 @@
 /**
  * @module sidepanel/components/members/MemberRow
- * @description Single member row: name, email, login, last sign-in, status badge, MFA factor tags, and a disclosure explaining the member.
+ * @description Single member row: name, email, login, last sign-in, status badge, MFA factor
+ * tags, and a disclosure explaining the member.
  *
- * Memoized (large lists). The card is shared `ListRow` at `compact` density.
+ * @remarks
+ * - Memoized for large lists. The card is shared `ListRow` at `compact` density. The row is
+ *   not a link, because a disclosure chevron or a remove control inside an anchor is axe's
+ *   `nested-interactive`. The Admin Console deep link lives inside the disclosure.
+ * - The disclosure composes `users/` components (source line, attributed rules, clause
+ *   ledger, "Ask Okta"). No `groupContext` is passed: this surface holds one group's roster,
+ *   not each member's group list, so `isMemberOf*` clauses report as undetermined instead of
+ *   as failures.
+ * - The row passes `ListRow` a `selection` and the shared row draws the checkbox, shown in the
+ *   list's Select mode and whenever the member is ticked. Its accessible name carries the
+ *   member's name. No `onToggleSelect` means no mark, the same rule `onRemove` follows.
+ * - In Select mode the per-row remove is omitted and comes back on Done, because the selection
+ *   bar is how a ticked set is acted on. The row reads the mode from its list's scope
+ *   (`shared/selectMode`), so no prop carries it.
+ * - The login line renders only when it differs from the email above it. The sign-in caption
+ *   reads "Last login 3 months ago", or "Never signed in" when Okta returned `lastLogin: null`,
+ *   and is omitted when the field did not arrive: absent is not zero.
+ * - The disclosure's Lifecycle block uses `lifecycleAttributes` from `users/profileAttributes`
+ *   (via `memberFacts`), so its labels and order match the user page.
  *
- * The row is **not** a link: a disclosure chevron or a remove control inside an
- * anchor is axe's `nested-interactive`, so the Admin Console deep link lives
- * inside the disclosure, as it does on `users/GroupMembershipRow` and
- * `users/UserAppRow`.
- *
- * The disclosure composes `users/` components rather than growing a second
- * vocabulary for the same four facts (source line, attributed rules, clause
- * ledger, "Ask Okta"). **No `groupContext` is passed:** this surface holds one
- * group's roster, not each member's group list, so `isMemberOf*` clauses
- * correctly report as undetermined instead of as failures.
- *
- * `expanded` is owned by the **list**, not the row, so re-filtering under the
- * reader does not close an open row.
- *
- * Because the row is not its own click target, it can legally hold a checkbox.
- * It passes `ListRow` a `selection` and the shared row draws the mark — shown
- * in the list's Select mode and whenever the member is ticked; its accessible
- * name carries the member's name. No `onToggleSelect` means no mark, the same
- * rule `onRemove` follows.
- *
- * **In Select mode the per-row remove is omitted** and comes back on Done: the
- * selection bar is how a ticked set is acted on, and a trash can beside the tick
- * is a second way to do the one irreversible thing with one finger-slip. The row
- * reads the mode from its list's scope (`shared/selectMode`), so no prop carries it.
- *
- * The login line renders only when it differs from the email above it; most orgs
- * provision `login === email`, and the email line already carries the value.
- *
- * The sign-in caption reads "Last login 3 months ago", or "Never signed in" when
- * Okta returned `lastLogin: null`. When the field did not arrive at all the
- * caption is omitted — absent is not zero. The disclosure's Lifecycle block uses
- * `users/profileAttributes`' `lifecycleAttributes` (via `memberFacts`), so its labels and order
- * match the user page.
+ * @see docs/component-primitives.md
  */
 import React, { useId } from 'react';
 import type { GroupMembership, OktaUser, MemberMfaResult } from '../../../shared/types';
@@ -54,7 +41,7 @@ import { lastLoginCaption } from './lastLoginFilter';
 import MemberFactList from './MemberFactList';
 import { browseableAttributes, lifecycleFacts } from './memberFacts';
 
-/** Props for {@link MemberRow}. */
+/** Props for the member row. */
 interface MemberRowProps {
   /** The member to render. */
   user: OktaUser;
@@ -64,7 +51,7 @@ interface MemberRowProps {
   mfaScanned?: boolean;
   /** Okta org origin; when set, the disclosure offers an Admin Console deep link. */
   oktaOrigin?: string | null;
-  /** Whether this row's disclosure is open. Owned by the list — see the module docs. */
+  /** Whether this row's disclosure is open. Owned by the list, so re-filtering does not close an open row. */
   expanded: boolean;
   /** Called with this member's id when the disclosure control is pressed. */
   onToggle: (userId: string) => void;
@@ -74,21 +61,20 @@ interface MemberRowProps {
    */
   selected?: boolean;
   /**
-   * Tick or untick this member, called with their id. Omitted means no checkbox,
-   * exactly as {@link MemberRowProps.onRemove} works.
+   * Tick or untick this member, called with their id. Omitted means no checkbox, exactly as
+   * `onRemove` works.
    */
   onToggleSelect?: (userId: string) => void;
   /**
-   * Request removal of this member from the group. **Omitted means the control is
-   * not rendered at all**, never `disabled`. Surfaces where a membership write
-   * would be rejected (`APP_GROUP`, `BUILT_IN`) leave it out and explain why once,
-   * above the list.
+   * Request removal of this member from the group. Omitted means the control is not rendered
+   * at all, never `disabled`. Surfaces where a membership write would be rejected
+   * (`APP_GROUP`, `BUILT_IN`) leave it out and explain why once, above the list.
    */
   onRemove?: (user: OktaUser) => void;
   /**
    * Why this member is in the group, as the classifier produced it. Absent ⇒ the
-   * disclosure carries the profile and the deep link only — the row says nothing
-   * about source rather than guessing at one.
+   * disclosure carries the profile and the deep link only, and the row says nothing about
+   * source rather than guessing at one.
    */
   membership?: GroupMembership;
   /** Whether the surface can prove a membership at all (a resolver was supplied). */
@@ -96,7 +82,7 @@ interface MemberRowProps {
   /** Where this row's proof request has got to, or `undefined` before anyone asked. */
   proofOutcome?: MembershipProofOutcome;
   /**
-   * Asks Okta about this one membership — one API call, from a click only. Called
+   * Asks Okta about this one membership: one API call, from a click only. Called
    * with this member's id as the row key: a `GroupMembership` describes a group,
    * not the person it was granted to, and every row here shares one group.
    */

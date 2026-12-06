@@ -1,11 +1,14 @@
 /**
  * @module sidepanel/components/rules/builder/useBuilderSave
- * @description The builder rung's save wiring: the verb run ({@link useRuleConditionRun}),
- * the "not connected" fact the rung's alert states once, and the Condition section's
- * description, which carries the save gate's reason when there is one to say.
+ * @description The builder rung's save wiring: the verb run ({@link useRuleConditionRun}), the
+ * "not connected" fact the rung's alert states once, and the Condition section's description,
+ * which carries the save gate's reason when there is one to say.
  *
- * A saved text becomes the new baseline and clears the draft's undo history, so a
- * save is a clean break the admin cannot step back across.
+ * @remarks
+ * - A saved text becomes the new baseline and clears the draft's undo history, so a save is a
+ *   clean break the admin cannot step back across.
+ *
+ * @see docs/rule-builder.md
  */
 import { useMemo } from 'react';
 import {

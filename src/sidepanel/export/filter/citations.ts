@@ -2,19 +2,19 @@
  * @module sidepanel/export/filter/citations
  * @description The documentation each filterable attribute/operator pair stands on.
  *
- * A descriptor may declare an operator for an attribute only with one of these
- * citations attached (`FilterField.operators` maps operator → citation), so the
- * builder never offers a pair Okta has not documented for that endpoint. Okta can
- * answer an unsupported filter with a 200 and every row, and that is
- * indistinguishable from a real match on screen — a pair without a citation is
- * withheld, not guessed.
- *
- * Every citation quotes the endpoint's own `search`/`q` parameter description, or
- * one of its own worked examples, in Okta's management OpenAPI spec
- * (`github.com/okta/okta-management-openapi-spec`, `dist/current/management-minimal.yaml`),
- * read 2026-11-25. Where an endpoint's operator sentence ("sw, eq, and co") and its
- * own examples (`created lt "…"`) disagree, the example is cited for exactly the
- * attribute and operator it shows and nothing wider.
+ * @remarks
+ * - A descriptor may declare an operator for an attribute only with one of these citations
+ *   attached (`FilterField.operators` maps operator to citation), so the builder never
+ *   offers a pair Okta has not documented for that endpoint. Okta can answer an
+ *   unsupported filter with a 200 and every row, which looks like a real match on screen,
+ *   so a pair without a citation is withheld, not guessed.
+ * - Every citation quotes the endpoint's own `search`/`q` parameter description, or one of
+ *   its own worked examples, in Okta's management OpenAPI spec
+ *   (`github.com/okta/okta-management-openapi-spec`,
+ *   `dist/current/management-minimal.yaml`), read 2026-11-25.
+ * - Where an endpoint's operator sentence ("sw, eq, and co") and its own examples
+ *   (`created lt "..."`) disagree, the example is cited for exactly the attribute and
+ *   operator it shows and nothing wider.
  */
 
 /** The spec every citation below is read from. */

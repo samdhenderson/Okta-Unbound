@@ -165,10 +165,10 @@ describe('useGroupAccessGrants', () => {
 });
 
 /**
- * An id is untrusted input (D-167): one holding `/` must stay a single encoded
+ * An id is untrusted input: one holding `/` must stay a single encoded
  * segment, or it addresses a different endpoint than the read names.
  */
-describe('hostile ids reach the scheduler as one encoded segment (D-167)', () => {
+describe('hostile ids reach the scheduler as one encoded segment', () => {
   it('encodes the group id on the apps and the roles read', async () => {
     const scheduled: string[] = [];
     runtimeSendMessage.mockImplementation(

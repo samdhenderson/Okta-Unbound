@@ -1,20 +1,22 @@
 /**
  * @module sidepanel/components/shared/LoadingSpinner
- * @description Spinning loading indicator with `role="status"`; optional message and centering.
+ * @description The loading spinner, with `role="status"`, an optional message and optional
+ * centering.
  *
- * With neither `message` nor `centered`, renders a bare inline spinner; otherwise
- * it is wrapped in a centered column with the message beneath.
+ * @remarks
+ * - With neither `message` nor `centered` it renders a bare inline spinner. Otherwise it is
+ *   wrapped in a centered column with the message beneath.
+ * - Sizes run `sm` 16 / `md` 20 / `lg` 24 / `xl` 32 / `2xl` 48. The four smallest names mean
+ *   the same pixels as in the `Icon` registry, so a spinner beside a glyph can be asked for
+ *   by the glyph's own size name.
+ * - The spin keeps animating under `prefers-reduced-motion`, because it encodes live loading
+ *   state.
  *
- * Sizes run `sm` 16 / `md` 20 / `lg` 24 / `xl` 32 / `2xl` 48 — the four smallest
- * names mean the same pixels they do in the `Icon` registry, so a spinner that
- * replaces or accompanies a glyph can be asked for by the glyph's own size name.
+ * @see docs/components.md
  */
 import React from 'react';
 
-/**
- * Spinner diameter: `sm` 16 / `md` 20 / `lg` 24 / `xl` 32 (default) / `2xl` 48.
- * Name-for-name identical to the `Icon` registry over the sizes they share.
- */
+/** Spinner diameter: `sm` 16 / `md` 20 / `lg` 24 / `xl` 32 (default) / `2xl` 48. */
 export type SpinnerSize = 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 
 /**

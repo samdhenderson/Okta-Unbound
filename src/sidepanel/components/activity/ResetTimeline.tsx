@@ -1,12 +1,12 @@
 /**
  * @module sidepanel/components/activity/ResetTimeline
- * @description When the scheduler is gated, the one thing worth knowing is *when
- * it stops being gated* — and, if several buckets are cooling down, in what
- * order they come back.
+ * @description When the scheduler is gated, shows when each gated bucket stops being gated
+ * and, if several are cooling down, in what order they come back.
  *
- * Laid out on a shared axis, "users lifts long before apps does" is a glance
- * rather than a subtraction. Rendered only while a gate is armed, so it never
- * changes the idle bar's height.
+ * @remarks
+ * - Laid out on a shared axis, so "users lifts long before apps does" is a glance rather than
+ *   a subtraction.
+ * - Rendered only while a gate is armed, so it never changes the idle bar's height.
  */
 import React from 'react';
 import type { BucketState } from '@/shared/scheduler/types';
@@ -75,8 +75,6 @@ export function resetMarks(
 
 /**
  * Render the reset timeline, or nothing when no gate is armed.
- *
- * @param props - See {@link ResetTimelineProps}.
  */
 const ResetTimeline: React.FC<ResetTimelineProps> = ({ buckets, now }) => {
   const { marks, windowMs } = resetMarks(buckets, now);

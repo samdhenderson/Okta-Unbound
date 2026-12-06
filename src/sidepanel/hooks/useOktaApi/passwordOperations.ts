@@ -1,33 +1,25 @@
 /**
- * @module hooks/useOktaApi/passwordOperations
- * @description The three password writes, and the only place in the extension
- * that handles a credential value.
+ * @module sidepanel/hooks/useOktaApi/passwordOperations
+ * @description The three password writes, and the only place in the extension that handles a
+ * credential value. They live apart from `userOperations` so one file states the handling rules
+ * and one review can check them.
  *
- * These are kept out of `userOperations` deliberately. Every other user write
- * moves an account between states Okta will move it back out of; these set or
- * invalidate a secret, and one of them hands a secret back. Concentrating them
- * lets one file state the handling rules and one review check them.
+ * @remarks
+ * - A password value never leaves this module's arguments. It is not logged, not returned, not
+ *   placed in an error message, and not recorded in the audit trail. A length or a prefix is a
+ *   leak, not a summary.
+ * - A returned temporary password is read before validation and returned once.
+ *   `oktaUserSchema` strips `credentials` (`shared/schemas/okta.ts`), so the value is lifted off
+ *   the raw body first. The caller shows it and drops it; nothing here retains it.
+ * - The outcome is three-state, never boolean. A write to `/api/v1/users/{id}` is never retried
+ *   on a dropped MV3 message port (`core.ts`), so a throw means the write may have applied. That
+ *   is `'unknown'` (could not confirm) and never `'failed'`, which claims the account is
+ *   unchanged. `profileOperations` makes the same distinction.
+ * - None of these can be undone. Okta never returns a password, so there is no prior state to
+ *   capture and no restore to offer. The audit record says what happened, and `useUndoAction`'s
+ *   `NOT_UNDOABLE` table says why it stops there.
  *
- * **Four rules hold for everything below.**
- *
- * 1. **A password value never leaves this module's arguments.** It is not
- *    logged, not returned, not placed in an error message, and not recorded in
- *    the audit trail — `logger.ts` already forbids bodies, and a length or a
- *    prefix is a leak, not a summary.
- * 2. **A returned temporary password is read before validation and returned
- *    once.** `oktaUserSchema` deliberately strips `credentials`
- *    (`shared/schemas/okta.ts`), so the value is lifted off the raw body first.
- *    The caller shows it and drops it; nothing here retains it.
- * 3. **The outcome is three-state, never boolean.** A write to
- *    `/api/v1/users/{id}` is never retried on a dropped MV3 message port
- *    (`core.ts`), so a throw means the write **may** have applied. That is
- *    `'unknown'` — "could not confirm" — and never `'failed'`, which claims the
- *    account is unchanged. `profileOperations` makes the same distinction for
- *    the same reason.
- * 4. **None of these can be undone.** Okta never returns a password, so there is
- *    no prior state to capture and no restore to offer. The audit record says
- *    what happened; `useUndoAction`'s `NOT_UNDOABLE` table says why it stops
- *    there. See `docs/adr/0009-a-write-with-no-prior-state.md`.
+ * @see docs/security.md
  */
 
 import type { CoreApi } from './core';
@@ -42,7 +34,7 @@ const log = createLogger('useOktaApi');
  *
  * `'saved'` and `'saved-with-temp'` are separate arms rather than one arm with
  * an optional field so that a caller cannot receive a temporary password and
- * forget to present it — the value is shown once or it is lost.
+ * forget to present it. The value is shown once or it is lost.
  */
 export type PasswordWriteResult =
   | { readonly kind: 'saved'; readonly user: OktaUser }
@@ -151,12 +143,13 @@ export function createPasswordOperations(coreApi: CoreApi) {
   /**
    * Set a user's password directly, without validating the current one.
    *
-   * The administrative set — the operation for an account whose mailbox cannot
+   * The administrative set: the operation for an account whose mailbox cannot
    * be reached, which is what a reset email assumes. Takes effect immediately.
    *
    * @param userId - User whose password to set.
    * @param password - The new value. Never logged, never returned, never stored.
    * @returns {@link PasswordWriteResult}.
+   * @throws {Error} When `password` is empty.
    * @remarks Rejected values come back as `'failed'` carrying Okta's own policy
    * message, which names the rule that was broken.
    */
@@ -199,7 +192,7 @@ export function createPasswordOperations(coreApi: CoreApi) {
    * @param userId - User whose password to expire.
    * @returns {@link PasswordWriteResult}; `'saved-with-temp'` carries the value.
    * @remarks The returned value is shown once and never persisted. An accepted
-   * call that names no value is `'unknown'`, not success — there is nothing to
+   * call that names no value is `'unknown'`, not success, because there is nothing to
    * read out.
    */
   const expirePasswordWithTempPassword = async (userId: string): Promise<PasswordWriteResult> =>

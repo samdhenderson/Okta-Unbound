@@ -391,7 +391,7 @@ describe('useActionOverflow', () => {
       expect(parent.getPropertyValue('--bar-bleed')).toBe('');
     });
 
-    it('publishes the untransformed offset when an ancestor is mid-transform (D-044)', () => {
+    it('publishes the untransformed offset when an ancestor is mid-transform', () => {
       // The Groups rung mounts inside a wrapper running `animate-push-in`, and this
       // hook's first pass can land mid-animation. `getBoundingClientRect` reports the
       // transformed box, so the hook reads the `offsetLeft` chain instead — a

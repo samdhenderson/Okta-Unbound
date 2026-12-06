@@ -2,10 +2,11 @@
  * @module sidepanel/hooks/useDebouncedValue
  * @description Generic value debouncer for search boxes and other rapid inputs.
  *
- * Returns the trailing value once it has been stable for `delayMs`: every change
- * restarts the window, and the initial value is returned immediately. Shared by
- * the live group search, the Add-to-Group type-ahead, and the member explorer's
- * filter query.
+ * @remarks
+ * - Returns the trailing value once it has been stable for `delayMs`: every change
+ *   restarts the window, and the initial value is returned immediately.
+ * - Shared by the live group search, the Add-to-Group type-ahead, and the member
+ *   explorer's filter query.
  */
 
 import { useEffect, useState } from 'react';

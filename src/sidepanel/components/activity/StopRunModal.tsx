@@ -1,13 +1,15 @@
 /**
  * @module sidepanel/components/activity/StopRunModal
- * @description The panel's one stop question: *Stop this run?*, answered with
- * two verbs — **Keep running** and **Stop run** — never OK/Cancel on a question
- * that itself says "cancel".
+ * @description The panel's one stop question, *Stop this run?*, answered with two verbs,
+ * **Keep running** and **Stop run**, never OK/Cancel on a question that itself says "cancel".
  *
- * It says what stays written before the reader decides: what Okta has already
- * answered stays as Okta left it, and only what has not been sent is dropped.
- * The counts are the activity bar's own; a count the bar does not hold is left
- * out rather than shown as `0` (`docs/claims.md`).
+ * @remarks
+ * - It says what stays written before the reader decides: what Okta has already answered stays
+ *   as Okta left it, and only what has not been sent is dropped.
+ * - The counts are the activity bar's own. A count the bar does not hold is left out rather
+ *   than shown as `0`.
+ *
+ * @see docs/claims.md
  */
 import React from 'react';
 import { Button, Modal } from '../shared';
@@ -17,7 +19,7 @@ import { pluralize } from '../../../shared/utils/plural';
 export interface StopRunModalProps {
   /** Whether the question is on screen. */
   isOpen: boolean;
-  /** Whether more than one operation is running — the stop then takes them all. */
+  /** Whether more than one operation is running; the stop then takes them all. */
   many: boolean;
   /** Items the current operation has had answered. Absent when the bar holds no count. */
   answered?: number;
@@ -33,8 +35,6 @@ export interface StopRunModalProps {
 
 /**
  * The stop question.
- *
- * @param props - See {@link StopRunModalProps}.
  */
 const StopRunModal: React.FC<StopRunModalProps> = ({
   isOpen,

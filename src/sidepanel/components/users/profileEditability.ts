@@ -1,20 +1,19 @@
 /**
  * @module sidepanel/components/users/profileEditability
- * @description Decides whether one profile attribute may be edited here — and,
- * when it may not, says why in a sentence an admin can act on.
+ * @description Decides whether one profile attribute may be edited here and, when it may not, says
+ * why in a sentence an admin can act on.
  *
- * Pure: a descriptor and a user in, a verdict out. Both editing surfaces (the
- * Profile pane and the two-user Compare view) ask this module so the two cannot
- * disagree about the same attribute.
- *
- * The gate is deny-by-default. Okta's schema fields (`mutability`, `type`,
- * `master.type`) are `z.string()` rather than enums, so an unrecognized value
- * arrives as a plain string and is always a reason to lock.
- *
- * Mastering is a per-user fact: a schema `master` block describes the org, and
- * the user's own profile-source apps ({@link ProfileMastering}) decide whether it
- * reaches this person. An attribute only unlocks when that app list has loaded
- * **completely** — a partial list cannot prove an absence.
+ * @remarks
+ * - Pure: a descriptor and a user in, a verdict out. Both editing surfaces (the Profile pane and
+ *   the two-user Compare view) ask this module, so the two cannot disagree about the same
+ *   attribute.
+ * - The gate is deny-by-default. Okta's schema fields (`mutability`, `type`, `master.type`) are
+ *   `z.string()` rather than enums, so an unrecognized value arrives as a plain string and is
+ *   always a reason to lock.
+ * - Mastering is a per-user fact. A schema `master` block describes the org, and the user's own
+ *   profile-source apps ({@link ProfileMastering}) decide whether it reaches this person. An
+ *   attribute only unlocks when that app list has loaded completely, because a partial list
+ *   cannot prove an absence.
  */
 import type { OktaUser } from '../../../shared/types';
 import type { OktaUserSchemaProperty } from '../../../shared/schemas/okta';
@@ -26,13 +25,13 @@ export type EditControl = 'text' | 'number' | 'select' | 'checkbox';
 /**
  * Why an attribute cannot be edited here.
  *
- * - `system` — a top-level user field, not part of `user.profile`.
- * - `read-only` — Okta reports it read-only, or an unrecognized mutability.
- * - `write-only` — Okta accepts a value but never returns one.
- * - `externally-mastered` — the attribute's `master` block names a non-Okta source.
- * - `account-mastered` — the account's credentials are mastered outside Okta.
- * - `unsupported-type` — an array/object attribute, or an unidentifiable type.
- * - `not-in-schema` — the org's schema never described the attribute.
+ * - `system`: a top-level user field, not part of `user.profile`.
+ * - `read-only`: Okta reports it read-only, or an unrecognized mutability.
+ * - `write-only`: Okta accepts a value but never returns one.
+ * - `externally-mastered`: the attribute's `master` block names a non-Okta source.
+ * - `account-mastered`: the account's credentials are mastered outside Okta.
+ * - `unsupported-type`: an array/object attribute, or an unidentifiable type.
+ * - `not-in-schema`: the org's schema never described the attribute.
  */
 export type LockReason =
   | 'system'
@@ -86,7 +85,7 @@ export function profileMastering(
 export interface EditOption {
   /** The value written back to Okta. */
   value: string;
-  /** The visible text — the schema's `oneOf` title when it supplied one. */
+  /** The visible text: the schema's `oneOf` title when it supplied one. */
   label: string;
 }
 
@@ -98,7 +97,7 @@ export type AttributeEditability =
       readonly control: EditControl;
       /** The allowed choices, present only when `control` is `select`. */
       readonly options?: readonly EditOption[];
-      /** Whether Okta requires a value — an emptied field is a validation error. */
+      /** Whether Okta requires a value: an emptied field is a validation error. */
       readonly required: boolean;
     }
   | {
@@ -113,16 +112,16 @@ export type AttributeEditability =
 
 /**
  * The one `master.type` / `credentials.provider.type` value that means "Okta owns
- * this". Neither set is validated as an enum, so every other value — recognized
- * or not — counts as external.
+ * this". Neither set is validated as an enum, so every other value, recognized
+ * or not, counts as external.
  */
 const OKTA_MASTER = 'OKTA';
 
 /**
  * The one `master.type` whose scope is decided per user: the attribute follows
  * the org's profile-source order, so the only question left is whether this user
- * is attached to a source. Every other non-{@link OKTA_MASTER} value —
- * `OVERRIDE`, or anything a future Okta release adds — locks unconditionally.
+ * is attached to a source. Every other non-{@link OKTA_MASTER} value
+ * (`OVERRIDE`, or anything a future Okta release adds) locks unconditionally.
  */
 const PROFILE_MASTER = 'PROFILE_MASTER';
 
@@ -145,7 +144,10 @@ function locked(reason: LockReason, explanation: string, source?: string): Attri
     : { editable: false, reason, explanation, source };
 }
 
-/** Every entry of a `oneOf` list projected to an option, or `undefined` if any entry does not fit. */
+/**
+ * Every entry of a `oneOf` list projected to an option, or `undefined` if any entry does not
+ * fit.
+ */
 function oneOfOptions(entries: readonly unknown[]): EditOption[] | undefined {
   const options: EditOption[] = [];
   for (const entry of entries) {
@@ -159,7 +161,10 @@ function oneOfOptions(entries: readonly unknown[]): EditOption[] | undefined {
   return options.length > 0 ? options : undefined;
 }
 
-/** Every entry of an `enum` list projected to an option, or `undefined` if any entry is not a string. */
+/**
+ * Every entry of an `enum` list projected to an option, or `undefined` if any entry is not a
+ * string.
+ */
 function enumOptions(entries: readonly unknown[]): EditOption[] | undefined {
   const options: EditOption[] = [];
   for (const entry of entries) {
@@ -309,14 +314,14 @@ function typeLock(type: string | undefined): AttributeEditability {
  * 1. A `system` attribute is not a profile attribute at all.
  * 2. An attribute the org's schema never described is never blind-written.
  * 3. **`login`** is a credential, so the account's `credentials.provider.type`
- *    decides it; an absent provider type locks it. The gate is additive — `login`
+ *    decides it; an absent provider type locks it. The gate is additive: `login`
  *    still runs the gates below.
- * 4. `mutability` — anything that is not `READ_WRITE` locks.
- * 5. `master.type` — anything that is not {@link OKTA_MASTER} and not absent
+ * 4. `mutability`: anything that is not `READ_WRITE` locks.
+ * 5. `master.type`: anything that is not {@link OKTA_MASTER} and not absent
  *    locks. A `PROFILE_MASTER` block is resolved per user and locks only when
  *    this user is attached to a profile source; without a complete `mastering`
  *    app list, it locks anyway.
- * 6. `type` — `string` (free text, or `select` when enumerated), `boolean`,
+ * 6. `type`: `string` (free text, or `select` when enumerated), `boolean`,
  *    `number`/`integer`; `array`/`object` need a repeater UI this panel lacks.
  *
  * @param user - The user being edited; read only for `credentials.provider`.

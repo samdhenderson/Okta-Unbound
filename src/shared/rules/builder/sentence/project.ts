@@ -1,21 +1,21 @@
 /**
  * @module shared/rules/builder/sentence/project
- * @description Reads a projected expression tree as a {@link Sentence}: the
- * rows of each group (conditions, memberships, other tests, values, kept
- * text), the groups' modes, and every value — each with the path of the node
- * it came from, so an intent can be handed back by path.
+ * @description Reads a projected expression tree as a {@link Sentence}: the rows of each group
+ * (conditions, memberships, other tests, values, kept text), the groups' modes, and every
+ * value. Each carries the path of the node it came from, so an intent can be handed back by
+ * path.
  *
- * **Groups and `!`.** An `&&` / `||` group is `all` / `any`. A `!` is read,
- * in order, as: the inverse operator of the condition under it
- * (`sentence/operators`); a negated membership; `none` of an `||` group's
- * children; or a `none` group of one, holding whatever the `!` wraps. So
- * `!(a && b)` is none of [all of [a, b]] — "not both" — and never none of
- * [a, b], which would mean "neither". On a boolean surface, a root that is a
- * lone `none` group is the root itself, so the root's mode can read `none`.
- *
- * **A condition's type** is its subject's when the tree knows it; otherwise
- * the type the condition is written for — its right side's literal, or the
- * parameter type of the test it calls. `unknown` when neither pins it.
+ * @remarks
+ * - An `&&` / `||` group is `all` / `any`.
+ * - A `!` is read, in order, as: the inverse operator of the condition under it
+ *   (`sentence/operators`); a negated membership; `none` of an `||` group's children; or a
+ *   `none` group of one, holding whatever the `!` wraps. So `!(a && b)` is none of
+ *   [all of [a, b]] ("not both") and never none of [a, b], which would mean "neither".
+ * - On a boolean surface, a root that is a lone `none` group is the root itself, so the root's
+ *   mode can read `none`.
+ * - A condition's type is its subject's when the tree knows it. Otherwise it is the type the
+ *   condition is written for: its right side's literal, or the parameter type of the test it
+ *   calls. It is `unknown` when neither pins it.
  */
 
 import { acceptsArgCount, FUNCTION_CATALOG, SURFACES, type Surface } from '../../dialect/catalog';
@@ -67,7 +67,7 @@ function literalTypeOf(node: TreeNode | undefined): SentenceType {
   return sentenceTypeOf(node.type);
 }
 
-/** A condition's operand type (see the module notes). */
+/** A condition's operand type (see the module remarks). */
 function conditionType(reading: OperatorReading): SentenceType {
   const own = sentenceTypeOf(reading.subject.node.type);
   if (own !== 'unknown') return own;
@@ -153,7 +153,7 @@ class Reader {
     };
   }
 
-  /** A `!` (see the module notes). */
+  /** A `!` (see the module remarks). */
   negation(node: Extract<TreeNode, { kind: 'not' }>, path: NodePath): SentenceItem {
     const condition = this.condition(node, path);
     if (condition) return condition;

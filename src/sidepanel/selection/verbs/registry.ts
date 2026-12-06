@@ -4,14 +4,12 @@
  * answers the two questions every pane asks of them: which verbs live here, and
  * which of those this basket can actually run.
  *
- * Every module under `./definitions/` that default-exports a {@link BasketVerb}
- * or an array of them is registered automatically via `import.meta.glob` —
- * mirroring `sidepanel/export/registry`. Adding a verb is adding one file;
- * nothing here changes.
- *
- * Unlike the export registry this takes no dependencies: a verb receives its
- * {@link VerbContext} when it runs, so a pane can list verbs while holding no
- * API at all.
+ * @remarks
+ * - Every module under `./definitions/` that default-exports a {@link BasketVerb} or an
+ *   array of them is registered automatically via `import.meta.glob`, mirroring
+ *   `sidepanel/export/registry`. Adding a verb is adding one file; nothing here changes.
+ * - Unlike the export registry this takes no dependencies. A verb receives its
+ *   {@link VerbContext} when it runs, so a pane can list verbs while holding no API at all.
  */
 import type { BasketVerb, VerbPath } from './types';
 import type { SelectionBasket, SelectionKind } from '../selectionStore';
@@ -97,8 +95,7 @@ export function availableVerbs(
  * The kinds a verb is still waiting on, in `needs` order.
  *
  * This is what lets a pane say *which* partition is empty rather than reporting
- * a bare absence — the reason for the absence, not just the absence
- * (`docs/claims.md`).
+ * a bare absence: the reason for the absence, not just the absence (`docs/claims.md`).
  *
  * @param verb - The unavailable verb.
  * @param counts - Entities ticked per kind.

@@ -1,15 +1,13 @@
 /**
  * @module sidepanel/hooks/useDebouncedUserSearch
- * @description Shared debounced Okta user-search engine.
+ * @description Shared debounced Okta user-search engine. It is the single parameterized
+ * implementation behind {@link useUserSearch} (local error state) and {@link useUsersTabSearch}
+ * (orchestrator error channel plus search-start reset).
  *
- * The single parameterized implementation behind {@link useUserSearch} (local
- * error state) and {@link useUsersTabSearch} (orchestrator error channel plus
- * search-start reset). Searches route through the rate-limited scheduler at
- * `interactive` priority via {@link searchUsersRequest}, behind a debounce and a
- * minimum-length gate.
- *
- * CHARACTERIZED: backspacing below the minimum length early-returns without
- * clearing the on-screen results; only reaching zero characters clears them.
+ * @remarks
+ * - Searches route through the rate-limited scheduler at `interactive` priority via
+ *   {@link searchUsersRequest}, behind a debounce and a minimum-length gate.
+ * - The wrapping hooks own how errors surface.
  */
 
 import { useState, useCallback, useRef, useEffect } from 'react';
@@ -49,7 +47,7 @@ export interface UseDebouncedUserSearchOptions {
   /**
    * When `false`, the debounce never commits a search. The Users tab stays mounted
    * (hidden) once visited, and the effect re-fires whenever `targetTabId`
-   * changes — which would otherwise re-run the query still sitting in the box from
+   * changes, which would otherwise re-run the query still sitting in the box from
    * a tab the user cannot see. Defaults to `true`.
    */
   enabled?: boolean;
@@ -68,7 +66,7 @@ export interface UseDebouncedUserSearchReturn {
   setSearchResults: (users: OktaUser[]) => void;
   isSearching: boolean;
   /**
-   * Whether Okta held matches back from `searchResults` — its own answer, from the
+   * Whether Okta held matches back from `searchResults`: its own answer, from the
    * `Link` header, not a guess from the row count. Every path that is not a
    * successful search sets this `false`, so it can never outlive its rows.
    */
@@ -80,6 +78,10 @@ export interface UseDebouncedUserSearchReturn {
 /**
  * Debounced, tab-scoped Okta user search. Wrap this rather than duplicating the
  * debounce effect; the wrappers own how errors surface.
+ *
+ * @remarks
+ * CHARACTERIZED: backspacing below the minimum length early-returns without clearing the
+ * on-screen results; only reaching zero characters clears them.
  *
  * @param options - See {@link UseDebouncedUserSearchOptions}.
  * @returns `searchQuery` / `setSearchQuery` (drives the debounced search),
@@ -152,7 +154,7 @@ export function useDebouncedUserSearch({
         onError(error.message || 'Failed to communicate with Okta tab');
         onFailure?.(readFailureOf(err));
         setSearchResults([]);
-        // Throws: a chrome.tabs.sendMessage round trip; the message can be Okta's errorSummary (the onError line above still shows it). Fixed string only (D-187).
+        // Throws: a chrome.tabs.sendMessage round trip; the message can be Okta's errorSummary (the onError line above still shows it). Fixed string only.
         log.error('Search error');
       } finally {
         setIsSearching(false);

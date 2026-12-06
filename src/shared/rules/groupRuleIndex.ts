@@ -2,18 +2,17 @@
  * @module shared/rules/groupRuleIndex
  * @description Pure attribution of rules to groups, along two distinct axes.
  *
- * A group relates to a rule in one of two ways:
- * - **Assigned by** the rule — the group is in the rule's `assignUserToGroups`
- *   target set, i.e. the rule *feeds* the group. This drives `hasRules`/
- *   `ruleCount` (and, downstream, the "no feeding rule" orphan signal).
- * - **Used in** the rule — the group id appears in the rule's condition
- *   expression (e.g. `isMemberOfAnyGroup("<id>")`), i.e. the group is consulted
- *   to *decide* the rule rather than populated by it. This drives
- *   `usedInRuleCount`.
- *
- * They stay separate: a group referenced in a condition is NOT fed by that rule, so
- * folding the two together would suppress the orphan signal. Pure, so the Groups
- * loader can attribute rules from the shared `RulesCache` with no extra API call.
+ * @remarks
+ * - A group is "assigned by" a rule when it is in the rule's `assignUserToGroups` target
+ *   set, so the rule feeds the group. This drives `hasRules`/`ruleCount` (and, downstream,
+ *   the "no feeding rule" orphan signal).
+ * - A group is "used in" a rule when its id appears in the rule's condition expression (for
+ *   example `isMemberOfAnyGroup("<id>")`), so the group is consulted to decide the rule
+ *   rather than populated by it. This drives `usedInRuleCount`.
+ * - They stay separate: a group referenced in a condition is not fed by that rule, so
+ *   folding the two together would suppress the orphan signal.
+ * - It is pure, so the Groups loader can attribute rules from the shared `RulesCache` with
+ *   no extra API call.
  *
  * @see {@link countRulesByGroup}
  * @see {@link countReferencedGroups}
@@ -38,7 +37,7 @@ export interface RuleAttribution extends RuleTarget {
 }
 
 /**
- * Okta condition functions that reference groups **by id** —
+ * Okta condition functions that reference groups **by id**:
  * `isMemberOfGroup(...)` and `isMemberOfAnyGroup(...)`. The trailing `\(`
  * excludes the name/pattern variants (`isMemberOfGroupName(`,
  * `isMemberOfAnyGroupName(`, `…NameStartsWith(`, …), whose arguments are group
@@ -127,7 +126,7 @@ export function countRulesByGroup(rules: readonly RuleTarget[]): Map<string, num
 
 /**
  * Tally, per group id, how many of the given rules *reference* it in their
- * condition expression (the "used in" axis — see the module header).
+ * condition expression (the "used in" axis; see the module remarks).
  *
  * @param rules - Rules carrying a `conditionExpression`.
  * @returns A map from group id to the number of rules that reference it. Group

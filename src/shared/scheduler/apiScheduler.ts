@@ -1,15 +1,21 @@
 /**
  * @module shared/scheduler/apiScheduler
- * @description Centralized scheduler for all Okta API requests, running in the
- * background service worker.
+ * @description The scheduler every Okta API request goes through, running in the background
+ * service worker. Reach for it to schedule, gate, cancel or observe requests.
  *
- * Queues by priority, bounds concurrency globally **and per Okta rate-limit
- * bucket**, gates on parsed rate-limit headers per bucket, retries with
- * exponential backoff, and broadcasts state to subscribers. Because gating and
- * concurrency are per bucket, an exhausted `/api/v1/apps` budget stops app
- * traffic without stopping a group lookup that has its own.
+ * @remarks
+ * - Requests queue by priority. Concurrency is bounded globally and per Okta rate-limit
+ *   bucket, and gating reads the parsed rate-limit headers per bucket. An exhausted
+ *   `/api/v1/apps` budget stops app traffic without stopping a group lookup that has its own.
+ * - Retries use exponential backoff, and a resolved failure is retried on 429 only.
+ * - Identical in-flight or queued GETs for the same tab are coalesced onto one leader request.
+ * - A 401 suspends the tab's session: further requests for that tab settle against the known
+ *   failure, apart from one probe at a time.
+ * - Plans (declared request budgets) are advisory and gate nothing, except a leg's declared
+ *   pace cap, which holds back only that plan's own requests.
+ * - State changes are broadcast to subscribers; see {@link ApiScheduler.onStateChange}.
  *
- * @see {@link RateLimitDetector}
+ * @see docs/scheduler.md
  */
 
 import { createLogger } from '../utils/logger';
@@ -158,7 +164,7 @@ export class ApiScheduler {
 
   /**
    * Tabs whose Okta session the scheduler has watched expire, each holding the
-   * 401 failure that proved it (`D-007b`).
+   * 401 failure that proved it.
    *
    * Keyed by tab because a tab holds one origin's session: an admin with two
    * orgs open has not lost both because one expired.
@@ -258,7 +264,7 @@ export class ApiScheduler {
 
     // The session behind this tab is known to be gone and a probe is already
     // out. Settle against the known 401 rather than spending a request to
-    // rediscover it (`D-007b`); settled, not rejected, because callers already
+    // rediscover it; settled, not rejected, because callers already
     // handle a `RequestResult` failure.
     const expired = this.expiredSessions.get(tabId);
     if (expired && !this.canProbe(tabId)) {
@@ -609,7 +615,7 @@ export class ApiScheduler {
   private async executeRequest(request: QueuedRequest): Promise<void> {
     this.activeRequests.set(request.id, request);
     // From here the request may reach Okta, so it is never "not sent" again,
-    // even once a retry puts it back in the queue (ADR-0028).
+    // even once a retry puts it back in the queue.
     request.dispatched = true;
     const startTime = Date.now();
 
@@ -638,7 +644,7 @@ export class ApiScheduler {
       this.observeSessionHealth(request, result);
 
       // `makeApiCall` resolves a failure rather than throwing, so a retryable
-      // status has to be routed into backoff explicitly (`D-007c`).
+      // status has to be routed into backoff explicitly.
       if (
         !result.success &&
         RETRYABLE_STATUSES.has(result.status) &&
@@ -676,7 +682,7 @@ export class ApiScheduler {
       });
     } catch (error) {
       // Throws: the content-script round trip, whose message can be Okta's
-      // errorSummary. Identifiers and the attempt only (D-187).
+      // errorSummary. Identifiers and the attempt only.
       log.error('Request failed:', {
         id: request.id,
         attempt: request.retryCount + 1,
@@ -704,7 +710,7 @@ export class ApiScheduler {
 
   /**
    * Read one settled result for what it says about the tab's Okta session, and
-   * suspend or resume accordingly (`D-007b`).
+   * suspend or resume accordingly.
    *
    * Only two results are evidence: a 401 (the one status `isSessionExpired`
    * recognises) means the session is gone, and any success means it is back. A
@@ -794,7 +800,7 @@ export class ApiScheduler {
    * ordinary session-expired failure without `notSent`.
    */
   private sessionExpiredFailure(observed: RequestFailure, attempted = false): RequestFailure {
-    // `notSent` means never dispatched (`wasNotSent`, ADR-0028): a run counts
+    // `notSent` means never dispatched (`wasNotSent`): a run counts
     // exactly what Okta did not see, so an attempted request never carries it.
     return {
       success: false,
@@ -921,8 +927,8 @@ export class ApiScheduler {
    * The fallback charge is deliberately the opposite. A quota that is not a
    * positive number has no usable ratio, so `percentRemaining`
    * (`shared/scheduler/rateLimitDetector`) returns `null` and the question falls
-   * through to the most-restrictive observation *anywhere* — never calm
-   * (`D-094`). That is a different bucket, which has counted none of this
+   * through to the most-restrictive observation *anywhere* — never calm.
+   * That is a different bucket, which has counted none of this
    * scheduler's in-flight work, so it takes the pessimistic whole-map charge,
    * exactly as `gateFor`'s global backstop does.
    */
@@ -980,7 +986,7 @@ export class ApiScheduler {
   /**
    * Set the percentage-remaining at or below which a bucket cools down.
    *
-   * Lets the background supply the org's own answer — `GET
+   * Lets the background supply the org's own answer: `GET
    * /api/v1/rate-limit-settings/warning-threshold` less a margin, see
    * `shared/scheduler/rateLimitSettings`. Called at most once per org per
    * browser session; when the org does not answer,
@@ -1049,7 +1055,7 @@ export class ApiScheduler {
   }
 
   /**
-   * The current status alone — the cheap read a throttled relay compares on
+   * The current status alone: the cheap read a throttled relay compares on
    * every change, where building {@link getState} would cost a bucket and plan
    * summary each time.
    */
@@ -1207,9 +1213,12 @@ export class ApiScheduler {
   }
 
   /**
-   * Update one leg's estimate mid-flight — how a paginating walk raises its
-   * floor as `Link` headers promise more pages, and settles to an exact count
-   * when the walk ends.
+   * Update one leg's estimate mid-flight. A paginating walk raises its floor as
+   * `Link` headers promise more pages, and settles to an exact count when the walk ends.
+   *
+   * @param planId - The plan the leg belongs to. An unknown plan is ignored.
+   * @param endpoint - The leg to update.
+   * @param estimate - The new estimate for that leg.
    */
   refinePlan(planId: string, endpoint: string, estimate: PlanEstimate): void {
     if (!this.plans.has(planId)) return;
@@ -1227,7 +1236,7 @@ export class ApiScheduler {
   /**
    * Cancel one operation: close its plan and drop **only** the queued requests
    * that declared themselves part of it. Narrower than {@link clearQueue},
-   * which drains everything. In-flight requests are left to settle — they have
+   * which drains everything. In-flight requests are left to settle, since they have
    * already spent their budget.
    *
    * @returns How many queued requests were dropped.
@@ -1300,7 +1309,7 @@ export class ApiScheduler {
       try {
         listener();
       } catch {
-        // Throws: a state listener's own throw (app code). Fixed string only (D-187).
+        // Throws: a state listener's own throw (app code). Fixed string only.
         log.error('Error in state listener');
       }
     });
@@ -1310,7 +1319,7 @@ export class ApiScheduler {
       try {
         listener(state);
       } catch {
-        // Throws: a state listener's own throw (app code). Fixed string only (D-187).
+        // Throws: a state listener's own throw (app code). Fixed string only.
         log.error('Error in state listener');
       }
     });

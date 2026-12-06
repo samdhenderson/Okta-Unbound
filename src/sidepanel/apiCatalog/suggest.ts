@@ -1,22 +1,20 @@
 /**
  * @module sidepanel/apiCatalog/suggest
- * @description What to offer for a given field value and caret position, and what
- * the field becomes when one of those offers is accepted.
+ * @description What to offer for a given field value and caret position, and what the field
+ * becomes when one of those offers is accepted.
  *
- * Deliberately pure and React-free. The combobox that renders this owns focus,
- * ARIA and keys; every decision about *what the list says* is decided here, where
- * it can be tested without a DOM and where the awkward cases — a caret in the
- * middle of a parameter name, a value already typed, a query string the reader
- * moved back into — are ordinary function calls rather than typing simulations.
+ * @remarks
+ * - Pure and React-free. The combobox that renders this owns focus, ARIA and keys. Every
+ *   decision about what the list says is made here, so the awkward cases (a caret in the
+ *   middle of a parameter name, a value already typed, a query string the reader moved back
+ *   into) are ordinary function calls rather than typing simulations.
+ * - The field is read as three regions, decided by the caret and the first `?`. At or before
+ *   the `?`, the reader is editing the path. After it and before a segment's `=`, a
+ *   parameter name. After that `=`, that parameter's value.
+ * - Nothing here consults the org, the live tab, or the network. Ids for a `{hole}` arrive as
+ *   {@link HoleCandidate}s from the caller, and this module only decides which rows to show.
  *
- * The field is read as three regions, decided by the caret and the first `?`:
- *
- * - at or before the `?`, the reader is editing the **path**;
- * - after it and before a segment's `=`, a **parameter name**;
- * - after that `=`, that parameter's **value**.
- *
- * Nothing here consults the org, the live tab, or the network. Filling a `{hole}`
- * needs all three and is a separate mode, added on top of this one.
+ * @see docs/api-explorer.md
  */
 import { CATALOG_GROUPS, CATALOG_GROUP_LABEL } from './groups';
 import {
@@ -36,8 +34,8 @@ export type SuggestMode = 'path' | 'param-name' | 'param-value' | 'hole';
 /**
  * One id the reader could put in a hole, supplied by the caller.
  *
- * The candidates come from three places — the Okta tab that is open, the org
- * snapshot already in memory, and a name search — and this module knows about
+ * The candidates come from three places (the Okta tab that is open, the org
+ * snapshot already in memory, and a name search), and this module knows about
  * none of them. It is handed a list and decides which rows to show, so the
  * awkward part stays testable without a network, a tab, or a snapshot.
  */
@@ -84,14 +82,14 @@ export interface SuggestRow {
   readonly label: string;
   /** The explanatory second line, when there is one. */
   readonly secondary?: string;
-  /** The right-edge mark — a method, a default, a maximum. */
+  /** The right-edge mark: a method, a default, a maximum. */
   readonly trailing?: string;
   /** Heading this row opens a run under. Only the first row of a run carries one. */
   readonly heading?: string;
   /** Text that replaces the region when this row is accepted. */
   readonly insert: string;
   /**
-   * Range within {@link SuggestRow.insert} to leave selected — a `{hole}` the
+   * Range within {@link SuggestRow.insert} to leave selected: a `{hole}` the
    * reader is expected to overtype. Absent means "put the caret at the end".
    */
   readonly select?: readonly [number, number];
@@ -105,7 +103,7 @@ export interface Suggestion {
   readonly mode: SuggestMode;
   /**
    * The hole the caret is standing in, when it is standing in one. The caller
-   * reads this to decide what to go and fetch — which is why it carries the kind
+   * reads this to decide what to go and fetch, which is why it carries the kind
    * and the text typed so far, not just a token name.
    */
   readonly hole?: { readonly token: string; readonly kind: HoleKind; readonly query: string };
@@ -208,7 +206,7 @@ function endpointRow(endpoint: CatalogEndpoint): SuggestRow {
  * Two shapes count as a hole, and they are the same thing at different moments.
  * The literal `{groupId}` a just-accepted path left selected is one. So is the
  * segment the reader is overtyping it with: `/api/v1/groups/eng` is, at the
- * caret, the `{groupId}` of `/api/v1/groups/{groupId}/users` — it is recognised
+ * caret, the `{groupId}` of `/api/v1/groups/{groupId}/users`. It is recognised
  * by finding a catalog template that matches the path with this one segment
  * treated as a wildcard, then asking whether that template calls this position a
  * hole.
@@ -275,7 +273,7 @@ function holeAtCaret(
  * Offer ids for the hole the caret is standing in.
  *
  * The candidates arrive already fetched. This decides only which of them answer
- * the hole, in what order, and under which heading — free sources before the one
+ * the hole, in what order, and under which heading: free sources before the one
  * that costs a request, so the cheapest answer is the one under the cursor.
  *
  * @param candidates - Everything the caller found, of every kind.
@@ -533,7 +531,7 @@ export interface Accepted {
  * @returns The rewritten field and the caret, ready to hand to the input.
  * @remarks Only the named region moves. Accepting a path never touches a query
  * string the reader has already written, and never adds a `?` they did not ask
- * for — a path they are still editing is not a request they are ready to send.
+ * for: a path they are still editing is not a request they are ready to send.
  */
 export function accept(value: string, suggestion: Suggestion, row: SuggestRow): Accepted {
   const before = value.slice(0, suggestion.replaceFrom);

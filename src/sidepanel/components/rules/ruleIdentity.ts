@@ -1,24 +1,24 @@
 /**
  * @module sidepanel/components/rules/ruleIdentity
- * @description Turns a group rule into the header's identity descriptor.
+ * @description Turns a group rule into the header's identity descriptor: a `FormattedRule`
+ * in, plain data out, with no JSX and no `oktaOrigin`.
  *
- * The third per-entity builder, beside `groupIdentity` and `userIdentity`: a
- * `FormattedRule` in, plain data out, no JSX and no `oktaOrigin`, so the status word
- * choice, the pluralisation and the omission rules are testable without
- * rendering.
+ * @remarks
+ * - The third per-entity builder, beside `groupIdentity` and `userIdentity`. Being pure,
+ *   the status word choice, the pluralisation and the omission rules are testable without
+ *   rendering.
+ * - The status is always a labelled `Status` fact, in the panel's one word for it (Active,
+ *   Inactive, Broken), taken from {@link shared/ruleUtils.ruleStatusBadge} so the header
+ *   and the row badge cannot disagree. `ACTIVE` is `success`, an inactive rule is
+ *   `warning`, and `INVALID` takes the shared `danger` treatment.
+ * - The status is a switch rather than an `isInactive = status !== 'ACTIVE'` flag: that
+ *   flag gave a rule Okta can no longer evaluate the inactive word, asserting a decision no
+ *   admin made.
+ * - There is no `link`. Okta's Admin Console has no per-rule route, and a fact the builder
+ *   cannot answer is omitted rather than approximated. The generic `/admin/groups#rules`
+ *   anchor stays on the detail view, labelled as what it is.
  *
- * **The status is a labelled `Status` fact, always**, in the panel's one word for
- * it — Active, Inactive, Broken — taken from {@link shared/ruleUtils.ruleStatusBadge}
- * so the header and the row badge cannot disagree (ADR-0024). `ACTIVE` is
- * `success`; an inactive rule is not `danger`, but it is the fact a reader most
- * needs off the header, so it is `warning`; `INVALID` takes the shared `danger`
- * treatment. A switch rather than an `isInactive = status !== 'ACTIVE'` flag
- * (D-085) — that flag gave a rule Okta can no longer evaluate the inactive word,
- * asserting a decision no admin made.
- *
- * **There is no `link`.** Okta's Admin Console has no per-rule route, and a fact
- * the builder cannot answer is omitted rather than approximated. The generic
- * `/admin/groups#rules` anchor stays on the detail view, labelled as what it is.
+ * @see docs/page-shell.md
  */
 import type { FormattedRule } from '../../../shared/types';
 import { ruleStatusBadge } from '../../../shared/ruleUtils';
@@ -33,7 +33,7 @@ import { getRelativeTime } from '../../../shared/utils/dateFormat';
  * The `Status` fact for a rule.
  *
  * Exhaustive over the status union on purpose: a fourth Okta status becomes a
- * compile error here rather than inheriting a ternary's default arm (D-085).
+ * compile error here rather than inheriting a ternary's default arm.
  *
  * @param status - The rule's status exactly as Okta reported it.
  * @returns The labelled status fact for the identity row.
@@ -79,7 +79,7 @@ const metric = (
 /**
  * Build the header identity descriptor for a group rule.
  *
- * Rows are identity, then counts, then timestamps — the same three-row
+ * Rows are identity, then counts, then timestamps: the same three-row
  * convention the group and user builders use.
  *
  * Every count is **omitted at zero** rather than shown as `0`: a rule with no

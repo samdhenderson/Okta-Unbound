@@ -1,12 +1,13 @@
 /**
  * @module sidepanel/hooks/useActivityBar
- * @description Merges scheduler state and operation progress into one display model
- * for the unified {@link ActivityBarView}, and owns the single Cancel path.
+ * @description Merges scheduler state and operation progress into one display model for the
+ * unified {@link ActivityBarView}, and owns the single Cancel path.
  *
- * Reads {@link useScheduler} + {@link useProgress}, derives every field the bar
- * renders (elapsed clock, cooldown countdowns, and the ETA range, whose
- * arithmetic lives in `./activityEta`), and exposes a `cancel` that stops both
- * the operation and the queue.
+ * @remarks
+ * - Reads {@link useScheduler} and {@link useProgress} and derives every field the bar renders:
+ *   the elapsed clock, the cooldown countdowns, and the ETA range, whose arithmetic lives in
+ *   `./activityEta`.
+ * - `cancel` stops both the operation and the queue.
  */
 import { useState, useEffect, useCallback } from 'react';
 import { useScheduler } from '../contexts/SchedulerContext';
@@ -41,7 +42,7 @@ export interface ActivityView {
   elapsedLabel?: string;
   /**
    * Time remaining as a range, or `null` when no operation is running. Never a
-   * bare point estimate — a point ignores armed scheduler gates. See
+   * bare point estimate, because a point ignores armed scheduler gates. See
    * {@link estimateEta}.
    */
   eta: EtaEstimate | null;
@@ -98,7 +99,7 @@ export interface UseActivityBar {
   cancel: () => void;
   /**
    * Stop one declared operation, leaving the rest of the queue alone. Requests it
-   * already dispatched are left to settle — they have spent their budget.
+   * already dispatched are left to settle, because they have spent their budget.
    */
   cancelOperation: (planId: string) => void;
 }

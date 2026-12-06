@@ -2,16 +2,16 @@
  * @module sidepanel/components/export/FilterBuilder
  * @description The Export filter as conditions, compiled live to the expression Okta receives.
  *
- * Each {@link FilterConditionRow} is attribute / comparison / value, drawn only
- * from the export's declared fields (and, for users, the org's custom
- * attributes). The compiled expression is shown read-only, exactly as it is sent,
- * so it can be pasted into an audit note. The raw expression sits behind
- * Advanced; once it is edited by hand the conditions are set aside, and the
- * footer says what Okta returned for that expression rather than that it matched.
- *
- * Fully controlled: the draft, the raw text and the mode belong to
- * `useExportFilter`. Okta's 400, when there is one, renders under the filter via
- * {@link FilterRejection}.
+ * @remarks
+ * - Each {@link FilterConditionRow} is attribute / comparison / value, drawn only from the
+ *   export's declared fields (and, for users, the org's custom attributes).
+ * - The compiled expression is shown read-only, exactly as it is sent, so it can be pasted
+ *   into an audit note.
+ * - The raw expression sits behind Advanced. Once it is edited by hand the conditions are
+ *   set aside, and the footer says what Okta returned for that expression rather than that
+ *   it matched.
+ * - Fully controlled: the draft, the raw text and the mode belong to `useExportFilter`.
+ *   Okta's 400, when there is one, renders under the filter via {@link FilterRejection}.
  */
 import React from 'react';
 import { AlertMessage, Button, CollapsibleSection, Select, Textarea } from '../shared';

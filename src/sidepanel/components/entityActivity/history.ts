@@ -1,10 +1,14 @@
 /**
  * @module sidepanel/components/entityActivity/history
  * @description What an Activity history list is made of, as facts: rows naming
- * a person, group, app or rule, the pills that sort them, and — on a list read
- * around a moment — the two columns marking each row then and today. Each
- * picture builds its rows in a pure module beside it (`about/aboutHistory`,
- * `doneBy/doneByHistory`, …); `HistoryList` and `HistoryRow` draw any of them.
+ * a person, group, app or rule, the pills that sort them, and, on a list read
+ * around a moment, the two columns marking each row then and today.
+ *
+ * @remarks
+ * - Each picture builds its rows in a pure module beside it (`about/aboutHistory`,
+ *   `doneBy/doneByHistory`, …); `HistoryList` and `HistoryRow` draw any of them.
+ *
+ * @see docs/activity.md
  */
 import type { EntityType } from '../../contexts/NavigationContext';
 import type { BadgeVariant } from '../shared';

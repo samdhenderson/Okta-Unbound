@@ -1,9 +1,11 @@
 /**
  * @module sidepanel/components/qualification/RulePickerModal
- * @description Pick one rule from an inventory the rung already holds. A
- * local name filter over the loaded list — zero requests. The filter query is
- * the modal's own state: it is the only state this view has, and it dies with
- * the modal.
+ * @description Pick one rule from an inventory the rung already holds.
+ *
+ * @remarks
+ * - A local name filter over the loaded list, with zero requests.
+ * - The filter query is the modal's own state, and the only state this view has. It is
+ *   discarded with the modal.
  */
 import { useMemo, useState } from 'react';
 import { Badge, Input, ListRow, Modal } from '../shared';

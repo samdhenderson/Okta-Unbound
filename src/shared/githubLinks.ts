@@ -1,10 +1,12 @@
 /**
  * @module shared/githubLinks
- * @description The project's GitHub addresses, read from `package.json` the way
- * the version is, so a repository move is one edit.
+ * @description The project's GitHub addresses.
  *
- * Shared by the side panel (Home's feedback link) and the user guide, which is
- * why it lives here rather than under either.
+ * @remarks
+ * - Read from `package.json`, as the version is, so a repository move is one edit.
+ * - Shared by the side panel (Home's feedback link) and the user guide.
+ *
+ * @see docs/guide.md
  */
 import pkg from '../../package.json' with { type: 'json' };
 

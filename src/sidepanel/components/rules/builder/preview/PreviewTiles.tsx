@@ -1,8 +1,11 @@
 /**
  * @module sidepanel/components/rules/builder/preview/PreviewTiles
- * @description Per target group: how many people the rule would place there, how
- * many would join, and how many would leave. A tile without an answer names why,
- * in place of the number — never a dash and never a zero.
+ * @description Per target group: how many people the rule would place there, how many
+ * would join, and how many would leave.
+ *
+ * @remarks
+ * - A tile without an answer names why, in place of the number. It never shows a dash or a
+ *   zero.
  */
 import React from 'react';
 import { EntityLink, type GroupNameResolver } from '../../../shared';
@@ -45,11 +48,7 @@ const Tile: React.FC<{
   </div>
 );
 
-/**
- * The would-match, join and leave tiles for each target group.
- *
- * @param props - See {@link PreviewTilesProps}.
- */
+/** The would-match, join and leave tiles for each target group. */
 const PreviewTiles: React.FC<PreviewTilesProps> = ({ targets, resolveGroupName }) => {
   if (targets.length === 0) {
     return <p className="text-sm italic text-neutral-600">{NO_TARGETS_TEXT}</p>;

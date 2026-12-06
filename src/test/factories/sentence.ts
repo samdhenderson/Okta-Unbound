@@ -103,8 +103,8 @@ export function rowPaths(sentence: Sentence): NodePath[] {
 }
 
 /**
- * How many rows that are not groups a sentence or a row holds, at any depth —
- * a condition standing in a value counted too.
+ * How many rows that are not groups a sentence or a row holds, at any depth.
+ * A condition standing in a value is counted too.
  *
  * @param of - A sentence, or one row.
  * @returns The count.

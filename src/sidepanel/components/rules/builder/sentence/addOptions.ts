@@ -1,12 +1,17 @@
 /**
  * @module sidepanel/components/rules/builder/sentence/addOptions
- * @description The "+ Add condition" picker's sections: attributes, groups
- * from the org's search, group name tests while typing, the Tests that start a
- * row with no subject yet, Structure, and what is not offered here with why.
+ * @description Builds the sections of the "+ Add condition" picker: attributes, groups from the
+ * org's search, group name tests while typing, the Tests that start a row with no subject yet,
+ * Structure, and what is not offered here with why.
  *
- * What is offered follows the lens's availability (`sentence/availability`):
- * a test whose function is pending verification (`String.endsWith`), or a
- * membership kind whose is (`isMemberOfAnyGroupName`), is not listed.
+ * @remarks
+ * - What is offered follows the lens's availability (`sentence/availability`). A test whose
+ *   function is pending verification (`String.endsWith`), or a membership kind whose is
+ *   (`isMemberOfAnyGroupName`), is not listed.
+ * - A typed query reads every category tab at once. Browsing reads only the tab showing.
+ * - Once a membership kind is chosen, the picker lists only that kind's group or name section.
+ *
+ * @see docs/rule-builder.md
  */
 import type { PopoverSection } from '../../../shared';
 import { SURFACES } from '../../../../../shared/rules/dialect/catalog';

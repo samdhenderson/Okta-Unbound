@@ -1,19 +1,16 @@
 /**
  * @module sidepanel/components/users/membershipVerdict
- * @description One membership, one verdict: the short badge a Groups-pane row
- * wears, the bucket it is counted in, and the explanation it carries on hover.
+ * @description One membership, one verdict: the short badge a Groups-pane row wears, the bucket it
+ * is counted in, and the explanation it carries on hover.
  *
- * It never forms a second opinion. Every branch mirrors
- * `shared/membership/sourceLine`'s branch order, and {@link MembershipVerdict.title}
- * is that module's `description` verbatim.
- *
- * `primary`/`success` are for answers, `warning` for anything the classifier
- * deduced. That difference is also published structurally, as
- * {@link isMembershipAttributionDeduced} — a caller deciding whether it may assert
- * a consequence asks the predicate, never the badge.
- *
- * Labels stay short: at the 360px side-panel floor a long pill eats the group name
- * beside it, and the disclosure spells the detail out in full.
+ * @remarks
+ * - It never forms a second opinion. Every branch mirrors `shared/membership/sourceLine`'s branch
+ *   order, and {@link MembershipVerdict.title} is that module's `description` verbatim.
+ * - `primary` and `success` are for answers, `warning` for anything the classifier deduced. That
+ *   difference is also published structurally as {@link isMembershipAttributionDeduced}: a caller
+ *   deciding whether it may assert a consequence asks the predicate, never the badge.
+ * - Labels stay short. At the 360px side-panel floor a long pill eats the group name beside it,
+ *   and the disclosure spells the detail out in full.
  */
 import type { BadgeVariant } from '../shared';
 import { membershipSourceLine, sourceLineLabel } from '../../../shared/membership/sourceLine';
@@ -21,7 +18,7 @@ import { isDeducedAttribution } from '../../../shared/utils/membershipAnalysis';
 import type { GroupMembership } from '../../../shared/types';
 
 /**
- * Which of the pane's four accounting categories a membership falls in — also the
+ * Which of the pane's four accounting categories a membership falls in: also the
  * summary line's terms and the filter pills' values. A membership is in exactly
  * one, including a deduced one, which stays in the bucket its source line names.
  */
@@ -32,22 +29,22 @@ export type MembershipBucketFilter = 'all' | MembershipBucket;
 
 /** The badge one membership wears. */
 export interface MembershipVerdict {
-  /** Two words at most — `Rule`, `Rule · 3`, `Direct`, `App`, `Unresolved`. */
+  /** Two words at most: `Rule`, `Rule · 3`, `Direct`, `App`, `Unresolved`. */
   label: string;
   /** Badge treatment: an answer is `primary`/`success`, a deduction is `warning`. */
   variant: BadgeVariant;
   /**
    * The full explanation, `membershipSourceLine(membership).description`
-   * **verbatim** — never a rewrite. What the reader gets on hover.
+   * **verbatim**: never a rewrite. What the reader gets on hover.
    */
   title: string;
 }
 
-/** A verdict plus the bucket it is counted in — the one classification, internally. */
+/** A verdict plus the bucket it is counted in: the one classification, internally. */
 interface ClassifiedMembership extends MembershipVerdict {
   bucket: MembershipBucket;
   /**
-   * Whether the source this verdict states was deduced rather than established —
+   * Whether the source this verdict states was deduced rather than established:
    * the structural fact behind the `warning` treatment, kept as its own field so
    * no caller re-derives it from `variant` or `label`.
    */
@@ -112,7 +109,7 @@ function classify(membership: GroupMembership): ClassifiedMembership {
 
 /**
  * Whether this membership's stated source was **deduced by the classifier** rather
- * than established — the structural question behind the `warning` badge, asked
+ * than established: the structural question behind the `warning` badge, asked
  * without reading a badge.
  *
  * `false` only when something answered: a membership carrying `provenance`, an
@@ -132,7 +129,7 @@ export function membershipVerdict(membership: GroupMembership): MembershipVerdic
 }
 
 /**
- * Which accounting bucket one membership is counted in — the same pass as
+ * Which accounting bucket one membership is counted in: the same pass as
  * {@link membershipVerdict}, so a badge and the summary cannot disagree.
  */
 export function membershipBucket(membership: GroupMembership): MembershipBucket {
@@ -174,7 +171,7 @@ export function membershipBucketCounts(
 }
 
 /**
- * The pane's accounting line — `"3 by rule · 1 direct · 2 unresolved"`. A zero
+ * The pane's accounting line: `"3 by rule · 1 direct · 2 unresolved"`. A zero
  * term is omitted; every non-zero bucket appears.
  *
  * @returns The line, or an empty string when there is nothing to count.

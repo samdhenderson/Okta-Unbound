@@ -1,12 +1,13 @@
 /**
  * @module sidepanel/hooks/useWorkingSetEntry
- * @description Write side of the working set: the declarative recorder a detail
- * rung mounts to say "this is what is open".
+ * @description Write side of the working set: the declarative recorder a detail rung mounts to
+ * say "this is what is open".
  *
- * The rung records, not the navigation machinery: `NavigationContext` fires only
- * on cross-tab jumps, and `useViewStack` is generic over an opaque `TEntry` and
- * has no side effects by contract. The rung is the one surface that knows all
- * four facts at once — kind, id, name, and which pane is open.
+ * @remarks
+ * - The rung records, not the navigation machinery. `NavigationContext` fires only on
+ *   cross-tab jumps, and `useViewStack` is generic over an opaque `TEntry` and has no side
+ *   effects by contract. The rung is the one surface that knows all four facts at once: kind,
+ *   id, name, and which pane is open.
  */
 import { useEffect } from 'react';
 import { workingSetStore, type WorkingSetKind } from '../../shared/storage/workingSetStore';

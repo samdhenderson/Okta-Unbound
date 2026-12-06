@@ -2,15 +2,18 @@
  * @module sidepanel/components/entityActivity/usePictureSelection
  * @description A picture's playhead and selection, pinned per read.
  *
- * Every picture opens with a selection (`docs/activity.md` §Pictures): the
- * view computes its opening — a mark, and the playhead on it — and this hook
- * pins it the first time the read is drawn. While the opening read is still
- * landing pages (`settling`), the opening follows what each page adds — a
- * "two places" sign-in on page 2 outranks the latest one on page 1 — until the
- * reader selects or moves the playhead; their choice is never moved. After
- * that it moves only when the reader moves it; a read made from the readout (a
- * day's check-ins, a group's apps, older pages) never moves it. A new key (a
- * new window, or a read the opening depends on arriving) opens afresh.
+ * @remarks
+ * - Every picture opens with a selection (`docs/activity.md` §Pictures): the view computes
+ *   its opening, a mark and the playhead on it, and this hook pins it the first time the
+ *   read is drawn.
+ * - While the opening read is still landing pages (`settling`), the opening follows what
+ *   each page adds (a "two places" sign-in on page 2 outranks the latest one on page 1)
+ *   until the reader selects or moves the playhead. Their choice is never moved.
+ * - After that the playhead moves only when the reader moves it. A read made from the
+ *   readout (a day's check-ins, a group's apps, older pages) never moves it.
+ * - A new key (a new window, or a read the opening depends on arriving) opens afresh.
+ *
+ * @see docs/activity.md
  */
 import { useState } from 'react';
 import { markRef, markStart, type InstrumentLane } from '../../activity/instrument';
@@ -87,9 +90,9 @@ export function usePictureSelection(
 }
 
 /**
- * Open on the mark at a moment — the first lane's, when several lanes have one
- * — or, with none there, the newest mark at or before it; free time at `at`
- * when there is none at all.
+ * Open on the mark at a moment (the first lane's, when several lanes have one) or,
+ * with none there, the newest mark at or before it; free time at `at` when there is
+ * none at all.
  *
  * @param lanes - The picture's lanes.
  * @param at - The moment the view chose (its latest action, its busiest hour).

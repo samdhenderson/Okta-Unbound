@@ -1,16 +1,19 @@
 /**
  * @module sidepanel/components/rules/builder/useRuleEnvelope
- * @description The builder's envelope — the rule's name and target groups — as the
- * draft stages them over the rule (or over nothing, for a new rule).
+ * @description The builder's envelope, the rule's name and target groups, as the draft stages
+ * them over the rule (or over nothing, for a new rule).
  *
- * What shows is the staged value when there is one, else the rule's. Every edit goes
- * through `RuleDrafts.writeEnvelope`, and a field edited back to where it started is
- * dropped, so a staged field always means "Okta does not hold this". The same values
- * feed the lint context, the save gate and the verbs' `next.name` / `next.groupIds`.
+ * @remarks
+ * - What shows is the staged value when there is one, else the rule's.
+ * - Every edit goes through `RuleDrafts.writeEnvelope`, and a field edited back to where it
+ *   started is dropped, so a staged field always means "Okta does not hold this".
+ * - The same values feed the lint context, the save gate and the verbs' `next.name` and
+ *   `next.groupIds`.
+ * - The section's group names come from the rule's own maps, then from whatever the picker
+ *   returned, then from the tab's resolver. The resolver is asked only for ids still unnamed,
+ *   and only while the rung is on screen.
  *
- * The section's group names come from the rule's own maps, then from whatever the
- * picker returned, then from the tab's resolver — asked only for ids still unnamed,
- * and only while the rung is on screen.
+ * @see docs/rule-builder.md
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { FormattedRule } from '../../../../shared/types';
@@ -50,7 +53,7 @@ export interface RuleEnvelope {
   addTarget: (group: { id: string; name?: string }) => void;
   /** Stage a target's removal. */
   removeTarget: (groupId: string) => void;
-  /** Targets the draft adds — every target, for a new rule. */
+  /** Targets the draft adds; every target, for a new rule. */
   added: readonly string[];
   /** Targets the draft removes from the rule. */
   removed: readonly string[];

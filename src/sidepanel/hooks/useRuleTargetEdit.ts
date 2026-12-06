@@ -1,18 +1,17 @@
 /**
  * @module sidepanel/hooks/useRuleTargetEdit
- * @description The staged draft behind the rule card's *Edit groups*: which
- * target groups are kept, added and removed, the list that leaves, and why it
- * cannot be saved yet.
+ * @description The staged draft behind the rule card's *Edit groups*: which target groups are
+ * kept, added and removed, the list that leaves, and why it cannot be saved yet.
  *
- * Pure UI state — nothing here reads or writes Okta. The run that saves a draft
- * is `components/rules/useRuleTargetRun`, which re-reads the rule and plans the
- * write with `shared/rules/ruleTargets.planTargetEdit`. The block computed here
- * is the editor's own early answer from the loaded rule, so the footer can say
- * why there is nothing to review **before** anything is spent; the run's plan
- * repeats every check against the fresh read.
- *
- * A removed group stays in the list, struck through, until it is put back or the
- * draft is saved — a removal the reader cannot see is one they cannot undo.
+ * @remarks
+ * - Pure UI state: nothing here reads or writes Okta. The run that saves a draft is
+ *   `components/rules/useRuleTargetRun`, which re-reads the rule and plans the write with
+ *   `shared/rules/ruleTargets.planTargetEdit`.
+ * - The block computed here is the editor's own early answer from the loaded rule, so the
+ *   footer can say why there is nothing to review before anything is spent. The run's plan
+ *   repeats every check against the fresh read.
+ * - A removed group stays in the list, struck through, until it is put back or the draft is
+ *   saved.
  */
 import { useCallback, useMemo, useState } from 'react';
 import type { FormattedRule } from '../../shared/types';
@@ -26,7 +25,7 @@ export interface TargetGroup {
   name?: string;
   /**
    * Set when the rule's loader established that the group no longer exists in
-   * Okta (D-061). Only a kept or removed row can carry it.
+   * Okta. Only a kept or removed row can carry it.
    */
   missing?: boolean;
 }
@@ -47,7 +46,7 @@ export interface TargetRow {
  */
 export type EditBlock = Extract<BlockReason, 'broken' | 'zero' | 'over-limit' | 'unchanged'>;
 
-/** A seed for a story or a test — the draft as if the reader had already staged it. */
+/** A seed for a story or a test: the draft as if the reader had already staged it. */
 export interface RuleTargetEditSeed {
   editMode?: boolean;
   added?: readonly TargetGroup[];

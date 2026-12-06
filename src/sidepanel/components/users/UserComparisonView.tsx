@@ -2,29 +2,24 @@
  * @module sidepanel/components/users/UserComparisonView
  * @description The two-user comparison surface itself, independent of how it is shown.
  *
- * Purely presentational: every piece of state (search, load, bucketing,
- * similarity, optimistic group-copy) is owned by
- * {@link sidepanel/hooks/useUserComparison.useUserComparison} and handed in whole
- * as {@link UserComparisonViewProps.comparison}.
- *
- * Groups and apps are *set* diffs; {@link ComparisonAttributesTab} is a *value*
- * diff and feeds no similarity figure — `overallSimilarity` averages exactly two
- * Jaccard terms, and attributes are not access.
- *
- * The hook lives in the host, not here, so the comparison's state survives while
- * the surface is hidden and `useUserComparison`'s reset effect — not an unmount —
- * is what clears it. "Change user" is rendered here for the same reason.
- *
- * The Attributes tab is editable for either user, and the save confirmation is
- * mounted here rather than inside the tab: a tab switch must not unmount a modal
- * with a write in flight.
- *
- * {@link ComparisonOverviewTab}'s optional `onViewClauses` is deliberately not
- * passed. `CauseWorklistRow` renders the jump for every row the callback exists
- * for, but a `manual-add` row is one no rule targets and a rule-less
- * `cannot-determine` row carries no `ruleId`, so whole remedy groups would
- * dead-end. The worklist degrades cleanly: each row still renders its
- * failing-clause evidence inline.
+ * @remarks
+ * - Purely presentational. Every piece of state (search, load, bucketing, similarity, optimistic
+ *   group-copy) is owned by {@link sidepanel/hooks/useUserComparison.useUserComparison} and
+ *   handed in whole as {@link UserComparisonViewProps.comparison}.
+ * - Groups and apps are set diffs. `ComparisonAttributesTab` is a value diff and feeds no
+ *   similarity figure: `overallSimilarity` averages exactly two Jaccard terms, and attributes
+ *   are not access.
+ * - The hook lives in the host, not here, so the comparison's state survives while the surface is
+ *   hidden and `useUserComparison`'s reset effect, not an unmount, is what clears it. "Change
+ *   user" is rendered here for the same reason.
+ * - The Attributes tab is editable for either user, and the save confirmation is mounted here
+ *   rather than inside the tab, because a tab switch must not unmount a modal with a write in
+ *   flight.
+ * - `ComparisonOverviewTab`'s optional `onViewClauses` is deliberately not passed.
+ *   `CauseWorklistRow` renders the jump for every row the callback exists for, but a `manual-add`
+ *   row is one no rule targets and a rule-less `cannot-determine` row carries no `ruleId`, so
+ *   whole remedy groups would dead-end. Each row still renders its failing-clause evidence
+ *   inline.
  */
 import React from 'react';
 import Button from '../shared/Button';

@@ -1,17 +1,19 @@
 /**
  * @module sidepanel/components/selection/run/OutcomeMisses
- * @description What a run did **not** change, grouped by why — on screen, not
- * only in the CSV.
+ * @description What a run did **not** change, grouped by why, shown on screen and not only
+ * in the CSV.
  *
- * Each group is one {@link MissReason}, in {@link MISS_ORDER}: what Okta
- * answered first, then what was never sent. The heading and the note under it
- * are looked up from the code, so the copy can be rewritten without moving which
- * items a retry may send again (`docs/claims.md`). Items are listed by name, or
- * by id in mono when the run had no name for them — never an id dressed as a
- * name.
+ * @remarks
+ * - Each group is one {@link MissReason}, in {@link MISS_ORDER}: what Okta answered first,
+ *   then what was never sent.
+ * - The heading and the note under it are looked up from the code, so the copy can be
+ *   rewritten without moving which items a retry may send again.
+ * - Items are listed by name, or by id in mono when the run had no name for them, never an
+ *   id dressed as a name.
+ * - A long group lists its first `MAX_LISTED` (20) and says how many more the CSV holds,
+ *   rather than growing the dialog past reading.
  *
- * A long group lists its first {@link MAX_LISTED} and says how many more the CSV
- * holds, rather than growing the dialog past reading.
+ * @see docs/claims.md
  */
 import React from 'react';
 import { Eyebrow, ListRow } from '../../shared';
@@ -71,8 +73,6 @@ const RefText: React.FC<{ value: MissRef }> = ({ value }) =>
 
 /**
  * The run's misses, one titled group per reason.
- *
- * @param props - See {@link OutcomeMissesProps}.
  */
 const OutcomeMisses: React.FC<OutcomeMissesProps> = ({ misses, withCsv = true }) => {
   if (misses.length === 0) return null;

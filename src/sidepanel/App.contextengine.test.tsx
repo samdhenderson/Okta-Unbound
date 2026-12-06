@@ -1,5 +1,5 @@
 /**
- * App-level tests for the single context engine (`D-062`).
+ * App-level tests for the single context engine.
  *
  * These pin **one** `chrome.tabs.onUpdated` listener and **one** origin resolution
  * per navigation, with detection landing on the new entity afterwards. Nothing in

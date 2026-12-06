@@ -11,7 +11,7 @@
  * The panel is presentational — every interaction is reported upward — so these
  * assert the rendered controls and the callbacks they fire, not any filtering.
  *
- * Retargeted again for ADR-0024: the one-chip filter split into a `Status` and a
+ * Retargeted again: the one-chip filter split into a `Status` and a
  * `Show` axis, and the sort `Select` became a `SortPill` row. Each case keeps its
  * assertion against the control that now carries it.
  */

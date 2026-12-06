@@ -3,10 +3,13 @@
  * @description The Access pane's prose, rendered from
  * {@link module:sidepanel/components/apps/detail/appAccess}'s reason codes.
  *
- * Copy only: nothing here decides whether a check fired, so a sentence can be
- * rewritten without moving a gate (`docs/claims.md`). Every sentence states a
- * fact or names an absence; none hedges. Names and values are tenant data,
- * returned as plain strings for React to escape.
+ * @remarks
+ * - Copy only: nothing here decides whether a check fired, so a sentence can be rewritten
+ *   without moving a gate.
+ * - Every sentence states a fact or names an absence. None hedges.
+ * - Names and values are tenant data, returned as plain strings for React to escape.
+ *
+ * @see docs/claims.md
  */
 import type { AccessFinding, FillTally, GroupFill, IndividualCheckState } from './appAccess';
 import { pluralNoun } from '../../../../shared/utils/plural';
@@ -21,7 +24,7 @@ export interface FindingText {
   headline: string;
   /** What it means for the app, in one sentence. */
   detail: string;
-  /** The mark it carries — always paired with its own words, never colour alone. */
+  /** The mark it carries, always paired with its own words, never colour alone. */
   tone: FindingTone;
 }
 
@@ -35,7 +38,7 @@ export function groupLabel(name: string | null): string {
 
 /**
  * An app attribute's value as text: a string as itself, an array joined, an
- * object as JSON. `""` stays visible as `""` — it is a value, not an absence.
+ * object as JSON. `""` stays visible as `""`, because it is a value, not an absence.
  */
 export function attributeValueText(value: unknown): string {
   if (typeof value === 'string') return value === '' ? '""' : value;
@@ -138,7 +141,7 @@ export function noFindingsText(
   return `No problems found in how ${appLabel} is assigned.`;
 }
 
-/** "1 is" / "3 are" — a clause's count and verb, agreeing. */
+/** "1 is" / "3 are": a clause's count and verb, agreeing. */
 function countVerb(count: number): string {
   return `${count.toLocaleString()} ${count === 1 ? 'is' : 'are'}`;
 }
@@ -149,6 +152,7 @@ function countVerb(count: number): string {
  *
  * @param tally - The model's fill tally.
  * @param appLabel - The app's display label.
+ * @returns The sentence, or `''` when the tally holds no groups.
  * @example
  * "Of the groups assigned Acme CRM, 3 are filled by 4 rules, 1 has members added
  * directly, 1 is mastered by Active Directory, and 1 is filled by another app."
@@ -216,7 +220,12 @@ export function fillText(fill: GroupFill, appLabel: string): string | null {
   }
 }
 
-/** The cost of the walk, as pages. */
+/**
+ * The cost of the walk, as pages.
+ *
+ * @param knownTotal - The assigned-user total when already known. `null` gives the cost per 200
+ * people instead.
+ */
 export function countCostText(knownTotal: number | null): string {
   if (knownTotal === null) return 'Reads one page of assigned users per 200 people.';
   const pages = pagesFor(knownTotal);

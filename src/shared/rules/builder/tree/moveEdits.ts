@@ -1,13 +1,16 @@
 /**
  * @module shared/rules/builder/tree/moveEdits
- * @description The expression tree's reordering and deletion edits — move a
- * node up or down among its siblings, into a sibling group, or out to the
- * enclosing group, and delete a node — as pure functions from a
- * {@link RuleDoc} and node paths to text patches, or a coded refusal.
+ * @description The expression tree's reordering and deletion edits: move a node up or down
+ * among its siblings, into a sibling group, or out to the enclosing group, and delete a
+ * node. Each is a pure function from a {@link RuleDoc} and node paths to text patches, or a
+ * coded refusal.
  *
- * A moved node's text is carried exactly as written. Removing a node takes one
- * adjacent separator with it, and a group left with one child collapses
- * (`editKit.removal`), so no stray parenthesis is ever left behind.
+ * @remarks
+ * - A moved node's text is carried exactly as written.
+ * - Removing a node takes one adjacent separator with it, and a group left with one child
+ *   collapses (`editKit.removal`), so no stray parenthesis is left behind.
+ *
+ * @see docs/rule-expression.md
  */
 
 import type { RuleDoc } from '../document';
@@ -145,8 +148,8 @@ export function moveOut(doc: RuleDoc, ctx: TreeEditContext, path: NodePath): Tre
  * Delete a node: from a group with its one adjacent connective token, from a
  * call or list with its comma, from a concatenation with its `+`. A group or a
  * concatenation left with one child collapses, its parentheses removed when the
- * survivor fits its slot. Deleting the root, or
- * the only clause under it, empties the document.
+ * survivor fits its slot. Deleting the root, or the only clause under it, empties the
+ * document.
  *
  * @param doc - The document.
  * @param ctx - The surface and schema.

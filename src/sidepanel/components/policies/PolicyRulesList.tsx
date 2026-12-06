@@ -1,15 +1,17 @@
 /**
  * @module sidepanel/components/policies/PolicyRulesList
- * @description Read-only list of one auth policy's rules, plus its own load states.
+ * @description Read-only list of one auth policy's rules, with the policy's own load
+ * states. It is the body of a policy's rung (one screen in the detail view),
+ * {@link PolicyDetailView}. Each rule shows its priority, name, status and a System badge.
  *
- * Rendered as the body of a policy's rung, {@link PolicyDetailView}. Shows a compact row per rule —
- * evaluation priority, name, status and a system badge — and owns the small
- * per-policy loading / error / empty states so the surrounding card stays simple.
- *
- * Only validated scalar fields are rendered, and one narrowed read of
- * `conditions`: the custom expression (`extractPolicyRuleCustomExpression`),
- * shown as sentences by {@link PolicyRuleExpression}. Names and expressions are
- * end-user-controlled Okta data, rendered as text through React's escaping.
+ * @remarks
+ * - Owns the loading, error and empty states for this one policy, so the surrounding
+ *   card stays simple.
+ * - Renders only validated scalar fields, and one narrowed read of `conditions`: the
+ *   custom expression (`extractPolicyRuleCustomExpression`), shown as sentences by
+ *   {@link PolicyRuleExpression}.
+ * - Names and expressions are end-user-controlled Okta data. They render as text
+ *   through React's escaping.
  */
 import React from 'react';
 import { ListRow, ReadFailureAlert } from '../shared';

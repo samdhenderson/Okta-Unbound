@@ -2,10 +2,12 @@
  * @module guide/main
  * @description User guide entry point: mounts {@link GuideApp} into `#root`.
  *
- * A second extension page beside the side panel, reached through
- * `chrome.runtime.getURL` (see `shared/guide.ts`) and never declared in the
- * manifest. Nothing under `src/guide` touches `chrome`; an ESLint override
- * enforces it (`docs/guide.md`).
+ * @remarks
+ * - The guide is a second extension page beside the side panel. It is reached through
+ *   `chrome.runtime.getURL` (see `shared/guide.ts`) and is never declared in the manifest.
+ * - Nothing under `src/guide` touches `chrome`. An ESLint override enforces it.
+ *
+ * @see docs/guide.md
  */
 import React from 'react';
 import ReactDOM from 'react-dom/client';

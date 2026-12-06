@@ -2,12 +2,11 @@
  * @module sidepanel/components/policies/policyFilters
  * @description Pure filter helpers for the read-only Auth Policies list.
  *
- * The search predicate for the policy list, side-effect free, mirroring
- * `apps/appFilters.ts` and `groups/groupFilters.ts`.
- *
- * @remarks No sort: the tab renders policies in the order Okta returns them,
- * which is priority order. A sort control means a comparator here, not in the
- * component.
+ * @remarks
+ * - The search predicate is side-effect free. It mirrors `apps/appFilters.ts` and
+ *   `groups/groupFilters.ts`.
+ * - No sort: the tab renders policies in the order Okta returns them, which is priority
+ *   order. A sort control means a comparator here, not in the component.
  */
 import type { OktaPolicyListItem } from '../../../shared/schemas/okta';
 

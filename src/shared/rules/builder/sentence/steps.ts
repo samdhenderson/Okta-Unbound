@@ -1,21 +1,21 @@
 /**
  * @module shared/rules/builder/sentence/steps
- * @description The sentence lens's function steps: a function applied to a
- * value and drawn after it as a chip — `email ▸ part after “@” ▸ lower case`.
+ * @description The sentence lens's function steps: a function applied to a value and drawn
+ * after it as a chip, as in `email ▸ part after “@” ▸ lower case`.
  *
- * **What is a step.** A pinned catalog function is a step when its first
- * parameter is its subject — labelled `text`, `list` or `input`, and not
- * variadic — and it returns a value rather than a boolean. Its other
- * parameters are the step's own arguments. That takes in
- * `String.toLowerCase`, `substringAfter`, `len`, `replace`, `stringSwitch`,
- * `Arrays.size`, `Arrays.get`, `Arrays.add` and the rest, and leaves out the
- * tests (`String.startsWith`, `Arrays.contains`: they return booleans and are
- * operators), membership, and `String.join` / `Arrays.flatten`, whose first
- * parameter is a separator or one item among many. A test pins the rule
- * against the catalog, so a new catalog function becomes a step by meeting it.
- *
- * `item` is read from both `L[n]` and `Arrays.get(L, n)` and written as
- * `L[n]`; its argument is the position as written, counting from 0.
+ * @remarks
+ * - A pinned catalog function is a step when its first parameter is its subject (labelled
+ *   `text`, `list` or `input`, and not variadic) and it returns a value rather than a
+ *   boolean. Its other parameters are the step's own arguments.
+ * - That takes in `String.toLowerCase`, `substringAfter`, `len`, `replace`, `stringSwitch`,
+ *   `Arrays.size`, `Arrays.get`, `Arrays.add` and the rest. It leaves out the tests
+ *   (`String.startsWith`, `Arrays.contains`: they return booleans and are operators),
+ *   membership, and `String.join` / `Arrays.flatten`, whose first parameter is a separator or
+ *   one item among many.
+ * - A test pins the rule against the catalog, so a new catalog function becomes a step by
+ *   meeting it.
+ * - `item` is read from both `L[n]` and `Arrays.get(L, n)` and written as `L[n]`. Its argument
+ *   is the position as written, counting from 0.
  */
 
 import {
@@ -47,7 +47,7 @@ export interface StepSpec {
 const SUBJECT_LABELS: ReadonlySet<ParamLabel> = new Set(['text', 'list', 'input']);
 
 /**
- * Whether a catalog function is a step (see the module notes).
+ * Whether a catalog function is a step (see the module remarks).
  *
  * @param name - A catalog name.
  * @returns Whether its first parameter is its subject and it returns a value.
@@ -116,7 +116,7 @@ export const STEPS: Readonly<Record<StepId, StepSpec>> = {
 /** Every step id, in display order. */
 export const STEP_IDS = Object.keys(STEPS) as readonly StepId[];
 
-/** The step a catalog function is read as — `Arrays.get` is `item`. */
+/** The step a catalog function is read as (`Arrays.get` is `item`). */
 const STEP_OF: ReadonlyMap<CatalogName, StepId> = new Map<CatalogName, StepId>([
   ...STEP_IDS.flatMap((id): [CatalogName, StepId][] => {
     const { fn } = STEPS[id];

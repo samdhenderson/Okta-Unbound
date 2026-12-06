@@ -1,36 +1,25 @@
 /**
  * @module sidepanel/components/selection/CollectionsSection
- * @description The Selection rung's *Saved collections* section — the named
- * cohorts of {@link module:sidepanel/selection/collectionStore}, listed so one
- * can be loaded back into the basket, renamed, or forgotten.
+ * @description The Selection rung's *Saved collections* section: the named cohorts of
+ * {@link module:sidepanel/selection/collectionStore}, listed so one can be loaded back into
+ * the basket, renamed, or forgotten.
  *
- * A view only: every fact arrives as a prop and every verb leaves as a
- * callback, so the storage round-trip lives in the hook that owns it. It
- * replaces `GroupCollections`, which read `chrome.storage` itself, held its own
- * copy of the list, and could show two identically-named rows.
+ * @remarks
+ * - A view only: every fact arrives as a prop and every verb leaves as a callback, so the
+ *   storage round trip lives in the hook that owns it.
+ * - It renders nothing at all while the first read is in flight, and nothing when the org
+ *   has no collections. A list that has not been read yet is not "no collections", and the
+ *   Selection tab owns the page-level empty state.
+ * - Under an active query the heading keeps naming the whole set and the section states
+ *   what it is showing of it (`Showing 3 of 12.`). A query that matches nothing states the
+ *   absence by name.
+ * - Forgetting a collection is irreversible with no symmetric undo, so it goes through a
+ *   confirm `Modal` naming the collection.
+ * - The confirmed row holds its mount while `animate-collapse-out` runs, so the list closes
+ *   the gap behind it rather than snapping upward under the cursor. The hold is skipped
+ *   under `prefers-reduced-motion`.
  *
- * ## Absent, not empty
- *
- * The section renders **nothing at all** while the first read is in flight, and
- * nothing when the org has no collections. A list that has not been read yet is
- * not "no collections" (`docs/claims.md`), and an empty shell with a heading
- * over a void asserts a fact this component has not been given — the Selection
- * tab owns the page-level empty state.
- *
- * ## A filtered heading stays honest
- *
- * Under an active query the heading keeps naming the whole set and the section
- * states what it is showing of it — `Showing 3 of 12.` A query that matches
- * nothing states the absence by name rather than leaving the reader looking at
- * a section that silently lost its rows.
- *
- * ## Deleting asks, and then leaves
- *
- * Forgetting a collection is irreversible with no symmetric undo, so it goes
- * through a confirm `Modal` naming the collection (`docs/action-bars.md`). The
- * confirmed row then holds its mount while `animate-collapse-out` runs, so the
- * list closes the gap behind it rather than snapping upward under the cursor —
- * skipped outright under `prefers-reduced-motion`.
+ * @see docs/claims.md
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import { Button, DetailSection, IconButton, Input, ListRow, Modal, typeNounForms } from '../shared';
@@ -49,14 +38,14 @@ import type { SelectionKind } from '../../selection/selectionStore';
 
 /**
  * Upper bound on the delete exit hold, in milliseconds. Mirrors `--dur-quick`,
- * the duration of `animate-collapse-out` in `tailwind.css` — keep the two in
+ * the duration of `animate-collapse-out` in `tailwind.css`. Keep the two in
  * step if that token moves. Only a fallback: the hold is normally released by
  * the row's own `animationend`.
  */
 const DELETE_EXIT_MS = 140;
 
 /**
- * The order kinds are named in a row's summary — people-shaped kinds lead,
+ * The order kinds are named in a row's summary: people-shaped kinds lead,
  * matching `SelectionTab`'s section order so the two never disagree about which
  * kind reads first.
  */
@@ -79,7 +68,7 @@ const REFUSAL_COPY: Record<SaveRefusal, string> = {
 };
 
 /**
- * What one collection holds, per kind — `12 users · 3 groups`.
+ * What one collection holds, per kind: `12 users · 3 groups`.
  *
  * A kind with no rows is left out of the sentence entirely rather than stated
  * as a zero, and every noun comes from `typeNounForms`, so a collection of
@@ -119,8 +108,6 @@ export interface CollectionsSectionProps {
 /**
  * The saved-collections list: one row per named cohort, with Load, an inline
  * rename, and a confirmed delete.
- *
- * @param props - See {@link CollectionsSectionProps}.
  */
 const CollectionsSection: React.FC<CollectionsSectionProps> = ({
   collections,

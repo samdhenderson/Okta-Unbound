@@ -4,8 +4,9 @@
  * the one-line note about people ticked elsewhere, *Set attribute* in the bar,
  * and *Remove from this group* behind its **More**.
  *
- * Every verb is omitted, never disabled, when it cannot run: no handler, or —
- * for the removal — an `APP_GROUP`, whose membership the app masters.
+ * @remarks
+ * - Every verb is omitted, never disabled, when it cannot run: no handler, or, for the
+ *   removal, an `APP_GROUP`, whose membership the app masters.
  */
 import { createElement } from 'react';
 import type { ActionDescriptor, ActionSelectionBar } from '../../shared';
@@ -18,7 +19,7 @@ export interface GroupSelectionState {
   active: boolean;
   /** Members ticked in this group's list. */
   count: number;
-  /** People ticked on other pages — counted, never acted on. */
+  /** People ticked on other pages: counted, never acted on. */
   elsewhere: number;
   /** Untick this group's ticked rows. */
   onClear: () => void;

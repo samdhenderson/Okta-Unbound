@@ -1,13 +1,13 @@
 /**
  * @module sidepanel/components/rules/RuleDuplicatesView
- * @description Binds the Duplicates rung to the merge: `useRuleMerge` drives the
- * `VerbRunner` confirm, run and results, and `DuplicatesRung` renders the sets.
+ * @description Binds the Duplicates rung to the merge: `useRuleMerge` drives the `VerbRunner`
+ * confirm, run and results, and `DuplicatesRung` renders the sets.
  *
- * Split from `RulesTab` so the tab shell stays a coordinator: the tab owns the
- * stack and the header, this owns the merge. The group-name lookup reads the
- * names the loaded rules already carry first and falls back to the tab's
- * resolver, so a target group is named wherever any loaded rule names it, and
- * an id nothing has a name for renders as an id.
+ * @remarks
+ * - The tab owns the stack and the header. This owns the merge.
+ * - The group-name lookup reads the names the loaded rules already carry first and falls back to
+ *   the tab's resolver, so a target group is named wherever any loaded rule names it. An id nothing
+ *   has a name for renders as an id.
  */
 import React, { useCallback, useEffect, useMemo } from 'react';
 import DuplicatesRung from './DuplicatesRung';
@@ -41,11 +41,7 @@ interface RuleDuplicatesViewProps {
   onSettled: () => void;
 }
 
-/**
- * The Duplicates rung with its merge wired.
- *
- * @param props - See {@link RuleDuplicatesViewProps}.
- */
+/** The Duplicates rung with its merge wired. */
 const RuleDuplicatesView: React.FC<RuleDuplicatesViewProps> = ({
   sets,
   rules,

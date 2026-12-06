@@ -1,23 +1,21 @@
 /**
  * @module sidepanel/components/users/GroupMembershipsListProof
- * @description The per-row "Ask Okta" affordance on the user-detail memberships
- * list: one explicit request that converts one hedged guess into Okta's own
- * answer.
+ * @description The per-row "Ask Okta" affordance on the user-detail memberships list: one
+ * explicit request that converts one deduced classification into Okta's own answer.
  *
- * It lives **inside the row's disclosure**, never on a collapsed row, so the cost
- * is offered to a reader who has already opened the row they care about.
- *
- * Everything else on that surface is a client-side deduction, because
- * `GET /api/v1/users/{id}/groups` carries no attribution embed. This is the UI for
- * `GET /api/v1/groups/{groupId}/users/{userId}/group-rules`.
- *
- * It is a button and never an effect: the read is **one call per membership**, so
- * a whole list would spend an admin's rate limit on a question nobody asked.
- *
- * The three outcomes stay three. Okta naming rules and Okta naming none are both
- * answers. Okta saying nothing — absent embed, malformed body, failed request —
- * renders as no answer at all, leaving the classifier's hedged line standing;
- * collapsing the last two would manufacture "added directly" out of a failure.
+ * @remarks
+ * - It lives inside the row's disclosure, never on a collapsed row, so the cost is offered to a
+ *   reader who has already opened the row they care about.
+ * - Everything else on that surface is a client-side deduction, because
+ *   `GET /api/v1/users/{id}/groups` carries no attribution embed. This is the UI for
+ *   `GET /api/v1/groups/{groupId}/users/{userId}/group-rules`.
+ * - The read is one call per membership. The button asks for one row, and
+ *   {@link MembershipProofs.proveAll} asks for the rows the caller passes, at most once each per
+ *   hook instance.
+ * - The three outcomes stay three. Okta naming rules and Okta naming none are both answers. Okta
+ *   saying nothing (absent embed, malformed body, failed request) renders as no answer at all,
+ *   leaving the classifier's line standing, because counting it as "none named" would
+ *   manufacture "added directly" out of a failure.
  */
 import React, { useCallback, useRef, useState } from 'react';
 import { Button } from '../shared';
@@ -46,7 +44,7 @@ export interface MembershipProofs {
    */
   prove: (membership: GroupMembership, rowKey?: string) => void;
   /**
-   * Ask Okta about every membership the panel could not settle itself — the
+   * Ask Okta about every membership the panel could not settle itself: the
    * backstop rung of the certainty ladder. Safe to call on every render with the
    * same list: a row is asked about **at most once per hook instance**, whatever
    * the answer was. Pass only rows that are genuinely unsettled; this rung costs a

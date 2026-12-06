@@ -3,43 +3,35 @@
  * @description A group's Insights tab, as three scenes: who is protected,
  * whether the profiles agree, and the one move that fixes them.
  *
- * These were a chapter of their own once, indented under Groups in the
- * contents. They are scenes now, because a tab has one page in the guide and
- * a second job on that tab is a scene on it. The Groups chapter renders them
- * after its own four (`chapters/groups.tsx`); nothing else imports this file.
+ * @remarks
+ * - A tab has one page in the guide and a second job on that tab is a scene on it, so these are
+ *   scenes of the Groups chapter. It renders them after its own four (`chapters/groups.tsx`);
+ *   nothing else imports this file.
+ * - All three stand on the same Engineering group: the settled MFA scan, two attribute cards
+ *   (one with drift, one with blanks), and the action strip that carries the filtered cohort
+ *   into the bulk profile verb. Every piece is a real leaf component or a shared primitive fed
+ *   static fixtures, under the frame rule (`docs/guide.md`): nothing here, or anything it
+ *   imports, reaches the API, storage, or `chrome`.
+ * - Two scenes compose shared primitives by hand. The pane's own `GroupMfaCoverageSection`
+ *   imports the scan hook, which reaches the API facade and the entity cache; `GroupActionBar`
+ *   imports the undo manager, which names `chrome.storage`. Neither can stand inside a frame, so
+ *   the MFA scene builds the same two cards from `InsightCard`, `SpreadBar` and `Badge`, and the
+ *   last scene hands `ActionBar` the same descriptors the group's strip declares.
+ * - Nothing here draws chrome the pane does not, and none of the three scenes draws a frame: the
+ *   scan row sits straight on the page, the way `GroupMfaCoverageSection` lays it out on the
+ *   canvas, and the strip paints its own card through `.dock-band`. The gaps are the pane's own:
+ *   `space-y-3` inside the MFA section, `--sp-rung` between stacked cards. The strip's tier is
+ *   cropped to the cohort verb, since the rest of it belongs to the Groups chapter.
+ * - A marker and its legend row light together. `Target` tags the element a `Marker` wraps, and
+ *   `Linked` wraps the scene with `:has()` rules keyed on that tag, so hovering (or focusing
+ *   into) a marked element tints its legend row, and hovering the row rings the element and
+ *   haloes its dot. Nothing moves, and the shell's prop contracts stay as they are.
+ * - The count lines inside an opened card cascade in behind the disclosure, one beat apart,
+ *   keyed on `InsightCard`'s own `data-open` state. Both motions are CSS and collapse under
+ *   reduced motion through the shell's `--guide-motion` switch and the blanket freeze in
+ *   `tailwind.css`.
  *
- * All three stand on the same Engineering group: the settled MFA scan, two
- * attribute cards (one with drift, one with blanks), and the action strip that
- * carries the filtered cohort into the bulk profile verb. Every piece is a real
- * leaf component or a shared primitive fed static fixtures, under the frame
- * rule (`docs/guide.md`): nothing here, or anything it imports, reaches the
- * API, storage, or `chrome`.
- *
- * Two scenes compose shared primitives by hand. The pane's own
- * `GroupMfaCoverageSection` imports the scan hook, which reaches the API facade
- * and the entity cache; `GroupActionBar` imports the undo manager, which names
- * `chrome.storage`. Neither can stand inside a frame, so the MFA scene builds
- * the same two cards from `InsightCard`, `SpreadBar` and `Badge`, and the last
- * scene hands `ActionBar` the same descriptors the group's strip declares.
- *
- * Nothing here draws chrome the pane does not, and none of the three scenes
- * draws a frame: the scan row sits straight on the page, the way
- * `GroupMfaCoverageSection` lays it out on the canvas, and the strip paints
- * its own card through `.dock-band`, so neither is boxed a second time. The gaps are the pane's own: `space-y-3` inside the MFA section,
- * `--sp-rung` between stacked cards. The strip's tier is cropped to the
- * cohort verb, since the rest of it belongs to the Groups chapter.
- *
- * Two pieces of chapter-local motion sit on top of the shell's arrival, both in
- * CSS and both collapsing under reduced motion through the shell's
- * `--guide-motion` switch and the blanket freeze in `tailwind.css`:
- *
- * - A marker and its legend row light together. `Target` tags the element a
- *   `Marker` wraps, and `Linked` wraps the scene with `:has()` rules keyed on
- *   that tag, so hovering (or focusing into) a marked element tints its legend
- *   row, and hovering the row rings the element and haloes its dot. Nothing
- *   moves, and the shell's prop contracts stay as they are.
- * - The count lines inside an opened card cascade in behind the disclosure,
- *   one beat apart, keyed on `InsightCard`'s own `data-open` state.
+ * @see docs/guide.md
  */
 import React from 'react';
 import Scene from '../../shell/Scene';

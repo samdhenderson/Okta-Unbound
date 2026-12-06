@@ -1,19 +1,17 @@
 /**
  * @module sidepanel/components/rules/RulesListRung
- * @description The Rules tab's root rung: the list strip, what it discloses, the
- * error and actor notices, and the rule list itself.
+ * @description The Rules tab's root rung: the list strip, what it discloses, the error and actor
+ * notices, and the rule list itself.
  *
- * The strip is **first, and a direct child of the scrolling rung box**: a `sticky`
- * element only travels within its own parent's box, so nesting it one wrapper deeper
- * un-sticks it. Everything the strip discloses renders after it.
- *
- * The stats grid and the current-group relations section are panels behind the
- * strip's **More**, at most one open at a time. Each is rendered only while its own
- * verb still has an object, so a panel cannot be left open over a subject that has
- * gone.
- *
- * Stays mounted and `hidden` behind a pushed rung, so its disclosure, selection and
- * filter state survive the round trip.
+ * @remarks
+ * - The strip is first, and a direct child of the scrolling rung box. A `sticky` element only
+ *   travels within its own parent's box, so nesting it one wrapper deeper un-sticks it. Everything
+ *   the strip discloses renders after it.
+ * - The stats grid and the current-group relations section are panels behind the strip's **More**,
+ *   at most one open at a time. Each is rendered only while its own verb still has an object, so a
+ *   panel cannot be left open over a subject that has gone.
+ * - The rung stays mounted and `hidden` behind a pushed rung, so its disclosure, selection and
+ *   filter state survive the round trip.
  */
 import React, { useCallback, useState } from 'react';
 import type { ReadFailure } from '../../../shared/readFailure';
@@ -83,11 +81,7 @@ interface RulesListRungProps {
   onDismissActorNotice: () => void;
 }
 
-/**
- * The Rules list rung.
- *
- * @param props - See {@link RulesListRungProps}.
- */
+/** The Rules list rung. */
 const RulesListRung: React.FC<RulesListRungProps> = ({
   hidden,
   transition,

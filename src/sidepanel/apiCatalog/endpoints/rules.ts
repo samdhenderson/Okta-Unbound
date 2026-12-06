@@ -1,15 +1,17 @@
 /**
  * @module sidepanel/apiCatalog/endpoints/rules
- * @description The `/api/v1/groups/rules` family — the expressions that decide
+ * @description The `/api/v1/groups/rules` endpoints: the expressions that decide
  * membership without anyone clicking Add.
  *
- * Transcribed from `.claude/skills/okta-api/references/groups-and-rules.md`.
- * **A change to that reference updates this file in the same commit.**
+ * @remarks
+ * - Transcribed from `.claude/skills/okta-api/references/groups-and-rules.md`. A change to
+ *   that reference updates this file in the same commit.
+ * - There is no "rules for group X" endpoint. Listing every rule and filtering on its
+ *   targets is the only way to answer that, and it is what this app does.
+ * - A rule must be INACTIVE before it can be edited. That is why the lifecycle pair sits
+ *   next to the update row, not at the end of the family.
  *
- * There is no "rules for group X" endpoint. Listing every rule and filtering on
- * its targets is the only way to answer that, and it is what this app does.
- * A rule must be INACTIVE before it can be edited, which is why the lifecycle
- * pair sits next to the update row rather than at the end of the family.
+ * @see docs/api-explorer.md
  */
 import type { CatalogEndpoint } from '../types';
 

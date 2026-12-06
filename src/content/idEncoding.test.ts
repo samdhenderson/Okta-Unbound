@@ -1,7 +1,7 @@
 /**
  * @module content/idEncoding.test
  * @description Pins that every page-context read in the content script sends the
- * page's id as one encoded path segment (D-167).
+ * page's id as one encoded path segment.
  *
  * The URL extractors in `pageContext` already admit only `[A-Za-z0-9]` ids, so
  * this is the second line: the extractors are mocked to hand back a hostile id
@@ -58,7 +58,7 @@ beforeEach(() => {
   delete (window as { __oktaUnboundClaim?: unknown }).__oktaUnboundClaim;
 });
 
-describe('content-script page reads (D-167)', () => {
+describe('content-script page reads', () => {
   it.each([
     ['getGroupInfo', `/api/v1/groups/${SEGMENT}`],
     ['getUserInfo', `/api/v1/users/${SEGMENT}`],

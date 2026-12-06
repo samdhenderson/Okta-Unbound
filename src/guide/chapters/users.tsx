@@ -2,29 +2,25 @@
  * @module guide/chapters/users
  * @description The Users chapter, and the exemplar every other chapter copies.
  *
- * Five scenes: search a person, read every group they are in and why, then the
- * three that look forward (`parts/userProfile`), which were a chapter of their
- * own until the contents went flat. Each scene is a real leaf component fed
- * fixtures, under the frame rule (`docs/guide.md`): nothing here, or anything
- * it imports, reaches the API, storage, or `chrome`.
+ * @remarks
+ * - Five scenes: search a person, read every group they are in and why, then the three that look
+ *   forward (`parts/userProfile`). Each scene is a real leaf component fed fixtures, under the
+ *   frame rule (`docs/guide.md`): nothing here, or anything it imports, reaches the API,
+ *   storage, or `chrome`.
+ * - Nothing in a frame here wears chrome the panel does not wear. Neither of this file's two
+ *   frames wears a box: both lists are `ListRow` cards, which the panel stands straight on the
+ *   tab's canvas with `--sp-rung` between them, so they stand straight on the page here too.
+ * - Both frames are poke-able. The search field is the panel's own controlled input, in the
+ *   panel's own strip (`UsersListActionBar`), over a local filter of the demo org, so typing
+ *   narrows the list and the count line answers for the page it is on, cap and all. The Groups
+ *   pane's disclosure is state in this file, so a reader opens a row the way they would in the
+ *   panel.
+ * - The show runs the same journey in five poses: an empty field, "Ama" arriving in it, the
+ *   capped page of hits cascading, the Groups pane landing row by row once she is opened, and
+ *   the VPN row unfolding on the two rules that tie. Every pose is the same leaf component the
+ *   scenes below use, fed the same fixtures; a beat only changes which props are live.
  *
- * Nothing in a frame here wears chrome the panel does not wear, and neither of
- * this file's two frames wears a box: both lists are `ListRow` cards, which
- * the panel stands straight on the tab's canvas with `--sp-rung` between them,
- * so they stand straight on the page here too.
- *
- * Both frames are poke-able. The search field is the panel's own controlled
- * input, in the panel's own strip (`UsersListActionBar`), over a local filter of
- * the demo org, so typing narrows the list and the
- * count line answers for the page it is on, cap and all. The Groups pane's
- * disclosure is state in this file, so a reader opens a row the way they would
- * in the panel.
- *
- * The show runs the same journey in five poses: an empty field, "Ama" arriving
- * in it, the capped page of hits cascading, the Groups pane landing row by row
- * once she is opened, and the VPN row unfolding on the two rules that tie.
- * Every pose is the same leaf component the scenes below use, fed the same
- * fixtures; a beat only changes which props are live.
+ * @see docs/guide.md
  */
 import React, { useMemo, useState } from 'react';
 import ChapterPage, { type ShowSpec } from '../shell/ChapterPage';

@@ -1,22 +1,18 @@
 /**
- * Level-gated logger — the single sanctioned logging surface.
+ * @module shared/utils/logger
+ * @description The one sanctioned logging surface. Create a scoped logger with `createLogger` instead of calling `console.*`.
  *
- * **Never log secrets or payloads**: no XSRF tokens, no request/response bodies,
- * no user PII. Identifiers and outcomes only.
- *
- * `debug`/`info` are silenced in production builds; `warn`/`error` always emit.
- * `import.meta.env.DEV` is provided by Vite in every bundled context.
- *
- * Silencing a line does not stop its arguments being built: `log.debug(a, f())`
- * still runs `f()` in production. On a hot path (per member, per request, per
- * rule) build the arguments inside {@link Logger.debugLazy}, or behind
- * {@link Logger.isDebugEnabled}, so a production build pays nothing.
+ * @remarks
+ * - Never log secrets or payloads: no XSRF tokens, no request/response bodies, no user PII. Identifiers and outcomes only.
+ * - `debug` and `info` are silenced in production builds; `warn` and `error` always emit.
+ * - Silencing a line does not stop its arguments being built: `log.debug(a, f())` still runs `f()` in production. On a hot path (per member, per request, per rule) build the arguments inside {@link Logger.debugLazy}, or behind {@link Logger.isDebugEnabled}.
+ * - `import.meta.env.DEV` is provided by Vite in every bundled context.
  *
  * @example
  * const log = createLogger('Background');
  * log.info('Extension updated', { from: previousVersion, to: version });
  *
- * @module logger
+ * @see docs/development.md
  */
 
 /* eslint-disable no-console -- this module is the one sanctioned console wrapper */
@@ -39,8 +35,8 @@ export interface Logger {
   debug: (...args: LogArgs) => void;
   /**
    * `debug`, with the arguments built by `thunk` only when the line will
-   * actually be written. Use it wherever building the arguments costs work — a
-   * template string, an object literal, a `filter` — on a hot path.
+   * actually be written. Use it wherever building the arguments costs work (a
+   * template string, an object literal, a `filter`) on a hot path.
    */
   debugLazy: (thunk: () => LogArgs) => void;
   /**
@@ -56,7 +52,7 @@ export interface Logger {
 
 /**
  * Create a logger scoped to a subsystem. The scope is prefixed to every line,
- * e.g. `createLogger('ApiScheduler')` → `[ApiScheduler] …`.
+ * e.g. `createLogger('ApiScheduler')` gives `[ApiScheduler] …`.
  *
  * @param scope - Subsystem name used as the bracketed line prefix.
  * @returns A {@link Logger} bound to `scope`.

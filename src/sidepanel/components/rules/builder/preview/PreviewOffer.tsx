@@ -1,10 +1,11 @@
 /**
  * @module sidepanel/components/rules/builder/preview/PreviewOffer
- * @description A preview button beside the sentence stating what pressing it
- * spends (`costSentence`), so no read is offered without its quote.
+ * @description A preview button beside the sentence, stating what pressing it spends
+ * (`costSentence`), so no read is offered without its quote.
  *
- * A read whose cost is not a request count — the Profiles scan's pages at a
- * pace — passes its own sentence instead of a {@link VerbCost}.
+ * @remarks
+ * - A read whose cost is not a request count, such as the Profiles scan's pages at a pace,
+ *   passes its own sentence instead of a {@link VerbCost}.
  */
 import React from 'react';
 import { Button } from '../../../shared';
@@ -23,11 +24,7 @@ export interface PreviewOfferProps {
   primary?: boolean;
 }
 
-/**
- * A button and its quote.
- *
- * @param props - See {@link PreviewOfferProps}.
- */
+/** A button and its quote. */
 const PreviewOffer: React.FC<PreviewOfferProps> = ({ label, quote, onClick, primary = false }) => (
   <div className="flex flex-wrap items-center gap-(--sp-field)">
     <Button size="sm" variant={primary ? 'primary' : 'secondary'} onClick={onClick}>

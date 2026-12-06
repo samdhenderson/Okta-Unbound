@@ -1,25 +1,22 @@
 /**
  * @module sidepanel/contexts/NavigationContext
- * @description Cross-entity navigation — "take me to that rule / group / user /
- * app" — published to the whole tree so linking costs nothing at any depth.
+ * @description Cross-entity navigation ("take me to that rule, group, user or app"), published to
+ * the whole tree so linking costs nothing at any depth.
  *
- * Absence is a first-class answer: {@link useEntityNavigation} never throws
- * without a provider, and a provider may omit a handler for a type it cannot
- * reach. Both surface through {@link EntityNavigation.canNavigateTo}, which lets
- * `EntityLink` render plain text rather than a dead control — some names have no
- * navigable target at all, such as a rule's `isMemberOfGroupName("sales")`, which
- * carries a name and no id.
- *
- * A reference can carry a **destination inside** the entity — a group's pane —
- * as a {@link NavigationIntent}. A plain `{ type, id }` keeps meaning exactly
- * what it always has, so no existing link changes behaviour.
- *
- * A rule that does not exist yet has no id to link: a `{ type: 'rule', draft }`
- * intent opens the Rules tab's builder on a new rule seeded with what the asking
- * surface established ({@link RuleBuilderSeed}). The write happens there, behind
- * the builder's own confirm, never at the surface that asked.
- *
- * Nothing in this module logs the ids it carries.
+ * @remarks
+ * - Absence is a first-class answer: {@link useEntityNavigation} never throws without a provider,
+ *   and a provider may omit a handler for a type it cannot reach. Both surface through
+ *   {@link EntityNavigation.canNavigateTo}, which lets `EntityLink` render plain text rather than
+ *   a dead control. Some names have no navigable target at all, such as a rule's
+ *   `isMemberOfGroupName("sales")`, which carries a name and no id.
+ * - A reference can carry a destination inside the entity, such as a group's pane, as a
+ *   {@link NavigationIntent}. A plain `{ type, id }` keeps its original meaning, so no existing
+ *   link changes behaviour.
+ * - A rule that does not exist yet has no id to link. A `{ type: 'rule', draft }` intent opens the
+ *   Rules tab's builder on a new rule seeded with what the asking surface established
+ *   ({@link RuleBuilderSeed}). The write happens there, behind the builder's own confirm, never at
+ *   the surface that asked.
+ * - Nothing in this module logs the ids it carries.
  */
 import React, { createContext, useContext, useMemo, type ReactNode } from 'react';
 import type { GroupDetailTab } from '../components/groups/detail/groupDetailTab';
@@ -41,9 +38,9 @@ export interface EntityRef {
 
 /**
  * Where inside a group to land. Every group link opens the group's detail rung:
- * omitted, on the rung's default pane; with a `pane`, at that pane. A `memberFilter` opens the Members pane already narrowed to one
- * attribute value — only that pane has a roster to filter, so the type allows it
- * nowhere else.
+ * omitted, on the rung's default pane; with a `pane`, at that pane. A `memberFilter` opens the
+ * Members pane already narrowed to one attribute value: only that pane has a roster to filter,
+ * so the type allows it nowhere else.
  */
 export type GroupDestination =
   | { pane?: GroupDetailTab; memberFilter?: undefined; section?: undefined }
@@ -52,7 +49,7 @@ export type GroupDestination =
       pane: 'insights';
       /**
        * Open Insights at its MFA coverage section, with the roster loaded and
-       * the scan's own confirm showing — the confirm states what the scan reads,
+       * the scan's own confirm showing: the confirm states what the scan reads,
        * so a link never starts it.
        */
       section: 'mfa-coverage';
@@ -60,7 +57,7 @@ export type GroupDestination =
     };
 
 /**
- * What a user's rung is asked to check them against on arrival — *why is (or
+ * What a user's rung is asked to check them against on arrival: *why is (or
  * isn't) this user in that group*, or *does this rule match them*. A group's
  * type decides how membership can arise: carried when the asker has read it, and
  * otherwise read by the user rung before it assesses anything. A rule is resolved
@@ -105,7 +102,7 @@ export type RuleDestination = {
 
 /**
  * Where inside an app to land. Omitted, the app opens on Access. `scan` starts
- * the Profiles scan on arrival — the row that asks for it states its cost first.
+ * the Profiles scan on arrival: the row that asks for it states its cost first.
  */
 export type AppDestination =
   { pane?: AppDetailTab; scan?: undefined } | { pane: 'profiles'; scan: true };
@@ -137,13 +134,13 @@ export type NavigationIntent =
 
 /**
  * An org-wide report on the Users tab: about people, but no one person. Opened at
- * its own guard — the read it states the cost of — never past it.
+ * its own guard (the read it states the cost of), never past it.
  */
 export type UsersReport = 'sign-in-trouble';
 
 /**
  * Per-type jump handlers. A type whose handler is omitted is reported as
- * unreachable rather than silently doing nothing — see the module note.
+ * unreachable rather than silently doing nothing; see the module remarks.
  *
  * A handler is called with the destination only when the intent carried one, so
  * a handler written for `(id)` sees exactly that for a plain link.
@@ -170,12 +167,12 @@ export interface EntityNavigation {
   /** Whether this build can currently navigate to that entity kind. */
   canNavigateTo: (type: EntityType) => boolean;
   /**
-   * Whether this build can open the builder on a seeded new rule — a
+   * Whether this build can open the builder on a seeded new rule: a
    * `{ type: 'rule', draft }` intent. A surface offering "draft a rule" omits the
    * control when this is `false`.
    */
   canDraftRule: () => boolean;
-  /** Whether this build can open the Users tab at a report — a `{ type: 'user', report }` intent. */
+  /** Whether this build can open the Users tab at a report: a `{ type: 'user', report }` intent. */
   canOpenUsersReport: () => boolean;
 }
 

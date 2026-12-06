@@ -1,19 +1,19 @@
 /**
  * @module sidepanel/apiCatalog/endpoints/users
- * @description The `/api/v1/users` family — the account itself, what it belongs
- * to, what it can sign in with, and the lifecycle transitions that move it.
+ * @description The `/api/v1/users` family: the account itself, what it belongs to, what it can
+ * sign in with, and the lifecycle transitions that move it.
  *
- * Transcribed from `.claude/skills/okta-api/references/endpoint-index.md` and
- * `references/users-and-mfa.md`. **A change to either reference updates this file
- * in the same commit.**
+ * @remarks
+ * - Transcribed from `.claude/skills/okta-api/references/endpoint-index.md` and
+ *   `references/users-and-mfa.md`. A change to either reference updates this file in the same
+ *   commit.
+ * - A lifecycle transition is a POST with no body, and it answers with the moved user. Each
+ *   one is a separate row rather than a `{action}` hole, because a hole the suggester cannot
+ *   fill is a hole the reader has to already know.
+ * - `{userId}` accepts a login as well as an id. `me` works too, on the endpoints that take
+ *   one, and resolves to whoever the browser session is.
  *
- * Two shapes recur and are worth knowing before reading the list:
- *
- * - **A lifecycle transition is a POST with no body**, and it answers with the
- *   moved user. Each one is a separate row rather than a `{action}` hole, because
- *   a hole the suggester cannot fill is a hole the reader has to already know.
- * - **`{userId}` accepts a login as well as an id.** `me` works too, on the
- *   endpoints that take one, and resolves to whoever the browser session is.
+ * @see docs/api-explorer.md
  */
 import type { CatalogEndpoint } from '../types';
 

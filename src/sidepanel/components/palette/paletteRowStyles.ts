@@ -1,12 +1,13 @@
 /**
  * @module sidepanel/components/palette/paletteRowStyles
- * @description The class string a suggestion row wears, kept out of the
- * component file so it can be imported without tripping Fast Refresh's
- * one-kind-of-export rule.
+ * @description The class string a palette-style suggestion row wears.
  *
- * Its consumer is the API Explorer's path field (`PathCombobox`), whose
- * suggestions are `<li role="option">` inside a listbox. The element is the
- * caller's; the appearance is here, beside the row interior in `PaletteRowBody`.
+ * @remarks
+ * - Kept out of the component file, so it can be imported without tripping Fast Refresh's
+ *   one-kind-of-export rule.
+ * - Its consumer is the API Explorer's path field (`PathCombobox`), whose suggestions are
+ *   `<li role="option">` inside a listbox. The element is the caller's. The appearance is here,
+ *   beside the row interior in `PaletteRowBody`.
  */
 
 /**

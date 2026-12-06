@@ -1,21 +1,22 @@
 /**
  * @module sidepanel/components/rules/builder/ruleBuilderSeed
- * @description A new rule's starting point when another surface asks for one: the
- * group it would feed, and — only when the asking surface established them — a
- * starting condition and a name.
+ * @description A new rule's starting point when another surface asks for one: the group it
+ * would feed and, only when the asking surface established them, a starting condition and a
+ * name.
  *
- * A seed carries established values only. The group is the page the reader was on;
- * an expression is one the reader built (Home's **Build**); nothing here guesses a
- * name or a condition. The seed is written as a fresh new-rule draft — its envelope
- * through `RuleDrafts.writeEnvelope`, its expression as the draft's text — so the
- * builder's **Create** reads the target from the same draft the envelope section
- * edits.
+ * @remarks
+ * - A seed carries established values only. The group is the page the reader was on. An
+ *   expression is one the reader built (Home's **Build**). Nothing here guesses a name or a
+ *   condition.
+ * - The seed is written as a fresh new-rule draft. Its envelope goes through
+ *   `RuleDrafts.writeEnvelope`, and its expression becomes the draft's text. The builder's
+ *   **Create** therefore reads the target from the same draft the envelope section edits.
  */
 import type { DraftEnvelope } from './useRuleDrafts';
 
 /** What a surface hands the builder to start a new rule from. */
 export interface RuleBuilderSeed {
-  /** The group the new rule would assign users to — its one starting target. */
+  /** The group the new rule would assign users to, as its one starting target. */
   groupId: string;
   /** A starting condition the reader already wrote or built. Trimmed; empty is none. */
   expression?: string;

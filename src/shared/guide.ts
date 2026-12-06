@@ -2,10 +2,13 @@
  * @module shared/guide
  * @description Where the user guide lives and how the extension opens it.
  *
- * The guide page itself is chrome-free (`docs/guide.md`), so the one
- * chrome-bound fact about it, its URL inside the installed extension, sits here
- * for the background service worker and the side panel to share. The guide
- * never imports this module.
+ * @remarks
+ * - The guide page does not use `chrome`. Its one chrome-bound fact, its URL inside the
+ *   installed extension, lives here so the background service worker and the side panel
+ *   share it.
+ * - The guide never imports this module.
+ *
+ * @see docs/guide.md
  */
 
 /** The guide page's path inside the extension package (a Vite input, not a manifest entry). */

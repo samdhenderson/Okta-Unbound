@@ -1,52 +1,30 @@
 /**
  * @module sidepanel/components/shared/useActionOverflow
  * @description The DOM half of `ActionBar`'s measured overflow.
+ * {@link sidepanel/components/shared/actionBarFit.fitActions} decides the split from a table
+ * of numbers; this hook produces those numbers and acts on the answer. It observes the band,
+ * reads a hidden probe, caches every width by identity, and publishes the merge animation's
+ * custom properties.
  *
- * {@link sidepanel/components/shared/actionBarFit.fitActions} decides the split
- * from a table of numbers; this hook produces those numbers and acts on the
- * answer. It observes the band, reads a hidden probe, caches every width by
- * identity, and publishes the merge animation's custom properties.
+ * @remarks
+ * - The split is never derived from the real row. `Button` is `flex: 0 1 auto`, so a button
+ *   measured inside a constrained wrapping row reports its shrunk width. The component renders
+ *   an off-layout probe at `max-content` holding every bar-eligible action twice (with icon
+ *   and without) plus the trailing **More** cluster. The probe is mounted only for the frame it
+ *   is needed, hence {@link ActionOverflowState.measuring} being an output: a permanently
+ *   mounted duplicate is a second copy of the bar in the accessibility tree.
+ * - Rule 1, never cache a zero. Every measurement is `0` at some point, because tabs stay
+ *   mounted and a hidden rung is `display: none`. A zero band or measured width aborts the pass
+ *   with nothing written.
+ * - Rule 2, never split from a zero budget. A non-positive `available` keeps the previous
+ *   split rather than collapsing to the pinned floor.
+ * - Rule 3, the initial guess is everything in the bar. The row wraps, which is what jsdom sees
+ *   for the whole of a test.
+ * - Rule 4, recovery rides the `ResizeObserver`. Chrome fires it when an ancestor's `display`
+ *   toggles, so an aborted pass leaves a `pendingMeasure` flag and the next non-zero report
+ *   re-arms. This is why there is no `isActive` or `visible` parameter.
  *
- * The split is never derived from the real row: `Button` is `flex: 0 1 auto`, so
- * a button measured inside a constrained wrapping row reports its *shrunk* width
- * and the bar converges on whatever it already looks like. The component instead
- * renders an off-layout probe at `max-content` holding every bar-eligible action
- * twice — with icon and without — plus the trailing **More** cluster. The probe
- * is mounted only for the frame it is needed, hence
- * {@link ActionOverflowState.measuring} being an output: a permanently mounted
- * duplicate is a second copy of the bar in the accessibility tree.
- *
- * Every measurement will be `0` at some point, because tabs stay mounted and a
- * hidden rung is `display: none`. Four rules follow:
- *
- * 1. **Never cache a zero** — a zero band or measured width aborts the pass with
- *    nothing written. A cached zero looks legitimate forever after.
- * 2. **Never split from a zero budget** — a non-positive `available` keeps the
- *    previous split rather than collapsing to the pinned floor.
- * 3. **The initial guess is everything in the bar** — the row wraps, which is
- *    what jsdom sees for the whole of a test.
- * 4. **Recovery rides the `ResizeObserver`** — Chrome fires it when an ancestor's
- *    `display` toggles, so an aborted pass leaves a `pendingMeasure` flag and the
- *    next non-zero report re-arms. This is why there is **no `isActive` /
- *    `visible` parameter**.
- *
- * Two variables are written imperatively through the refs, so **the component
- * must never pass a `style` prop to the band** or React will clear them:
- *
- * | Variable | Host | Meaning |
- * | --- | --- | --- |
- * | `--bar-bleed` | band | How far the band's box sits from the panel edge |
- * | `--dock-offset` | band's **parent** | The rung margin between the sentinel and the band |
- *
- * `--dock-offset` goes on the parent because the element that reads it is the
- * dock sentinel — the band's *sibling* — which subtracts it in its
- * `view-timeline-inset`. Publishing it on the band does not error; it silently
- * mistimes the merge. It is read from **style**, never from the two rects:
- * `bandRect.top - sentinelRect.top` is the gap while the strip is in flow and is
- * *how far you have scrolled* once the strip sticks, which parks a scroll offset
- * in a layout variable. The gap is a CSS fact — the band's own
- * `margin-block-start` plus the parent's `row-gap` when the rung is flex or grid
- * — and reading it as one is scroll-invariant by construction.
+ * @see docs/action-bars.md
  */
 import { useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { fitActions } from './actionBarFit';
@@ -59,7 +37,7 @@ import { fitActions } from './actionBarFit';
 export interface MeasurableAction {
   /** Stable identity. Keys the width cache and matches the probe's `data-action-id`. */
   id: string;
-  /** Visible label. Part of the cache signature — it is most of the width. */
+  /** Visible label. Part of the cache signature, because it is most of the width. */
   label: string;
   /** Icon name, if any. Its presence is the difference between the two measurements. */
   icon?: string;
@@ -99,7 +77,7 @@ export interface ActionOverflowOptions {
   pinned: number;
   /** True when the tier holds caller content, so the More control is always rendered. */
   tierAlwaysPresent: boolean;
-  /** Whether the tier is currently open — focus recovery needs it. */
+  /** Whether the tier is currently open. Focus recovery needs it. */
   tierOpen: boolean;
   /** The measured elements; see {@link ActionOverflowRefs}. */
   refs: ActionOverflowRefs;
@@ -118,7 +96,7 @@ interface CacheEntry {
 /**
  * What about an action changes its width.
  *
- * `disabled` is absent deliberately — it only changes colour and cursor, so
+ * `disabled` is absent deliberately: it only changes colour and cursor, so
  * including it would throw away a good measurement every time a button greys
  * out. `loading` *is* included: it swaps the icon for a spinner.
  */
@@ -137,7 +115,7 @@ function readPx(style: CSSStyleDeclaration, property: string, fallback: string):
 
 /**
  * The rung step between the dock sentinel and the band it marks, read from
- * computed style rather than by subtracting rects (see the module header). The
+ * computed style rather than by subtracting rects (see {@link useActionOverflow}). The
  * sentinel is out of flow, so the gap is the band's own leading margin plus the
  * parent's `row-gap` when the rung is flex or grid.
  *
@@ -183,12 +161,29 @@ function untransformedLeft(el: HTMLElement): number | undefined {
 /**
  * Measure the split, publish the merge variables, and keep focus alive across both.
  *
- * `actions` is the **bar-eligible run in bar order** — pinned first, then flex —
+ * `actions` is the **bar-eligible run in bar order** (pinned first, then flex),
  * so {@link ActionOverflowState.inBar} counts from the head of that array;
  * tier-only actions never appear here. With no `ResizeObserver` (jsdom) this
  * degrades to a constant: every action in the bar, no compaction, no probe.
  *
  * @returns The split to render; see {@link ActionOverflowState}.
+ *
+ * @remarks
+ * Two variables are written imperatively through `refs`, so the component must never pass a
+ * `style` prop to the band or React will clear them:
+ *
+ * | Variable        | Host              | Meaning                                           |
+ * | --------------- | ----------------- | ------------------------------------------------- |
+ * | `--bar-bleed`   | band              | How far the band's box sits from the panel edge   |
+ * | `--dock-offset` | band's **parent** | The rung margin between the sentinel and the band |
+ *
+ * `--dock-offset` goes on the parent because the element that reads it is the dock sentinel,
+ * the band's *sibling*, which subtracts it in its `view-timeline-inset`. Publishing it on the
+ * band does not error; it silently mistimes the merge. It is read from style, never from the
+ * two rects: `bandRect.top - sentinelRect.top` is the gap while the strip is in flow and is
+ * *how far you have scrolled* once the strip sticks, which parks a scroll offset in a layout
+ * variable. The gap is a CSS fact (the band's own `margin-block-start` plus the parent's
+ * `row-gap` when the rung is flex or grid), and reading it as one is scroll-invariant.
  */
 export function useActionOverflow(
   actions: readonly MeasurableAction[],
@@ -232,7 +227,7 @@ export function useActionOverflow(
   };
 
   /**
-   * Read the probe into the cache. Returns `false` — having written nothing —
+   * Read the probe into the cache. Returns `false`, having written nothing,
    * when anything measured zero, which is the hidden-rung case again: the probe
    * is laid out inside the band, so it disappears with it.
    */
@@ -297,8 +292,8 @@ export function useActionOverflow(
    * that overflows while focused stops being focusable and the browser silently
    * drops focus to `<body>`.
    *
-   * Only ever a *recovery* — if focus is still inside the band this does nothing
-   * — and it never opens the tier: an action that went behind a closed **More**
+   * Only ever a *recovery*: if focus is still inside the band this does nothing,
+   * and it never opens the tier: an action that went behind a closed **More**
    * hands focus to **More**.
    */
   const recoverFocus = (from: number, to: number): void => {
@@ -349,7 +344,7 @@ export function useActionOverflow(
 
   /**
    * One measure-and-commit pass. Returns without side effects whenever it
-   * cannot trust what it read — see the module notes on the hidden rung.
+   * cannot trust what it read (see the module remarks on the hidden rung).
    */
   const runPass = (): void => {
     if (typeof ResizeObserver !== 'function') return;

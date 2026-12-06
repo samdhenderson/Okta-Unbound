@@ -1,35 +1,28 @@
 /**
  * @module sidepanel/selection/verbs/ruleTargets
- * @description The two basket verbs behind the rule card's *Edit groups*: save
- * a staged change to one rule's target groups, and undo a saved one.
+ * @description The two basket verbs behind the rule card's *Edit groups*: save a staged change to
+ * one rule's target groups, and undo a saved one.
  *
- * ## Built per run, not registered
+ * @remarks
+ * - Both are factories, not registry constants. They act on a draft the reader staged in the
+ *   rule card (which groups, against which starting list), and a basket cannot hold that. The
+ *   rule rung builds the verb from its draft, hands it a basket of exactly that one rule
+ *   (`selection/cohortBasket.ruleBasket`), and runs it through the same `useVerbRun` /
+ *   `VerbRunner` every verb uses.
+ * - Neither appears in the Selection tab's Actions pane, which is why this module sits beside
+ *   `types.ts` rather than under `definitions/`, every module of which the registry globs and
+ *   registers.
+ * - The preflight re-reads the rule and plans the write (`shared/rules/ruleTargets.planTargetEdit`)
+ *   so the confirm quotes the real cost: four requests for an active rule (the run's own
+ *   re-read, then pause, save, resume), two for an inactive one. A rule whose groups moved since
+ *   the card loaded them refuses as `changed-since`. The run would refuse it anyway, and the
+ *   reader should not be asked to agree to a write that will not happen.
+ * - An edit is reversible, so it confirms in `primary`. It records an `UPDATE_RULE_TARGETS`
+ *   history entry, and the results offer **Undo**, which is the second verb here: the same edit
+ *   with the previous list, through its own confirm, refusing if the rule changed after the edit
+ *   (`hooks/useUndoAction`). The Audit log's Undo runs that same path.
  *
- * Every other verb is a constant the panes list from a registry. These two act
- * on a draft the reader staged in the rule card — which groups, against which
- * starting list — and that draft is not something a basket can hold. So each is
- * a **factory**: the rule rung builds the verb from its draft, hands it a basket
- * of exactly that one rule (`selection/cohortBasket.ruleBasket`), and runs it
- * through the same `useVerbRun` / `VerbRunner` every verb uses. Neither appears
- * in the Selection tab's Actions pane — which is why this module sits beside
- * `types.ts` rather than under `definitions/`, every module of which the
- * registry globs and registers.
- *
- * ## Measure, then write
- *
- * The preflight re-reads the rule and plans the write
- * (`shared/rules/ruleTargets.planTargetEdit`) so the confirm quotes the real
- * cost: four requests for an active rule (the run's own re-read, then pause,
- * save, resume), two for an inactive one. A rule whose groups moved since the
- * card loaded them refuses as `changed-since` — the run would refuse it anyway,
- * and the reader should not be asked to agree to a write that will not happen.
- *
- * ## Reversible, so it confirms in `primary`
- *
- * An edit records an `UPDATE_RULE_TARGETS` history entry, and the results offer
- * **Undo**, which is the second verb here: the same edit with the previous list,
- * through its own confirm, refusing if the rule changed after the edit
- * (`hooks/useUndoAction`). The Audit log's Undo runs that same path.
+ * @see docs/rule-builder.md
  */
 import { planTargetEdit, ruleGroupIds, sameGroupSet } from '@/shared/rules/ruleTargets';
 import type { TargetEditStep } from '@/shared/rules/ruleTargets';
@@ -64,7 +57,7 @@ export interface TargetEditDraft {
   ruleId: string;
   /** The rule's name, for the results. */
   ruleName: string;
-  /** The target groups the card loaded — the run refuses if Okta no longer has them. */
+  /** The target groups the card loaded. The run refuses if Okta no longer has them. */
   currentGroupIds: readonly string[];
   /** The target groups to save. */
   nextGroupIds: readonly string[];
@@ -202,9 +195,6 @@ async function measure(
 /**
  * The verb that saves a staged change to one rule's target groups.
  *
- * @param draft - The staged change. See {@link TargetEditDraft}.
- * @param host - See {@link RuleTargetVerbHost}.
- *
  * @example
  * ```ts
  * run.start(editRuleTargetsVerb(draftFrom(edit), host));
@@ -302,9 +292,6 @@ export interface TargetUndoSubject {
 /**
  * The verb that undoes one saved target-group edit: the same edit with the
  * previous list, through its own confirm.
- *
- * @param subject - See {@link TargetUndoSubject}.
- * @param host - See {@link RuleTargetVerbHost}.
  */
 export function undoRuleTargetsVerb(
   subject: TargetUndoSubject,

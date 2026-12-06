@@ -1,17 +1,17 @@
 /**
  * @module sidepanel/apiCatalog/endpoints/groups
- * @description The `/api/v1/groups` family — the group, who is in it, and what
- * that membership grants.
+ * @description The `/api/v1/groups` endpoints: the group, who is in it, and what that
+ * membership grants.
  *
- * Transcribed from `.claude/skills/okta-api/references/endpoint-index.md`,
- * `references/groups-and-rules.md` and `references/request-optimization.md`.
- * **A change to any of those updates this file in the same commit.**
+ * @remarks
+ * - Transcribed from `.claude/skills/okta-api/references/endpoint-index.md`,
+ *   `references/groups-and-rules.md` and `references/request-optimization.md`. A change
+ *   to any of those updates this file in the same commit.
+ * - The member listing defaults its `limit` to 1000, not the API-wide 200. Okta describes
+ *   that default as historical. It is a `paramOverrides` entry on the endpoint, not a
+ *   line in the paging file, so each endpoint states one number.
  *
- * The member listing is the one endpoint in the family with a surprise in it: its
- * `limit` defaults to 1000, not the API-wide 200, which Okta describes as
- * historical. That correction rides on the endpoint as a `paramOverrides` entry
- * rather than being restated in the paging file, so the catalog states one number
- * per endpoint and never two.
+ * @see docs/api-explorer.md
  */
 import type { CatalogEndpoint } from '../types';
 

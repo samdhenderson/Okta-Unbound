@@ -2,15 +2,17 @@
  * @module sidepanel/components/apps/detail/appIdentity
  * @description Turns an app into the header's identity descriptor.
  *
- * The one place an app's header vocabulary is decided: its status, how its
- * sign-on mode reads, its two assignment counts and its signing certificate.
- * Pure — an app row and the facts read about it in, plain data out, no JSX and
- * no `oktaOrigin`. The address bar takes the name, id and Admin Console link
- * from the same descriptor, so the two never disagree.
+ * @remarks
+ * - The one place an app's header vocabulary is decided: its status, how its sign-on mode
+ *   reads, its two assignment counts and its signing certificate.
+ * - Pure: an app row and the facts read about it in, plain data out, no JSX and no
+ *   `oktaOrigin`.
+ * - The address bar takes the name, id and Admin Console link from the same descriptor, so the
+ *   two never disagree.
+ * - A fact not yet read is omitted, never zero. The group count waits for the group
+ *   assignments, the individual count for *Count people*, the certificate for the key read.
  *
- * A fact not yet read is **omitted**, never zero: the group count waits for the
- * group assignments, the individual count for *Count people*, the certificate
- * for the key read.
+ * @see docs/page-shell.md
  */
 import type { OktaAppListItem } from '../../../../shared/schemas/okta';
 import type {
@@ -37,7 +39,7 @@ const SIGN_ON_MODE_LABELS: Record<string, string> = {
 };
 
 /**
- * A sign-on mode as an admin reads it; a mode this map does not know reads as
+ * A sign-on mode as an admin reads it. A mode this map does not know reads as
  * Okta's own code rather than as a guess at its name.
  */
 export function signOnModeLabel(mode: string): string {
@@ -45,8 +47,8 @@ export function signOnModeLabel(mode: string): string {
 }
 
 /**
- * `ACTIVE` → `Active`: Okta's status code in sentence case — the one word for an
- * app's status, on the list row and the header alike (`docs/claims.md`).
+ * `ACTIVE` → `Active`: Okta's status code in sentence case. It is the one word for an
+ * app's status, on the list row and the header alike.
  *
  * @param status - The status as Okta reported it.
  * @returns The word.
@@ -78,8 +80,8 @@ const CERTIFICATE_VARIANT: Record<'ok' | 'warning' | 'danger', BadgeVariant> = {
 };
 
 /**
- * The certificate fact. Its words carry the state on their own — "Expired",
- * "Expires in 12 days" — so the dot's colour is never the only signal.
+ * The certificate fact. Its words carry the state on their own ("Expired",
+ * "Expires in 12 days"), so the dot's colour is never the only signal.
  */
 function certificateFact(certificate: CertificateExpiry): IdentityFact {
   if (certificate.kind === 'not-reported') {
@@ -119,7 +121,7 @@ export interface AppIdentityFacts {
  * then the certificate.
  *
  * @param app - The app being browsed.
- * @param facts - What has been read about it; see {@link AppIdentityFacts}.
+ * @param facts - What has been read about it. A fact not yet read is left out of the rows.
  * @returns The descriptor the Apps tab hands to `PageHeader`.
  *
  * @example

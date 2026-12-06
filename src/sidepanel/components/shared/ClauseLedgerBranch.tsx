@@ -1,17 +1,15 @@
 /**
  * @module sidepanel/components/shared/ClauseLedgerBranch
- * @description One
- * {@link module:shared/rules/explainExpression.ConnectiveNode} of a
- * {@link ClauseLedger} tree — an `&&`/`||` group, its children indented under a
- * rail, and the Kleene-shortcut sentence when the group's outcome was decided
- * without waiting on every child.
+ * @description One {@link module:shared/rules/explainExpression.ConnectiveNode} of a
+ * {@link ClauseLedger} tree: an `&&`/`||` group, its children indented under a rail, and the
+ * Kleene-shortcut sentence when the group's outcome was decided without waiting on every child.
  *
- * Also exports {@link ClauseTreeNodeView}, the leaf-or-branch dispatcher shared by
- * this component's recursion and {@link ClauseLedger}'s root.
- *
- * Both the Kleene note and the truncation warning are keyed off structured fields
- * (`verdict`, `undecidedChildCount`, `decidedByChildIndices`, `truncation`), never
- * re-derived from what has already been rendered.
+ * @remarks
+ * - Also exports {@link ClauseTreeNodeView}, the leaf-or-branch dispatcher shared by this
+ *   component's recursion and the ledger's root.
+ * - Both the Kleene note and the truncation warning are keyed off structured fields (`verdict`,
+ *   `undecidedChildCount`, `decidedByChildIndices`, `truncation`), never re-derived from what has
+ *   already been rendered.
  */
 import React from 'react';
 import Eyebrow from './Eyebrow';
@@ -34,7 +32,7 @@ export interface ClauseLedgerBranchProps {
 
 /** Props for {@link ClauseTreeNodeView}. */
 export interface ClauseTreeNodeViewProps {
-  /** Either kind of tree node — dispatched to the matching component. */
+  /** Either kind of tree node, dispatched to the matching component. */
   node: ClauseTreeNode;
   /** Names group ids inside descendant clauses. */
   resolveGroupName?: GroupNameResolver;
@@ -59,9 +57,9 @@ const TRUNCATION_TEXT: Record<ClauseTruncation, string> = {
 };
 
 /**
- * The Kleene-shortcut sentence, or `undefined` when none applies — which is
- * whenever nothing was left unevaluated to shortcut, or the group's verdict was
- * not decided by a child. Only a passing OR and a failing AND ever produce one.
+ * The Kleene-shortcut sentence, or `undefined` when none applies: whenever
+ * nothing was left unevaluated to shortcut, or the group's verdict was not
+ * decided by a child. Only a passing OR and a failing AND ever produce one.
  */
 function kleeneNote(node: ConnectiveNode): string | undefined {
   if (node.verdict === 'not-evaluated') return undefined;
@@ -88,8 +86,6 @@ function kleeneNote(node: ConnectiveNode): string | undefined {
 
 /**
  * Dispatch one tree node to {@link ClauseLedgerClause} or {@link ClauseLedgerBranch}.
- *
- * @param props - See {@link ClauseTreeNodeViewProps}.
  */
 export const ClauseTreeNodeView: React.FC<ClauseTreeNodeViewProps> = ({
   node,
@@ -104,8 +100,6 @@ export const ClauseTreeNodeView: React.FC<ClauseTreeNodeViewProps> = ({
 /**
  * One connective group: its label, its children indented under a rail, and the
  * Kleene-shortcut note when the structured fields say one applies.
- *
- * @param props - See {@link ClauseLedgerBranchProps}.
  */
 const ClauseLedgerBranch: React.FC<ClauseLedgerBranchProps> = ({ node, resolveGroupName }) => {
   const note = kleeneNote(node);

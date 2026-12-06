@@ -1,21 +1,19 @@
 /**
  * @module sidepanel/apiCatalog/types
- * @description The shapes the API Explorer's endpoint and parameter catalog is
- * written in.
+ * @description The shapes the API Explorer's endpoint and parameter catalog is written in.
+ * The catalog lets the path field suggest rather than expect recall: ~60 endpoint families
+ * and a parameter vocabulary most admins have never seen written down in one place.
  *
- * The catalog exists so the path field can suggest rather than expect recall:
- * ~60 endpoint families and a parameter vocabulary most admins have never seen
- * written down in one place. Everything here is **data about the Okta API**, not
- * about this app — no component imports, no React, no request code.
+ * @remarks
+ * - Everything here is data about the Okta API, not about this app: no component imports, no
+ *   React, no request code.
+ * - There is no risk or provenance field. A stored `source: 'undocumented'` is an invitation
+ *   to render a badge later, and a badge is a claim this app cannot stand behind for an
+ *   arbitrary org. Where an entry came from is stated in the owning file's module header.
+ * - There is no "this will break things" marking. The Explorer sends what it is asked to send,
+ *   and the confirm for a non-GET lives in the request panel.
  *
- * Two deliberate omissions:
- *
- * - **No risk or provenance field.** A stored `source: 'undocumented'` is an
- *   invitation to render a badge later, and a badge is a claim this app cannot
- *   stand behind for an arbitrary org. Where an entry came from is stated in the
- *   owning file's module JSDoc, which is where a maintainer looks.
- * - **No "this will break things" marking.** The Explorer sends what it is asked
- *   to send; the confirm for a non-GET already lives in the request panel.
+ * @see docs/api-explorer.md
  */
 
 /** HTTP methods the content script's allow-list accepts (`src/content/apiRequest.ts`). */
@@ -31,7 +29,7 @@ export type CatalogParamKind =
   | 'enum'
   /** An ISO-8601 timestamp. */
   | 'timestamp'
-  /** A SCIM-style expression — `search`, `filter`. Offered with its operators. */
+  /** A SCIM-style expression such as `search` or `filter`. Offered with its operators. */
   | 'expression'
   /** A bare flag with no `=`, inserted alone. */
   | 'none';
@@ -40,7 +38,7 @@ export type CatalogParamKind =
  * Which endpoints a library parameter belongs to.
  *
  * Scope is declared on the parameter rather than listed on each endpoint because
- * `limit` and `after` apply to every collection in the API — restating them ~40
+ * `limit` and `after` apply to every collection in the API, and restating them ~40
  * times is how a catalog goes stale in one place and not the others.
  */
 export type ParamScope =
@@ -95,7 +93,7 @@ export interface CatalogParamOverride {
 export interface CatalogEndpoint {
   /** Stable id, unique across the catalog. Used by {@link ParamScope}. */
   readonly id: string;
-  /** The path, holes included — `/api/v1/groups/{groupId}/users`. */
+  /** The path, holes included: `/api/v1/groups/{groupId}/users`. */
   readonly path: string;
   /** The method this row sends. One row per method, never a list. */
   readonly method: CatalogMethod;
@@ -103,7 +101,7 @@ export interface CatalogEndpoint {
   readonly group: CatalogGroupId;
   /** One sentence naming what comes back, or what changes. */
   readonly summary: string;
-  /** Whether the response is a paginated collection — drives `all-collections`. */
+  /** Whether the response is a paginated collection. Drives `all-collections`. */
   readonly collection: boolean;
   /** Extra words that should match this row. Never rendered. */
   readonly keywords?: readonly string[];
@@ -113,5 +111,5 @@ export interface CatalogEndpoint {
   readonly paramOverrides?: Readonly<Record<string, CatalogParamOverride>>;
 }
 
-/** Browse headings, as a closed union — see `apiCatalog/groups`. */
+/** Browse headings, as a closed union. The headings' labels are in `apiCatalog/groups`. */
 export type CatalogGroupId = 'users' | 'groups' | 'rules' | 'apps' | 'policies' | 'logs' | 'org';

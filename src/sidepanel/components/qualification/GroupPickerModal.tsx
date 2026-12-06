@@ -1,7 +1,7 @@
 /**
  * @module sidepanel/components/qualification/GroupPickerModal
- * @description Pick one group by type-ahead and hand it back. A pure view
- * over {@link useGroupPicker}; selecting a row is the whole action.
+ * @description Pick one group by type-ahead and hand it back. A pure view over
+ * {@link useGroupPicker}; selecting a row is the whole action.
  */
 import React from 'react';
 import { Modal, SearchDropdown } from '../shared';
@@ -18,7 +18,7 @@ export interface GroupPickerModalProps {
   hint?: string;
 }
 
-/** One group as a two-line row — name over its type. */
+/** One group as a two-line row: name over its type. */
 const groupRow = (group: GroupSearchResult) => (
   <>
     <div className="text-sm font-medium text-neutral-900">{group.name}</div>

@@ -1,15 +1,17 @@
 /**
  * @module sidepanel/hooks/useHomeTasks
- * @description What Home's task list does: which kind is on screen, which rows
- * it lists, and what a press on one does — navigate, or open a chooser and
- * navigate for what is chosen. A row between two entities asks for both in
- * place: the first pick turns the chooser into the second's, and the second
- * lands on the feature.
+ * @description What Home's task list does: which kind is on screen, which rows it lists, and what
+ * a press on one does (navigate, or open a chooser and navigate for what is chosen).
  *
- * The rows come from {@link module:sidepanel/components/home/spine/taskRegistry};
- * this hook only wires them. A press never writes anything: navigation lands on
- * a page whose own confirms guard every write. Pulling the Okta tab's entity in selects
- * its kind; switching kinds never releases the subject and closes any chooser.
+ * @remarks
+ * - The rows come from {@link module:sidepanel/components/home/spine/taskRegistry}; this hook
+ *   only wires them.
+ * - A row between two entities asks for both in place: the first pick turns the chooser into the
+ *   second's, and the second lands on the feature.
+ * - A press never writes anything: navigation lands on a page whose own confirms guard every
+ *   write.
+ * - Pulling the Okta tab's entity in selects its kind. Switching kinds never releases the
+ *   subject and closes any chooser.
  */
 import type React from 'react';
 import { useCallback, useMemo, useRef, useState } from 'react';

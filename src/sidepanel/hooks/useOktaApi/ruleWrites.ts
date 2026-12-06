@@ -1,39 +1,28 @@
 /**
- * @module hooks/useOktaApi/ruleWrites
- * @description Group-rule write operations: create, read-raw, update, delete,
- * and (de)activate, with create/read/update responses zod-validated at the
- * boundary.
+ * @module sidepanel/hooks/useOktaApi/ruleWrites
+ * @description Group-rule write operations: create, read-raw, update, delete, and (de)activate,
+ * with create/read/update responses zod-validated at the boundary.
  *
- * This layer is transport **plus one cache effect**: every operation here that
- * changes a rule in Okta calls `noteRuleWrite`, so no caller can forget. The
- * panel's org-rules source — the org snapshot's `rules` collection, or the walk
- * held under `cacheKeys.orgRules` — is wrong the instant any rule changes, so
- * the invariant belongs to the write rather than to a caller's flow (`D-089`,
- * `D-095`). `noteRuleWrite` drops the held walk, refuses any snapshot walk that
- * started before the write, marks the org's `rules` collection incomplete, and
- * asks the background to re-walk it; the next read therefore reflects the write.
+ * @remarks
+ * - This layer is transport plus one cache effect. Every operation that changes a rule in Okta
+ *   calls `noteRuleWrite`, so no caller can forget. The panel's org-rules source (the org
+ *   snapshot's `rules` collection, or the walk held under `cacheKeys.orgRules`) is wrong the
+ *   instant any rule changes, so the invariant belongs to the write rather than to a caller's
+ *   flow.
+ * - `noteRuleWrite` drops the held walk, refuses any snapshot walk that started before the
+ *   write, marks the org's `rules` collection incomplete, and asks the background to re-walk it.
+ *   The next read therefore reflects the write.
+ * - A read never invalidates: `getRawGroupRule` leaves the entry alone.
+ * - Invalidation follows the write, not the returned result. A create whose response fails
+ *   validation returns `success: false`, but the rule exists in Okta, so the snapshot is dropped
+ *   anyway. A write the transport rejected changed nothing and drops nothing. A write whose
+ *   outcome is `'unknown'` may have landed, so it drops the snapshot too.
+ * - A write is never retried on a dropped MV3 message port (`core.ts`), so a non-GET that throws
+ *   may already have applied. The update, delete and lifecycle calls therefore answer in three
+ *   states, matching `profileOperations` (see {@link RuleWriteMiss}).
+ * - Nothing here logs a rule's name, expression or group list: identifiers and outcomes only.
  *
- * Two consequences before adding an operation:
- *
- * - **A read never invalidates.** `getRawGroupRule` leaves the entry alone.
- * - **Invalidation follows the *write*, not the returned result.** A create whose
- *   response fails validation returns `success: false`, but the rule exists in
- *   Okta, so the snapshot is dropped anyway. A write the transport rejected
- *   changed nothing and drops nothing. A write whose outcome is `'unknown'` may
- *   have landed, so it drops the snapshot too.
- *
- * **Three-state results.** A write is never retried on a dropped MV3 message
- * port (`core.ts`), so a non-GET that throws may already have applied. The
- * update, delete and lifecycle calls therefore answer in three states, matching
- * `profileOperations`:
- *
- * - `'saved'` / `'done'` — Okta accepted the write.
- * - `'failed'`  — Okta was reached and said no; the rule is unchanged.
- * - `'unknown'` — the call threw or came back unreadable, and the write may have
- *   applied. Never render it as a plain failure.
- *
- * Nothing here logs a rule's name, expression or group list — identifiers and
- * outcomes only.
+ * @see docs/rule-builder.md
  */
 
 import type { CoreApi } from './core';
@@ -50,7 +39,7 @@ const log = createLogger('useOktaApi');
 /**
  * Why Okta refused a rule write, when its response says so in a structured field.
  *
- * - `validation` — HTTP 400 with `errorCode` `E0000001` ("Api validation failed").
+ * - `validation`: HTTP 400 with `errorCode` `E0000001` ("Api validation failed").
  *   Okta uses it for **every** field it rejects: the name already in use, an
  *   invalid expression, an unknown target group. Its `errorCauses` carry only
  *   prose (`errorSummary`) with no machine field name, so the field cannot be told
@@ -62,7 +51,7 @@ const validationBodySchema = z.object({ errorCode: z.literal('E0000001') });
 
 /**
  * The {@link RuleRejection} a failed write's response carries, from its HTTP
- * status and the structured `errorCode` only — never `errorSummary` or
+ * status and the structured `errorCode` only, never `errorSummary` or
  * `errorCauses`, which are human text (`docs/claims.md`).
  *
  * @param response - The failed request's `status` and parsed body.
@@ -87,7 +76,7 @@ export interface CreateRuleResult {
   rejection?: RuleRejection;
   rule?: OktaGroupRule;
   /**
-   * `true` when Okta accepted the `POST` — the rule exists — but its response
+   * `true` when Okta accepted the `POST` (the rule exists) but its response
    * failed validation, so `success` is `false` and no `rule` is returned. Absent
    * on every other result: a `success: false` without it is a create Okta
    * refused, and nothing was created.
@@ -97,7 +86,11 @@ export interface CreateRuleResult {
 
 /**
  * A rule write that did not land, or whose landing nobody confirmed. Shared by
- * {@link RuleUpdateResult} and {@link RuleLifecycleResult}; see the module note.
+ * {@link RuleUpdateResult} and {@link RuleLifecycleResult}.
+ *
+ * - `'failed'`: Okta was reached and said no; the rule is unchanged.
+ * - `'unknown'`: the call threw or came back unreadable, and the write may have applied. Never
+ *   render it as a plain failure.
  */
 export type RuleWriteMiss =
   | {
@@ -113,14 +106,14 @@ export type RuleWriteMiss =
 
 /**
  * The outcome of `updateGroupRule`: `'saved'` carries the rule as Okta returned
- * it, validated. See the module note for `'failed'` versus `'unknown'`.
+ * it, validated. See {@link RuleWriteMiss} for `'failed'` versus `'unknown'`.
  */
 export type RuleUpdateResult =
   { readonly kind: 'saved'; readonly rule: OktaGroupRule } | RuleWriteMiss;
 
 /**
  * The outcome of a delete, activate or deactivate: `'done'` when Okta accepted
- * it. Same three states as {@link RuleUpdateResult}; these calls return no body.
+ * it. These calls return no body. A miss is a {@link RuleWriteMiss}.
  */
 export type RuleLifecycleResult = { readonly kind: 'done' } | RuleWriteMiss;
 
@@ -144,7 +137,7 @@ const UNCONFIRMED: RuleWriteMiss = {
  * Build the group-rule write operations.
  *
  * Every returned operation that mutates a rule also invalidates the panel's
- * org-rules source when the write reached Okta — see the module note.
+ * org-rules source when the write reached Okta (see the module remarks).
  *
  * @param coreApi - Shared transport surface (see {@link CoreApi}).
  * @param oktaOrigin - The connected org, when the caller knows it. Absent, the
@@ -156,7 +149,7 @@ export function createRuleWriteOperations(
   oktaOrigin?: string | null,
 ): RuleWriteOperations {
   /**
-   * Invalidate the org-rules source after a write that landed — or may have —
+   * Invalidate the org-rules source after a write that landed, or may have,
    * in Okta. Swallows failures: a rejection here would propagate out of the
    * write and read as "the rule was not created". `resolveRulesOrigin` never
    * throws, so `noteRuleWrite`'s in-memory half always runs; only its
@@ -167,7 +160,7 @@ export function createRuleWriteOperations(
       const origin = await resolveRulesOrigin(oktaOrigin, coreApi.targetTabId);
       await noteRuleWrite({ origin, tabId: coreApi.targetTabId });
     } catch {
-      // Throws: resolveRulesOrigin and the IndexedDB mark in noteRuleWrite; no Okta text. Fixed string only (D-187).
+      // Throws: resolveRulesOrigin and the IndexedDB mark in noteRuleWrite; no Okta text. Fixed string only.
       log.error('Failed to invalidate the org rules after a write');
     }
   };
@@ -193,7 +186,7 @@ export function createRuleWriteOperations(
         'GET /api/v1/groups/rules/{id}',
       ) as unknown as OktaGroupRule;
     } catch {
-      // Throws: parseOkta; its message can echo Okta field values. Fixed string only (D-187).
+      // Throws: parseOkta; its message can echo Okta field values. Fixed string only.
       log.error('Rule response failed validation');
       return null;
     }
@@ -202,10 +195,10 @@ export function createRuleWriteOperations(
   /**
    * Create a group rule; the rule is created `INACTIVE`.
    *
-   * Invalidates the snapshot as soon as the `POST` succeeds — including when the
+   * Invalidates the snapshot as soon as the `POST` succeeds, including when the
    * created-rule response then fails validation, because the rule exists either
    * way and a caller that aborts after this point (the consolidation flow's
-   * activate step, `D-089`) must not leave a rule-short snapshot behind.
+   * activate step) must not leave a rule-short snapshot behind.
    */
   const createGroupRule = async (payload: CreateRulePayload): Promise<CreateRuleResult> => {
     const response = await coreApi.makeApiRequest('/api/v1/groups/rules', {
@@ -231,7 +224,7 @@ export function createRuleWriteOperations(
       ) as unknown as OktaGroupRule;
       return { success: true, rule };
     } catch {
-      // Throws: parseOkta; its message can echo Okta field values. Fixed string only (D-187).
+      // Throws: parseOkta; its message can echo Okta field values. Fixed string only.
       log.error('Created-rule response failed validation');
       return {
         success: false,
@@ -242,7 +235,7 @@ export function createRuleWriteOperations(
   };
 
   /**
-   * Replace a group rule with `body` — `PUT /api/v1/groups/rules/{id}`. Okta
+   * Replace a group rule with `body`: `PUT /api/v1/groups/rules/{id}`. Okta
    * accepts this only for an `INACTIVE` rule; the caller pauses an active one
    * first (`shared/rules/ruleTargets`).
    *

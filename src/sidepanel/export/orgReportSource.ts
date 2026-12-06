@@ -2,21 +2,21 @@
  * @module sidepanel/export/orgReportSource
  * @description The snapshot join behind Home's reports, as an export row source.
  *
- * An export from here costs zero requests: nothing in this module fetches, syncs,
- * or tops up — it is handed an
- * {@link module:sidepanel/export/snapshot.OrgSnapshotView}, which exposes no
- * `sync`. The joins are
- * {@link module:sidepanel/components/groups/ruleOrphans}'s, uncapped, and the
- * publish verdict is
- * {@link module:sidepanel/export/countResolution.resolveReportCount} — the
- * same function Home calls. A report whose gate was not read yields no rows.
+ * @remarks
+ * - An export from here costs zero requests. Nothing in this module fetches, syncs or tops
+ *   up: it is handed an {@link module:sidepanel/export/snapshot.OrgSnapshotView}, which
+ *   exposes no `sync`.
+ * - The joins are {@link module:sidepanel/components/groups/ruleOrphans}'s, uncapped, and
+ *   the publish verdict is {@link module:sidepanel/export/countResolution.resolveReportCount},
+ *   the same function Home calls. A report whose gate was not read yields no rows.
+ * - Snapshot rows are cached Okta responses from plaintext IndexedDB, so the join
+ *   re-validates them in memory with `parseOktaList`, dropping and counting malformed rows.
+ * - Tenant-authored names reach the CSV only through `escapeCSV` and never reach the logger.
+ * - The caveat and the completeness note ride on every row rather than a `#`-prefixed
+ *   preamble, which is not RFC 4180 and is lost when the file is sorted or pasted into a
+ *   ticket.
  *
- * Snapshot rows are cached Okta responses from plaintext IndexedDB, so the join
- * re-validates them in memory with `parseOktaList`, dropping and counting
- * malformed rows. Tenant-authored names reach the CSV only through `escapeCSV`
- * and never reach the logger. The caveat and the completeness note ride on every
- * row rather than a `#`-prefixed preamble, which is not RFC 4180 and is the
- * first thing lost when the file is sorted or pasted into a ticket.
+ * @see docs/claims.md
  */
 
 import { z } from 'zod';
@@ -54,7 +54,7 @@ import type { SnapshotRows } from './types';
  * them the file reads as a delete list the moment it lands in a spreadsheet.
  */
 export const reportRowSchema = z.object({
-  /** Okta group id — the deep-link target. */
+  /** Okta group id, the deep-link target. */
   groupId: z.string(),
   /** Group name, exactly as Home names it. Tenant data; escaped on the way out. */
   groupName: z.string(),
@@ -79,7 +79,7 @@ export const COMPLETENESS_COLUMN_ID = 'completeness';
  * Only the fields these joins read, validated; everything else passes through.
  *
  * Optional fields are `.nullish().catch(undefined)` because a failing row is
- * dropped — an unexpected `null` on a defensively read field would otherwise
+ * dropped, and an unexpected `null` on a defensively read field would otherwise
  * cost the report a whole group.
  */
 const snapshotGroupSchema = z
@@ -158,7 +158,7 @@ interface JoinInputs {
  *
  * The `|| id` name fallback and the `null` for a row with no `_embedded.stats`
  * match `toGroupSummary`, so a group is named and counted the same way on the
- * tab the row deep-links to. An unread count stays `null` — never `0`, which
+ * tab the row deep-links to. An unread count stays `null`, never `0`, which
  * would report the group as empty.
  */
 export function readJoinInputs(snapshot: OrgSnapshotView): JoinInputs {
@@ -218,7 +218,7 @@ export function readJoinInputs(snapshot: OrgSnapshotView): JoinInputs {
  * Turn findings plus a verdict into export rows. Two rules are enforced here
  * rather than trusted to callers:
  *
- * - `value === null` yields no rows at all — the tab renders the sentence
+ * - `value === null` yields no rows at all, and the tab renders the sentence
  *   instead of a Download control.
  * - A `partial` verdict writes the resolution's own `note` onto every row,
  *   never a descriptor-authored sentence, because the note names which
@@ -269,7 +269,7 @@ function countUncounted(
  * Mark a published count as a floor when the join left out groups whose member
  * count was not read, and say how many. The findings listed are still certain;
  * only the total is not. A count already withheld (`value === null`) is left
- * alone — its note names a read that must happen first.
+ * alone, because its note names a read that must happen first.
  */
 function withUncounted(resolution: CountResolution, uncounted: number): CountResolution {
   if (uncounted === 0 || resolution.value === null) return resolution;
@@ -310,7 +310,7 @@ export function readGroupCleanupRows(snapshot: OrgSnapshotView): SnapshotRows<Re
  * *App access no rule maintains*, as export rows.
  *
  * The population comes out of the assignments, so an unfinished assignment walk
- * shortens the list without corrupting it — a floor. Rules stay a gate.
+ * shortens the list without corrupting it, so the count is a floor. Rules stay a gate.
  */
 export function readUnmaintainedAppAccessRows(snapshot: OrgSnapshotView): SnapshotRows<ReportRow> {
   const input = readJoinInputs(snapshot);
@@ -335,10 +335,10 @@ export function readUnmaintainedAppAccessRows(snapshot: OrgSnapshotView): Snapsh
 /**
  * *App access with no membership change in N months*, as export rows.
  *
- * Two rules: the clock is the anchor — the last
- * complete group read, never `Date.now()` — and a missing or stale anchor
- * suppresses the report outright, meaning no rows and no Download control. The
- * caveat rides along as a cell on every row.
+ * Two rules: the clock is the anchor (the last complete group read, never
+ * `Date.now()`), and a missing or stale anchor suppresses the report outright,
+ * meaning no rows and no Download control. The caveat rides along as a cell on
+ * every row.
  *
  * @param now - Injected clock. Decides only whether the anchor is fresh enough
  * to certify anything; dormancy intervals are measured against the anchor.

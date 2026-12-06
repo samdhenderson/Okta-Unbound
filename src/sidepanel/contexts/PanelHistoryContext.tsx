@@ -1,16 +1,20 @@
 /**
  * @module sidepanel/contexts/PanelHistoryContext
- * @description Mounts the panel's one history ({@link usePanelHistory}) around the
- * shell, and hands its Back to the panel top.
+ * @description Mounts the panel's one history (`usePanelHistory`) around the shell, and
+ * hands its Back to the panel top.
  *
- * The provider sits inside `PanelAddressProvider`, because the history is fed by the
- * address the active tab publishes. It wraps the shell in a `display: contents`
- * element whose capture-phase pointer-down and key-down handlers *arm* the place on
- * screen — the reader acted there — so it takes no box and moves no layout. React's
- * synthetic events run through portals too, so a `Modal` opened inside a tab counts.
+ * @remarks
+ * - The provider sits inside `PanelAddressProvider`, because the history is fed by the
+ *   address the active tab publishes.
+ * - It wraps the shell in a `display: contents` element, so it takes no box and moves no
+ *   layout. The element's capture-phase pointer-down and key-down handlers arm the place
+ *   on screen, because the reader acted there.
+ * - React's synthetic events run through portals too, so a `Modal` opened inside a tab
+ *   counts.
+ * - Without a provider (a story, a unit test) {@link usePanelBack} returns `null`, and
+ *   the panel top omits Back.
  *
- * Without a provider (a story, a unit test) {@link usePanelBack} returns `null`, and
- * the panel top omits Back.
+ * @see docs/page-shell.md
  */
 import React, { createContext, useContext, useMemo } from 'react';
 import type { ReactNode } from 'react';
@@ -20,7 +24,7 @@ import type { TabType } from '../tabs';
 
 /** Back, as the panel top draws it. */
 export interface PanelBack {
-  /** Where Back goes — the destination's name, for `Back to <label>`. */
+  /** Where Back goes: the destination's name, for `Back to <label>`. */
   label: string;
   /** Go there. */
   onBack: () => void;
@@ -30,7 +34,7 @@ const PanelBackContext = createContext<PanelBack | null>(null);
 
 /** Props for {@link PanelHistoryProvider}. */
 export interface PanelHistoryProviderProps {
-  /** Show a section — the shell's tab change, which Back calls before restoring a rung. */
+  /** Show a section: the shell's tab change, which Back calls before restoring a rung. */
   onNavigate: (tabId: TabType) => void;
   /** The shell. */
   children: ReactNode;

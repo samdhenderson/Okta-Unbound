@@ -1,12 +1,14 @@
 /**
  * @module content/index
- * @description Content script injected into Okta pages: the only context holding
- * the authenticated session, so every Okta fetch happens here. Routes runtime
- * messages for page context (group/user/app/policy, Okta origin) and for the
- * generic API requests relayed by the background scheduler.
+ * @description The content script injected into Okta pages. It is the only context holding the
+ * authenticated session, so every Okta fetch happens here. It routes runtime messages for page
+ * context (group, user, app, policy, Okta origin) and for the generic API requests relayed by
+ * the background scheduler.
  *
- * Messages from any sender other than this extension are rejected. Credentials
- * and the XSRF token are never stored or messaged (`content/apiRequest`).
+ * @remarks
+ * - Messages from any sender other than this extension are rejected.
+ * - Credentials and the XSRF token are never stored or messaged (`content/apiRequest`).
+ * - A second injection into a page that already has a live script skips initialization.
  *
  * @see `useOktaApi` for the side-panel side of the conversation.
  */
@@ -67,9 +69,10 @@ if (isDuplicateInjection) {
 }
 
 /**
- * Route one runtime message. Returns `true` whenever a response will be sent (a
- * literal `true`, never a promise — MV3 closes the channel on a promise), and
- * `false` for a rejected sender.
+ * Route one runtime message.
+ *
+ * @returns `true` whenever a response will be sent (a literal `true`, never a promise, because
+ * MV3 closes the channel on a promise), and `false` for a rejected sender.
  */
 function handleMessage(
   request: MessageRequest,
@@ -142,11 +145,11 @@ if (!isDuplicateInjection) {
  *
  * The id comes from the URL and the name from the page heading; a single
  * `GET /api/v1/apps/{id}` read runs only when the DOM came up empty, because this
- * handler re-detects on every navigation of the live Okta tab (D-059). The
+ * handler re-detects on every navigation of the live Okta tab. The
  * payload is zod-validated before any field is read; a validation failure, like a
- * failed request, degrades silently to the URL/DOM data (D-062).
+ * failed request, degrades silently to the URL/DOM data.
  *
- * `appLabel` is therefore populated only on that fallback path — the DOM cannot
+ * `appLabel` is therefore populated only on that fallback path: the DOM cannot
  * supply it and nothing renders it today.
  *
  * @returns A response carrying {@link AppInfo}, or an error when not on an app page.
@@ -183,7 +186,7 @@ async function handleGetAppInfo(): Promise<MessageResponse<AppInfo>> {
           // `oktaAppListItemSchema` is the lenient app contract (only `id` is
           // required), reused rather than redeclared so this handler cannot drift
           // from the schema the app walks trust. A validation miss throws to the
-          // `catch` below and degrades to the URL/DOM data (D-062).
+          // `catch` below and degrades to the URL/DOM data.
           const app = parseOkta(oktaAppListItemSchema, response.data, 'GET /api/v1/apps/{id}');
           appName = app.name || app.label || 'Unknown';
           appLabel = app.label;
@@ -226,7 +229,7 @@ async function handleGetAppInfo(): Promise<MessageResponse<AppInfo>> {
  *
  * Mirrors {@link handleGetAppInfo}: the page heading is read first and
  * `GET /api/v1/policies/{id}` is issued only when the page yields no name, so a
- * request whose answer the DOM already holds is never spent (D-099).
+ * request whose answer the DOM already holds is never spent.
  *
  * Read-only and identity-only: nothing here scrapes policy settings or rules out
  * of the page markup.
@@ -255,7 +258,7 @@ async function handleGetPolicyInfo(): Promise<MessageResponse<PolicyInfo>> {
 
     if (!policyName) {
       // `policyId` already matched the alphanumeric shape guard in
-      // extractPolicyIdFromUrl; it is encoded anyway, like every id segment (D-167).
+      // extractPolicyIdFromUrl; it is encoded anyway, like every id segment.
       log.debug('Fetching policy details from API');
       try {
         const response = await handleMakeApiRequest(

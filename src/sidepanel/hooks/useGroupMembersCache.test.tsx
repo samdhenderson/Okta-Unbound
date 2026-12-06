@@ -115,7 +115,7 @@ describe('useGroupMembersCache', () => {
   /*
     Retargeted from GroupsTab.test's "prop brokering" and "groupMembersCache" cases,
     which reached fetchMembers through GroupExportModal's `onFetchMembers` prop. The
-    modal is gone (ADR-0024's single export path), so the two contracts those cases
+    modal is gone (the single export path), so the two contracts those cases
     pinned are pinned on the hook that owns them.
   */
   it('replaces the Map on a fetch rather than mutating the one already handed out', async () => {

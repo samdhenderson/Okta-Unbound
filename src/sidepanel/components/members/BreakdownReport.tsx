@@ -2,15 +2,16 @@
  * @module sidepanel/components/members/BreakdownReport
  * @description Dependency-free list of horizontal proportion bars for a value distribution.
  *
- * Bars are plain divs sized by percentage. Both handlers are optional and a row
- * is interactive only when its handler is wired, so a read-only surface renders
- * the same report with no dead affordances.
+ * @remarks
+ * - Bars are plain divs sized by percentage.
+ * - Both handlers are optional and a row is interactive only when its handler is wired, so a
+ *   read-only surface renders the same report with no dead affordances.
+ * - `rowIntent` tells a row that toggles a facet on the list beneath it from one that leaves
+ *   for the Members tab. In `navigate` mode a row states its destination and the filter it
+ *   applies, visibly and in its accessible name, and drops `aria-pressed` because it is no
+ *   longer a toggle.
  *
- * {@link BreakdownReportProps.rowIntent} distinguishes a row that toggles a facet
- * on the list beneath it from one that *leaves* for the Members tab. In
- * `navigate` mode a row states its destination and the filter it will apply on
- * the row itself, visibly and in the accessible name, and drops `aria-pressed`:
- * it is no longer a toggle, so it must not announce a pressed state.
+ * @see docs/component-primitives.md
  */
 import React from 'react';
 import type { BreakdownRow } from './memberAnalytics';
@@ -22,15 +23,15 @@ import { OTHER_VALUE } from './memberAnalytics';
  */
 export type BreakdownRowIntent = 'toggle' | 'navigate';
 
-/** Props for {@link BreakdownReport}. */
+/** Props for the breakdown report. */
 interface BreakdownReportProps {
   /** Pre-computed, sorted rows (top-N + optional "Other"). */
   rows: BreakdownRow[];
   /** Canonical values currently selected as filters (for highlight). */
   activeValues: Set<string>;
   /**
-   * Called when a clickable value row is toggled. **Omit to render the value rows
-   * inert**, for surfaces with no member list to filter.
+   * Called when a clickable value row is toggled. Omit to render the value rows inert, for
+   * surfaces with no member list to filter.
    */
   onRowClick?: (row: BreakdownRow) => void;
   /** Called when the aggregated "Other" row is clicked, to reveal its values. */
@@ -46,8 +47,8 @@ interface BreakdownReportProps {
 
 /**
  * A labeled list of horizontal proportion bars. A row is clickable when its
- * handler is supplied — `onShowOther` for the aggregated "Other" row,
- * `onRowClick` for every other — and inert otherwise.
+ * handler is supplied (`onShowOther` for the aggregated "Other" row,
+ * `onRowClick` for every other) and inert otherwise.
  */
 const BreakdownReport: React.FC<BreakdownReportProps> = ({
   rows,

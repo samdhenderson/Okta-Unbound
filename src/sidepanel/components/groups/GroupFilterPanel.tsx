@@ -1,13 +1,15 @@
 /**
  * @module sidepanel/components/groups/GroupFilterPanel
- * @description Expandable cached-mode filter + sort panel for the groups list.
+ * @description Expandable cached-mode filter and sort panel for the groups list.
  *
- * A controlled component: all filter/sort state lives in the parent hook and is passed
- * down with its setters. See `filterAndSortGroups` for how these axes are applied.
+ * @remarks
+ * - A controlled component: all filter and sort state lives in the parent hook and is passed
+ *   down with its setters. `filterAndSortGroups` applies the axes.
+ * - The pills and the applied-filter chips render from the same option lists in
+ *   `groupFilters`, so a chip says what its pill said (`Type: Okta`, `Size: 1-50`,
+ *   `Push: Not pushed`) and never the stored value.
  *
- * The pills and the applied-filter chips render from the same option lists in
- * `groupFilters`, so a chip says what its pill said — `Type: Okta`, `Size: 1-50`,
- * `Push: Not pushed` — and never the stored value (`docs/component-primitives.md`).
+ * @see docs/component-primitives.md
  */
 import React from 'react';
 import type { Dispatch, SetStateAction } from 'react';

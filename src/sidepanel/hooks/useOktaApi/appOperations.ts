@@ -1,10 +1,12 @@
 /**
- * @module hooks/useOktaApi/appOperations
- * @description App-scoped read operations: type-ahead app search, the full app
- * inventory, single-app lookup, assignment counts, and the app's assigned-group
- * list (the fallback for naming an app's granting group).
+ * @module sidepanel/hooks/useOktaApi/appOperations
+ * @description App-scoped read operations: type-ahead app search, single-app lookup, assignment
+ * counts, and the app's assigned-group list (the fallback for naming an app's granting group).
  *
- * Read-only: there are no write operations in this module.
+ * @remarks
+ * - Read-only: there are no write operations in this module.
+ *
+ * @see docs/architecture.md
  */
 
 import { z } from 'zod';
@@ -38,14 +40,14 @@ export interface AppAssignmentCounts {
 /**
  * The outcome of {@link createAppOperations}'s `getAppById`. Four outcomes, not
  * one nullable app: "Okta says there is no such app" and "we could not ask
- * Okta" are different answers with different remedies (`D-007a`).
+ * Okta" are different answers with different remedies.
  */
 export type AppLookup =
   /** Okta returned the app and it validated. */
   | { kind: 'found'; app: OktaAppListItem }
   /** Okta answered 404: this org has no app with that id. Authoritative. */
   | { kind: 'missing' }
-  /** HTTP 401 — the admin's Okta session is gone; only re-authenticating fixes it. */
+  /** HTTP 401: the admin's Okta session is gone; only re-authenticating fixes it. */
   | { kind: 'session-expired' }
   /**
    * Anything else: rate limited (429), forbidden (403), a server error, an
@@ -61,7 +63,7 @@ export interface AppSummary {
   /** Display label (falls back to the app name/key, then the id). */
   label: string;
   /**
-   * The app's Okta `name` — the app *type* key (`oidc_client`, `salesforce`).
+   * The app's Okta `name`, the app *type* key (`oidc_client`, `salesforce`).
    * The Admin Console route is `/admin/app/{name}/instance/{id}`, so a summary
    * without it cannot produce an "Open in Okta" link.
    */
@@ -164,13 +166,15 @@ export function createAppOperations(coreApi: CoreApi) {
    * `x-total-count` header, so a 10,000-user app costs one request instead of
    * fifty.
    *
-   * **The header is probed, never assumed** — its availability is not universal
+   * **The header is probed, never assumed**: its availability is not universal
    * across Okta endpoints. An absent or unusable header means *count unknown*,
    * not zero and not failure, and falls back to the full validated walk.
    *
    * @param probeUrl - The `limit=1` probe URL.
    * @param walkUrl - The paginated URL to fall back to.
    * @param schema - Boundary schema for the fallback walk's rows.
+   * @param context - The endpoint label used in validation errors.
+   * @param planId - The declared plan these requests belong to, if any.
    * @returns The count. Throws only if the fallback walk throws.
    */
   const countAssignments = async <T>(
@@ -256,8 +260,8 @@ export function createAppOperations(coreApi: CoreApi) {
    *
    * **Fallback only.** The primary answer to "which group grants this app?" is
    * `grantGroupId` off `userOperations.getUserApps`, for zero extra requests.
-   * This answers a strictly weaker question — the groups assigned to the app,
-   * not the group that granted it to a particular user — so intersecting it with
+   * This answers a strictly weaker question: the groups assigned to the app,
+   * not the group that granted it to a particular user. Intersecting it with
    * a user's memberships narrows candidates without naming the grantor.
    *
    * **Gate it behind an explicit, per-row action.** It costs at least one
@@ -265,6 +269,7 @@ export function createAppOperations(coreApi: CoreApi) {
    * user's app list is linear in app count.
    *
    * @param appId - App whose group assignments to list.
+   * @param planId - The declared plan this walk belongs to, if any.
    * @returns Every assigned group id across all pages, or `null` when the walk
    * failed. Never throws.
    * @remarks `null` and `[]` are different answers: `[]` is Okta reporting **no

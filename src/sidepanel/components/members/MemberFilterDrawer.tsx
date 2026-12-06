@@ -2,19 +2,17 @@
  * @module sidepanel/components/members/MemberFilterDrawer
  * @description Everything the member explorer can filter by, behind one disclosure.
  *
- * Holds, in the order a reader asks for it: the membership **source** meter and
- * this group's commentary, then {@link MemberFilterPanel} (status, MFA factors,
- * last login, sort), then {@link AttributeFilterList}, then a pointer to Insights.
- *
- * `.disclose` is the shared height animation. The contents **stay mounted**, so a
- * factor mode survives closing and reopening the drawer, and the region is
- * `inert` while closed so its controls leave both the tab order and the
- * accessible tree. `tailwind.css` flattens the transition for reduced motion
- * globally, so there is no second motion path here.
- *
- * The trigger is `FilterToggle` with `controls` set to this region's `id`, so it
- * announces `aria-expanded`/`aria-controls` — a region that opens, not a setting
- * that is on.
+ * @remarks
+ * - Holds, in the order a reader asks for it: the membership source meter and this group's
+ *   commentary, then `MemberFilterPanel` (status, MFA factors, last login, sort), then
+ *   `AttributeFilterList`, then a pointer to Insights.
+ * - `.disclose` is the shared height animation. The contents stay mounted, so a factor mode
+ *   survives closing and reopening the drawer. The region is `inert` while closed, so its
+ *   controls leave both the tab order and the accessible tree.
+ * - `tailwind.css` flattens the transition for reduced motion globally, so there is no second
+ *   motion path here.
+ * - The trigger is `FilterToggle` with `controls` set to this region's `id`, so it announces
+ *   `aria-expanded` and `aria-controls`: a region that opens, not a setting that is on.
  */
 import React from 'react';
 import { Button } from '../shared';
@@ -26,9 +24,9 @@ import type { MemberMfaResult, MfaScanStatus } from '../../../shared/types';
 import type { AttributeSummary, BreakdownRow, SortField } from './memberAnalytics';
 import type { MemberSourceContext } from './memberSourceContext';
 
-/** Props for {@link MemberFilterDrawer}. */
+/** Props for the filter drawer. */
 export interface MemberFilterDrawerProps {
-  /** `id` of the disclosed region — the trigger's `aria-controls` target. */
+  /** `id` of the disclosed region, the trigger's `aria-controls` target. */
   id: string;
   /** Whether the drawer is open. */
   open: boolean;

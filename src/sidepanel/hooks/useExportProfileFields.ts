@@ -1,15 +1,15 @@
 /**
  * @module sidepanel/hooks/useExportProfileFields
- * @description The org's custom user attributes as Export filter fields.
+ * @description The org's custom user attributes as Export filter fields. Use it in the Export tab
+ * when the export filters on user profile attributes.
  *
- * Reads the default user-profile schema under `cacheKeys.userSchema` — the same
- * cached call the rule builder and the user Profile pane make, so the Export tab
- * never asks twice — and only while the tab is on screen and the export asks for
- * it (`filter.profileSchema === 'user'`).
- *
- * The state is three-valued on purpose: `reading`, `unreadable`, `ready`. A
- * schema that could not be read is said to be unread, never shown as an org with
- * no custom attributes.
+ * @remarks
+ * - Reads the default user-profile schema under `cacheKeys.userSchema`, the same cached call the
+ *   rule builder and the user Profile pane make, so the Export tab never asks twice.
+ * - Fetches only while the tab is on screen and the export asks for it
+ *   (`filter.profileSchema === 'user'`).
+ * - The state is three-valued: `reading`, `unreadable`, `ready`. A schema that could not be read
+ *   is reported as unread, never as an org with no custom attributes.
  */
 import { useMemo } from 'react';
 import type { OktaUserProfileSchema } from '../../shared/schemas/okta';

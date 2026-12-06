@@ -1,14 +1,12 @@
 /**
  * @module sidepanel/components/export/PresetControls
- * @description Saved-preset controls for the Export tab.
+ * @description Saved-preset controls for the Export tab: apply a saved column selection, save
+ * the current selection under a name, and delete the applied preset.
  *
- * Apply a saved column selection via the shared {@link Select}, save the current
- * selection under a name (shared {@link Input} + {@link Button}), and delete the
- * active preset. All persistence is owned by the tab hook (via `useExportPresets`);
- * this component is presentational plus a local "name" field.
- *
- * Housed in a {@link CollapsibleSection}, open by default only once a preset
- * exists.
+ * @remarks
+ * - Persistence is owned by the tab hook (via `useExportPresets`); this component is
+ *   presentational plus a local "name" field.
+ * - It renders inside a `CollapsibleSection`, open by default only once a preset exists.
  */
 import React, { useState } from 'react';
 import { CollapsibleSection, Select, Input, Button } from '../shared';

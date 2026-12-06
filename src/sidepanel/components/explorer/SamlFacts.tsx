@@ -3,19 +3,17 @@
  * @description The handful of values a sign-on problem is usually about, read off
  * a decoded assertion.
  *
- * This view **states what the assertion contains**. It does not diagnose. Telling
- * a reader "this is why the login failed" needs the service provider's own
- * configuration to compare against, and the panel has one side of that comparison
- * and not the other — so the copy here never crosses from *what is in it* to *what
- * is wrong with it* (`docs/claims.md`).
+ * @remarks
+ * - This view states what the assertion contains. It does not diagnose: telling a reader
+ *   why the login failed needs the service provider's own configuration to compare
+ *   against, and the panel has one side of that comparison and not the other. The copy
+ *   never crosses from what is in the assertion to what is wrong with it.
+ * - The signature row says **present** or **absent** and stops. Present is not valid:
+ *   verifying a signature needs the IdP's certificate, which this does not have.
+ * - A fact the assertion does not carry renders as absent, never as an empty value and
+ *   never as a zero.
  *
- * That line is why the signature row says **present** or **absent** and stops.
- * Present is not valid: verifying a signature needs the IdP's certificate, which
- * this does not have, and a green tick that means "an element exists" is the kind
- * of claim that gets believed.
- *
- * A fact the assertion does not carry renders as absent, never as an empty value
- * and never as a zero.
+ * @see docs/claims.md
  */
 import React from 'react';
 import Badge from '../shared/Badge';
@@ -42,11 +40,7 @@ const Row: React.FC<{ label: string; value?: string | null; children?: React.Rea
   </div>
 );
 
-/**
- * Render the extracted facts.
- *
- * @param props - See {@link SamlFactsProps}.
- */
+/** Render the extracted facts. */
 const SamlFacts: React.FC<SamlFactsProps> = ({ facts }) => (
   <div className="space-y-(--sp-rung)">
     <dl className="divide-y divide-neutral-200">

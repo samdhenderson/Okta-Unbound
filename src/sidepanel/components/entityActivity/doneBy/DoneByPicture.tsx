@@ -1,9 +1,14 @@
 /**
  * @module sidepanel/components/entityActivity/doneBy/DoneByPicture
- * @description The top of a person's Done-by view: what they changed, on one
- * clock by what it changed (people, groups, apps, everything else), and what
- * those changes named, as history lists. Group members come from the org
- * snapshot; the apps a group grants are read one group at a time, on request.
+ * @description The top of a person's Done-by view: what they changed, drawn on one clock
+ * by what it changed (people, groups, apps, everything else), and what those changes
+ * named, as history lists.
+ *
+ * @remarks
+ * - Group member counts come from the org snapshot.
+ * - The apps a group grants are read one group at a time, on request.
+ *
+ * @see docs/activity.md
  */
 import React, { useMemo, useState } from 'react';
 import { toReach } from '../../../activity/digest/reach';

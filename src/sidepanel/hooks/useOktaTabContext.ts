@@ -1,24 +1,25 @@
 /**
  * @module sidepanel/hooks/useOktaTabContext
- * @description Generic engine behind the side panel's per-entity page-context hooks.
+ * @description Generic engine behind the side panel's per-entity page-context hooks. It finds
+ * the active Okta tab, resolves its origin, delegates entity detection to a caller-supplied
+ * `loadEntity`, and refetches (debounced) as the user navigates or switches tabs.
  *
- * Finds the active Okta tab, resolves its origin, delegates entity detection to a
- * caller-supplied `loadEntity`, and refetches (debounced) as the user navigates or
- * switches tabs. Retries transient content-script failures with exponential backoff
- * and guards against stale responses clobbering newer ones.
+ * @remarks
+ * - Transient content-script failures retry with exponential backoff (at most `MAX_RETRIES`
+ *   retries, capped at `MAX_RETRY_DELAY_MS`). A stale response never clobbers a newer one.
+ * - The same-entity suppression latch is armed only after a successful probe, and a failure
+ *   clears it, so the very next event for the same URL still refetches. A document (re)load
+ *   (`status: 'complete'` with no `changeInfo.url`) forces a re-probe past the latch, because a
+ *   reload means a brand-new content script.
+ * - Every probe message races a deadline ({@link PROBE_TIMEOUT_MS}), so a reply that never
+ *   arrives counts as a failed attempt.
+ * - A tab event for the same tab and entity arriving while an attempt chain is in flight
+ *   continues that chain's count instead of restarting it at zero, so the retry budget always
+ *   runs out. A navigation to a different entity, or a different tab, starts a fresh chain.
+ * - While `enabled` is `false`, or the panel is hidden, navigation events only record that a
+ *   resync is owed. It runs once the hook is enabled again and the panel is visible.
  *
- * Two rules keep a failed probe from becoming a permanent "Disconnected":
- * the same-entity suppression latch is only armed **after a successful probe**
- * (a failure clears it, so the very next event for the same URL still refetches),
- * and a document (re)load — `status: 'complete'` with no `changeInfo.url` — forces
- * a re-probe past the latch, because a reload means a brand-new content script.
- *
- * Two more keep a failing probe from becoming a permanent "Connecting": every probe
- * message races a deadline ({@link PROBE_TIMEOUT_MS}), so a reply that never arrives
- * counts as a failed attempt; and a tab event for the same tab and entity arriving
- * while an attempt chain is in flight continues that chain's count instead of
- * restarting it at zero, so the retry budget always runs out. A navigation to a
- * different entity, or a different tab, still starts a fresh chain.
+ * @see docs/architecture.md
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -34,7 +35,7 @@ export interface EntityLoadContext {
   tabId: number;
   /** Send an action to the content script in the target tab. */
   sendToTab: <R>(action: string) => Promise<MessageResponse<R>>;
-  /** True once a newer fetch has superseded this one — bail early if so. */
+  /** True once a newer fetch has superseded this one; bail early if so. */
   isStale: () => boolean;
   log: ReturnType<typeof createLogger>;
 }
@@ -101,7 +102,7 @@ function withProbeDeadline<R>(message: Promise<R>, action: string): Promise<R> {
 }
 
 /**
- * Reduce a tab URL to its entity identity — `origin + pathname + search`, without the
+ * Reduce a tab URL to its entity identity: `origin + pathname + search`, without the
  * `#fragment`. Okta's in-page section tabs only change the fragment, so hash-only
  * navigation yields the same value and the engine can skip refetching.
  *

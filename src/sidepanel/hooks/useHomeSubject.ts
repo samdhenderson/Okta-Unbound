@@ -1,27 +1,23 @@
 /**
  * @module sidepanel/hooks/useHomeSubject
- * @description Home's subject: the user or group the reader chose, from the
- * live Okta tab, to fill Home's task rows with.
+ * @description Home's subject: the user or group the reader chose, from the live Okta tab, to
+ * fill Home's task rows with.
  *
- * **Nothing is read until the reader says Use here.** The Okta tab's entity is
- * only *offered* ({@link HomeSubject.offer}); naming it costs nothing because the
- * page already reported its name. Pulling a group in reads its member count and
- * type — one request through the scheduler, cache-first, only while Home is on
- * screen — so the roster rows can state their exact cost. A user is pulled in
- * with no read at all.
- *
- * **Held in memory only.** The subject is this component's state (tabs stay
- * mounted, so it survives leaving Home); nothing is written to storage. It is
- * released by Stop using, when the Okta tab goes away, and when the org origin
- * changes — a subject from one org is meaningless in another.
- *
- * **The Okta tab may move on.** While a subject is in use, the tab landing on a
- * different recognised user or group is reported as {@link HomeSubject.moved},
- * so the reader can switch with Use instead; the subject does not follow the tab
- * on its own.
- *
- * App pages are not offered: the content script does not detect a real app page
- * yet (D-214), and a policy is not a subject kind.
+ * @remarks
+ * - Nothing is read until the reader says Use here. The Okta tab's entity is only offered
+ *   ({@link HomeSubject.offer}); naming it costs nothing because the page already reported its
+ *   name.
+ * - Pulling a group in reads its member count and type: one request through the scheduler,
+ *   cache-first, only while Home is on screen, so the roster rows can state their exact cost. A
+ *   user is pulled in with no read at all.
+ * - Held in memory only. The subject is this component's state (tabs stay mounted, so it
+ *   survives leaving Home); nothing is written to storage. It is released by Stop using, when
+ *   the Okta tab goes away, and when the org origin changes.
+ * - While a subject is in use, the tab landing on a different recognised user or group is
+ *   reported as {@link HomeSubject.moved}, so the reader can switch with Use instead. The
+ *   subject does not follow the tab on its own.
+ * - App pages are not offered: the content script does not detect a real app page yet, and a
+ *   policy is not a subject kind.
  */
 import { useCallback, useMemo, useState } from 'react';
 import { useEntityFacts } from './useEntityFacts';

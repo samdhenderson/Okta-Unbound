@@ -1,12 +1,15 @@
 /**
  * @module sidepanel/components/entityActivity/ActivityQueryView
  * @description An investigation view, opened from an event's pivot: every
- * event by one actor, in one request, or in one session — over a preset range
+ * event by one actor, in one request, or in one session, over a preset range
  * or an exact window the reader sets.
  *
- * Stacked over the pane it was opened from, inside the same tab panel; *Back*
- * returns to it exactly as it was left. Its reads are its own — up to 3 pages
- * a read, stated — and its events are held in memory only.
+ * @remarks
+ * - Stacked over the pane it was opened from, inside the same tab panel; *Back* returns to it
+ *   exactly as it was left.
+ * - Its reads are its own, up to 3 pages a read, stated. Its events are held in memory only.
+ *
+ * @see docs/activity.md
  */
 import React, { useMemo, useState } from 'react';
 import { Button, EntityLink, Input, Select } from '../shared';

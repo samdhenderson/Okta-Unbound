@@ -1,12 +1,14 @@
 /**
  * @module sidepanel/components/shared/Badge
- * @description The single home for the badge/pill recipe.
+ * @description The single home for the badge/pill recipe: a small status or type mark.
  *
- * Variants follow the shared status vocabulary, plus `neutral` for "no signal"
- * and `primary` for identity/type marks that are not a severity.
+ * @remarks
+ * - Variants follow the shared status vocabulary, plus `neutral` for "no signal" and `primary`
+ *   for identity/type marks that are not a severity.
+ * - A badge is a label, not a control. Something clickable is a `FilterPill` (two-state toggle)
+ *   or a `Button`.
  *
- * A badge is a label, not a control. Something clickable is a `FilterPill`
- * (two-state toggle) or a `Button`.
+ * @see docs/components.md
  */
 import React from 'react';
 import type { StatusType } from './status';
@@ -20,13 +22,13 @@ export type BadgeVariant = StatusType | 'neutral' | 'primary';
 
 /** Props for {@link Badge}. */
 export interface BadgeProps {
-  /** Badge label. Keep it to a word or two — this is a mark, not a sentence. */
+  /** Badge label. Keep it to a word or two: this is a mark, not a sentence. */
   children: React.ReactNode;
   /** Colour treatment. Defaults to `neutral`. */
   variant?: BadgeVariant;
   /**
    * Render the filled treatment instead of the tinted one. At most one per
-   * screen — two solid badges side by side both lose.
+   * screen: two solid badges side by side both lose.
    */
   solid?: boolean;
   /** Native `title` tooltip, for a mark whose full meaning does not fit. */

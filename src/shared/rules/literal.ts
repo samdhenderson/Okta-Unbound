@@ -1,16 +1,16 @@
 /**
  * @module shared/rules/literal
- * @description How a value is written as a literal in an Okta group-rule
- * expression — the one place the rule builder and Ask's drafts quote a string.
+ * @description How a value is written as a literal in an Okta group-rule expression. This is
+ * the one place the rule builder and Ask's drafts quote a string.
  *
- * **Never guess the language.** Okta's EL reference documents a string in
- * either quote (`'Hello world'` is a String constant) and reads a backslash
- * inside one literally (`"XDOMAIN\" + …` returns `XDOMAIN\wchurchill`). It
- * documents no escape for the quote itself. So a string is written in double
- * quotes, or in single quotes when it holds a double quote — and a string
- * holding both is refused, rather than written with an escape that might mean
- * something else to Okta. The parser's string hook (`shared/rules/ruleParser`)
- * reads exactly this grammar back.
+ * @remarks
+ * - Never guess the language. Okta's EL reference documents a string in either quote
+ *   (`'Hello world'` is a String constant), and it reads a backslash inside one literally
+ *   (`"XDOMAIN\" + …` returns `XDOMAIN\wchurchill`). It documents no escape for the quote
+ *   itself.
+ * - A string is written in double quotes, or in single quotes when it holds a double quote.
+ *   A string holding both is written in double quotes with each `"` doubled, SpEL's escape.
+ * - The parser's string hook (`shared/rules/ruleParser`) reads exactly this grammar back.
  */
 
 /** Why a value has no literal spelling. A non-sensitive constant, safe to branch on. */
@@ -24,8 +24,8 @@ export type LiteralText =
 /**
  * The value as an Okta string literal: double-quoted unless it holds a double
  * quote, then single-quoted; a value holding both is double-quoted with each `"`
- * doubled, SpEL's escape. Every other character is written verbatim —
- * backslashes included, since Okta reads them literally.
+ * doubled, SpEL's escape. Every other character is written verbatim, backslashes
+ * included, since Okta reads them literally.
  *
  * @param value - The string the literal must carry.
  * @returns The quoted text. Every string has one.

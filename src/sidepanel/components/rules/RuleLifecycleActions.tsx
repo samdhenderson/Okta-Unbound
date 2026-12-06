@@ -1,23 +1,19 @@
 /**
  * @module sidepanel/components/rules/RuleLifecycleActions
- * @description The rule strip's disclosure tier: the verbs that change what the
- * rule does to real memberships, and the confirm each one asks for.
+ * @description The rule strip's disclosure tier: the verbs that change what the rule does to real
+ * memberships, and the confirm each one asks for.
  *
- * The `UserLifecycleActions` shape, applied to a rule. All state lives in the
- * tab (`useRuleLifecycle`, `useRuleImpact`).
- *
- * Both lifecycle verbs are in the tier because **deactivating a rule removes
- * nobody** (D-052): Okta's rule engine only ever adds, so activating writes
- * memberships into every target group and deactivating later leaves those people
- * unattributed and indistinguishable from a manual add. Neither press undoes the
- * other, so both sit behind a confirm with what they cost stated beside the
- * control.
- *
- * **Deactivate keeps its existing gate rather than gaining a second one.**
- * `RuleImpactModal` already names the actual blast radius before the write, so a
- * generic `Modal` in front of it would be two confirms for one verb.
- *
- * This component issues nothing and logs nothing.
+ * @remarks
+ * - It is the `UserLifecycleActions` shape, applied to a rule. All state lives in the tab
+ *   (`useRuleLifecycle`, `useRuleImpact`).
+ * - Both lifecycle verbs are in the tier because **deactivating a rule removes nobody**: Okta's
+ *   rule engine only ever adds, so activating writes memberships into every target group and
+ *   deactivating later leaves those people unattributed and indistinguishable from a manual add.
+ *   Neither press undoes the other, so both sit behind a confirm with what they cost stated beside
+ *   the control.
+ * - Deactivate keeps its existing gate. `RuleImpactModal` already names the actual blast radius
+ *   before the write, so a generic `Modal` in front of it would be two confirms for one verb.
+ * - This component issues nothing and logs nothing.
  */
 import React from 'react';
 import { Button, Eyebrow, Modal } from '../shared';
@@ -42,7 +38,7 @@ export interface RuleLifecycleActionsProps {
   onConfirmActivate: () => void;
   /**
    * Request deactivation. Opens `RuleImpactModal` in its gating mode, which is this
-   * verb's confirm — so there is no second dialog in this component for it.
+   * verb's confirm, so there is no second dialog in this component for it.
    */
   onRequestDeactivate: () => void;
 }
@@ -54,12 +50,7 @@ const targetPhrase = (rule: FormattedRule): string => {
   return n === 1 ? '1 group' : `${n} groups`;
 };
 
-/**
- * The tier body: the lifecycle verb valid for this rule's status, and the
- * activation confirm.
- *
- * @param props - See {@link RuleLifecycleActionsProps}.
- */
+/** The tier body: the lifecycle verb valid for this rule's status, and the activation confirm. */
 const RuleLifecycleActions: React.FC<RuleLifecycleActionsProps> = ({
   rule,
   isLifecycleLoading = false,

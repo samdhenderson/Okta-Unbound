@@ -1,19 +1,20 @@
 /**
  * @module sidepanel/components/shared/Checkbox
- * @description Controlled checkbox primitive — renders bare or with a label + description.
+ * @description Controlled checkbox primitive, rendered bare or with a label and description.
  *
- * When no `label` is given it emits a bare styled `<input>` so the caller owns
- * layout (in that case supply `aria-label`); with a `label` it wraps the box in
- * a clickable `<label>` plus optional helper text.
+ * @remarks
+ * - With no `label` it emits a bare styled `<input>` so the caller owns layout, and the caller
+ *   supplies `aria-label`. With a `label` it wraps the box in a clickable `<label>` plus optional
+ *   helper text.
+ * - `appearance="mark"` is the list row's selection mark: the round tick a `ListRow` draws in
+ *   Select mode. It is still a native `<input type="checkbox">`, laid over the painted circle at
+ *   full size and made transparent, so a screen reader hears a checkbox, Space ticks it, and the
+ *   pointer target is the whole circle.
+ * - The paint is the circle alone: the row draws the focus ring around the whole card (the thing
+ *   a tap ticks), and the row's `selected` frame plus the tick glyph mean the state is never
+ *   colour alone. Use `mark` only inside a `ListRow` `selection`.
  *
- * `appearance="mark"` is the list row's selection mark — the round tick a
- * {@link sidepanel/components/shared/ListRow} draws in Select mode. It is still a
- * native `<input type="checkbox">`, laid over the painted circle at full size and
- * made transparent, so a screen reader hears a checkbox, Space ticks it, and
- * the pointer target is the whole circle. The paint is the circle alone: the
- * focus ring is drawn by the row around the whole card (the thing a tap
- * ticks), and the row's `selected` frame plus the tick glyph mean the state is
- * never colour alone. Use it only inside a `ListRow` `selection`.
+ * @see docs/components.md
  */
 import React from 'react';
 import Icon from './Icon';
@@ -39,7 +40,7 @@ interface CheckboxProps {
   'aria-label'?: string;
   /** How the box is drawn. Defaults to `box`; see {@link CheckboxAppearance}. */
   appearance?: CheckboxAppearance;
-  /** The input's `id`, for a `<label htmlFor>` elsewhere — a list row's whole-row target. */
+  /** The input's `id`, for a `<label htmlFor>` elsewhere, such as a list row's whole-row target. */
   id?: string;
 }
 
@@ -89,7 +90,7 @@ const SelectionMark: React.FC<{
   </span>
 );
 
-/** Checkbox primitive for feature components. For text fields use {@link Input}. */
+/** Checkbox primitive for feature components. For text fields use `Input`. */
 const Checkbox: React.FC<CheckboxProps> = ({
   checked,
   onChange,

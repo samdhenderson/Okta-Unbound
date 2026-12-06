@@ -1,18 +1,16 @@
 /**
  * @module sidepanel/hooks/useGroupSelection
- * @description Tracks which groups are selected in the Groups tab (checkbox state).
+ * @description Tracks which groups are selected in the Groups tab (checkbox state). A thin typed
+ * wrapper over {@link useRungSelection}.
  *
- * A thin typed wrapper over {@link useRungSelection}, which backs the checkboxes
- * with the panel-wide selection basket rather than component-local state. The
- * shape it returns is unchanged, so the tab's rows, its verb strip and the modals
- * that consume `selectedGroups` are untouched by the move.
- *
- * What changes for the reader: a pick no longer dies on a tab switch, and a group
- * ticked here is the same basket entry as the same group ticked anywhere else in
- * the panel — the basket is keyed by `{kind, id}`, not by the list that drew it.
- * `selectShown` adds and `deselectShown` removes exactly the ids handed in — the
- * groups the current filter shows — so neither can take a cohort of users, or a
- * group ticked on another screen, with it.
+ * @remarks
+ * - The checkboxes are backed by the panel-wide selection basket, not component-local state, so
+ *   a pick survives a tab switch.
+ * - A group ticked here is the same basket entry as the same group ticked anywhere else in the
+ *   panel: the basket is keyed by `{kind, id}`, not by the list that drew it.
+ * - `selectShown` adds and `deselectShown` removes exactly the ids handed in (the groups the
+ *   current filter shows), so neither can take a cohort of users, or a group ticked on another
+ *   screen, with it.
  */
 
 import type { GroupSummary } from '../../shared/types';

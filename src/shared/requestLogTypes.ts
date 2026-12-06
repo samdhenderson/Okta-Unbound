@@ -29,7 +29,7 @@ export interface RequestLogEntry {
   requestCount: number;
   /**
    * Distinct endpoint+method pairs, deduped and capped at
-   * `MAX_LOGGED_ENDPOINTS` (`shared/requestLog`) — see {@link endpointsTruncated}.
+   * `MAX_LOGGED_ENDPOINTS` (`shared/requestLog`): see {@link endpointsTruncated}.
    */
   endpoints: RequestLogEndpoint[];
   /** True when the batch had more distinct endpoints than `endpoints` shows. */

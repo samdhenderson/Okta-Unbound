@@ -4,9 +4,11 @@
  * panel top frames (`parts/panelTop`): the entities, the search hits, the panel
  * commands, the open entity's verbs, and the stand-in search's grouping.
  *
- * Every id is the demo org's, so the guide and the stories show the same rows.
- * Under the frame rule (`docs/guide.md`): nothing here reaches the API,
- * storage, or `chrome`.
+ * @remarks
+ * - Every id is the demo org's, so the guide and the stories show the same rows.
+ * - Under the frame rule (`docs/guide.md`): nothing here reaches the API, storage, or `chrome`.
+ *
+ * @see docs/guide.md
  */
 import { buildResultGroups } from '../../../sidepanel/components/panelTop/launchpadSearch';
 import type {

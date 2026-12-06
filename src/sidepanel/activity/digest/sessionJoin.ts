@@ -1,12 +1,15 @@
 /**
  * @module sidepanel/activity/digest/sessionJoin
- * @description Group events that belong to one sign-in: those that share a root
- * session, a session, or a request id. Two events sharing any one of them are in
- * the same group, and so is anything joined to either (union-find), so a
- * session whose external id changed mid-way still reads as one.
+ * @description Groups the events that belong to one sign-in. Events that share a root
+ * session, a session or a request id are joined, and so is anything joined to them.
  *
- * Pure. A failed sign-in carries no session ids, so it joins only through its
- * request. An event with no key at all is a group of its own.
+ * @remarks
+ * - Pure. Joining is transitive (union-find), so a session whose external id changed
+ *   mid-way still reads as one.
+ * - A failed sign-in carries no session ids, so it joins only through its request.
+ * - An event with no key at all is a group of its own.
+ *
+ * @see docs/activity.md
  */
 import type { SystemLogEvent } from '../../../shared/schemas/okta';
 import { joinKeys } from './eventFacts';

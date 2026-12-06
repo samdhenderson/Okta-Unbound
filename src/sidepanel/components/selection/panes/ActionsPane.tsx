@@ -1,17 +1,15 @@
 /**
  * @module sidepanel/components/selection/panes/ActionsPane
- * @description The Selection rung's **Actions** pane — the verbs that spend a
- * selection, rendered from the verb registry.
+ * @description The Selection rung's **Actions** pane: the verbs that spend a selection,
+ * rendered from the verb registry.
  *
- * The pane exists whether or not it holds anything, and says which of the two
- * absences it is in. A tab strip that grew a seat as each verb landed would be
- * chrome that reshuffles under the reader, which is the thing panes were chosen
- * to prevent; an empty pane that names what belongs in it costs one sentence and
- * never moves.
+ * @remarks
+ * - The pane always renders, empty or not, and its empty state says why it is empty. A
+ *   tab that gained a seat as each verb landed would move the strip under the reader.
+ * - Apps and policies get no verbs. This panel only reads them, and the pane's empty
+ *   copy states that.
  *
- * Apps and policies get no verbs at all: this panel only ever reads them, so a
- * ticked app has nothing here to do. That is stated once, in the pane's own
- * copy, rather than implied by an absence.
+ * @see docs/selection-verbs.md
  */
 import React from 'react';
 import VerbList from './VerbList';
@@ -30,11 +28,7 @@ export interface ActionsPaneProps {
   onRun: (verb: BasketVerb) => void;
 }
 
-/**
- * The Actions pane.
- *
- * @param props - See {@link ActionsPaneProps}.
- */
+/** The Actions pane. */
 const ActionsPane: React.FC<ActionsPaneProps> = ({ verbs, basket, counts, onRun }) => (
   <div role="tabpanel" aria-label="Actions">
     <VerbList

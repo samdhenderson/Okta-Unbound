@@ -1,6 +1,9 @@
 /**
- * @module hooks/useOktaApi/groupBulkOps
- * @description Bulk operations across multiple groups
+ * @module sidepanel/hooks/useOktaApi/groupBulkOps
+ * @description Bulk operations across multiple groups: `cleanup_inactive`, `export_all` and
+ * `remove_user`.
+ *
+ * @see docs/architecture.md
  */
 
 import type { CoreApi } from './core';
@@ -39,17 +42,18 @@ export function createGroupBulkOperations(
   /**
    * Apply one {@link BulkOperation} across each of its target groups.
    *
-   * @param operation - The operation type + target group ids (+ optional config).
+   * @param operation - The operation type and target group ids, with optional config.
    * @param onProgress - Called per group with `(index, total, currentGroupName)`.
    * @returns One `BulkGroupResult` per target group, in input order.
    * @remarks Groups are processed sequentially; within a group,
    * `cleanup_inactive` removals run through {@link CoreApi.runOperation}, so they
    * are rate-limited, activity-bar visible, and cancellable. Supported `type`s:
-   * `cleanup_inactive` (remove
-   * `DEPROVISIONED`/`SUSPENDED`/`LOCKED_OUT` members), `export_all` (attach the
-   * member list to the result), and `remove_user` (drop one user by
-   * `config.userId`); unknown types yield a `failed` result. A thrown error for
-   * one group is captured as that group's failed result and does not abort the rest.
+   * `cleanup_inactive` (remove `DEPROVISIONED`/`SUSPENDED`/`LOCKED_OUT` members),
+   * `export_all` (attach the member list to the result), and `remove_user` (drop
+   * one user by `config.userId`); unknown types yield a `failed` result. A thrown
+   * error for one group is captured as that group's failed result and does not
+   * abort the rest. A cancellation is the exception: it aborts the whole operation
+   * and is rethrown.
    */
   const executeBulkOperation = async (
     operation: BulkOperation,

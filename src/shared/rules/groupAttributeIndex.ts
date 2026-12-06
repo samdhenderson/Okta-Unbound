@@ -1,15 +1,14 @@
 /**
  * @module shared/rules/groupAttributeIndex
- * @description Pure reverse index from a `user.<attr>` reference to the rules
- * that reference it.
+ * @description A pure reverse index from a `user.<attr>` reference to the rules that
+ * reference it.
  *
- * `extractUserAttributes` ({@link module:shared/ruleUtils}) puts the `user.<attr>`
- * references of a rule's condition onto `userAttributes`. This is the reverse
- * lookup — given a group's feeding rules, which depend on a given attribute — so a
- * caller can intersect it with an attribute-distribution report
- * (`computeAllBreakdowns`). Pure: no API calls, no React.
- *
- * @see {@link indexRulesByAttribute}
+ * @remarks
+ * - `extractUserAttributes` (`shared/ruleUtils`) puts the `user.<attr>` references of a
+ *   rule's condition onto `userAttributes`. This module is the reverse lookup: given a
+ *   group's feeding rules, which rules depend on a given attribute. A caller can then
+ *   intersect that with an attribute-distribution report (`computeAllBreakdowns`).
+ * - Pure: no API calls, no React.
  */
 
 /** The fields this module needs off a rule: identity plus the attributes it references. */

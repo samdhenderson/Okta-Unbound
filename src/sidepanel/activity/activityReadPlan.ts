@@ -1,30 +1,23 @@
 /**
  * @module sidepanel/activity/activityReadPlan
- * @description What a view asks the System Log for once it reads less: the
- * refined filter for each scope, which leaves known noise out at the source, and
- * the small bounded questions (probes) behind the pictures.
+ * @description What a view asks the System Log for once it reads less: the refined filter for
+ * each scope, which leaves known noise out at the source, and the small bounded questions
+ * (probes) behind the pictures. It is pure.
  *
- * Pure. The plain allowlist in `activityScope` stays the floor: a refined read
- * Okta refuses (HTTP 400) is resent plain, so no view depends on an operator an
- * org might not accept. Exclusions use `ne` on single-valued fields only —
- * never on `target.*`, which is an array, where `ne` would match every event.
- * A "drop X unless it failed" rule is written `(eventType ne X or outcome.result
- * ne "SUCCESS")`, so no exclusion needs `not(…)`.
+ * @remarks
+ * - The plain allowlist in `activityScope` stays the floor. A refined read Okta refuses
+ *   (HTTP 400) is resent plain, so no view depends on an operator an org might not accept.
+ * - Exclusions use `ne` on single-valued fields only, never on `target.*`, which is an array
+ *   where `ne` would match every event.
+ * - A "drop X unless it failed" rule is written `(eventType ne X or outcome.result ne
+ *   "SUCCESS")`, so no exclusion needs `not(…)`.
+ * - A category (an {@link ActivityKind} the reader chose) is sent as the kind's event types
+ *   (`kindClause`), so a read's pages cover more time. The ladder a refusal walks down
+ *   ({@link activityReadAttempts}) drops the category last.
+ * - A read that answered without the category says so (`category: null`). The pane then picks
+ *   the kind out of what was read and never presents an unfiltered read as filtered.
  *
- * What each refined read leaves out:
- * - **Sign-ins**: token-endpoint sign-ins (desktop agents' background checks,
- *   token refreshes) when the org applies the `requestUri` clause; policy
- *   evaluations unless they denied.
- * - **Group**: rule evaluations and triggers; the adds and removes they cause stay.
- * - **App**: successful routine profile pushes and syncs; failed ones stay.
- * - **Done by**: the person's own sign-in events, which Sign-ins shows.
- *
- * A **category** (an {@link ActivityKind} the reader chose) is sent too, as the
- * kind's event types (`kindClause`), so a read's pages cover more time. The
- * ladder a refusal walks down ({@link activityReadAttempts}) drops the category
- * last, and a read that answered without it says so (`category: null`): the
- * pane then picks the kind out of what was read, never presents an unfiltered
- * read as filtered.
+ * @see docs/activity.md
  */
 import { activityFilter, isSafeScope, type ActivityScope } from './activityScope';
 import { kindEventTypes, type ActivityKind } from './activitySentences';
@@ -72,9 +65,9 @@ export interface ActivityReadPlan {
 
 /**
  * Which rung of the refusal ladder a read is ({@link activityReadAttempts}):
- * - `first`: the view's own filter — refined where it has one — as the org's
+ * - `first`: the view's own filter, refined where it has one, as the org's
  *   capabilities allow.
- * - `without-request-uri`: the same without the `requestUri` clause — an answer
+ * - `without-request-uri`: the same without the `requestUri` clause. An answer
  *   here teaches that the org refuses the clause.
  * - `plain`: the scope's plain allowlist.
  * - `plain-without-category`: the plain allowlist with the category dropped;
@@ -208,6 +201,13 @@ const APP_ROUTINE_TYPES = [
  * @param scope - What to read.
  * @param refine - The clauses the org accepts, or `null` to read plain.
  * @returns The plan, or `null` when the scope's id is unsafe.
+ * @remarks What each refined read leaves out:
+ * - **Sign-ins**: token-endpoint sign-ins (desktop agents' background checks,
+ *   token refreshes) when the org applies the `requestUri` clause; policy
+ *   evaluations unless they denied.
+ * - **Group**: rule evaluations and triggers; the adds and removes they cause stay.
+ * - **App**: successful routine profile pushes and syncs; failed ones stay.
+ * - **Done by**: the person's own sign-in events, which Sign-ins shows.
  */
 export function activityReadPlan(
   scope: ActivityScope,
@@ -262,7 +262,7 @@ export const BACKGROUND_CHECKS_LIMIT = 300;
 /**
  * A person's background sign-ins (token endpoint) in a window: the device
  * record behind the Sign-ins lanes. One `user.authentication.sso` per working
- * check, and every event of a failed one — a refused password writes only the
+ * check, and every event of a failed one: a refused password writes only the
  * failed factor event.
  *
  * @param userId - The person.

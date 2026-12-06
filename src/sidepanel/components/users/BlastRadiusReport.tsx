@@ -1,20 +1,21 @@
 /**
  * @module sidepanel/components/users/BlastRadiusReport
- * @description The report an admin opts into before saving a profile edit:
- * **"if I make this change, what happens to this user's group access?"**
+ * @description The report an admin opts into before saving a profile edit: "if I make this
+ * change, what happens to this user's group access?"
  *
- * Two views of one answer, switched by a pill. *Groups* is the consequence — what
- * access is gained, lost, or declined to call. *Rules* is the cause. The same
- * report backs both; nothing is recomputed by the switch.
+ * @remarks
+ * - Two views of one answer, switched by a pill. *Groups* is the consequence: what access is
+ *   gained, lost, or declined to call. *Rules* is the cause. The same report backs both, and
+ *   the switch recomputes nothing.
+ * - `not-computed` renders nothing, because the parent owns the button that asks.
+ * - `unavailable` says no prediction is possible, which is not the same as "no changes".
+ * - `computed` renders the report, and one with zero effects says so explicitly rather than
+ *   rendering as an absence.
+ * - Second-order effects are named, not resolved. A group row or rule row can disclose the rules
+ *   that read the groups this edit moves (`BlastRadiusCascade`), and the report does not
+ *   predict whether those rules flip.
  *
- * - `not-computed` renders **nothing**: the parent owns the button that asks.
- * - `unavailable` says no prediction is possible, which is emphatically not "no
- *   changes".
- * - `computed` renders the report, and one with zero effects says so explicitly
- *   rather than rendering as an absence.
- *
- * Second-order effects are **named, not resolved** — one quiet line saying how
- * many other rules read membership of a group this edit would move.
+ * @see docs/claims.md
  */
 import React, { useMemo, useState } from 'react';
 import { AlertMessage, EmptyState, Eyebrow, FilterPill, type GroupNameResolver } from '../shared';
@@ -38,7 +39,7 @@ export interface BlastRadiusReportProps {
    * so a parent may mount this unconditionally.
    */
   report: BlastRadiusReportData;
-  /** Extra classes on the outer container — layout and spacing only. */
+  /** Extra classes on the outer container: layout and spacing only. */
   className?: string;
   /**
    * Names the group ids inside each rule's condition, from `useBlastRadius`'s

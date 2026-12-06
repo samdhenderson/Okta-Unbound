@@ -1,11 +1,12 @@
 /**
  * @module background/index
- * @description MV3 service worker: owns the global API scheduler, relays its state
- * to the side panel, persists tab state, and runs the retention/cleanup alarms.
+ * @description The MV3 service worker. It owns the global API scheduler, relays its state to the
+ * side panel, persists tab state, and runs the retention and cleanup alarms.
  *
- * Security boundary: every message is dropped unless `sender.id` is this
- * extension, and any action that drives authenticated Okta traffic or touches
- * tab state is rejected when it originates from a tab (a content script).
+ * @remarks
+ * - Every message is dropped unless `sender.id` is this extension.
+ * - Any action that drives authenticated Okta traffic or touches tab state is rejected when it
+ *   originates from a tab (a content script).
  *
  * @see {@link ApiScheduler}
  * @see {@link TabStateManager}
@@ -375,7 +376,7 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
               complete: outcome.complete,
               written: outcome.written,
               // Relayed so a 401/403 can be told apart from any other
-              // failure (D-068, D-166). `null` when the walk succeeded.
+              // failure. `null` when the walk succeeded.
               status: outcome.status ?? null,
             })),
           });

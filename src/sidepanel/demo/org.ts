@@ -1,18 +1,18 @@
 /**
  * @module sidepanel/demo/org
- * @description The fictional org the `Demo/` scenes are filmed against.
+ * @description The fictional org the `Demo/` scenes are filmed against: its primitives.
  *
- * Holds only *primitives* — the name pools, the department/title ladder, the id
- * grammar and the deterministic random source. The entities are built in
- * {@link module:sidepanel/demo/users} and {@link module:sidepanel/demo/snapshot}.
+ * @remarks
+ * - Holds only primitives: the name pools, the department/title ladder, the id grammar and
+ *   the deterministic random source. The entities are built in
+ *   {@link module:sidepanel/demo/users} and {@link module:sidepanel/demo/snapshot}.
+ * - Data comes from a small seeded LCG, not literals or `Math.random()`. The guide and the
+ *   stories that render this org need byte-identical data on every run.
+ * - Every name is fictional, every address is `@example.com`, and every id carries a
+ *   `FAKE` infix. No real org data may enter this module, because it is checked in and
+ *   rendered in a public component explorer and in the user guide.
  *
- * A small seeded LCG rather than literals or `Math.random()`: a 250-user org
- * written by hand is undiffable, and the guide and the stories that render this org need
- * byte-identical data on every run.
- *
- * Every name is fictional, every address is `@example.com`, and every id carries
- * a `FAKE` infix. No real org data may enter this module — it is checked in,
- * rendered in a public component explorer and in the user guide.
+ * @see docs/component-explorer.md
  */
 
 /** The fictional company the demo org portrays. */
@@ -66,7 +66,7 @@ export class SeededRandom {
  * Format an Okta-shaped id with a `FAKE` infix.
  *
  * **The width is load-bearing.** Real Okta ids are a three-character type prefix
- * followed by 17 more, and `shared/utils/oktaId.ts` enforces exactly that —
+ * followed by 17 more, and `shared/utils/oktaId.ts` enforces exactly that:
  * `oktaIdKind` returns `null` at any other length, so a short id is classified
  * as a name search by the jump bar.
  *

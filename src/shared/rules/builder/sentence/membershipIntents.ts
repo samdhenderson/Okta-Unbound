@@ -1,10 +1,15 @@
 /**
  * @module shared/rules/builder/sentence/membershipIntents
- * @description Membership intents: add a by-id membership row to a group, and
- * add or remove a group id on one — switching between `isMemberOfGroup` (one
- * id) and `isMemberOfAnyGroup` (several) through `membershipDraft`, so the
- * surface's refusals apply. Ids already written are kept as written. Removing
- * a whole membership row is `deleteRow`, like any other row.
+ * @description The edits that add a by-id membership row to a group, and add or remove a
+ * group id on one.
+ *
+ * @remarks
+ * - Switching between `isMemberOfGroup` (one id) and `isMemberOfAnyGroup` (several) goes
+ *   through `membershipDraft`, so the surface's refusals apply.
+ * - Ids already written are kept as written.
+ * - Removing a whole membership row is `deleteRow`, like any other row.
+ *
+ * @see docs/rule-builder.md
  */
 
 import type { RuleDoc } from '../document';
@@ -58,8 +63,6 @@ function membershipCall(
  * Add a group id to a by-id membership: `isMemberOfGroup` becomes
  * `isMemberOfAnyGroup`, existing ids kept as written.
  *
- * @param doc - The document.
- * @param ctx - The context.
  * @param path - The membership row.
  * @param groupId - The Okta group id to add. **Untrusted.**
  * @returns The patch and status, or a refusal.
@@ -89,8 +92,6 @@ export function addGroupId(
  * `isMemberOfAnyGroup` becomes `isMemberOfGroup`. The last id stays: delete
  * the row instead.
  *
- * @param doc - The document.
- * @param ctx - The context.
  * @param path - The membership row.
  * @param index - The id's position.
  * @returns The patch and status, or a refusal (`last-group-id`).
@@ -127,8 +128,6 @@ export function removeGroupId(
  * Add a membership row by group id to a group: `isMemberOfGroup` for one id,
  * `isMemberOfAnyGroup` for several, joined with the group's own connective.
  *
- * @param doc - The document.
- * @param ctx - The context.
  * @param groupPath - The group.
  * @param index - Position among its rows, `0` to their count.
  * @param groupIds - The Okta group ids, in order. **Untrusted.**

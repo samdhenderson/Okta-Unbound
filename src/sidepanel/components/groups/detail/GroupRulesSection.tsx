@@ -2,29 +2,23 @@
  * @module sidepanel/components/groups/detail/GroupRulesSection
  * @description The two rule relationships a group can have, listed separately.
  *
- * A rule either **assigns members into** the group (`assignUserToGroups`) or
- * **consults** it in its condition (`isMemberOfAnyGroup("…")`). Those are opposite
- * facts — one populates the group, the other reads it — and the groups-list badge
- * conflated them by summing the two counts. This section never does: two headed
- * lists, each with its own loading / empty / error state.
- *
- * Presentational; the caller owns
- * {@link sidepanel/hooks/useGroupSource.useGroupSource} and
- * {@link sidepanel/hooks/useGroupRuleReferences.useGroupRuleReferences}.
- *
- * Each row is a {@link RuleCard} — the same row the Rules tab renders — plus a
- * read-only `When` line printing the rule's condition through the shared
- * {@link sidepanel/components/shared/RuleExpressionText}, so "what does that rule
- * actually say?" is answered without leaving the group (`I-031`). Pressing a row
- * opens the rule's own detail rung on the Rules tab.
- *
- * No write verb is wired here: this section cannot activate or deactivate a
- * rule, and the rung that can is one press away.
- *
- * Ticking a row here and ticking the same rule on the Rules tab are one basket
- * entry, keyed by `{kind: 'rule', id}`. `useRungSelection` resolves against the
- * union of both lists, since a rule can appear under either heading. No
- * Select-all: this section has no verb strip to report a refusal on.
+ * @remarks
+ * - A rule either **assigns members into** the group (`assignUserToGroups`) or **consults** it
+ *   in its condition (`isMemberOfAnyGroup("…")`). Those are opposite facts: one populates the
+ *   group, the other reads it. This section never sums the two counts; it shows two headed
+ *   lists, each with its own loading / empty / error state.
+ * - Presentational; the caller owns {@link sidepanel/hooks/useGroupSource.useGroupSource} and
+ *   {@link sidepanel/hooks/useGroupRuleReferences.useGroupRuleReferences}.
+ * - Each row is a {@link RuleCard}, the same row the Rules tab renders, plus a read-only
+ *   `When` line printing the rule's condition through the shared
+ *   {@link sidepanel/components/shared/RuleExpressionText}. Pressing a row opens the rule's
+ *   own detail rung on the Rules tab.
+ * - No write verb is wired here: this section cannot activate or deactivate a rule, and the
+ *   rung that can is one press away.
+ * - Ticking a row here and ticking the same rule on the Rules tab are one basket entry, keyed
+ *   by `{kind: 'rule', id}`. `useRungSelection` resolves against the union of both lists,
+ *   since a rule can appear under either heading. There is no Select-all, because this
+ *   section has no verb strip to report a refusal on.
  */
 import React, { useMemo } from 'react';
 import {
@@ -50,7 +44,7 @@ const ruleName = (rule: FormattedRule) => rule.name;
 /**
  * The rule's condition, stated under its row. Read-only by construction: a
  * label, the expression, and nothing pressable except the group badges
- * {@link RuleExpressionText} resolves. It wraps rather than scrolls — a
+ * {@link RuleExpressionText} resolves. It wraps rather than scrolls, because a
  * horizontal scroller this narrow hides the end of the line it exists to show.
  */
 const RuleConditionLine: React.FC<{

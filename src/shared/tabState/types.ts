@@ -1,10 +1,8 @@
 /**
  * @module shared/tabState/types
- * @description Types for persisting and restoring per-tab UI state.
- *
- * Defines the {@link TabName} union, the {@link BaseTabState} common fields, each
- * tab's state shape, and the stored-metadata envelope. Consumed by
- * `TabStateManager`.
+ * @description Types for persisting and restoring per-tab UI state: the {@link TabName} union,
+ * the {@link BaseTabState} common fields, each tab's state shape, and the stored-metadata
+ * envelope. Consumed by `TabStateManager`.
  */
 
 import type { FormattedRule, RuleStats, GroupSummary } from '../types';
@@ -20,7 +18,7 @@ export type TabName = 'home' | 'rules' | 'users' | 'groups' | 'history';
  * Fields common to every persisted tab state.
  *
  * @remarks Scroll offset is not here: it is DOM state held in memory per tab by
- * {@link sidepanel/components/TabPanel}, never serialised. A vestigial
+ * `sidepanel/components/TabPanel`, never serialised. A vestigial
  * `scrollPosition` on older records is ignored on read.
  */
 export interface BaseTabState {

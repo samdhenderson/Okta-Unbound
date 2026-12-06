@@ -1,17 +1,20 @@
 /**
  * @module sidepanel/hooks/useBulkTargetList
- * @description The state behind `BulkTargetList`: a pasted list, its exact
- * lookup cost, the two separately priced lookups, and the users they resolved.
+ * @description The state behind `BulkTargetList`: a pasted list, its exact lookup cost, the two
+ * separately priced lookups, and the users they resolved.
  *
- * Parsing and the lookups are {@link module:sidepanel/hooks/bulkTargets}'s; this
- * hook owns the phases — `edit` (the text and its quote), `looking-up`, and
- * `resolved` (the chips) — and the reader's edits to the result (removing a
- * chip). It holds the pasted text in memory only: nothing is persisted, and
- * {@link BulkTargetList.reset} drops it when the dialog closes.
+ * @remarks
+ * - Parsing and the lookups belong to {@link module:sidepanel/hooks/bulkTargets}. This hook
+ *   owns the phases (`edit`: the text and its quote, `looking-up`, `resolved`: the chips) and
+ *   the reader's edits to the result, such as removing a chip.
+ * - The pasted text is held in memory only. Nothing is persisted, and
+ *   {@link BulkTargetList.reset} drops it when the dialog closes.
+ * - Lookups start only from a click.
+ * - A pass still in flight when the list is reset or edited is ignored on arrival. A
+ *   generation counter ensures an answer to a list the reader has already replaced never lands
+ *   on the new one.
  *
- * Lookups start only from a click. A pass still in flight when the list is
- * reset or edited is ignored on arrival — a generation counter, so an answer to
- * a list the reader has already replaced can never land on the new one.
+ * @see docs/component-primitives.md
  */
 import { useCallback, useMemo, useRef, useState } from 'react';
 import type { OktaUser } from '../../shared/types';
@@ -57,11 +60,11 @@ export interface BulkTargetList {
   lookUp: () => Promise<void>;
   /** Run the separately priced email search over the misses. */
   searchEmails: () => Promise<void>;
-  /** Drop one entry from the result — the chip's ×. */
+  /** Drop one entry from the result: the chip's ×. */
   remove: (index: number) => void;
   /** Back to the text, which is kept. */
   edit: () => void;
-  /** Forget everything — the dialog closed. */
+  /** Forget everything, as when the dialog closes. */
   reset: () => void;
 }
 
@@ -70,7 +73,7 @@ export interface UseBulkTargetListOptions {
   /** The rung's one scheduler-routed client. */
   api: TargetLookupApi;
   /**
-   * Ids of the group's loaded members, or `null` before the roster has loaded —
+   * Ids of the group's loaded members, or `null` before the roster has loaded;
    * then no one is reported as already a member, because that is not known.
    */
   memberIds: ReadonlySet<string> | null;

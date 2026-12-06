@@ -1,16 +1,19 @@
 /**
  * @module shared/rules/builder/lint/groupRefs
- * @description `name-based-group-reference`: a membership call that names
- * groups by name, prefix, substring or pattern rather than by id. Okta matches
- * a name across every group source and re-reads it on every evaluation, so the
- * set it means moves as groups are created and renamed.
+ * @description `name-based-group-reference`: a membership call that names groups by name,
+ * prefix, substring or pattern rather than by id.
  *
- * With the org's complete group list, the finding states how many groups the
- * call matches today and offers to pin it to their ids — `isMemberOfGroup("id")`
- * for one, `isMemberOfAnyGroup("id1", "id2", …)` for several. Matching is
- * case-sensitive and a regex runs through the bounded engine
- * (`shared/rules/safeRegex`), exactly as the evaluator matches them, so the
- * pinned call answers the same as the original for every user today.
+ * @remarks
+ * - Okta matches a name across every group source and re-reads it on every evaluation, so
+ *   the set it means moves as groups are created and renamed.
+ * - With the org's complete group list, the finding states how many groups the call matches
+ *   today. It offers to pin the call to their ids: `isMemberOfGroup("id")` for one, and
+ *   `isMemberOfAnyGroup("id1", "id2", …)` for several.
+ * - Matching is case-sensitive, and a regex runs through the bounded engine
+ *   (`shared/rules/safeRegex`), exactly as the evaluator matches them. The pinned call
+ *   therefore answers the same as the original for every user today.
+ *
+ * @see docs/rule-builder.md
  */
 
 import {
@@ -108,7 +111,6 @@ function pinnedCallText(groupIds: readonly string[]): string | null {
  * matched, an exact-name argument matching exactly one group, and the pinned
  * text within the parse cap.
  *
- * @param doc - The document.
  * @param ctx - The lint context; `groups` enables the count and the fix.
  * @returns One finding per name-based call.
  */

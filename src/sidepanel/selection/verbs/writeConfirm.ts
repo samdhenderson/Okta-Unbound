@@ -1,11 +1,12 @@
 /**
  * @module sidepanel/selection/verbs/writeConfirm
  * @description A verb's confirm colour and reversibility sentence, read off its
- * declared {@link WriteDeclaration} — never chosen by the verb, never written by
- * the surface.
+ * declared {@link WriteDeclaration}.
  *
- * The run dialog calls these, and so do the verbs' own tests, so "what does this
- * confirm look like" has one answer wherever it is asked.
+ * @remarks
+ * - The verb never chooses these, and the surface never writes them.
+ * - The run dialog calls these, and so do the verbs' own tests, so "what does this confirm
+ *   look like" has one answer wherever it is asked.
  */
 import { reversibilityLine, writeTone, type WriteTone } from '../../../shared/reversibility';
 import type { BasketVerb } from './types';
@@ -27,7 +28,7 @@ export function verbConfirmTone(verb: BasketVerb): WriteTone {
 
 /**
  * The confirm's one reversibility sentence for a verb, or `undefined` when it
- * declares no write — withheld, never guessed.
+ * declares no write. It is withheld, never guessed.
  *
  * @param verb - The verb at its confirm.
  */

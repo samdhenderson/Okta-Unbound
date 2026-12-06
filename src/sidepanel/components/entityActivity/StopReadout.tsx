@@ -4,23 +4,21 @@
  * plot: the stop's events drawn with the list's own row, so the two cannot
  * disagree, and the links that carry it to the list.
  *
- * Four forms:
+ * @remarks
+ * - Four forms. **One event** is one `ActivityEntryRow`; its header opens its facts.
+ * - **A cluster** has a heading (`12 changes, Thu, Dec 3, 09:02 AM to 09:03 AM`), then its
+ *   events folded by the list's own rule (`toChangeEntries`), the first eight, then *Show N
+ *   more* (events already held, never a read). One opens at a time. Any stop whose events fold
+ *   to more than eight rows says so the same way, so nothing it holds is left off unsaid.
+ * - **Facts the list does not hold** (a check-in stretch, an app's sign-ins) show the view's
+ *   own row (`describe`), or each mark's words. They carry no list links, rather than links
+ *   shown disabled.
+ * - **Free time** is no stop selected: it says nothing was marked at that moment and offers
+ *   the nearest stop either side, each named by its lane and time. Inside the unread part of
+ *   the window it states that instead, beside the pane's own *Read 3 more pages*.
+ * - Escape anywhere inside returns focus to the plot with the selection kept.
  *
- * - **One event** — one {@link ActivityEntryRow}; its header opens its facts.
- * - **A cluster** — a heading (`12 changes, Thu, Dec 3, 09:02 AM to 09:03 AM`),
- *   then its events folded by the list's own rule (`toChangeEntries`), the first
- *   eight, then *Show N more* (events already held — never a read). One opens
- *   at a time. Any stop whose events fold to more than eight rows says so the
- *   same way, so nothing it holds is left off unsaid.
- * - **Facts the list does not hold** (a check-in stretch, an app's sign-ins) —
- *   the view's own row (`describe`), or each mark's words; no list links,
- *   rather than links shown disabled.
- * - **Free time** — no stop selected: says nothing was marked at that moment
- *   and offers the nearest stop either side, each named by its lane and time;
- *   inside the unread part of the
- *   window it states that instead, beside the pane's own *Read 3 more pages*.
- *
- * Escape anywhere inside returns focus to the plot with the selection kept.
+ * @see docs/activity.md
  */
 import React, { useState } from 'react';
 import { Button, ListRow } from '../shared';

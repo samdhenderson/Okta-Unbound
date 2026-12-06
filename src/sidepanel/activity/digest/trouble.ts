@@ -1,11 +1,14 @@
 /**
  * @module sidepanel/activity/digest/trouble
- * @description The org's sign-in trouble for one stretch: the people refused at
- * sign-in or at MFA, or locked out — counted as people, not events — and what
- * two or more of them share: an address, a reason, a device, or a password
- * changed in the hour before their first refusal.
+ * @description The org's sign-in trouble for one stretch: the people refused at sign-in or at
+ * MFA, or locked out, and what two or more of them share: an address, a reason, a device, or
+ * a password changed in the hour before their first refusal.
  *
- * A shared trait is stated as what the events show, never as a cause.
+ * @remarks
+ * - People are counted as people, not events.
+ * - A shared trait is stated as what the events show, never as a cause.
+ *
+ * @see docs/activity.md
  */
 import type { SystemLogEvent } from '../../../shared/schemas/okta';
 import { deviceOf, entityLabel } from './eventFacts';

@@ -1,13 +1,15 @@
 /**
  * @module sidepanel/components/selection/run/PreflightSections
- * @description A confirm's structured findings: titled lists of named entities,
- * each a `ListRow` that paints and **says** the change it is part of.
+ * @description A confirm's structured findings: titled lists of named entities, each a
+ * `ListRow` that shows the change it is part of.
  *
- * A verb declares these as data (`VerbPreflight.sections`), so the run surface
- * draws a merge's target-group diff or its list of rules to retire without
- * knowing which verb it is holding. A row the verb has no name for shows its id
- * in mono — the absence of a name is stated, never filled with the id restated
- * as if it were one.
+ * @remarks
+ * - A verb declares its sections as data (`VerbPreflight.sections`), so this surface draws
+ *   them without knowing which verb it is showing, such as a merge's target-group diff.
+ * - A row the verb has no name for shows its id in mono, followed by "(no name loaded)".
+ *   The id is not repeated as if it were a name.
+ *
+ * @see docs/selection-verbs.md
  */
 import React from 'react';
 import { Badge, Eyebrow, ListRow } from '../../shared';
@@ -46,11 +48,7 @@ const Row: React.FC<{ row: PreflightRow }> = ({ row }) => (
   </ListRow>
 );
 
-/**
- * Render a confirm's structured findings. Renders nothing for no sections.
- *
- * @param props - See {@link PreflightSectionsProps}.
- */
+/** Render a confirm's structured findings. Renders nothing for no sections. */
 const PreflightSections: React.FC<PreflightSectionsProps> = ({ sections }) => {
   if (sections.length === 0) return null;
   return (

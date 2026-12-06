@@ -1,12 +1,13 @@
 /**
  * @module sidepanel/hooks/useGroupCopy
- * @description Copies a group onto EITHER user in the comparison, one at a time.
+ * @description Copies a group onto either user in the comparison, one at a time. It backs the
+ * "add missing group" actions in the user-comparison view.
  *
- * Backs the "add missing group" actions in the user-comparison view: it can add
- * the context user to a group the compared user has (left ← right), or the
- * compared user to a group the context user has (right ← left). It tracks which
- * adds have succeeded per direction (for optimistic re-bucketing) and enforces a
- * global single-flight lock so only one add runs at a time.
+ * @remarks
+ * - Adds the context user to a group the compared user has (left ← right), or the compared user
+ *   to a group the context user has (right ← left).
+ * - Tracks which adds have succeeded per direction, for optimistic re-bucketing.
+ * - A global single-flight lock (`addingGroupId`) allows one add at a time across the whole list.
  */
 
 import { useState, useCallback } from 'react';
@@ -37,7 +38,7 @@ interface UseGroupCopyReturn {
   addedToComparedIds: Set<string>;
   /**
    * Id of the group whose add is in flight, or `null`. This is a GLOBAL single-flight
-   * lock — gate every Add button on `disabled={addingGroupId !== null}`, not per-row.
+   * lock: gate every Add button on `disabled={addingGroupId !== null}`, not per-row.
    */
   addingGroupId: string | null;
   /** Error message from the last add, or `null`. */
@@ -50,7 +51,11 @@ interface UseGroupCopyReturn {
   addToCompared: (group: OktaGroup) => Promise<void>;
   /** Full reset (modal close): also clears the in-flight lock. */
   resetCopyState: () => void;
-  /** Partial reset (change user): keeps addingGroupId — see below. */
+  /**
+   * Partial reset (change user): clears the added ids and the error but keeps `addingGroupId`,
+   * so every Add button stays disabled until an in-flight add settles. Deliberately unlike
+   * `resetCopyState`.
+   */
   resetForChangeUser: () => void;
 }
 
@@ -58,9 +63,10 @@ interface UseGroupCopyReturn {
  * Owns copying a group onto either comparison user, with per-direction optimistic
  * re-bucketing.
  *
+ * @remarks
  * `addingGroupId` is a GLOBAL single-flight lock (one add at a time across the whole
- * list, not per-row) — callers must gate every Add button on
- * `disabled={addingGroupId !== null}`, not just the row being added.
+ * list, not per-row). Callers gate every Add button on `disabled={addingGroupId !== null}`,
+ * not just the row being added.
  */
 export function useGroupCopy({
   targetTabId,

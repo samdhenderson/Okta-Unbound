@@ -1,11 +1,14 @@
 /**
  * @module sidepanel/hooks/useApiExplorer
- * @description State/orchestration for the read-only API Explorer tab.
+ * @description State and orchestration for the read-only API Explorer tab.
  *
- * Owns the path input, fires a GET through `useOktaApi().makeApiRequest` (the
- * scheduler-routed, guard-enforced transport every other feature already uses —
- * no new message action, no new content-script code), and derives the
- * redacted/shape views the response viewer needs from the one raw result.
+ * @remarks
+ * - Owns the path input and fires a GET through `useOktaApi().makeApiRequest`, the
+ *   scheduler-routed, guard-enforced transport every other feature uses. It adds no message
+ *   action and no content-script code.
+ * - Derives the redacted and shape views the response viewer needs from the one raw result.
+ *
+ * @see docs/api-explorer.md
  */
 import { useCallback, useMemo, useState } from 'react';
 import { useOktaApi } from './useOktaApi';

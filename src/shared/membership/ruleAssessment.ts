@@ -1,19 +1,18 @@
 /**
  * @module shared/membership/ruleAssessment
- * @description What one group rule says about one user: excluded, blocked by
- * named clauses, granted, or undetermined — the three-valued condition verdict
- * lifted to a shape that carries its evidence.
+ * @description What one group rule says about one user: excluded, blocked by named clauses,
+ * granted, or undetermined. It lifts the three-valued condition verdict to a shape that carries
+ * its evidence.
  *
- * Lifted from the comparison's access-cause classifier so the qualification
- * engine and the comparison ask the question through one implementation. This
- * module deliberately does **not** read `rule.status`: the comparison filters
- * INACTIVE rules before asking, and the qualification engine wants the condition
- * verdict *for* an inactive rule too, so the status gate stays with the callers.
- *
- * Pure. Imports no logger: every string it touches — rule names, condition text,
- * resolved values — is tenant data or PII and must never be logged.
- *
- * @see {@link module:shared/rules/explainExpression} — the clause-level engine this builds on.
+ * @remarks
+ * - Lifted from the comparison's access-cause classifier, so the qualification engine and the
+ *   comparison ask the question through one implementation. The clause-level engine underneath
+ *   is `shared/rules/explainExpression`.
+ * - It does **not** read `rule.status`. The comparison filters INACTIVE rules before asking,
+ *   and the qualification engine wants the condition verdict for an inactive rule too, so the
+ *   status gate stays with the callers.
+ * - Pure. It imports no logger: every string it touches (rule names, condition text, resolved
+ *   values) is tenant data or PII and must never be logged.
  */
 
 import {
@@ -31,7 +30,7 @@ import type { MembershipRule, OktaUser } from '../types';
 
 /**
  * Why `unknown` was reached, so the UI can say something more useful than a
- * shrug. Codes only — never interpolate expression text or profile values.
+ * shrug. Codes only: never interpolate expression text or profile values.
  */
 export type UndeterminedReason =
   | 'unevaluable-clause'
@@ -42,7 +41,7 @@ export type UndeterminedReason =
 
 /**
  * What one rule says about the user. `grants` on a user who is not in the
- * group is the contradictory case — no attribute fix closes a rule that already
+ * group is the contradictory case: no attribute fix closes a rule that already
  * accepts them.
  */
 export type RuleAssessment =
@@ -62,9 +61,9 @@ export type RuleAssessment =
        * clause keeps the attribute remedy and lists the groups alongside.
        */
       readonly onlyGroupClausesFailed: boolean;
-      /** Groups a failing positive clause named, in clause order — ones to join. */
+      /** Groups a failing positive clause named, in clause order: ones to join. */
       readonly requiredGroups: readonly ClauseGroupReference[];
-      /** Memberships a failing negated clause objects to — ones to leave. */
+      /** Memberships a failing negated clause objects to: ones to leave. */
       readonly blockingGroups: readonly ClauseGroupReference[];
     }
   | { readonly kind: 'grants'; readonly rule: MembershipRule }
@@ -85,7 +84,7 @@ export type RuleAssessment =
  * `blocked` is claimed only when the three-valued verdict for the **whole**
  * condition is `no-match` *and* at least one clause resolved to `false`. So
  * `a && b` with `a` failed and `b` unevaluable is `blocked` on `a` alone, while
- * `a || b` with the same rows is `unknown` — `b` may yet be true.
+ * `a || b` with the same rows is `unknown`: `b` may yet be true.
  *
  * @param groupContext - The user's **complete** group list, or `undefined`
  *   when the caller has none; `isMemberOf*` clauses and the group-exclusion
@@ -141,8 +140,8 @@ export function assessRule(
     rule,
     // `needs-group-context` claims the panel lacks the group list, so it is only
     // offered when the list genuinely is absent. What survives a supplied list is
-    // an `isMemberOfGroupNameRegex` pattern the linear-time matcher declines
-    // (ADR-0002), which is an unevaluable clause, not a missing context.
+    // an `isMemberOfGroupNameRegex` pattern the linear-time matcher declines,
+    // which is an unevaluable clause, not a missing context.
     reason:
       groupContext === undefined && summary.needsGroupContext > 0
         ? 'needs-group-context'
@@ -152,7 +151,7 @@ export function assessRule(
 }
 
 /**
- * The failing leaves of one rule's explanation tree — the atomic clauses that
+ * The failing leaves of one rule's explanation tree: the atomic clauses that
  * resolved to `false` and are the reason the whole condition did.
  *
  * Descends only into subtrees whose own verdict reads `fail`, so a leaf that

@@ -3,21 +3,19 @@
  * @description The demo org's user profile schema, as Okta would answer
  * `GET /api/v1/meta/schemas/user/default`.
  *
- * The Profile pane's edit gate is deny-by-default (`profileEditability`), so an
- * org that answers `null` here has every attribute locked and never shows
- * `Edit`. The Users chapter turns on correcting a mis-typed attribute, so the
- * schema is fixture data rather than an absence.
+ * @remarks
+ * - The Profile pane's edit gate is deny-by-default (`profileEditability`), so an org that
+ *   answers `null` here has every attribute locked and never shows `Edit`. The schema is
+ *   fixture data for that reason.
+ * - Every property declares `master: { type: 'OKTA' }`. `PROFILE_MASTER` would unlock only
+ *   once the user's app walk completed and found no profile source, and no demo app
+ *   carries `features: ['PROFILE_MASTERING']`.
+ * - `login` stays locked by the account-mastering check, which finds no
+ *   `credentials.provider` on a demo user and refuses on those grounds.
+ * - Fake org data only: no real attribute names beyond Okta's documented base set, no
+ *   values, no org identifiers.
  *
- * Every property declares `master: { type: 'OKTA' }`. `PROFILE_MASTER` would
- * unlock only once the user's app walk completed and found no profile source,
- * making the chapter depend on a race the camera cannot see — and no demo app
- * carries `features: ['PROFILE_MASTERING']`, so there is no profile source here.
- *
- * `login` stays locked on camera by the account-mastering check, which finds no
- * `credentials.provider` on a demo user and refuses on those grounds.
- *
- * Fake org data only: no real attribute names beyond Okta's documented base set,
- * no values, no org identifiers.
+ * @see docs/component-explorer.md
  */
 import type { OktaUserProfileSchema, OktaUserSchemaProperty } from '../../shared/schemas/okta';
 
@@ -41,7 +39,7 @@ const choice = (title: string, values: readonly string[]): OktaUserSchemaPropert
 });
 
 /**
- * Okta's base profile attributes, as this org defines them — a subset, because a
+ * Okta's base profile attributes, as this org defines them. A subset, because a
  * Profile pane of thirty blanks reads as an empty account. `manager` and
  * `mobilePhone` are carried but empty on purpose: an attribute the org defines
  * and nobody filled in is a real state, distinct from one the schema never
@@ -75,8 +73,7 @@ const BASE: Record<string, OktaUserSchemaProperty> = {
  * The org's own attributes. `employeeType` is not in Okta's base set and the
  * demo org's rules key on it (`RULE_FED`'s contractor exclusions). Declared as a
  * choice so the pane renders a select, putting "picked from a list" on camera
- * beside `department`, which is typed freely — which is how the chapter's typo
- * happened.
+ * beside `department`, which is typed freely.
  */
 const CUSTOM: Record<string, OktaUserSchemaProperty> = {
   employeeType: choice('Employee type', ['FULL_TIME', 'PART_TIME', 'CONTRACTOR', 'INTERN']),

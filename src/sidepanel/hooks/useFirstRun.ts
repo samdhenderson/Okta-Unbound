@@ -1,19 +1,18 @@
 /**
  * @module sidepanel/hooks/useFirstRun
- * @description What a new reader meets, and the verbs that retire it: the panel
- * top's intro (ADR-0012), and the invitation to the user guide that sits above
- * Home's tasks.
+ * @description What a new reader meets, and the verbs that retire it: the panel top's intro, and
+ * the invitation to the user guide that sits above Home's tasks.
  *
- * Two flags, because they end differently. The intro is something the panel
- * does, so it is retired the moment it has played or been skipped. The
- * invitation is a question put to the reader, so only their answer retires it
- * — "Open the user guide" or "Dismiss" (`docs/guide.md`).
+ * @remarks
+ * - Two flags, because they end differently. The intro retires the moment it has played or been
+ *   skipped. The invitation is a question put to the reader, so only their answer ("Open the
+ *   user guide" or "Dismiss") retires it.
+ * - Both flags are three-valued (`unknown` until the storage read lands), and neither the intro
+ *   nor the invitation is shown while `unknown`.
+ * - The intro's flag is kept in `greetingStore`, under the key that recorded the concierge's
+ *   greeting, so a reader who has seen the show is not shown it again.
  *
- * Both are three-valued until their storage read lands: `unknown` is the honest
- * answer for that window, and neither the intro nor the invitation is shown on a
- * guess (`docs/claims.md`: absent is not zero). The intro's flag is the store
- * that used to record the concierge's greeting (`greetingStore`), kept under its
- * key so a reader who has seen the show is not shown it again.
+ * @see docs/guide.md
  */
 import { useCallback, useEffect, useState } from 'react';
 import { openGuide as openGuideTab } from '../../shared/guide';
@@ -34,7 +33,7 @@ const log = createLogger('FirstRun');
 /** Open the welcome chapter; a tab that will not open is logged, never unhandled. */
 function openWelcome(): void {
   openGuideTab('welcome').catch(() => {
-    // Throws: chrome.tabs.create via openGuideTab; no Okta text. Fixed string only (D-187).
+    // Throws: chrome.tabs.create via openGuideTab; no Okta text. Fixed string only.
     log.error('Failed to open the guide');
   });
 }
@@ -57,9 +56,9 @@ export interface FirstRun {
   dismissInvite: () => void;
   /** Open the guide's welcome chapter in a new tab, answering the invitation. */
   openGuide: () => void;
-  /** Open the guide's welcome chapter without touching the invitation — Home's guide link. */
+  /** Open the guide's welcome chapter without touching the invitation: Home's guide link. */
   browseGuide: () => void;
-  /** Play the intro and offer the invitation again — the ⌘K command. */
+  /** Play the intro and offer the invitation again: the ⌘K command. */
   replay: () => void;
 }
 

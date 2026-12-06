@@ -1,14 +1,16 @@
 /**
  * @module guide/chapters/parts/homeSpine
- * @description Home's Spine as the guide frames it: the real `TaskSpine`, its
- * rows from the real task registry, and the real foot chip, fed the demo org
- * instead of a hook.
+ * @description Home's spine as the guide shows it: the real `TaskSpine`, its rows from the
+ * real task registry, and the real foot chip, fed the demo org instead of a hook.
  *
- * `useHomeSubject` reads a group's member count from Okta, which the frame rule
- * forbids (`docs/guide.md`), so the count comes from the demo org and the
- * subject's verbs are local state. A press goes nowhere: a guide frame is read,
- * not run. Shared by the Home chapter and the Launchpad chapter, so the Home a
- * launchpad opens over is the one the Home chapter explains.
+ * @remarks
+ * - `useHomeSubject` reads a group's member count from Okta, which the frame rule forbids,
+ *   so the count comes from the demo org and the subject's verbs are local state.
+ * - A press goes nowhere: a guide frame is read, not run.
+ * - The Launchpad chapter shares this spine, so the Home a launchpad opens over is the one
+ *   the Home chapter explains.
+ *
+ * @see docs/guide.md
  */
 import React, { useId, useState } from 'react';
 import TaskSpine from '../../../sidepanel/components/home/spine/TaskSpine';
@@ -53,10 +55,8 @@ export interface GuideSpineProps {
 }
 
 /**
- * Spine and its contract line, poke-able: the kinds switch, the chip's panel
- * opens, and Use here and Stop using change the rows.
- *
- * @param props - See {@link GuideSpineProps}.
+ * The spine and its contract line. The kinds switch, the chip's panel opens, and Use here
+ * and Stop using change the rows.
  */
 const GuideSpine: React.FC<GuideSpineProps> = ({
   initialKind = 'users',

@@ -819,10 +819,10 @@ describe('getUserApps grant group', () => {
 });
 
 /**
- * An id is untrusted input (D-167): one holding `/` must stay a single encoded
+ * An id is untrusted input: one holding `/` must stay a single encoded
  * segment, or it addresses a different endpoint than the operation names.
  */
-describe('hostile ids reach the transport as one encoded segment (D-167)', () => {
+describe('hostile ids reach the transport as one encoded segment', () => {
   it('encodes the id on every user endpoint, path and query alike', async () => {
     const hostile = 'x/lifecycle/deactivate';
     const makeApiRequest = vi.fn().mockResolvedValue({ success: true, data: [], headers: {} });

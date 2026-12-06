@@ -1,15 +1,15 @@
 /**
  * @module sidepanel/components/rules/builder/preview/PreviewChangedList
- * @description The first people whose membership of a target group would change,
- * each expandable to the clause ledger for the draft condition — the evidence for
+ * @description The first people whose membership of a target group would change, each
+ * expandable to the clause ledger for the draft condition. The ledger is the evidence for
  * why they join or leave.
  *
- * The heading states the total only when it is known (`Showing the first 20 of
- * 312 changes`); otherwise it says how many are listed and why no total is
- * stated. A list is never presented as a population.
- *
- * The ledger is handed no group list: none was read for these users, so a
- * group-membership clause reads "not evaluated" rather than failing.
+ * @remarks
+ * - The heading states the total only when it is known (`Showing the first 20 of 312
+ *   changes`). Otherwise it says how many are listed and why no total is stated. A list is
+ *   never presented as a population.
+ * - The ledger is handed no group list. None was read for these users, so a group-membership
+ *   clause reads "not evaluated" rather than failing.
  */
 import React, { useId, useState } from 'react';
 import {
@@ -105,11 +105,7 @@ const ChangedRow: React.FC<{
   );
 };
 
-/**
- * The changed-people sample.
- *
- * @param props - See {@link PreviewChangedListProps}.
- */
+/** The changed-people sample. */
 const PreviewChangedList: React.FC<PreviewChangedListProps> = ({
   changed,
   sampleUsers,

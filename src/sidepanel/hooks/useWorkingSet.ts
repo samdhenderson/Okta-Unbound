@@ -1,17 +1,15 @@
 /**
  * @module sidepanel/hooks/useWorkingSet
- * @description Read side of the Home tab's working set: what is pinned, what was
- * recently open, and the two writes a reader can make.
+ * @description Read side of the Home tab's working set: what is pinned, what was recently
+ * open, and the two writes a reader can make.
  *
- * Two surfaces read it. Home lists the pins; it offers no pin toggle. The
- * panel top's Menu is the one place to pin: its Pin action on an open user,
- * group, app or rule page needs `isPinned` and `togglePin` but not the rows.
- * Both come from here so there is one subscription per surface rather than one
- * per row.
- *
- * Each surface keeps its own `chrome.storage.onChanged` subscription. It costs no
- * Okta traffic, and it is what lets Home reflect a pin made from the Menu while
- * Home was hidden.
+ * @remarks
+ * - Two surfaces read it. Home lists the pins and offers no pin toggle. The panel top's Menu is
+ *   the one place to pin: its Pin action on an open user, group, app or rule page needs
+ *   `isPinned` and `togglePin` but not the rows. Both come from here, so there is one
+ *   subscription per surface rather than one per row.
+ * - Each surface keeps its own `chrome.storage.onChanged` subscription. It costs no Okta
+ *   traffic, and it is what lets Home reflect a pin made from the Menu while Home was hidden.
  */
 import { useCallback, useEffect, useState } from 'react';
 import {
@@ -45,7 +43,6 @@ export interface UseWorkingSetResult {
  *
  * @param origin - Okta org origin. `null` reads nothing rather than another
  * org's rows, and both writes become no-ops.
- * @returns See {@link UseWorkingSetResult}.
  *
  * @example
  * ```tsx

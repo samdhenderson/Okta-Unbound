@@ -1,21 +1,26 @@
 /**
  * @module sidepanel/activity/systemLogCapabilities
- * @description What each org's System Log has shown it accepts, learned from
- * the reads themselves: whether a filter on `debugContext.debugData.requestUri`
- * is applied, so token-endpoint traffic (a desktop agent's background checks,
- * token refreshes) can be left out at the source instead of fetched and folded.
+ * @description What each org's System Log has shown it accepts, learned from the reads
+ * themselves: whether a filter on `debugContext.debugData.requestUri` is applied, so
+ * token-endpoint traffic (a desktop agent's background checks, token refreshes) can be left
+ * out at the source instead of fetched and folded.
  *
- * Okta documents `co` on that field as refused and says nothing of `eq`/`ne`, so
- * the first Sign-ins read sends the clause and the answer decides:
- * - **accepted**: the read came back with no token-endpoint events in it.
- * - **rejected**: Okta answered 400; the read is sent again without the clause.
- * - **ignored**: Okta answered 200 but token-endpoint events came back anyway.
+ * @remarks
+ * - Okta documents `co` on that field as refused and says nothing of `eq`/`ne`, so the first
+ *   Sign-ins read sends the clause and the answer decides (see {@link RequestUriSupport}).
+ * - Session-only: a module-level map keyed by Okta origin, never persisted or logged,
+ *   discarded when the panel closes, like `recordedRequestIds`.
  *
- * Session-only: a module-level map keyed by Okta origin, never persisted or
- * logged, discarded when the panel closes — like `recordedRequestIds`.
+ * @see docs/activity.md
  */
 
-/** What an org has shown about the `requestUri` clause. */
+/**
+ * What an org has shown about the `requestUri` clause.
+ *
+ * - `accepted`: the read came back with no token-endpoint events in it.
+ * - `rejected`: Okta answered 400; the read is sent again without the clause.
+ * - `ignored`: Okta answered 200 but token-endpoint events came back anyway.
+ */
 export type RequestUriSupport = 'unknown' | 'accepted' | 'rejected' | 'ignored';
 
 /** One org's learned capabilities. */
@@ -75,7 +80,7 @@ export function subscribeSystemLogCapabilities(listener: () => void): () => void
   return () => listeners.delete(listener);
 }
 
-/** Forget everything — for tests. */
+/** Forget everything. For tests. */
 export function resetSystemLogCapabilities(): void {
   byOrigin = new Map();
   for (const listener of listeners) listener();

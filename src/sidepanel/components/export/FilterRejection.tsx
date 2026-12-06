@@ -2,10 +2,13 @@
  * @module sidepanel/components/export/FilterRejection
  * @description Okta's own 400 for the Export filter, shown under the filter.
  *
- * `summary` is Okta's `errorSummary` and `causes` its `errorCauses`, each
- * validated and bounded at the content-script boundary. They are untrusted text
- * an admin's own filter can echo, so they render as React-escaped text only —
- * never HTML — and nothing here logs them.
+ * @remarks
+ * - `summary` is Okta's `errorSummary` and `causes` its `errorCauses`. Both are validated and
+ *   bounded at the content-script boundary.
+ * - They are untrusted text that an admin's own filter can echo. They render as React-escaped
+ *   text only, never HTML, and nothing here logs them.
+ *
+ * @see docs/security.md
  */
 import React from 'react';
 import { AlertMessage } from '../shared';

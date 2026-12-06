@@ -1,23 +1,19 @@
 /**
  * @module sidepanel/components/users/BlastRadiusRuleRow
- * @description One rule in the blast-radius report: whether this profile edit
- * moves its verdict about the user, which groups that would touch, and the
- * condition it was judged on.
+ * @description One rule in the blast-radius report: whether this profile edit moves its verdict
+ * about the user, which groups that would touch, and the condition it was judged on.
  *
- * The rule-centric mirror of
- * {@link module:sidepanel/components/users/BlastRadiusGroupRow}: the groups view
- * answers "what access changes", this one "what is driving it".
- *
- * `undetermined` means at least one of the two evaluations produced no answer, so
- * the pair cannot be compared. Its sentence is read from the shared
- * `unevaluableReasonText` table, and it renders **neutral** — nothing failed.
- *
- * "Not in force" is not one thing: `effect.active` is `false` for both a
- * deactivated rule and one Okta reports as `INVALID` (`D-085`). `effect.status`,
- * when present, resolves that — `INVALID` gets the shared `ruleStatusBadge` mark.
- *
- * The expression wraps and never truncates: the clause that decided the verdict is
- * routinely the one past an ellipsis.
+ * @remarks
+ * - The rule-centric mirror of `BlastRadiusGroupRow`. The groups view answers "what access
+ *   changes", this one "what is driving it".
+ * - `undetermined` means at least one of the two evaluations produced no answer, so the pair
+ *   cannot be compared. Its sentence is read from the shared `unevaluableReasonText` table, and
+ *   it renders neutral because nothing failed.
+ * - "Not in force" is not one thing: `effect.active` is `false` for both a deactivated rule and
+ *   one Okta reports as `INVALID`. `effect.status`, when present, resolves that, and `INVALID`
+ *   gets the shared `ruleStatusBadge` mark.
+ * - The expression wraps and never truncates, because the clause that decided the verdict is
+ *   routinely the one past an ellipsis.
  */
 import React, { useId } from 'react';
 import {
@@ -41,7 +37,7 @@ import type { RuleGroupContext } from '../../../shared/ruleEvaluator';
 export interface BlastRadiusRuleRowProps {
   /**
    * One rule's before/after verdict, straight from `BlastRadiusReport.rules`. Its
-   * `ruleName`, `expression` and `targetGroupNames` are untrusted — render only.
+   * `ruleName`, `expression` and `targetGroupNames` are untrusted: render only.
    */
   effect: RuleEffect;
   /**
@@ -50,7 +46,7 @@ export interface BlastRadiusRuleRowProps {
    */
   resolveGroupName?: GroupNameResolver;
   /**
-   * The cascades for the affected groups this rule assigns into — one block per
+   * The cascades for the affected groups this rule assigns into, one block per
    * group, scoped by the caller to groups the report actually moves. Empty renders
    * **no disclosure and no trigger**, never an absence claim.
    */
@@ -60,11 +56,11 @@ export interface BlastRadiusRuleRowProps {
    * the groups/rules pill switch unmounts every row.
    */
   expanded?: boolean;
-  /** Toggle the panel. Absent, no trigger renders — a verb with no handler is omitted. */
+  /** Toggle the panel. Absent, no trigger renders: a verb with no handler is omitted. */
   onToggle?: (ruleId: string) => void;
   /**
    * The **post-draft** user, so the condition can be broken down clause by clause
-   * against the state this edit would create — the same side the badge and
+   * against the state this edit would create, which is the same side the badge and
    * {@link RuleEffect.afterReason} describe.
    *
    * Supplied, the row renders a {@link ClauseLedger} in place of the flat condition
@@ -83,7 +79,7 @@ export interface BlastRadiusRuleRowProps {
 interface TransitionPresentation {
   /** The badge's visible text. The verdict is never carried by colour alone. */
   readonly label: string;
-  /** Badge treatment. `undetermined` is `neutral` — see the module header. */
+  /** Badge treatment. `undetermined` is `neutral`; see the module remarks. */
   readonly variant: BadgeVariant;
   /** Decorative glyph beside the name, or `null` where no direction is claimed. */
   readonly icon: IconType | null;
@@ -132,7 +128,7 @@ const transitionPresentation: Record<RuleTransition, TransitionPresentation> = {
   },
 };
 
-/** A labelled, wrapping metadata line — "Targets", "Reads". */
+/** A labelled, wrapping metadata line: "Targets", "Reads". */
 const MetaLine: React.FC<{ label: string; value: string }> = ({ label, value }) => (
   <p className="text-xs break-words text-neutral-600">
     <span className="font-medium">{label}: </span>

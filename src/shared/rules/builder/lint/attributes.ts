@@ -1,13 +1,16 @@
 /**
  * @module shared/rules/builder/lint/attributes
- * @description Lints that read the org's user-profile schema: an attribute the
- * default user type does not define (with a did-you-mean), a list attribute
- * compared with `==`, and a literal whose type disagrees with the attribute's
- * (`"true"` against a boolean, `"42"` against a number, and the reverse).
+ * @description Lints that read the org's user-profile schema: an attribute the default user type
+ * does not define (with a did-you-mean), a list attribute compared with `==`, and a literal
+ * whose type disagrees with the attribute's (`"true"` against a boolean, `"42"` against a
+ * number, and the reverse).
  *
- * Every lint here needs `ctx.schema` and emits nothing without it. Group rules
- * validate against the default user type only, so its schema is the whole
- * inventory a condition can read.
+ * @remarks
+ * - Every lint here needs `ctx.schema` and emits nothing without it.
+ * - Group rules validate against the default user type only, so its schema is the whole
+ *   inventory a condition can read.
+ *
+ * @see docs/rule-builder.md
  */
 
 import { USER_FIELDS_NOT_FETCHED, USER_TOP_LEVEL_FIELDS } from '../../../ruleEvaluator';
@@ -77,7 +80,7 @@ export function suggestAttribute(name: string, known: readonly string[]): string
 /**
  * `unknown-attribute`: a `user.*` read that names no property of the default
  * user schema and no top-level user field. The fix rewrites the name to the
- * suggestion — the identifier after the last `.`, or the string literal of a
+ * suggestion: the identifier after the last `.`, or the string literal of a
  * computed `user["x"]` read.
  *
  * @param doc - The document.

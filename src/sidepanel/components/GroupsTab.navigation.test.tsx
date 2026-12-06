@@ -218,8 +218,8 @@ beforeEach(() => {
 });
 
 // Scoped to the row, because two rows can share a display name. Setup only: the row
-// used to be expanded first, and has no expansion any more
-// (ADR-0024). The drill is the row's one action.
+// used to be expanded first, and has no expansion any more.
+// The drill is the row's one action.
 async function drillInto(uev: ReturnType<typeof userEvent.setup>, name: string) {
   const row = screen.getByLabelText(`Select ${name}`).closest('[data-group-id]') as HTMLElement;
   const trigger = within(row).getByRole('button', { name: 'View group details' });

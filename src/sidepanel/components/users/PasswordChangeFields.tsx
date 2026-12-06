@@ -1,17 +1,16 @@
 /**
  * @module sidepanel/components/users/PasswordChangeFields
- * @description The body of the Reset Password confirm: which of the four
- * operations to run, and the value when one is needed.
+ * @description The body of the Reset Password confirm: which of the four operations to run, and
+ * the value when one is needed.
  *
- * A pure controlled view — it holds no state, issues nothing, and logs nothing.
- * The password it renders lives in the caller's state for the life of the modal
- * and is dropped when the modal closes.
- *
- * The four modes are one question with four answers, so they are a picker inside
- * one confirm rather than four verbs in the strip. Each carries its consequence
- * beside it, because "reset password" means four materially different things to
- * the person on the other end of the account and the difference is not
- * recoverable from the verb.
+ * @remarks
+ * - A controlled view that issues nothing and logs nothing. Its only state is whether the
+ *   password is revealed. The password itself lives in the caller's state for the life of the
+ *   modal and is dropped when the modal closes.
+ * - The four modes are one question with four answers, so they are a picker inside one confirm
+ *   rather than four verbs in the strip. Each carries its consequence beside it, because "reset
+ *   password" means four materially different things to the person on the other end of the
+ *   account and the difference is not recoverable from the verb.
  */
 import React from 'react';
 import { Button, Eyebrow, IconButton, Input, Select } from '../shared';
@@ -39,8 +38,6 @@ export interface PasswordChangeFieldsProps {
 /**
  * The Reset Password confirm's body: the mode picker, its consequence, and the
  * value field for the two modes that take one.
- *
- * @param props - See {@link PasswordChangeFieldsProps}.
  */
 const PasswordChangeFields: React.FC<PasswordChangeFieldsProps> = ({
   email,

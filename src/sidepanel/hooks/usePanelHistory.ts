@@ -1,26 +1,20 @@
 /**
  * @module sidepanel/hooks/usePanelHistory
- * @description The panel's way back: a memory-only stack of the places the reader
- * left, across every section.
+ * @description The panel's way back: a memory-only stack of the places the reader left,
+ * across every section.
  *
- * A **place** is the active tab plus the rung it is on, read from the address the
- * active tab's `PageHeader` publishes (`PanelAddress.place`). The history is fed by
- * those publications, so every way of moving — a crumb, a row, a cross-section link,
- * the launchpad, the Okta-tab offer — is recorded without any of them knowing.
- *
- * **Only a place the reader acted in is recorded.** A cross-section link passes
- * through the destination tab's old rung (and, for Users, its search root) for a
- * render or two before the deep link lands; recording those would make Back stop
- * at a page the reader never saw. So a gesture inside the panel (a pointer-down or
- * a key-down, captured at the shell) *arms* the place on screen, and only an armed
- * place is pushed when the reader leaves it. The chain of rungs a deep link passes
- * through is never armed, so it is never recorded.
- *
- * **Back pops and never pushes.** There is no Forward: the place Back leaves is
- * dropped, the way a browser's Back would drop it if Forward did not exist.
- *
- * Held in React state and nowhere else — never `chrome.storage`, never IndexedDB.
- * A closed panel starts with no history. Nothing here logs.
+ * @remarks
+ * - A **place** is the active tab plus the rung it is on, read from the address the active
+ *   tab's `PageHeader` publishes (`PanelAddress.place`). The history is fed by those
+ *   publications, so every way of moving (a crumb, a row, a cross-section link, the
+ *   launchpad, the Okta-tab offer) is recorded without any of them knowing.
+ * - Only a place the reader acted in is recorded. A gesture inside the panel (a pointer-down
+ *   or a key-down, captured at the shell) arms the place on screen, and only an armed place
+ *   is pushed when the reader leaves it. The rungs a cross-section deep link passes through
+ *   are never armed, so Back never stops at a page the reader did not see.
+ * - Back pops and never pushes. There is no Forward: the place Back leaves is dropped.
+ * - Held in React state and nowhere else, never `chrome.storage` or IndexedDB. A closed
+ *   panel starts with no history. Nothing here logs.
  */
 import { useCallback, useEffect, useReducer } from 'react';
 import type { PanelAddress } from '../contexts/PanelAddressContext';
@@ -85,7 +79,7 @@ function popTo(entries: readonly PanelPlace[], current: PanelPlace | null) {
 }
 
 /**
- * The history's reducer — pure, so every transition is testable without React.
+ * The history's reducer. Pure, so every transition is testable without React.
  *
  * @param state - The history now.
  * @param action - See {@link PanelHistoryAction}.
@@ -134,13 +128,13 @@ export function backTarget(state: PanelHistoryState): PanelPlace | null {
 export interface UsePanelHistoryOptions {
   /** The active tab's published address, or `null` between publications. */
   address: PanelAddress | null;
-  /** Show a section — the shell's tab change. */
+  /** Show a section: the shell's tab change. */
   onNavigate: (tabId: TabType) => void;
 }
 
 /** What {@link usePanelHistory} returns. */
 export interface UsePanelHistoryResult {
-  /** Where Back goes, or `null` — Back is then omitted, not disabled. */
+  /** Where Back goes, or `null`, in which case Back is omitted, not disabled. */
   target: PanelPlace | null;
   /** Go back one place: show its section, then put its rung back. */
   back: () => void;
@@ -150,8 +144,6 @@ export interface UsePanelHistoryResult {
 
 /**
  * Run the panel's history. Mount once, where the published address is readable.
- *
- * @param options - See {@link UsePanelHistoryOptions}.
  */
 export function usePanelHistory({
   address,

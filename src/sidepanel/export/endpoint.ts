@@ -2,11 +2,12 @@
  * @module sidepanel/export/endpoint
  * @description Pure helper that assembles the Okta list endpoint for an export.
  *
- * Combines a descriptor's base endpoint (or its context-built endpoint for
- * search-to-select entities), its `defaultQuery`, and the admin's optional raw
- * filter expression into a single origin-relative path. The filter value is
- * encoded via `URLSearchParams`, so it is a safe query parameter on the
- * same-origin authenticated GET the content script issues.
+ * @remarks
+ * - It combines a descriptor's base endpoint (or its context-built endpoint, for
+ *   `search-to-select` entities), its `defaultQuery`, and the admin's optional raw filter
+ *   expression into one origin-relative path.
+ * - The filter value is encoded with `URLSearchParams`, so it is a safe query parameter on
+ *   the same-origin authenticated GET that the content script issues.
  */
 
 import type { EntityExport, SelectionTarget } from './types';

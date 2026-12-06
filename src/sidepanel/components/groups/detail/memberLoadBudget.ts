@@ -1,8 +1,8 @@
 /**
  * @module sidepanel/components/groups/detail/memberLoadBudget
- * @description How large a group's roster may be and still load on its own when
- * the group's page opens — on its own so a surface that sends a reader there
- * (Home's task rows) can state the same threshold the page applies.
+ * @description How large a group's roster may be and still load on its own when the group's
+ * page opens. It has its own module so a surface that sends a reader there (Home's task rows)
+ * can state the same threshold the page applies.
  */
 import { OKTA_PAGE_SIZE } from '../../../../shared/utils/oktaPagination';
 

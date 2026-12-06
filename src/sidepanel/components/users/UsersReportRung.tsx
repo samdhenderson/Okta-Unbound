@@ -1,15 +1,17 @@
 /**
  * @module sidepanel/components/users/UsersReportRung
- * @description The Users tab's report rung: the org-wide report of who was refused or
- * locked out today, as its own page on the Users view stack.
+ * @description The Users tab's report rung: the org-wide report of who was refused or locked
+ * out today, as its own page on the Users view stack.
  *
- * A sibling of the search rung, mounted by the tab only while the report is in the view
- * stack: what it reads is kept only while its page is open, as the report's own footnote
- * says, so leaving the page drops it. While mounted, a new tab or org starts the report
- * over: the report is keyed on both. It reads nothing until its own read button is
- * pressed, so there is no fetch here to gate on the tab being shown.
- *
- * The tab's `PageHeader` names the rung; this renders no heading of its own.
+ * @remarks
+ * - A sibling of the search rung. The tab mounts it only while the report is in the view
+ *   stack.
+ * - What it reads is kept only while its page is open, as the report's own footnote says,
+ *   so leaving the page drops it.
+ * - A new tab or org starts the report over, because the report is keyed on both.
+ * - It reads nothing until its own read button is pressed, so there is no fetch to gate on
+ *   the tab being shown.
+ * - The tab's `PageHeader` names the rung. This renders no heading of its own.
  */
 import React from 'react';
 import { useOktaApi } from '../../hooks/useOktaApi';

@@ -1,21 +1,22 @@
 /**
  * @module sidepanel/components/RulesTab
- * @description Rules tab shell: browse, search, filter, and manage group rules.
+ * @description The Rules tab: browse, search, filter, and manage group rules.
  *
- * A thin coordinator that owns cross-cutting shell state (error, the on-open and
- * refresh loads) and composes the rule hooks (`useRulesData` for load/cache,
- * `useRuleLifecycle` for activate/deactivate, `useRulesListState` for search/filter
- * and TabState persistence, `useRulesTabNav` for the rung stack and deep-link
- * navigation) with the rungs: `RulesListRung` at the root, and `RulesTabRungs` for the
- * pushed Duplicates and rule rungs plus the `RuleImpactModal`. Deactivation is gated
- * behind that modal (Feature B).
- *
- * One `PageHeader` serves every rung. The stack holds three kinds of rung
- * (`RulesViewEntry`): a rule's detail, the **Duplicates** rung that **View
- * duplicates** pushes, and the condition **builder**. The builder's drafts
- * (`useRuleDrafts`) live here, so they survive popping the builder and switching
- * tabs; they are never persisted. Another tab can open the builder on a seeded new
- * rule (`ruleSeed`, through `useRuleSeedRequest`).
+ * @remarks
+ * - A thin coordinator. It owns cross-cutting shell state (error, the on-open and refresh
+ *   loads) and composes the rule hooks (`useRulesData` for load and cache, `useRuleLifecycle`
+ *   for activate and deactivate, `useRulesListState` for search, filter and TabState
+ *   persistence, `useRulesTabNav` for the rung stack and deep-link navigation) with the rungs:
+ *   `RulesListRung` at the root, and `RulesTabRungs` for the pushed Duplicates and rule rungs
+ *   plus the `RuleImpactModal`.
+ * - Deactivation is gated behind `RuleImpactModal`.
+ * - One `PageHeader` serves every rung. The stack holds three kinds of rung
+ *   (`RulesViewEntry`): a rule's detail, the **Duplicates** rung that **View duplicates**
+ *   pushes, and the condition **builder**.
+ * - The builder's drafts (`useRuleDrafts`) live here, so they survive popping the builder and
+ *   switching tabs; they are never persisted.
+ * - Another tab can open the builder on a seeded new rule (`ruleSeed`, through
+ *   `useRuleSeedRequest`).
  */
 import React, { useState, useCallback } from 'react';
 import PageHeader from './shared/PageHeader';
@@ -50,20 +51,20 @@ interface RulesTabProps {
   /** Rule id to open the detail rung for when navigated here from another tab. */
   selectedRuleId?: string | null;
   /**
-   * Where inside {@link RulesTabProps.selectedRuleId} to land — one of the rule page's
+   * Where inside {@link RulesTabProps.selectedRuleId} to land: one of the rule page's
    * own verbs, pressed on arrival. Read when the rule is selected; a one-shot.
    */
   selectedRuleDestination?: RuleDestination;
   /** Called once the requested rule has been shown, so the parent can clear it. */
   onRuleSelected?: () => void;
   /**
-   * A new rule another tab asked to draft — the group it feeds, and what else that tab
+   * A new rule another tab asked to draft: the group it feeds, and what else that tab
    * established. Opens the builder on a fresh new-rule draft, once.
    */
   ruleSeed?: RuleBuilderSeed | null;
   /** Called once the seeded builder is open, so the parent can clear the request. */
   onRuleSeedOpened?: () => void;
-  /** Deep-link to a group in the Groups tab (from a rule's target groups, B → A2). */
+  /** Deep-link to a group in the Groups tab (from a rule's target groups). */
   onNavigateToGroup?: (groupId: string) => void;
   /**
    * Open the Export tab on the whole-org Group Rules descriptor. Absent → the strip
@@ -73,7 +74,7 @@ interface RulesTabProps {
   /**
    * Whether this is the selected top-level tab. The tab stays mounted while hidden, so
    * anything that means "on arrival" rather than "on mount" keys off this. Scroll is
-   * not this component's concern — {@link sidepanel/components/TabPanel} preserves the
+   * not this component's concern; {@link sidepanel/components/TabPanel} preserves the
    * shared scroller's offset per tab. Defaults to `true`.
    */
   isActive?: boolean;
@@ -117,7 +118,7 @@ const RulesTab: React.FC<RulesTabProps> = ({
   }, []);
 
   // `oktaOrigin` lets `captureRuleImpact` read the org snapshot's rules instead of
-  // re-paginating `/api/v1/groups/rules` (D-029a).
+  // re-paginating `/api/v1/groups/rules`.
   const api = useOktaApi({
     targetTabId: targetTabId ?? null,
     oktaOrigin,
@@ -183,9 +184,9 @@ const RulesTab: React.FC<RulesTabProps> = ({
         : null;
 
   /**
-   * Load rules on demand from the empty-state prompt inside the list panel — the one
+   * Load rules on demand from the empty-state prompt inside the list panel, the one
    * place an initial load lives. Stabilised so it does not hand `RuleCard`'s memoised
-   * siblings a fresh function identity on every render (`D-046`).
+   * siblings a fresh function identity on every render.
    */
   const handleLoadFromEmptyState = useCallback(() => {
     loadRules(false);

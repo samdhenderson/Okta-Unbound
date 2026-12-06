@@ -22,11 +22,7 @@ interface ValuePopoverProps {
   control: RowPanelControl;
 }
 
-/**
- * The value picker.
- *
- * @param props - See {@link ValuePopoverProps}.
- */
+/** The value picker. */
 const ValuePopover: React.FC<ValuePopoverProps> = ({ row, target, control }) => {
   const { actions, choices, offer } = useSentence();
   const [query, setQuery] = useState('');

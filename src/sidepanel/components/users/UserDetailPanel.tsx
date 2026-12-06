@@ -1,28 +1,24 @@
 /**
  * @module sidepanel/components/users/UserDetailPanel
- * @description The Users tab's selected-user surface: three tabbed panes under one strip.
+ * @description The Users tab's selected-user surface: four tabbed panes (Groups, Apps, Profile,
+ * Activity) under one strip.
  *
- * **Groups**, **Apps** and **Profile** are panes of one card, under a tab strip
- * that sits *above* the card — the same chrome `GroupDetailView` uses.
- *
- * Panes are hidden, not unmounted, and the inactive ones carry the `hidden`
- * **attribute** as well as the class. Each pane owns its filter text, source pills
- * and open disclosures as local state, which unmounting would reset; and jsdom
- * loads no stylesheet, so a class-only hide would leave all three answering
- * `getByRole`.
- *
- * It composes and does not fetch: the user, memberships, apps, schema and display
- * configuration live in {@link sidepanel/hooks/useUsersTabState.useUsersTabState}.
- * Reporting pane changes back is what lets the apps load be deferred until the
- * Apps pane is first asked for.
- *
- * `ProfileSaveModal` is mounted at this level, since a pane owns no dialog. The
- * display editor is not a dialog: the gear switches the Profile pane into
- * customize mode and this rung keeps only the mode flag.
- *
- * Page-level verbs (Compare, Add-to-Group, account state) live in
- * {@link UserActionBar} above this panel, and the comparison is the next rung of
- * the tab's view stack rather than a child here.
+ * @remarks
+ * - The panes are one card, under a tab strip that sits above the card, the same chrome
+ *   `GroupDetailView` uses.
+ * - Panes are hidden, not unmounted, and the inactive ones carry the `hidden` attribute as well as
+ *   the class. Each pane owns its filter text, source pills and open disclosures as local state,
+ *   which unmounting would reset. jsdom loads no stylesheet, so a class-only hide would leave all
+ *   four answering `getByRole`.
+ * - It composes and does not fetch. The user, memberships, apps, schema and display configuration
+ *   live in {@link sidepanel/hooks/useUsersTabState.useUsersTabState}. Reporting pane changes back
+ *   is what lets the apps load be deferred until the Apps pane is first asked for.
+ * - `ProfileSaveModal` is mounted at this level, since a pane owns no dialog. The display editor
+ *   is not a dialog: the gear switches the Profile pane into customize mode and this rung keeps
+ *   only the mode flag.
+ * - Page-level verbs (Compare, Add-to-Group, account state) live in {@link UserActionBar} above
+ *   this panel, and the comparison is the next rung of the tab's view stack rather than a child
+ *   here.
  */
 import React, { useMemo, useState } from 'react';
 import type { AccessNow } from '../../activity/digest/rewind';
@@ -62,7 +58,7 @@ export interface UserDetailPanelProps {
 
   /**
    * The user's memberships, each already classified as direct or rule-based, or
-   * `undefined` when nobody has read them — before the first load, or after one
+   * `undefined` when nobody has read them, before the first load or after one
    * that failed.
    */
   memberships: GroupMembership[] | undefined;
@@ -88,7 +84,7 @@ export interface UserDetailPanelProps {
   /** False when the app pagination walk did not finish; the Apps pane says so. */
   appsComplete: boolean;
   /**
-   * Applications each group grants, keyed by group id — the Groups pane's
+   * Applications each group grants, keyed by group id, the Groups pane's
    * `Also grants:` line. **Absent is not empty**: a group with no entry renders
    * no line rather than claiming it grants nothing.
    */
@@ -108,13 +104,13 @@ export interface UserDetailPanelProps {
   profileConfig: ProfileDisplayConfig;
   /**
    * Applies one configuration change. Record fields (`assign`, `hidden`) arrive as
-   * whole maps by design — pass them straight to the store's `update`.
+   * whole maps by design. Pass them straight to the store's `update`.
    */
   onProfileConfigChange: (patch: Partial<ProfileDisplayConfig>) => void;
   /**
    * Attribute Okta name → the names of the rules that read it *and* currently
-   * grant this user access. Absent attributes carry no mark, and `undefined` — no
-   * rule was consulted — carries no mark anywhere; the Profile pane withholds its
+   * grant this user access. Absent attributes carry no mark, and `undefined` (no
+   * rule was consulted) carries no mark anywhere; the Profile pane withholds its
    * rule-read count and filter with it.
    */
   ruleReads: ProfileRuleReads | undefined;
@@ -125,8 +121,9 @@ export interface UserDetailPanelProps {
 }
 
 /**
- * The Users tab's selected-user detail: one card, three panes — the groups the
- * user is in, the apps they can reach, and the profile attributes the rules read.
+ * The Users tab's selected-user detail: one card, four panes. The groups the user is
+ * in, the apps they can reach, the profile attributes the rules read, and their
+ * System Log activity.
  */
 const UserDetailPanel: React.FC<UserDetailPanelProps> = ({
   user,

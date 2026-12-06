@@ -5,6 +5,8 @@
  * with a playhead whose readout says where each device was right then. Above
  * it, "two places": each sign-in Okta placed somewhere other than a managed
  * device that was checking in minutes before or after.
+ *
+ * @see docs/activity.md
  */
 import React, { useMemo } from 'react';
 import { AlertMessage } from '../../shared';

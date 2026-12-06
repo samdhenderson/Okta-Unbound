@@ -1,9 +1,10 @@
 /**
  * @module sidepanel/components/shared/SelectionChips
- * @description Renders a set of selected items as removable chips — the display half of a multi-select.
+ * @description Renders selected items as removable chips. It is the display half of a
+ * multi-select.
  *
- * Generic over the item type `T`; `getKey`/`getLabel` project each item. Shows
- * `emptyMessage` when empty, and a "Clear all" link when more than one is selected.
+ * @remarks
+ * - Generic over the item type. `getKey` and `getLabel` project each item.
  */
 import Icon from '../shared/Icon';
 

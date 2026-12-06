@@ -1,12 +1,16 @@
 /**
  * @module sidepanel/components/rules/ruleMergeCopy
- * @description Every sentence the merge flow states, built from codes and
- * measured facts — never branched on (`docs/claims.md`).
+ * @description Every sentence the merge flow states, as pure functions of codes and
+ * measured facts.
  *
- * Pure, so the Duplicates rung, the merge verb and the user guide's re-staged
- * confirm all say the same thing. Members sentences come from
- * `shared/rules/ruleTargetFacts`, which holds both variants behind the facts
- * pending verification.
+ * @remarks
+ * - Sentences are built from codes and measured facts, never branched on.
+ * - Pure, so the Duplicates rung, the merge verb and the user guide's re-staged confirm all
+ *   say the same thing.
+ * - Members sentences come from `shared/rules/ruleTargetFacts`, which holds both variants
+ *   behind the facts pending verification.
+ *
+ * @see docs/claims.md
  */
 import type { PreflightRow, VerbPreflight } from '../../selection/verbs/types';
 import type { DuplicateSet, KeptReason, MergeBlock } from '../../../shared/rules/duplicateSets';
@@ -38,7 +42,7 @@ export const mergeVerbLabel = (retireCount: number): string =>
 export const mergeVerbTitle = (keptName: string, setSize: number): string =>
   `Merge ${setSize} rules into ${keptName}`;
 
-/** The retry verb's confirm control — the retire half alone. */
+/** The retry verb's confirm control: the retire half alone. */
 export const retryVerbLabel = (retireCount: number): string => `Retire ${ruleCount(retireCount)}`;
 
 /** The retry confirm's title. */
@@ -50,7 +54,7 @@ export const retryFollowUpLabel = (names: readonly string[]): string =>
 
 /**
  * The Duplicates rung's subtitle: how many sets, how many distinct rules they
- * hold, and how many sets can be merged — `3 sets · 7 rules · 2 mergeable`.
+ * hold, and how many sets can be merged: `3 sets · 7 rules · 2 mergeable`.
  */
 export function duplicatesMeta(sets: readonly DuplicateSet[]): string {
   const rules = new Set(sets.flatMap((set) => set.rules.map((rule) => rule.id))).size;
@@ -59,10 +63,9 @@ export function duplicatesMeta(sets: readonly DuplicateSet[]): string {
 }
 
 /**
- * Why the kept rule is the default, on its row. `null` for a rule the reader
- * picked: the choice is theirs, and no reason is invented for it.
+ * Why the kept rule is the default, on its row. A rule the reader picked has no
+ * reason (`SetChoice.reason` is `null`), so no sentence is built for it.
  *
- * @param reason - The default's reason code.
  * @param rivals - How many other rules the reason was decided against.
  */
 export function keptReasonCopy(reason: KeptReason, rivals: number): string {
@@ -83,7 +86,6 @@ export function keptReasonCopy(reason: KeptReason, rivals: number): string {
 /**
  * Why a merge cannot be offered, as one sentence.
  *
- * @param block - The code.
  * @param context - The facts the sentence states: the typed name, the union
  *   size, and the rule already holding the name when there is one.
  */
@@ -109,8 +111,6 @@ export function mergeBlockCopy(
 
 /**
  * The confirm's refusal sentence when the fresh read stops the merge.
- *
- * @param refusal - The planner's refusal.
  */
 export function mergeRefusalCopy(refusal: MergeRefusal): string {
   switch (refusal.kind) {
@@ -147,8 +147,6 @@ function groupRow(id: string, nameOf: GroupNameLookup, added: boolean): Prefligh
 /**
  * The merge confirm, from the plan the preflight measured.
  *
- * @param plan - The fresh plan.
- * @param nameOf - Group-name lookup for the target rows.
  * @returns The preflight the confirm renders; its `payload` is the plan.
  */
 export function mergePreflight(plan: RuleMergePlan, nameOf: GroupNameLookup): VerbPreflight {

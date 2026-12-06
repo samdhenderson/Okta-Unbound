@@ -1,14 +1,13 @@
 /**
  * @module background/throttledRelay
- * @description Leading-edge + trailing-flush throttle for high-frequency relays.
+ * @description A leading-edge and trailing-flush throttle for high-frequency relays.
  *
- * The first value after a quiet period sends immediately; values arriving inside
- * the window coalesce so only the latest is sent by a trailing flush; a value the
- * caller marks urgent always sends immediately and restarts the window.
- *
- * {@link createLazyThrottledRelay} is the same throttle for a value that is
- * costly to build: it is told only that the source changed, and builds the value
- * for the sends it makes.
+ * @remarks
+ * - The first value after a quiet period sends immediately.
+ * - Values arriving inside the window coalesce, so only the latest is sent by a trailing flush.
+ * - A value the caller marks urgent always sends immediately and restarts the window.
+ * - {@link createLazyThrottledRelay} is the same throttle for a value that is costly to build:
+ *   it is told only that the source changed, and builds the value for the sends it makes.
  */
 
 /** Options for {@link createThrottledRelay}. */
@@ -40,7 +39,7 @@ export interface LazyThrottledRelayOptions<T> {
  * Build a throttled relay that builds its value only when it sends.
  *
  * The caller notifies that its source changed; the value is built by `build`
- * on the leading edge, for an urgent change, and once at the trailing flush —
+ * on the leading edge, for an urgent change, and once at the trailing flush,
  * never for a notification the window coalesces away. The trailing flush
  * therefore carries the source as it stands at the flush.
  *

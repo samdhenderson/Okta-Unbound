@@ -1,9 +1,12 @@
 /**
  * @module guide/shell/FeedbackLink
- * @description The one way out of the guide: an outbound link to GitHub.
+ * @description The guide's one way out: an outbound link to GitHub.
  *
- * Every chapter ends with one. The href is built by `guide/links`, never
- * interpolated here, so the address stays a single source.
+ * @remarks
+ * - Every chapter ends with one. The href is built by `guide/links`, never interpolated
+ *   here, so the address stays a single source.
+ *
+ * @see docs/guide.md
  */
 import React from 'react';
 import Icon from '../../sidepanel/components/shared/Icon';

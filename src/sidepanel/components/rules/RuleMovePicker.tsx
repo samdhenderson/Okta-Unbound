@@ -1,18 +1,18 @@
 /**
  * @module sidepanel/components/rules/RuleMovePicker
- * @description The first step of moving a target group to another rule: pick
- * the destination from the rules this view already loaded.
+ * @description The first step of moving a target group to another rule: pick the destination from
+ * the rules this view already loaded.
  *
- * In memory: the candidates are `shared/rules/moveDestinations`' answer over the
- * loaded rules, the filter narrows them by name or condition as typed, and
- * nothing here sends a request. The rule the group moves off is never offered.
- * The rules left out are counted by reason — already adds the group, Broken,
- * full — so a short list never reads as the whole org.
- *
- * Each candidate is a `ListRow` chosen through a `StretchedButton` radio, with
- * its status, group count and condition. **Review move** is withheld until a
- * destination is chosen; it opens the move's confirm, which re-reads both rules
- * before anything is written.
+ * @remarks
+ * - It works in memory: the candidates are `shared/rules/moveDestinations`' answer over the loaded
+ *   rules, the filter narrows them by name or condition as typed, and nothing here sends a request.
+ * - The rule the group moves off is never offered.
+ * - The rules left out are counted by reason (already adds the group, Broken, full), so a short
+ *   list never reads as the whole org.
+ * - Each candidate is a `ListRow` chosen through a `StretchedButton` radio, with its status, group
+ *   count and condition.
+ * - **Review move** is withheld until a destination is chosen. It opens the move's confirm, which
+ *   re-reads both rules before anything is written.
  */
 import React, { useId, useMemo, useState } from 'react';
 import { Badge, Button, IconButton, Input, ListRow, Modal, StretchedButton } from '../shared';
@@ -193,11 +193,7 @@ const PickerBody: React.FC<Omit<RuleMovePickerProps, 'group'> & { group: TargetG
   );
 };
 
-/**
- * Pick the rule a target group moves to.
- *
- * @param props - See {@link RuleMovePickerProps}.
- */
+/** Pick the rule a target group moves to. */
 const RuleMovePicker: React.FC<RuleMovePickerProps> = ({ group, ...rest }) => (
   <Modal
     isOpen={group !== null}

@@ -1,11 +1,13 @@
 /**
  * @module shared/rules/builder/lint/syntax
- * @description Lints about whether the text is a condition at all: empty,
- * unparseable (with the caret jsep stopped at, and a `=` → `==` fix), past the
- * panel's parse cap, and a root or clause the typed tree infers is never a
- * boolean.
+ * @description Lints about whether the text is a condition at all: empty, unparseable (with the
+ * caret jsep stopped at, and a `=` → `==` fix), past the panel's parse cap, and a root or clause
+ * the typed tree infers is never a boolean.
  *
- * Pure. Reads no context beyond the schema (for a bare attribute's type).
+ * @remarks
+ * - Pure. It reads no context beyond the schema (for a bare attribute's type).
+ *
+ * @see docs/rule-builder.md
  */
 
 import { asBinaryExpression, asLiteral, asUnaryExpression } from '../../clauseShape';
@@ -174,11 +176,12 @@ function treeClausesOf(node: TreeNode, into: TreeNode[]): TreeNode[] {
 /**
  * `not-a-boolean`: on a surface whose result is a boolean (`groupRule`), the
  * condition's root, or one of its clauses (under any negation), infers to a
- * type that is never a boolean — a string or number literal, a call whose
- * catalog result is a string, number or list, arithmetic, text joined with `+`, an array literal, a
- * ternary whose branches share a non-boolean type, or (with a schema) a bare
- * attribute whose schema type is string, number or array. Types are the typed
- * tree's inference, so a type it leaves `unknown` is never reported.
+ * type that is never a boolean: a string or number literal, a call whose
+ * catalog result is a string, number or list, arithmetic, text joined with
+ * `+`, an array literal, a ternary whose branches share a non-boolean type, or
+ * (with a schema) a bare attribute whose schema type is string, number or
+ * array. Types are the typed tree's inference, so a type it leaves `unknown`
+ * is never reported.
  *
  * @param doc - The document.
  * @param ctx - The lint context; only `schema` is read (for attribute types).
@@ -210,7 +213,7 @@ const MAX_BRACE_FIX_PROOFS = 16;
 /**
  * `list-square-brackets`: a list literal written `[a, b]`. It parses here, so a
  * stored rule written that way stays readable, but Okta's expression language
- * is a SpEL subset whose list literal is braced (`{a, b}`) — `[ ]` there only
+ * is a SpEL subset whose list literal is braced (`{a, b}`), and `[ ]` there only
  * reads an item by position. `danger`, with a fix that rewrites the two
  * brackets as braces, offered when the list has no hole (a hole has no braced
  * spelling), the rewrite parses, and the list is among the first

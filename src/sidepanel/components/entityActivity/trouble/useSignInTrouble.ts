@@ -2,9 +2,14 @@
  * @module sidepanel/components/entityActivity/trouble/useSignInTrouble
  * @description The reads behind the org's sign-in trouble report: today, from
  * local midnight to the moment the first read was asked for, one page at a
- * time. Each further read moves the window's end back to the oldest event read,
- * so nothing is read twice and the stretch covered is always stated. Held in
- * memory only; never cached, never logged.
+ * time.
+ *
+ * @remarks
+ * - Each further read moves the window's end back to the oldest event read, so nothing is
+ *   read twice and the stretch covered is always stated.
+ * - Held in memory only; never cached, never logged.
+ *
+ * @see docs/activity.md
  */
 import { useCallback, useState } from 'react';
 import type { ActivityWindow } from '../../../activity/activityWindow';

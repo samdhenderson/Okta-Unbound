@@ -22,7 +22,7 @@ vi.mock('./fetchGroupRulesRequest', async (importOriginal) => ({
   loadOrgRules: vi.fn(),
 }));
 
-// D-106: no caught error or Okta-derived message may reach the logger.
+// No caught error or Okta-derived message may reach the logger.
 const { logError } = vi.hoisted(() => ({ logError: vi.fn() }));
 vi.mock('../../shared/utils/logger', () => ({
   createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: logError }),
@@ -215,7 +215,7 @@ describe('useRulesData loads', () => {
     expect(result.current.apiCost).toBeNull();
   });
 
-  it('logs a fixed string on a failed read, never the caught message or error (D-106)', async () => {
+  it('logs a fixed string on a failed read, never the caught message or error', async () => {
     logError.mockClear();
     loadRulesFromSource.mockRejectedValue(new Error('Group "Secret Name" is invalid'));
     const { result } = renderHook(

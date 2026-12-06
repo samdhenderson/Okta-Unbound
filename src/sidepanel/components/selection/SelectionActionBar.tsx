@@ -1,38 +1,28 @@
 /**
  * @module sidepanel/components/selection/SelectionActionBar
- * @description The Selection rung's verb strip — the wrapper for the basket,
- * following `UserActionBar`'s reference shape.
+ * @description The Selection rung's verb strip: the wrapper for the basket, following
+ * `UserActionBar`'s reference shape.
  *
- * Two verbs act on the whole page, and they sit in different places because
- * `docs/action-bars.md`'s questions separate them.
+ * @remarks
+ * - Two verbs act on the whole page, and they sit in different places because the questions
+ *   in `docs/action-bars.md` separate them.
+ * - `Save as collection` is in the row, and is the strip's one `primary`. Its object is the
+ *   whole basket, and opening the modal counts as acting. Nothing is destroyed, and a saved
+ *   collection can simply be deleted again, so it has no business behind **More** with a
+ *   confirm.
+ * - `Clear all` sits in the tier behind **More**, with a confirm `Modal` stating the
+ *   consequence: nothing re-ticks the basket, so a second press cannot undo the first. It
+ *   is hand-drawn in {@link ActionBarProps.expansion} rather than declared as an
+ *   `ActionDescriptor`, because a descriptor carries no JSX and so cannot hold the
+ *   consequence sentence that sits beside the button.
+ * - Clearing one partition is not here. Its object is one kind's data rather than the whole
+ *   page, so the roster pane offers it on that section (`DetailSection.actions`).
+ * - The band renders whenever there is a basket or a collection, because an org with saved
+ *   collections has something to search and load even with nothing ticked. Both verbs need
+ *   a basket as their object, so they are omitted individually rather than taking the
+ *   search field down with them. A verb with no object is omitted, never shipped disabled.
  *
- * **`Save as collection`** is in the row, and is the strip's one `primary`. Its
- * object is the whole basket, and opening the modal counts as acting — the two
- * questions `primary` asks. It passes the third question too: nothing is
- * destroyed, and a saved collection can simply be deleted again, so it has no
- * business behind **More** with a confirm.
- *
- * **`Clear all`** fails that third question — nothing re-ticks the basket for
- * you, so a second press cannot undo the first. That puts it in the tier, with a
- * confirm `Modal` stating the consequence in plain language, exactly like
- * `UserLifecycleActions`' Suspend. It is hand-drawn in
- * {@link ActionBarProps.expansion} rather than declared as an `ActionDescriptor`
- * for the reason the lifecycle verbs are: a descriptor carries no JSX, so it
- * cannot hold the consequence sentence that has to sit beside the button.
- *
- * Clearing *one* partition is not here at all. Its object is one kind's data
- * rather than the whole page, so it belongs to that section, and the roster
- * pane offers it there (`docs/action-bars.md`, `DetailSection.actions`).
- *
- * ## Why the strip outlives an empty basket
- *
- * It used to render nothing at `total === 0`, which was right when the basket
- * was the only thing this page held. It is not any more: an org with saved
- * collections has something to search and something to load in the Collections
- * pane even with nothing ticked. So the band renders whenever there is a basket **or** a collection,
- * and the two verbs — both of which need a basket as their object — are omitted
- * individually rather than taking the search field down with them. A verb with
- * no object is omitted, never shipped disabled (`docs/claims.md`).
+ * @see docs/action-bars.md
  */
 import React, { useState } from 'react';
 import { ActionBar, Button, Input, Modal, type ActionDescriptor } from '../shared';
@@ -52,7 +42,7 @@ export interface SelectionActionBarProps {
   /**
    * Whether this org has any saved collection.
    *
-   * Keeps the band — and therefore the search field — alive on a page that has
+   * Keeps the band, and therefore the search field, alive on a page that has
    * collections to look through but nothing ticked.
    */
   hasCollections: boolean;
@@ -75,8 +65,6 @@ export interface SelectionActionBarProps {
  * The Selection rung's action strip: `Save as collection` in the row, `Clear
  * all` behind **More** with a confirm modal, and the page's search field in the
  * band's sub-row.
- *
- * @param props - See {@link SelectionActionBarProps}.
  *
  * @example
  * ```tsx

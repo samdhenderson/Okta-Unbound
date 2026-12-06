@@ -1,18 +1,17 @@
 /**
  * @module shared/snapshot/snapshotSync
- * @description The full-walk sync that fills the org snapshot.
+ * @description The full-walk sync that fills the org snapshot. Reach for {@link syncOrg} to
+ * sync every collection of one org, or {@link syncCollection} for one.
  *
- * Each page is written into {@link orgSnapshotStore} as it lands, so a walk
- * survives an MV3 worker suspension and the panel can paint per page. The page
- * transport is injected: this module never touches `chrome.*`. A deletion is
- * only ever concluded from a walk that completed — see {@link runFullWalk}.
- *
- * Each {@link CollectionSpec} carries a `parseVersion`; a spec whose version has
- * moved past the one stored for an org re-walks that collection once.
- *
- * @see {@link module:shared/snapshot/syncMeta} for the freshness decisions.
- * @see {@link module:shared/snapshot/parseVersion} for the version comparison.
- * @see {@link module:shared/utils/oktaPagination} for the walk itself.
+ * @remarks
+ * - Each page is written into {@link orgSnapshotStore} as it lands, so a walk survives an MV3
+ *   worker suspension and the panel can paint per page.
+ * - The page transport is injected. This module never touches `chrome.*`.
+ * - A deletion is only ever concluded from a walk that completed; see {@link runFullWalk}.
+ * - Each {@link CollectionSpec} carries a `parseVersion`. A spec whose version has moved past
+ *   the one stored for an org re-walks that collection once.
+ * - `shared/snapshot/syncMeta` holds the freshness decisions, `shared/snapshot/parseVersion`
+ *   the version comparison, and `shared/utils/oktaPagination` the walk itself.
  */
 
 import type { z } from 'zod';
@@ -66,13 +65,13 @@ const log = createLogger('SnapshotSync');
 export type PageRequest = (url: string, reason?: string) => Promise<PaginatedPageResult>;
 
 /**
- * One leg of a **sharded** collection — a fan-out such as app-group
+ * One leg of a **sharded** collection: a fan-out such as app-group
  * assignments, which Okta exposes only as one listing per app.
  */
 export interface Shard {
   /**
    * Stable identifier for this leg (an app id). The resume unit, and by
-   * convention the key prefix that keeps shards from colliding — see
+   * convention the key prefix that keeps shards from colliding; see
    * {@link CollectionSpec.identify}.
    */
   key: string;
@@ -105,7 +104,7 @@ export interface RangedPlanContext {
   request: PageRequest;
   /**
    * Store rows read while planning under this walk's mark, so a cold collection
-   * paints before its ranges land. Never needed for correctness — the ranges
+   * paints before its ranges land. Never needed for correctness, since the ranges
    * re-read every row.
    */
   write: (rows: unknown[]) => Promise<void>;
@@ -139,7 +138,7 @@ export interface CollectionSpec<T = unknown> {
    * `(origin, collection)` in {@link SyncMeta.parseVersion} when a walk
    * completes; a mismatch makes the next sync attempt a full walk, once.
    *
-   * **Bump it when the request or the write-time transform changes** — a new
+   * **Bump it when the request or the write-time transform changes**: a new
    * `expand=`, a different {@link shards} selection or shard-key grammar, a
    * change to {@link identify}, a new endpoint, or a narrowing schema. **Do not
    * bump it for a read-side change**: the schemas are `.passthrough()`, so a
@@ -202,7 +201,7 @@ export interface WalkOutcome {
    * The failing page's HTTP status when the walk stopped on a
    * {@link PaginatedFetchError}, so a reader can tell a 403 apart from any
    * other failure. `undefined` when the transport produced no status, when the
-   * walk never failed, and for {@link runShardedWalk} even on failure — a
+   * walk never failed, and for {@link runShardedWalk} even on failure, because a
    * fan-out's shards can fail with different statuses.
    */
   status?: number;
@@ -422,7 +421,7 @@ function deltaUrl(spec: CollectionSpec, watermark: string): string {
  * Ask whether this org honours `search=lastUpdated gt …` on this collection.
  *
  * @returns `true` only when the org demonstrably filtered. Every uncertain
- * answer — a failed request, an absent `x-total-count`, a non-zero count — is
+ * answer (a failed request, an absent `x-total-count`, a non-zero count) is
  * `false`, because an unproven filter would let later syncs skip real changes.
  */
 async function probeDeltaSupport(spec: CollectionSpec, request: PageRequest): Promise<boolean> {
@@ -439,7 +438,7 @@ async function probeDeltaSupport(spec: CollectionSpec, request: PageRequest): Pr
  * freshness a delta cannot supply: nothing is updated when a row is deleted, so
  * only a count comparison can observe a deletion.
  *
- * @returns Whether the two agree — `unknown` when Okta did not say.
+ * @returns Whether the two agree; `unknown` when Okta did not say.
  */
 async function runDriftCheck(
   spec: CollectionSpec,
@@ -555,7 +554,7 @@ async function runDelta<T>(
  * keeps:
  *
  * - **The mark is shared across every shard**, so one sweep at the end
- *   reconciles the whole collection — including an app that has disappeared,
+ *   reconciles the whole collection, including an app that has disappeared,
  *   whose rows simply never get re-marked.
  * - **The sweep runs only if every shard finished.** A fan-out that lost a leg
  *   is missing rows, not looking at deletions.
@@ -713,9 +712,9 @@ export async function runShardedWalk<T>(
 
 /**
  * Walk a **ranged** collection: the listing cut into id-ranges, each its own
- * `after=` chain, {@link SHARD_CONCURRENCY} at a time — for a listing whose cost
- * is per row on Okta's side, where one chain is the whole wall-clock. See
- * {@link module:shared/snapshot/rangedWalk}. The rules are {@link runFullWalk}'s:
+ * `after=` chain, {@link SHARD_CONCURRENCY} at a time. It is for a listing whose cost
+ * is per row on Okta's side, where one chain is the whole wall-clock; see
+ * `shared/snapshot/rangedWalk`. The rules are {@link runFullWalk}'s:
  *
  * - **One mark for the whole walk**, planning included, so one sweep at the end
  *   reconciles every row however many ranges read it.
@@ -839,7 +838,7 @@ function walkInFull<T>(spec: CollectionSpec<T>, options: FullWalkOptions): Promi
  *
  * The ladder is {@link nextSyncMode}'s, plus two escalations this function
  * owns: a drift check that does not come back `in-sync` becomes a full walk
- * (`unknown` escalates too — an unanswered question is not an affirmative), and
+ * (`unknown` escalates too, since an unanswered question is not an affirmative), and
  * a collection whose stored `parseVersion` is behind its spec's skips the ladder
  * and walks in full, once.
  *
@@ -926,8 +925,8 @@ function rangeCount(count: number): number {
  * nothing per row, and cut the ordered ids into ranges for the `expand=stats`
  * walk. Groups are not ordered by id, so every cut is a real id from this
  * listing. A cold collection is written from the listing as well, so the rows
- * paint at once and their member counts land with the ranges — absent until
- * then, never zero.
+ * paint at once and their member counts land with the ranges, absent until
+ * then and never zero.
  */
 async function planGroupRanges({ origin, request, write }: RangedPlanContext): Promise<RangedPlan> {
   const cold = (await orgSnapshotStore.countCollection('groups', origin)) === 0;
@@ -993,8 +992,8 @@ export const RULES_SPEC: CollectionSpec = {
 
 /**
  * Plan an apps walk. The apps listing is ordered by id, so the cuts may be made
- * up: from the stored inventory when there is one — exact, so each range is one
- * page — and otherwise one range from the start that splits itself across idle
+ * up: from the stored inventory when there is one (exact, so each range is one
+ * page) and otherwise one range from the start that splits itself across idle
  * seats as soon as its first page shows what the ids look like.
  */
 async function planAppRanges({ origin }: RangedPlanContext): Promise<RangedPlan> {
@@ -1060,7 +1059,7 @@ function sourceAppIdOf(group: StoredGroupSource): string | null {
 }
 
 /**
- * Which apps to walk for group assignments — answered from the stored app
+ * Which apps to walk for group assignments, answered from the stored app
  * inventory's provisioning `features`, at no request cost.
  *
  * An absent `features` array is not evidence of an absent feature, so an
@@ -1069,7 +1068,7 @@ function sourceAppIdOf(group: StoredGroupSource): string | null {
  * nothing.
  *
  * @returns One shard per app worth asking about.
- * @throws When neither source collection has been walked yet — an empty shard
+ * @throws When neither source collection has been walked yet, because an empty shard
  * list would otherwise be recorded as a successful empty walk.
  */
 async function pushEnabledAppShards(origin: string, settled: CollectionSettled): Promise<Shard[]> {
@@ -1107,7 +1106,7 @@ async function pushEnabledAppShards(origin: string, settled: CollectionSettled):
 }
 
 /**
- * The org's app-group assignments — which groups each app pushes or sources. A
+ * The org's app-group assignments: which groups each app pushes or sources. A
  * fan-out, because Okta exposes these only per app.
  *
  * **`identify` is load-bearing.** Okta returns the assigned *group's* id as the
@@ -1143,7 +1142,7 @@ export const APP_GROUPS_SPEC: CollectionSpec = {
  *
  * **Derived collections wait on their inputs, and only on those.** `appGroups`
  * decides what to walk by reading the app inventory, so its shard provider
- * awaits the apps walk — and the groups walk only when it has to fall back to
+ * awaits the apps walk, and the groups walk only when it has to fall back to
  * `APP_GROUP` sources. It starts alongside the independent collections and
  * fans out while groups and rules are still walking. This is the one ordering
  * constraint in the snapshot, and it is a data dependency.

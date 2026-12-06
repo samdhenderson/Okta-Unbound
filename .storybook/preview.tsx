@@ -87,8 +87,7 @@ const preview: Preview = {
     },
     a11y: {
       // Enforced: a story with an axe violation fails the browser test suite
-      // (promoted from the former report-only 'todo' after the a11y cleanup pass,
-      // closing the ADR-0011 follow-up).
+      // (promoted from the former report-only 'todo' after the a11y cleanup pass).
       test: 'error',
     },
     // Side-panel width presets. The extension lives in a Chrome side panel the

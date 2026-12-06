@@ -1,27 +1,22 @@
 /**
- * @module hooks/useOktaApi/appProfileOperations
- * @description Reads behind the assignment-profile scan: an app's user schema,
- * its Okta→App profile mappings, and the paced walk of its assignments.
+ * @module sidepanel/hooks/useOktaApi/appProfileOperations
+ * @description Reads behind the assignment-profile scan: an app's user schema, its Okta to App
+ * profile mappings, and the paced walk of its assignments. The schema and mapping readers are
+ * general, not specific to the scan.
  *
- * Read-only. Every request goes through the scheduler. The schema and mapping
- * readers are general — features-plan **K** (Mappings) reuses them rather than
- * rebuilding them.
- *
- * **What a scan costs.** The preflight reads the schema (`/meta`) and the
- * mappings (`/mappings`), spending **zero** `/api/v1/apps` requests; when no
- * attribute is comparable it stops there. Otherwise the scan, under one plan
- * whose apps leg is held to {@link ASSIGNMENT_SCAN_PACE_PER_MINUTE} requests a
- * minute at `low` priority, walks `/apps/{id}/users?expand=user` and
- * `/apps/{id}/groups` (`ceil(n/200)` pages each), then the members of every
- * assigned group (`/api/v1/groups`, unpaced).
- *
- * **What it keeps.** Each page is reduced as it lands — user id, scope, the
- * comparable values and each mapped value's check — and the embedded Okta user
- * is dropped once its mapping checks are made. Results are cached in the
- * in-memory entity cache at `TTL_SHORT`, never persisted.
- *
- * Logs identifiers, steps and statuses only — never a profile value, an
- * expression, or a response body.
+ * @remarks
+ * - Read-only. Every request goes through the scheduler.
+ * - The preflight reads the schema (`/meta`) and the mappings (`/mappings`), spending zero
+ *   `/api/v1/apps` requests, and stops there when no attribute is comparable.
+ * - Otherwise the scan runs under one plan whose apps leg is held to
+ *   {@link ASSIGNMENT_SCAN_PACE_PER_MINUTE} requests a minute at `low` priority. It walks
+ *   `/apps/{id}/users?expand=user` and `/apps/{id}/groups` (`ceil(n/200)` pages each), then the
+ *   members of every assigned group (`/api/v1/groups`, unpaced).
+ * - Each page is reduced as it lands: user id, scope, the comparable values and each mapped
+ *   value's check. The embedded Okta user is dropped once its mapping checks are made.
+ * - Results are cached in the in-memory entity cache at `TTL_SHORT` and never persisted.
+ * - Logs identifiers, steps and statuses only, never a profile value, an expression, or a
+ *   response body.
  */
 
 import type { CoreApi } from './core';
@@ -70,7 +65,7 @@ import {
 
 const log = createLogger('appProfileOperations');
 
-/** The plan's name — one row in the activity bar for the whole scan. */
+/** The plan's name: one row in the activity bar for the whole scan. */
 export const ASSIGNMENT_SCAN_OPERATION = 'Scan assignment profiles';
 
 /** A read that did not answer, with the status that says why. */
@@ -96,7 +91,7 @@ function statusOf(error: unknown): number {
 
 /**
  * One group as the *Add N users* preflight reads it. `type` is `null` when
- * Okta sent none — never defaulted to `OKTA_GROUP`, because the type is what
+ * Okta sent none. It is never defaulted to `OKTA_GROUP`, because the type is what
  * decides whether people may be added at all.
  */
 export interface GroupForAdd {
@@ -118,7 +113,7 @@ export type AssignmentScanPreflightRead = 'app-user-schema' | 'profile-mappings'
 /**
  * The preflight's answer: what gets compared, and what the scan would cost.
  *
- * `nothing-comparable` is the short-circuit — no attribute a group could hold,
+ * `nothing-comparable` is the short-circuit: no attribute a group could hold,
  * so nothing is scanned and no `/api/v1/apps` request is spent. `counts` and
  * `cost` are `null` when the assignment counts could not be read: the scan can
  * still run, but its cost is not stated.
@@ -152,7 +147,7 @@ export type AssignmentScanOutcome =
 export interface ScanAssignmentProfilesOptions {
   /** The preflight's counts; they price the apps leg `exact`. */
   readonly counts?: AppAssignmentCounts | null;
-  /** Called as each page or group lands — feeds `RunSteps`. */
+  /** Called as each page or group lands; feeds `RunSteps`. */
   readonly onProgress?: (progress: AssignmentScanProgress) => void;
   /** Bypass a cached scan (Rescan). */
   readonly force?: boolean;
@@ -222,8 +217,8 @@ export function createAppProfileOperations(coreApi: CoreApi, deps: AppProfileOpe
   };
 
   /**
-   * List profile mappings (`GET /api/v1/mappings`) by source and/or target —
-   * `id`, `source` and `target` only. Okta documents that a `targetId` returns
+   * List profile mappings (`GET /api/v1/mappings`) by source and/or target,
+   * returning `id`, `source` and `target` only. Okta documents that a `targetId` returns
    * only mappings with that `target.id`; the rows are checked anyway.
    *
    * @throws {@link PaginatedFetchError} when a page fails.
@@ -319,10 +314,11 @@ export function createAppProfileOperations(coreApi: CoreApi, deps: AppProfileOpe
 
   /**
    * Everything the before-scan offer needs: what gets compared and what the
-   * scan costs. Reads the schema and mappings first and stops — spending no
-   * `/api/v1/apps` request — when nothing is comparable; only then the
+   * scan costs. Reads the schema and mappings first and stops, spending no
+   * `/api/v1/apps` request, when nothing is comparable; only then the
    * assignment counts, cached under `cacheKeys.appAssignmentCounts`.
    *
+   * @param appId - The app to prepare the scan for.
    * @returns An {@link AssignmentScanPreflight}. Never throws.
    */
   const prepareAssignmentScan = async (appId: string): Promise<AssignmentScanPreflight> => {
@@ -594,7 +590,7 @@ export function createAppProfileOperations(coreApi: CoreApi, deps: AppProfileOpe
 
   /**
    * Every app a group is assigned to (`GET /api/v1/groups/{id}/apps`), walked to
-   * the end — the apps anyone added to the group also receives. Never cached.
+   * the end: the apps anyone added to the group also receives. Never cached.
    *
    * @returns The apps, or the failure. Never throws.
    */

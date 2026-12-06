@@ -2,11 +2,13 @@
  * @module sidepanel/hooks/useCopyToClipboard
  * @description Shared copy-to-clipboard hook with a transient "copied" confirmation.
  *
- * Centralizes the copy-then-confirm pattern used by {@link CopyButton} and the
- * inline id-copy affordances: `copy(text)` writes via the async Clipboard API,
- * flips `copied` on for {@link COPIED_RESET_MS}, and fails quietly when the
- * clipboard is blocked (permissions / insecure context) so callers never see an
- * unhandled rejection. The reset timer is cleared on unmount.
+ * @remarks
+ * - Centralizes the copy-then-confirm pattern used by {@link CopyButton} and the inline
+ *   id-copy affordances.
+ * - `copy(text)` writes via the async Clipboard API and flips `copied` on for 1.5 s
+ *   (`COPIED_RESET_MS`). A blocked clipboard (permissions or insecure context) fails
+ *   quietly, so callers never see an unhandled rejection.
+ * - The reset timer is cleared on unmount.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 

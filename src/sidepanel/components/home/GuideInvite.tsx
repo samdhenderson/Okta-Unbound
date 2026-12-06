@@ -1,9 +1,13 @@
 /**
  * @module sidepanel/components/home/GuideInvite
- * @description The first-run invitation on Home: what Home is, and the way to
- * the user guide. It sits above Spine and stays until the reader answers it —
- * open the guide, or dismiss it. Closing the panel is not an answer
- * (`docs/guide.md`).
+ * @description The first-run invitation on Home: what Home is, and the way to the user guide.
+ * It sits above Spine, Home's container of tasks.
+ *
+ * @remarks
+ * - It stays until the reader answers it, by opening the guide or dismissing it. Closing the
+ *   panel is not an answer.
+ *
+ * @see docs/guide.md
  */
 import React from 'react';
 import Button from '../shared/Button';
@@ -16,11 +20,7 @@ export interface GuideInviteProps {
   onDismiss: () => void;
 }
 
-/**
- * Render the invitation.
- *
- * @param props - See {@link GuideInviteProps}.
- */
+/** Render the invitation. */
 const GuideInvite: React.FC<GuideInviteProps> = ({ onOpenGuide, onDismiss }) => (
   <section
     aria-label="User guide invitation"

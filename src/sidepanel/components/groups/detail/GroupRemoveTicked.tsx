@@ -1,14 +1,16 @@
 /**
  * @module sidepanel/components/groups/detail/GroupRemoveTicked
- * @description *Remove from this group*, behind the selection bar's **More**:
- * the control with its consequence stated beside it, in the danger text tone.
+ * @description *Remove from this group*, behind the selection bar's **More**: the control,
+ * with its consequence stated beside it in the danger text tone.
  *
- * The press opens the shared write flow and writes nothing itself, so the
- * button is `secondary` — red is spent on the confirm inside the dialog, which
- * derives its tone from the write (`docs/action-bars.md`, *A press that opens a
- * confirm is never red*). What is danger-toned here is the consequence sentence,
- * and it is not hand-written: it is the recorded write's own reversibility line
- * (`shared/reversibility`), the same sentence the confirm states.
+ * @remarks
+ * - The press opens the shared write flow and writes nothing itself, so the button is
+ *   `secondary`. Red is spent on the confirm inside the dialog, which derives its tone from
+ *   the write.
+ * - The danger-toned sentence is not hand-written. It is the recorded write's reversibility
+ *   line (`shared/reversibility`), the same sentence the confirm states.
+ *
+ * @see docs/action-bars.md
  */
 import React from 'react';
 import { Button, Eyebrow } from '../../shared';

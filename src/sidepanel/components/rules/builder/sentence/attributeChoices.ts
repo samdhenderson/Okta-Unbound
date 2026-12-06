@@ -1,16 +1,18 @@
 /**
  * @module sidepanel/components/rules/builder/sentence/attributeChoices
- * @description The attributes the sentence editor's pickers list, and whether
- * the editor may call an attribute unknown.
+ * @description The attributes the sentence editor's pickers list, and whether the editor may
+ * call an attribute unknown.
  *
- * Attributes come from the host, per source (`AttributeOptions`); the surface
- * decides which sources are listed (`SURFACES[surface].sources`). A choice's
- * type is the schema's, else the listed JSON-schema type, else `unknown` —
- * never a guess.
+ * @remarks
+ * - Attributes come from the host, per source (`AttributeOptions`). The surface decides which
+ *   sources are listed (`SURFACES[surface].sources`).
+ * - A choice's type is the schema's, else the listed JSON-schema type, else `unknown`. It is
+ *   never guessed.
+ * - An attribute is called unknown only when the schema was loaded and neither it, the listed
+ *   attributes nor Okta's top-level user fields have it. The `unknown-attribute` lint reads
+ *   it the same way.
  *
- * An attribute is called unknown only when the schema was loaded and neither
- * it, the listed attributes nor Okta's top-level user fields have it — the
- * same reading the `unknown-attribute` lint makes.
+ * @see docs/rule-builder.md
  */
 import { SURFACES, type SourceId, type Surface } from '../../../../../shared/rules/dialect/catalog';
 import {

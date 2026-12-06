@@ -1,20 +1,19 @@
 /**
  * @module sidepanel/components/users/comparison/attributeParity
- * @description The pure row model behind the comparison's Attributes dimension — a value diff, not a set diff.
+ * @description The pure row model behind the comparison's Attributes dimension: a value diff, not
+ * a set diff.
  *
- * A row is a derived fact and never carries edit state: the Attributes tab's
- * editors keep their own drafts and join back by `name`. `verdict` states what
- * Okta holds, so an unsaved keystroke never moves it. Attributes feed no part of
- * `overallSimilarity`, which averages the groups and apps Jaccard terms only.
- *
- * Categories, order, labels and visibility come from the same
- * {@link ProfileDisplayConfig} the Profile pane uses, and category resolution
- * matches `profileAttributeBlocks` — an assignment pointing at a deleted category
- * falls to Uncategorized in both places.
- *
- * Security: names, labels and values are untrusted tenant data and frequently
- * PII. Nothing here logs; security-sensitive keys are filtered upstream by
- * `allProfileAttributes`.
+ * @remarks
+ * - A row is a derived fact and never carries edit state. The Attributes tab's editors keep their
+ *   own drafts and join back by `name`, and `verdict` states what Okta holds, so an unsaved
+ *   keystroke never moves it.
+ * - Attributes feed no part of `overallSimilarity`, which averages the groups and apps Jaccard
+ *   terms only.
+ * - Categories, order, labels and visibility come from the same {@link ProfileDisplayConfig} the
+ *   Profile pane uses, and category resolution matches `profileAttributeBlocks`: an assignment
+ *   pointing at a deleted category falls to Uncategorized in both places.
+ * - Names, labels and values are untrusted tenant data and frequently PII. Nothing here logs;
+ *   security-sensitive keys are filtered upstream by `allProfileAttributes`.
  */
 import type { OktaUser } from '../../../../shared/types';
 import type { OktaUserProfileSchema } from '../../../../shared/schemas/okta';
@@ -29,10 +28,10 @@ import { UNCATEGORIZED } from '../profileAttributeBlocks';
 /**
  * How one attribute's two values relate.
  *
- * - `same` — both sides non-empty and equal.
- * - `differs` — both sides non-empty and unequal.
- * - `onlyContext` / `onlyCompared` — exactly one side has a value.
- * - `bothEmpty` — the attribute exists in the org but is unset on both users.
+ * - `same`: both sides non-empty and equal.
+ * - `differs`: both sides non-empty and unequal.
+ * - `onlyContext` / `onlyCompared`: exactly one side has a value.
+ * - `bothEmpty`: the attribute exists in the org but is unset on both users.
  *
  * Only the middle three count as a difference (see {@link isDifference}):
  * `bothEmpty` is an absence of information, not a disagreement.
@@ -41,15 +40,24 @@ export type AttributeVerdict = 'same' | 'differs' | 'onlyContext' | 'onlyCompare
 
 /** One attribute, and how the two users' values for it compare. */
 export interface AttributeParityRow {
-  /** {@link AttributeDescriptor.key} — `'status'` for a top-level field, `'profile.<name>'` for a profile one. */
+  /**
+   * {@link AttributeDescriptor.key}: `'status'` for a top-level field, `'profile.<name>'` for a
+   * profile one.
+   */
   readonly key: string;
-  /** The attribute's bare Okta name — the join key the config, the rule reads and the schema all share. **Untrusted.** */
+  /**
+   * The attribute's bare Okta name: the join key the config, the rule reads and the schema all
+   * share. **Untrusted.**
+   */
   readonly name: string;
-  /** Human label from the schema, or a humanized name. **Untrusted** — render escaped, never log. */
+  /** Human label from the schema, or a humanized name. **Untrusted**: render escaped, never log. */
   readonly label: string;
   /** Which source the attribute came from. */
   readonly kind: AttributeKind;
-  /** The context user's (baseline's) stringified value; `''` when unset. **Untrusted, frequently PII.** */
+  /**
+   * The context user's (baseline's) stringified value; `''` when unset. **Untrusted, frequently
+   * PII.**
+   */
   readonly contextValue: string;
   /** The compared user's stringified value; `''` when unset. **Untrusted, frequently PII.** */
   readonly comparedValue: string;
@@ -71,9 +79,15 @@ export interface AttributeParityResult {
   readonly rows: AttributeParityRow[];
   /** Rows `config.hidden` suppresses, kept whole so the UI can reveal them on demand. */
   readonly hiddenRows: AttributeParityRow[];
-  /** How many of {@link hiddenRows} actually differ — the number behind "3 differing attributes hidden by your display config". */
+  /**
+   * How many of {@link hiddenRows} actually differ: the number behind "3 differing attributes
+   * hidden by your display config".
+   */
   readonly hiddenDifferences: number;
-  /** How many of {@link rows} differ. Hidden differences are counted separately, so the two sum to the total. */
+  /**
+   * How many of {@link rows} differ. Hidden differences are counted separately, so the two sum to
+   * the total.
+   */
   readonly differenceCount: number;
 }
 

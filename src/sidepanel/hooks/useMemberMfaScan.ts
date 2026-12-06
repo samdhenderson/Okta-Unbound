@@ -2,11 +2,12 @@
  * @module sidepanel/hooks/useMemberMfaScan
  * @description Per-group MFA-enrollment scan state machine.
  *
- * Owns the scan's lifecycle status, its per-member results, and restoring a previously
- * cached scan for the group on mount, so both surfaces that offer the scan share one
- * confirm/cancel/cache-restore wiring. The scan itself is one
- * `GET /api/v1/users/{id}/factors` per member, issued through `useOktaApi().scanGroupMfa`
- * as `low`-priority, cancellable scheduler requests.
+ * @remarks
+ * - Owns the scan's lifecycle status, its per-member results, and restoring a previously cached
+ *   scan for the group on mount, so both surfaces that offer the scan share one
+ *   confirm/cancel/cache-restore wiring.
+ * - The scan itself is one `GET /api/v1/users/{id}/factors` per member, issued through
+ *   `useOktaApi().scanGroupMfa` as `low`-priority, cancellable scheduler requests.
  */
 import { useState, useEffect, useCallback } from 'react';
 import { useOktaApi } from './useOktaApi';
@@ -41,7 +42,7 @@ export function mfaScanNeedsConfirm(memberCount: number): boolean {
 export interface UseMemberMfaScanOptions {
   /** Okta group id the scan is scoped to; also the cache key's scope. */
   groupId: string;
-  /** The group's current member set — `runScan` scans exactly these ids. */
+  /** The group's current member set: `runScan` scans exactly these ids. */
   members: OktaUser[];
   /** Browser tab hosting the Okta session the scan's requests are routed to. */
   targetTabId: number | undefined;
@@ -65,7 +66,7 @@ export interface UseMemberMfaScanResult {
 
 /**
  * Owns one group's MFA-enrollment scan: lifecycle status, results, and restoring a
- * previously cached scan for `groupId` on mount. Never auto-runs — `runScan` is always
+ * previously cached scan for `groupId` on mount. Never auto-runs: `runScan` is always
  * an explicit caller action.
  */
 export function useMemberMfaScan({
@@ -103,7 +104,7 @@ export function useMemberMfaScan({
       // Cache the scan so navigating away and back restores it without rescanning.
       setEntry(cacheKeys.mfaScan(groupId), result);
     } catch (err) {
-      // Throws: scanGroupMfa's scheduler path; its message can be Okta's errorSummary. Fixed string only (D-187).
+      // Throws: scanGroupMfa's scheduler path; its message can be Okta's errorSummary. Fixed string only.
       log.error('MFA scan failed');
       setScanFailure(readFailureOf(err));
       setScanStatus('error');

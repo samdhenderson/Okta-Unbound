@@ -1,13 +1,14 @@
 /**
  * @module sidepanel/components/apps/profiles/profiles.fixtures
- * @description Fake data for the Profiles pane's stories and tests: one app,
- * three assigned groups, and a scan whose analysis — run by the real
- * {@link module:sidepanel/components/apps/profiles/assignmentProfiles} — lands
- * someone in every outcome: covered, one group away (an Okta group and a
- * directory-imported one), near two groups, and no fit.
+ * @description Fake data for the Profiles pane's stories and tests: one app, three assigned
+ * groups, and a scan whose analysis lands someone in every outcome: covered, one group away (an
+ * Okta group and a directory-imported one), near two groups, and no fit.
  *
- * Every id, name and address is a placeholder (`0oaFAKE…`, `00gFAKE…`,
- * example.com). No real org data.
+ * @remarks
+ * - The analysis is run by the real
+ *   {@link module:sidepanel/components/apps/profiles/assignmentProfiles}.
+ * - Every id, name and address is a placeholder (`0oaFAKE…`, `00gFAKE…`, example.com). No real
+ *   org data.
  */
 import type { GroupType } from '@/shared/types';
 import type { ComparableAttributeSet, MappingCheck } from '@/shared/appProfiles/appUserSchema';
@@ -168,7 +169,7 @@ export const PROFILES_RESULTS = profileResults(
 
 /**
  * The same people, with a group-assigned person whose profile the groups would
- * not give them — so the self-check disagrees and every match is withheld.
+ * not give them, so the self-check disagrees and every match is withheld.
  */
 export const DISAGREEING_SCAN: AssignmentScanData = {
   ...PROFILES_SCAN,

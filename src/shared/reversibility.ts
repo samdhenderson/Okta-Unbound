@@ -1,31 +1,29 @@
 /**
  * @module shared/reversibility
- * @description What each recorded write can and cannot take back, as data — the
- * one source both History and every confirm read.
+ * @description What each recorded write can and cannot take back, as data. It is the one source
+ * both History and every confirm read.
  *
- * Two tables keyed on the same closed union, so they cannot drift apart and a
- * new {@link ActionType} breaks the build until someone writes down what undoing
- * it would mean:
+ * @remarks
+ * - Two tables keyed on the same closed union, so they cannot drift apart and a new
+ *   {@link ActionType} breaks the build until someone writes down what undoing it would mean.
+ * - {@link NOT_UNDOABLE_TYPE} and {@link NOT_UNDOABLE_STATUS} say why History refuses to undo an
+ *   entry, as a typed {@link NotUndoableCode}. The row's short and long sentences are in
+ *   {@link NOT_UNDOABLE_TEXT}. They are read by `hooks/useUndoAction` and the History rows, and
+ *   nothing decides anything from the copy.
+ * - {@link CONFIRM_REVERSAL} is the one sentence a confirm states **before** the write, through
+ *   {@link reversibilityLine}. A surface never hand-writes its own "cannot be undone": it
+ *   declares which entry it records, and the line follows from that.
+ * - {@link writeTone} is the one rule for the confirm control's colour. `danger` marks the
+ *   press that writes something away (a removal, a stop, a write with no prior state to put
+ *   back) and nothing else. It is computed from two declared codes, never chosen per surface and
+ *   never read off a sentence.
  *
- * - {@link NOT_UNDOABLE_TYPE} / {@link NOT_UNDOABLE_STATUS} — why History refuses
- *   to undo an entry, as a typed {@link NotUndoableCode}, with the row's short and
- *   long sentences in {@link NOT_UNDOABLE_TEXT}. Read by `hooks/useUndoAction` and
- *   the History rows; nothing decides anything from the copy.
- * - {@link CONFIRM_REVERSAL} — the one sentence a confirm states **before** the
- *   write, through {@link reversibilityLine}. A surface never hand-writes its
- *   own "cannot be undone": it declares which entry it records, and the line
- *   follows from that.
- *
- * And one rule for the confirm control's colour, {@link writeTone}: `danger`
- * marks the press that writes something away — a removal, a stop, a write with
- * no prior state to put back — and nothing else. It is computed from two declared
- * codes, never chosen per surface and never read off a sentence
- * (`docs/claims.md`).
+ * @see docs/selection-verbs.md
  */
 import type { ActionType, UndoAction } from './undoTypes';
 
 /**
- * A write this app performs that History does not record — it is kept in the
+ * A write this app performs that History does not record: it is kept in the
  * audit trail only. Named here so its reversal is declared like every other
  * write's rather than written by hand at the confirm.
  */
@@ -37,10 +35,10 @@ export type ReversibleAs = ActionType | UnrecordedWrite;
 /**
  * How a write can be taken back.
  *
- * - `undoable` — History keeps what it replaced, and Undo there writes it back.
- * - `new-run` — no restore; reversing it is a fresh write with its own
+ * - `undoable`: History keeps what it replaced, and Undo there writes it back.
+ * - `new-run`: no restore; reversing it is a fresh write with its own
  *   confirmation, and not a mirror image of this one.
- * - `none` — nothing to put back at any cost: Okta returns no prior value (a
+ * - `none`: nothing to put back at any cost: Okta returns no prior value (a
  *   password), or the prior entities are gone (merged-away rules).
  */
 export type Reversibility = 'undoable' | 'new-run' | 'none';
@@ -215,7 +213,7 @@ export const NOT_UNDOABLE_TEXT: Record<NotUndoableCode, NotUndoableText> = {
 };
 
 /**
- * The confirm's one sentence on whether, and how, a write can be reversed —
+ * The confirm's one sentence on whether, and how, a write can be reversed,
  * stated before the press, in the present tense, beside the control.
  *
  * Keyed on the same union as {@link REVERSIBILITY}, so every write a confirm can
@@ -263,10 +261,10 @@ export function reversibilityLine(as: ReversibleAs): string {
  * What a write does to the thing it acts on, from the reader's side. A **code**:
  * {@link writeTone} reads it, no copy does.
  *
- * - `adds` — grants something (a membership, a rule turned on, a new rule).
- * - `changes` — rewrites a value in place (an attribute, a rule's groups).
- * - `removes` — takes something away (a membership).
- * - `stops` — switches something off (a rule turned off).
+ * - `adds`: grants something (a membership, a rule turned on, a new rule).
+ * - `changes`: rewrites a value in place (an attribute, a rule's groups).
+ * - `removes`: takes something away (a membership).
+ * - `stops`: switches something off (a rule turned off).
  */
 export type WriteEffect = 'adds' | 'changes' | 'removes' | 'stops';
 

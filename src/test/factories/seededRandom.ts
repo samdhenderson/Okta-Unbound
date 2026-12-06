@@ -1,8 +1,11 @@
 /**
  * @module test/factories/seededRandom
- * @description A small seeded pseudo-random generator for property-style tests,
- * so a generated case set is the same on every run and a failure names the
- * seed that reproduces it. No dependency: mulberry32 over a 32-bit state.
+ * @description A small seeded pseudo-random generator for property-style tests.
+ *
+ * @remarks
+ * - A generated case set is the same on every run, so a failure names the seed that
+ *   reproduces it.
+ * - No dependency: mulberry32 over a 32-bit state.
  */
 
 /** A deterministic random source. */

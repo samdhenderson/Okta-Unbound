@@ -1,26 +1,18 @@
 /**
  * @module sidepanel/components/activity/hatches
- * @description The repeating-gradient patterns the activity bar's tracks are
- * filled with, in one place.
+ * @description The repeating-gradient patterns the activity bar's tracks are filled with, in
+ * one place: {@link QUEUED_DASHES}, {@link COOLDOWN_HATCH} and {@link UNKNOWN_HATCH}.
  *
- * The bar separates four or five states on a track eight pixels tall without
- * leaning on hue, so **form is the carrier**: solid, dashed and hatched, each at
- * a deliberately different angle so two are never confusable when their colours
- * are close.
- *
- * | Pattern                    | Angle  | Says                                  |
- * | -------------------------- | ------ | ------------------------------------- |
- * | {@link QUEUED_DASHES}      | 90°    | work waiting its turn                 |
- * | {@link COOLDOWN_HATCH}     | 135°   | this bucket is gated                  |
- * | {@link UNKNOWN_HATCH}      | 135°   | there is no budget reading to draw    |
- *
- * A pattern that encodes a meaning is a token, so two lanes that mean the same
- * thing cannot drift apart. All three are static — there is no motion to
- * suppress under `prefers-reduced-motion`.
+ * @remarks
+ * - The bar separates its states on a thin track without leaning on hue, so form is the
+ *   carrier: solid, dashed and hatched.
+ * - A pattern that encodes a meaning is a token, so two lanes that mean the same thing cannot
+ *   drift apart.
+ * - All three are static, so there is no motion to suppress under `prefers-reduced-motion`.
  */
 
 /**
- * Vertical dashes marking the **queued** extension of a lane — enqueued or
+ * Vertical dashes marking the **queued** extension of a lane: enqueued or
  * planned work that has not been dispatched. Vertical where the others are
  * diagonal, because it sits immediately beside the solid running fill in the
  * same indigo family.

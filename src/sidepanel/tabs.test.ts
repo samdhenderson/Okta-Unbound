@@ -55,7 +55,7 @@ describe('TAB_DEFS', () => {
 
 describe('LAUNCHPAD_SECTIONS', () => {
   it('lists every section, Selection included, in registry order', () => {
-    // Selection joined Go to (ADR-0027): the selection count reaches it only
+    // Selection joined Go to: the selection count reaches it only
     // while something is ticked, and Go to is how saved Collections are reached
     // with nothing ticked. Compared whole, not counted, so a future section
     // cannot quietly drop out of Go to.

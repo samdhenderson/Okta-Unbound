@@ -1,68 +1,38 @@
 /**
  * @module sidepanel/selection/collectionStore
- * @description Saved collections: a cohort the reader named and chose to keep.
+ * @description Saved collections: a cohort the reader named and chose to keep. Unlike the
+ * in-memory basket in {@link module:sidepanel/selection/selectionStore}, a collection exists
+ * because someone typed a name for it, it is capped, and it is individually deletable.
  *
- * {@link module:sidepanel/selection/selectionStore} holds the basket in memory
- * and writes nothing to disk, because a basket is a by-product of ticking boxes
- * and has no bound. Its module doc names the sanctioned way to keep one anyway:
- * *a cohort worth keeping is kept deliberately, as a saved set*. This is that
- * store, and every difference from the basket follows from the word
- * **deliberately** — a collection exists because someone typed a name for it,
- * it is capped, and it is individually deletable.
+ * @remarks
+ * - Storage is one `chrome.storage.local` key holding one JSON blob, arranged like
+ *   {@link module:shared/storage/workingSetStore}: a versioned envelope, rows filed under the
+ *   org origin they came from, a `normalizeFile` that treats whatever is on disk as untrusted,
+ *   pure reducers testable without React, and fire-and-forget writes that log and never throw.
+ *   It sits beside the basket rather than in `shared/storage/` because a row's `kind` is
+ *   `SelectionKind` and that union lives here, and `src/shared/` must not import
+ *   `src/sidepanel/`. Nothing outside the side panel reads a collection.
+ * - A row stores a `kind` and an `id`. It stores a `name` **only for users**, and only when the
+ *   reader left "remember display names" on. Groups, rules and apps are in the org snapshot,
+ *   so `useOrgEntityIndex.lookup` names one with no request, and the whole access-policy list
+ *   arrives in a single shared fetch. The snapshot holds no user rows, so `lookup` answers
+ *   `unknown` for a user id and each name costs one `GET /api/v1/users/{id}`. Those calls all
+ *   key to the same scheduler bucket, which admits four at a time, so naming a 1,200-person
+ *   cohort from ids alone is roughly 300 sequential rounds, half a minute to two minutes of
+ *   sustained traffic that can trip the rate-limit cooldown and stall every interactive click
+ *   sharing that bucket.
+ * - At the caps, one org's worst case is {@link COLLECTION_LIMIT} x {@link COLLECTION_ROW_LIMIT}
+ *   display names in plaintext. `docs/security.md` section 7 and `docs/security-risks.md` #9
+ *   carry that number.
+ * - Caps are enforced in the writer **and** re-applied in `normalizeFile`, so no caller and no
+ *   hand-edited file can bypass them. An over-cap write is refused **whole** rather than
+ *   truncated, and says so: a collection that quietly dropped 200 people would make every count
+ *   downstream wrong, and the next thing that happens to a cohort is a bulk write.
+ * - A collection has no expiry. It is a decision the reader made and only they should undo it,
+ *   as with `pinned` in `workingSetStore`, which is also capped and never expires. The cap is
+ *   the sole bound.
  *
- * One `chrome.storage.local` key holding one JSON blob, arranged like
- * {@link module:shared/storage/workingSetStore}: a versioned envelope, rows
- * filed under the org origin they came from, a `normalizeFile` that treats
- * whatever is on disk as untrusted, pure reducers that are testable without
- * React, and fire-and-forget writes that log and never throw.
- *
- * It sits beside the basket rather than in `shared/storage/` with its template,
- * because a row's `kind` is `SelectionKind` and that union lives here.
- * `src/shared/` must not import `src/sidepanel/` (`shared/utils/oktaId.ts`), and
- * the alternative — a second kind union in `shared/` that has to agree with this
- * one — is the duplication `selectionStore` already refuses for the same reason.
- * Nothing outside the side panel reads a collection.
- *
- * ## Ids always, display names only where they buy something
- *
- * A row stores a `kind` and an `id`. It stores a `name` **only for users**, and
- * only when the reader left "remember display names" on.
- *
- * The asymmetry is not squeamishness, it is arithmetic. Groups, rules and apps
- * are in the org snapshot, so `useOrgEntityIndex.lookup` names one in O(1) with
- * no request at all; the whole access-policy list arrives in a single shared
- * fetch. Users are in none of that — the snapshot deliberately holds no user
- * rows, so `lookup` answers `unknown` for a user id and each name costs one
- * `GET /api/v1/users/{id}`. Those calls all key to the same scheduler bucket,
- * which admits **four** at a time, so naming a 1,200-person cohort from ids
- * alone is roughly 300 sequential rounds: half a minute to two minutes of
- * sustained traffic that will likely trip the rate-limit cooldown and stall
- * every interactive click sharing that bucket.
- *
- * So a user row may carry its name, and the reader is told what that costs
- * either way. Nothing else ever does. If OR-ed `id eq` on `/api/v1/users` is
- * ever verified against a real org, users join the free side and `name` simply
- * stops being written — it is optional already, so no stored file has to move.
- *
- * ## What that means for the file
- *
- * At the caps below, one org's worst case is {@link COLLECTION_LIMIT} ×
- * {@link COLLECTION_ROW_LIMIT} display names in plaintext. That is a real
- * number and it is stated rather than discovered: `docs/security.md` §7 and
- * `docs/security-risks.md` #9 carry it, and `docs/adr/0006-saved-collections.md`
- * carries the argument for why a named set may hold what a basket may not.
- *
- * Caps are enforced in the writer **and** re-applied in `normalizeFile`, so no
- * caller can bypass them and a hand-edited file cannot either. An over-cap write
- * is refused **whole** rather than truncated, and says so: a collection that
- * quietly dropped 200 people would make every count downstream a lie, and the
- * next thing that happens to a cohort is a bulk write.
- *
- * ## No expiry
- *
- * A collection is a decision the reader made, and only they should undo it —
- * the same argument `workingSetStore` gives for `pinned`, which is also capped
- * and also never expires. The cap is the sole bound.
+ * @see docs/security.md
  */
 import { createLogger } from '../../shared/utils/logger';
 import type { SelectionKind } from './selectionStore';
@@ -75,7 +45,7 @@ export const COLLECTIONS_STORAGE_KEY = 'okta_unbound_collections';
 /**
  * How many collections are kept per org.
  *
- * A backstop rather than a UX opinion, in `PINNED_LIMIT`'s sense — but a lower
+ * A backstop rather than a UX opinion, in `PINNED_LIMIT`'s sense, but a lower
  * one than it looks, because each collection may be three orders of magnitude
  * larger than a pin. Twenty named cohorts is more than a reader will hold in
  * their head; the limit exists so the file cannot grow without bound.
@@ -98,22 +68,21 @@ export const COLLECTION_NAME_MAX = 80;
 export interface CollectionRow {
   /** Which partition it returns to, and which verbs can reach it. */
   kind: SelectionKind;
-  /** Okta id — the identity of the row, and all that is needed to restore it. */
+  /** Okta id: the identity of the row, and all that is needed to restore it. */
   id: string;
   /**
    * Display name as it read when saved.
    *
    * Present only for `kind: 'user'`, and only when the reader kept "remember
    * display names" on. Absent everywhere else because it would buy nothing: a
-   * group, rule, app or policy name is recoverable without a request. See the
-   * module doc.
+   * group, rule, app or policy name is recoverable without a request.
    */
   name?: string;
 }
 
 /** One named cohort. */
 export interface Collection {
-  /** Stable local id. Not an Okta id — this object exists only on this device. */
+  /** Stable local id. Not an Okta id: this object exists only on this device. */
   id: string;
   /** What the reader called it. Unique within an org, case-insensitively. */
   name: string;
@@ -132,7 +101,7 @@ interface CollectionFile {
 /** Returned whenever an org has nothing saved, or a read fails. */
 export const EMPTY_COLLECTIONS: readonly Collection[] = [];
 
-/** Every kind a row may name — the basket's partitions, unchanged. */
+/** Every kind a row may name: the basket's partitions, unchanged. */
 const KINDS: readonly SelectionKind[] = ['rule', 'group', 'user', 'app', 'policy'];
 
 /** Whether a stored value is shaped like a usable row. */
@@ -165,7 +134,7 @@ function isCollection(value: unknown): value is Collection {
 /**
  * Coerce whatever is on disk into a usable file.
  *
- * Storage is untrusted in the same sense an Okta response is — a half-written
+ * Storage is untrusted in the same sense an Okta response is: a half-written
  * blob, a hand-edited one, or one from a schema this build has never seen must
  * degrade to "nothing saved" rather than crash the tab that reads it.
  *
@@ -218,7 +187,7 @@ export type SaveRefusal =
 
 /** The result of attempting to save. */
 export interface SaveOutcome {
-  /** The org's collections after the attempt — unchanged when refused. */
+  /** The org's collections after the attempt, unchanged when refused. */
   collections: Collection[];
   /** The collection that was written, or `null` when refused. */
   saved: Collection | null;
@@ -229,9 +198,8 @@ export interface SaveOutcome {
 /**
  * Add a collection, refusing rather than truncating or overwriting.
  *
- * Duplicate names are refused outright, unlike `GroupCollections` and
- * `presetStore`, which both accept them and leave the reader with two
- * identically-labelled rows and no way to tell which is which.
+ * Duplicate names are refused outright, since two identically-labelled rows
+ * leave the reader no way to tell which is which.
  *
  * @param collections - The org's current collections, newest first.
  * @param candidate - The collection to add.
@@ -438,7 +406,7 @@ class CollectionStore {
   }
 
   /**
-   * Subscribe to writes from any surface — including another panel instance.
+   * Subscribe to writes from any surface, including another panel instance.
    *
    * @param listener - Called with the whole file whenever the key changes.
    * @returns An unsubscribe function.

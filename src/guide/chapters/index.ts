@@ -1,11 +1,13 @@
 /**
  * @module guide/chapters/index
- * @description Chapter id to chapter component, lazily.
+ * @description Maps each chapter id to its chapter component, loaded lazily.
  *
- * Each chapter is its own chunk: a reader who opens Rules should not download
- * the fixtures for twelve other chapters. The `Record` is keyed by
- * {@link ChapterId}, so a chapter with no component is a type error, not a
- * blank page.
+ * @remarks
+ * - Each chapter is its own chunk, so opening one chapter does not download the others.
+ * - The record is keyed by {@link ChapterId}, so a chapter with no component is a type
+ *   error, not a blank page.
+ *
+ * @see docs/guide.md
  */
 import { lazy, type LazyExoticComponent, type ComponentType } from 'react';
 import type { ChapterId } from '../chapters';

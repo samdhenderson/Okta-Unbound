@@ -1,10 +1,12 @@
 /**
  * @module sidepanel/hooks/useSearchWithDropdown
- * @description Generic debounced type-ahead-with-dropdown state machine.
+ * @description Generic debounced type-ahead-with-dropdown state machine, reusable across any
+ * entity. It owns the query, the debounced async results, the dropdown visibility and the
+ * selected item.
  *
- * Reusable across any entity: owns the query, debounced async results, dropdown
- * visibility and the selected item. Search pauses while an item is selected,
- * while `disabled`, or while the query is shorter than `minQueryLength`.
+ * @remarks
+ * - Search pauses while an item is selected, while `disabled`, and while the query is shorter
+ *   than `minQueryLength`.
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react';
@@ -123,7 +125,7 @@ export function useSearchWithDropdown<T>({
           setShowDropdown(searchResults.length > 0);
         }
       } catch {
-        // Throws: the caller's searchFn; for the user and group searches that is a scheduler path whose message can be Okta's errorSummary. Fixed string only (D-187).
+        // Throws: the caller's searchFn; for the user and group searches that is a scheduler path whose message can be Okta's errorSummary. Fixed string only.
         log.error('Search error');
         if (isMounted.current) {
           setResults([]);

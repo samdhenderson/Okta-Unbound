@@ -1,12 +1,15 @@
 /**
  * @module shared/rules/builder/lint/orgRules
- * @description Lints that read the org's other rules: one-hop cascades in both
- * directions, and another rule carrying the same condition.
+ * @description Lints that read the org's other rules: one-hop cascades in both directions,
+ * and another rule carrying the same condition.
  *
- * A cascade is stated one hop deep and no further (`docs/claims.md`: a
- * second-order effect is never chased). Only `ACTIVE` rules cascade — an
- * inactive rule places nobody. The rule being edited (`ctx.ruleId`) is never
- * reported against itself.
+ * @remarks
+ * - A cascade is stated one hop deep and no further. A second-order effect is never chased
+ *   (`docs/claims.md`).
+ * - Only `ACTIVE` rules cascade. An inactive rule places nobody.
+ * - The rule being edited (`ctx.ruleId`) is never reported against itself.
+ *
+ * @see docs/rule-builder.md
  */
 
 import { asCallExpression, asLiteral, calleeNameOf } from '../../clauseShape';
@@ -31,7 +34,6 @@ function otherRules(ctx: LintContext): readonly FormattedRule[] {
  * `isMemberOfGroup` / `isMemberOfAnyGroup`) is a target of another active
  * rule, so that rule's output feeds this one.
  *
- * @param doc - The document.
  * @param ctx - The lint context; needs `rules`.
  * @returns One finding per referenced id some other active rule targets.
  */
@@ -87,10 +89,9 @@ export function lintCascadeDownstream(ctx: LintContext): Finding[] {
 
 /**
  * `duplicate-condition`: another rule's condition has the same key as this
- * one (`consolidation.conditionKey` — the same parse tree, so the two match the
+ * one (`consolidation.conditionKey`: the same parse tree, so the two match the
  * same people before exclusions). Rules of any status are reported.
  *
- * @param doc - The document.
  * @param ctx - The lint context; needs `rules`.
  * @returns At most one finding, naming every duplicate.
  */

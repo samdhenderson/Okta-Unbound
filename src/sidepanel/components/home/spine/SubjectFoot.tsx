@@ -1,12 +1,14 @@
 /**
  * @module sidepanel/components/home/spine/SubjectFoot
- * @description What Spine's foot holds: the Okta tab's chip and the panel it
- * opens. Renders nothing when there is nothing to offer and no subject in use —
- * the foot itself is Spine's, so the rows never move either way.
+ * @description The foot of Spine, Home's container of tasks: the Okta tab's chip and the panel
+ * it opens.
  *
- * It owns only whether the panel is open; the subject and its verbs belong to
- * {@link module:sidepanel/hooks/useHomeSubject}. Each verb closes the panel and
- * returns focus to the chip.
+ * @remarks
+ * - Renders nothing when there is nothing to offer and no subject in use. The foot itself is
+ *   Spine's, so the rows never move either way.
+ * - It owns only whether the panel is open. The subject and its verbs belong to
+ *   {@link module:sidepanel/hooks/useHomeSubject}.
+ * - Each verb closes the panel and returns focus to the chip.
  */
 import React, { useId, useRef, useState } from 'react';
 import SubjectChip, { type SubjectChipState } from './SubjectChip';
@@ -25,11 +27,7 @@ export interface SubjectFootProps {
   onChipGone: () => void;
 }
 
-/**
- * Render the chip, and its panel while open.
- *
- * @param props - See {@link SubjectFootProps}.
- */
+/** Render the chip, and its panel while open. */
 const SubjectFoot: React.FC<SubjectFootProps> = ({ home, host, onOpenPage, onChipGone }) => {
   const [open, setOpen] = useState(false);
   const chipRef = useRef<HTMLButtonElement>(null);

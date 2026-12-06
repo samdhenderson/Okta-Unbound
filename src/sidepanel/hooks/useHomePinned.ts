@@ -3,9 +3,10 @@
  * @description Everything Home's Pinned list does: which pins there are, and
  * Unpin with Undo.
  *
- * A pin is a way back to an entity, not a report on it: the list names each pin
- * and opens it, and the entity's own page says the rest. So nothing here reads
- * Okta — Home on screen spends nothing on its pins.
+ * @remarks
+ * - A pin is a way back to an entity, not a report on it. The list names each pin and
+ *   opens it, and the entity's own page says the rest.
+ * - Nothing here reads Okta, so Home on screen spends nothing on its pins.
  */
 import type { WorkingSetRef } from '../../shared/storage/workingSetStore';
 import { useUnpinUndo, type UnpinTarget, type UnpinUndo } from './useUnpinUndo';
@@ -28,8 +29,6 @@ export interface UseHomePinnedOptions {
 
 /**
  * Drive the Pinned list.
- *
- * @param options - See {@link UseHomePinnedOptions}.
  */
 export function useHomePinned({ workingSet }: UseHomePinnedOptions): HomePinned {
   const unpin = useUnpinUndo(workingSet);

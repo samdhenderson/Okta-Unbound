@@ -1,18 +1,16 @@
 /**
  * @module guide/shell/useRevealOnView
- * @description Hold a reader scene until it scrolls into view, then let its
- * entrance play.
+ * @description Hold a reader scene until it scrolls into view, then let its entrance play.
  *
- * The scene's heading, stage and legend each carry a lead in `guide.css`
- * that runs on mount. Below the fold that finishes off-screen, so a reader
- * scrolls down to a scene that is already still. This hook sets `data-held`
- * on the section until it first intersects, and the CSS holds the entrances
- * behind that attribute.
+ * @remarks
+ * - The scene's heading, stage and legend each carry a lead in `guide.css` that runs on mount.
+ *   Below the fold that would finish off-screen, so this hook sets `data-held` on the section
+ *   until it first intersects, and the CSS holds the entrances behind that attribute.
+ * - Fail-safe, like `useStaggerReveal`: the hold is applied only once the observer exists, and
+ *   never when `motionAvailable` says no (a story under `data-motion="off"`, jsdom) or the
+ *   reader prefers reduced motion. No path leaves a scene invisible.
  *
- * Fail-safe the same way `useStaggerReveal` is: the hold is applied only once
- * the observer exists, and never at all when `motionAvailable` says no (a
- * story under `data-motion="off"`, jsdom) or the reader prefers reduced
- * motion. No path leaves a scene invisible.
+ * @see docs/guide.md
  */
 import { useCallback, useEffect, useState } from 'react';
 import { useReducedMotion } from '../../sidepanel/hooks/useReducedMotion';

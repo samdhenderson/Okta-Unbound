@@ -1,17 +1,20 @@
 /**
  * @module shared/rules/builder/tree/precedence
- * @description How tightly a node's text binds, and how tightly a slot needs
- * it to — the one test the printer and the edits share for where parentheses
- * go.
+ * @description How tightly a node's text binds, and how tightly a slot needs it to. This is
+ * the one test the printer and the edits share for where parentheses go.
  *
- * Precedences are jsep's (`binaryPrecedenceOf`): `||` 1, `&&` 2, `==` 6,
- * `<` 7, `+` 9, with the word spellings alongside their symbols. A ternary binds at
- * 0 and a sequence at -1; an atom, a call, a negation or anything already
- * parenthesised binds at `Infinity`. A text fits a slot when its binding is at
- * least the slot's need; otherwise it is parenthesised. Needs are written so
- * equal precedence fits only where jsep's left associativity keeps the shape
- * (the left side of a comparison), and never inside a group or a
- * concatenation, where a same-kind chain would flatten into its parent.
+ * @remarks
+ * - Precedences are jsep's (`binaryPrecedenceOf`): `||` 1, `&&` 2, `==` 6, `<` 7, `+` 9,
+ *   with the word spellings alongside their symbols.
+ * - A ternary binds at 0 and a sequence at -1. An atom, a call, a negation or anything
+ *   already parenthesised binds at `Infinity`.
+ * - A text fits a slot when its binding is at least the slot's need; otherwise it is
+ *   parenthesised.
+ * - Needs are written so equal precedence fits only where jsep's left associativity keeps
+ *   the shape (the left side of a comparison), and never inside a group or a concatenation,
+ *   where a same-kind chain would flatten into its parent.
+ *
+ * @see docs/rule-expression.md
  */
 
 import type { ComparisonOperator } from '../../clauseShape';

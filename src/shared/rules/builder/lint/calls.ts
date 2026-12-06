@@ -1,14 +1,18 @@
 /**
  * @module shared/rules/builder/lint/calls
- * @description Lints about how a catalog function is called, read off the typed
- * tree: the wrong number of arguments for its signature (`arg-count`), and an
- * argument whose inferred type differs from its parameter's (`arg-type-mismatch`).
+ * @description Lints about how a catalog function is called, read off the typed tree: the
+ * wrong number of arguments for its signature (`arg-count`), and an argument whose inferred
+ * type differs from its parameter's (`arg-type-mismatch`).
  *
- * Signatures are the catalog's (`dialect/catalog`), so variadic runs and
- * optional slots follow {@link acceptsArgCount}. A namespace entry or a function
- * whose parameters nothing pins has no signature, and is never reported here.
- * An `any` parameter accepts every type, and an argument the tree types
- * `unknown` is never reported.
+ * @remarks
+ * - Signatures are the catalog's (`dialect/catalog`), so variadic runs and optional slots
+ *   follow {@link acceptsArgCount}.
+ * - A namespace entry, or a function whose parameters nothing pins, has no signature and is
+ *   never reported here.
+ * - An `any` parameter accepts every type. An argument the tree types `unknown` is never
+ *   reported.
+ *
+ * @see docs/rule-builder.md
  */
 
 import {
@@ -54,19 +58,18 @@ export function wrongArgCountCalls(root: TreeNode): CallNode[] {
 }
 
 /**
- * `arg-count`: a catalog function called with an argument count its signature
- * does not accept — fewer than its required parameters, more than its fixed
- * ones, or a variadic tail that is not whole runs (`String.stringSwitch`'s
- * key/value pairs).
+ * `arg-count`: a catalog function called with an argument count its signature does not
+ * accept. That means fewer than its required parameters, more than its fixed ones, or a
+ * variadic tail that is not whole runs (`String.stringSwitch`'s key/value pairs).
  *
- * Supersedes the evaluator's `fn-arity` reason: `unevaluable-here` does not
- * report a clause whose first reason is `fn-arity` when the clause holds an
- * `arg-count` call (`lintUnevaluable`). The catalog's arity is pinned against
- * the evaluator's for every evaluable function, so the two name the same call.
- *
- * @param doc - The document.
  * @param ctx - The lint context; only `schema` is read, to share the projection.
  * @returns One finding per such call.
+ * @remarks
+ * - Supersedes the evaluator's `fn-arity` reason. `unevaluable-here` does not report a clause
+ *   whose first reason is `fn-arity` when the clause holds an `arg-count` call
+ *   (`lintUnevaluable`).
+ * - The catalog's arity is pinned against the evaluator's for every evaluable function, so the
+ *   two name the same call.
  */
 export function lintArgCounts(doc: RuleDoc, ctx: LintContext = {}): Finding[] {
   if (!doc.parse.ok) return [];
@@ -100,7 +103,6 @@ function paramAt(params: readonly CatalogParam[], index: number): CatalogParam |
  * argument past every slot (left to `arg-count`) are never reported. A refused
  * call is left to `refused-function`.
  *
- * @param doc - The document.
  * @param ctx - The lint context; `schema` types attribute arguments.
  * @returns One finding per mismatched argument.
  */

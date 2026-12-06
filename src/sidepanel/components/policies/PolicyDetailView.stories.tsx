@@ -39,7 +39,7 @@ const meta = {
     docs: {
       description: {
         component:
-          "The policy rung's body (ADR-0024). The tab's header states the policy, so the body " +
+          "The policy rung's body. The tab's header states the policy, so the body " +
           'opens on its rules, read once while the tab is on screen and cached per policy. ' +
           'Read-only: the strip holds no verb.',
       },

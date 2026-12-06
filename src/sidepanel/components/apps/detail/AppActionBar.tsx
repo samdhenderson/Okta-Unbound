@@ -1,28 +1,24 @@
 /**
  * @module sidepanel/components/apps/detail/AppActionBar
- * @description The app detail rung's action strip — today, no strip at all.
+ * @description The app detail rung's action strip. Today it has no verbs, so it renders
+ * nothing.
  *
- * Every detail rung wraps the shared `ActionBar` in an `<Entity>ActionBar`
- * (`docs/action-bars.md`; `UserActionBar` is the reference shape), so the day
- * the rung gains a page verb it lands here and nowhere else. Until then the
- * descriptor array is empty, and an empty strip is not drawn: `ActionBar` would
- * render a band of padding above nothing, so this returns `null`.
- *
- * The enumeration the doc asks for — every verb this rung could offer, and the
- * question each one fails today:
- *
- * - **Open in Okta** — the panel's address bar already offers it, built from
- *   the header's descriptor; a second copy here would be a duplicate.
- * - **Refresh** — the rung's answer to the app-level refresh control
- *   (`useRefreshSubject`). A refresh is never a page verb.
- * - **Count people** — section-scoped: it belongs to the Access summary it
- *   completes, not to the page.
- * - **Activate / deactivate, assign / unassign** — the Apps tab holds no write
- *   operation to wire one to. An `ActionDescriptor` with no handler is never
+ * @remarks
+ * - Every detail rung wraps the shared `ActionBar` in an `<Entity>ActionBar` (`UserActionBar`
+ *   is the reference shape), so a future page verb lands here and nowhere else.
+ * - The descriptor array is empty and an empty strip is not drawn, because `ActionBar` would
+ *   render a band of padding above nothing. This returns `null`.
+ * - **Open in Okta** is left out: the panel's address bar already offers it, built from the
+ *   header's descriptor. **Refresh** is left out: the app-level refresh control
+ *   (`useRefreshSubject`) answers it, and a refresh is never a page verb.
+ * - **Count people** belongs to the Access summary it completes. **Convert individual
+ *   assignments** and **add people to a group** each act on one group a Profiles scan found,
+ *   so they live in that group's row in the Profiles pane.
+ * - **Activate / deactivate** and **assign / unassign** are left out: the Apps tab holds no
+ *   write operation to wire one to, and an `ActionDescriptor` with no handler is never
  *   declared.
- * - **Convert individual assignments, add people to a group** — section-scoped:
- *   each acts on one group a Profiles scan found, so each lives in that
- *   group's row in the Profiles pane (ADR-0023), not on the page strip.
+ *
+ * @see docs/action-bars.md
  */
 import React from 'react';
 import { ActionBar, type ActionDescriptor } from '../../shared';

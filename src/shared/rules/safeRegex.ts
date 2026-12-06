@@ -1,60 +1,24 @@
 /**
  * @module shared/rules/safeRegex
- * @description A standalone, linear-time regular-expression matcher for
- * tenant-authored patterns — no `RegExp`, no backtracking, no catastrophe.
+ * @description A standalone, linear-time regular-expression matcher for tenant-authored
+ * patterns: no `RegExp`, no backtracking, no catastrophe.
  *
- * `isMemberOfGroupNameRegex("<pattern>")` carries a tenant-authored pattern, and
- * handing one to `new RegExp` points a catastrophic-backtracking lever at the side
- * panel's single thread. This module never constructs a `RegExp` from tenant
- * input: it parses the pattern, compiles it to a Thompson NFA, and runs a
- * breadth-first simulation costing `O(states x input)` with a hard ceiling on both.
+ * @remarks
+ * - `isMemberOfGroupNameRegex("<pattern>")` carries a tenant-authored pattern, and handing
+ *   one to `new RegExp` points a catastrophic-backtracking lever at the side panel's single
+ *   thread. This module never constructs a `RegExp` from tenant input: it parses the
+ *   pattern, compiles it to a Thompson NFA, and runs a breadth-first simulation costing
+ *   `O(states x input)` with a hard ceiling on both.
+ * - Semantics are Java `matches()`: the entire input must match, so
+ *   `matchSafeRegex('SecOps-.*', 'X-SecOps-Alpha')` is `false`. `^` and `$` are redundant
+ *   but still honoured positionally, so a mid-pattern `^` (`a|^b`) asserts offset 0.
+ * - The supported grammar, and what is declined, is on {@link compileSafeRegex}. A decline
+ *   is not a "no match": a declined pattern is one this engine has no opinion about.
+ * - The known divergences from the JVM are on {@link matchCompiled}.
+ * - It never throws and never logs: patterns and group names are tenant data. Every
+ *   failure is a value.
  *
- * Semantics are Java `matches()` — the **entire** input must match, so
- * `matchSafeRegex('SecOps-.*', 'X-SecOps-Alpha')` is `false`. `^` and `$` are
- * redundant but still honoured positionally, so a mid-pattern `^` (`a|^b`) asserts
- * offset 0.
- *
- * Supported subset (Java-regex flavoured):
- *
- * ```text
- * alternation := concat ('|' concat)*
- * concat      := repeat*                       (* empty alternate is legal: "a|" *)
- * repeat      := atom ( '*' | '+' | '?' )?     (* exactly one quantifier *)
- * atom        := '(' alternation ')'
- *              | '(?:' alternation ')'
- *              | '[' '^'? classItem+ ']'
- *              | '.' | '^' | '$'
- *              | escape
- *              | literal
- * classItem   := classAtom '-' classAtom | classAtom
- * classAtom   := escape | literal
- * escape      := '\' ( 'd' | 'D' | 'w' | 'W' | 's' | 'S' )   (* shorthand class *)
- *              | '\' metacharacter                            (* literal *)
- * metacharacter := one of  . \ - ( ) [ ] { } * + ? | ^ $ /
- * ```
- *
- * Groups are non-capturing in effect: nothing captures, so `(...)` and `(?:...)`
- * compile identically.
- *
- * Declined, never guessed: backreferences (`\1`), lookaround (`(?=`, `(?!`, `(?<=`, `(?<!`), bounded
- * repetition (`{n,m}`), inline flags (`(?i)`), named groups (`(?<n>)`), unicode
- * property escapes (`\p{L}`), lazy (`a*?`) and possessive (`a*+`) quantifiers,
- * character-class union/intersection (`[a[b]]`, `[a&&b]`), the empty class `[]`,
- * control escapes (`\n`, `\t`, `\b`, `\Q...\E`), and every other escape. Anything
- * outside the grammar above produces a structured decline. A decline is not a
- * "no match" — a declined pattern is one this engine has no opinion about.
- *
- * Known divergences from the JVM:
- *
- * - `\s` follows Java's ASCII definition (space, tab, newline, vertical tab, form
- *   feed, carriage return), not JavaScript's Unicode-aware one. `\d` is `[0-9]`
- *   and `\w` is `[A-Za-z0-9_]`, which match both flavours.
- * - `.` excludes the Java line terminators: U+000A, U+000D, U+0085, U+2028, U+2029.
- * - Matching is code-point based, so `.` matches one astral character, as on the
- *   JVM (and unlike a non-unicode JavaScript `RegExp`).
- *
- * This module never throws and never logs: patterns and group names are tenant
- * data. Every failure is a value.
+ * @see docs/security.md
  */
 
 /** Longest tenant pattern this engine will parse, in code units. */
@@ -64,7 +28,7 @@ export const MAX_PATTERN_LENGTH = 256;
 export const MAX_INPUT_LENGTH = 512;
 
 /**
- * Ceiling on compiled NFA states — an independent backstop, since
+ * Ceiling on compiled NFA states. An independent backstop, since
  * {@link MAX_PATTERN_LENGTH} already implies well under this figure.
  */
 export const MAX_NFA_STATES = 512;
@@ -113,7 +77,7 @@ function resolveLimits(overrides?: Partial<SafeRegexLimits>): SafeRegexLimits {
   };
 }
 
-/** Why the engine refused to answer. Codes, not messages — the copy lives in the UI. */
+/** Why the engine refused to answer. Codes, not messages; the copy lives in the UI. */
 export type SafeRegexDeclineReason =
   /** The pattern is longer than {@link MAX_PATTERN_LENGTH}. */
   | 'pattern-too-long'
@@ -121,7 +85,7 @@ export type SafeRegexDeclineReason =
   | 'input-too-long'
   /** Valid regex syntax that this subset deliberately does not implement. */
   | 'unsupported-syntax'
-  /** The pattern is malformed — unbalanced bracket, dangling quantifier, trailing backslash. */
+  /** The pattern is malformed: unbalanced bracket, dangling quantifier, trailing backslash. */
   | 'parse-error'
   /** Compilation would exceed {@link MAX_NFA_STATES}. */
   | 'too-many-states'
@@ -150,7 +114,7 @@ export interface CompiledSafeRegex {
   readonly kind: 'compiled';
   /** The pattern this program was compiled from, for cache keying. */
   readonly pattern: string;
-  /** How many NFA states it occupies — the figure {@link MAX_NFA_STATES} bounds. */
+  /** How many NFA states it occupies: the figure {@link MAX_NFA_STATES} bounds. */
   readonly stateCount: number;
   /** @internal The NFA itself. */
   readonly states: readonly NfaState[];
@@ -542,7 +506,37 @@ class Builder {
 
 /**
  * Parse and compile a tenant pattern into a reusable NFA program. Compile once,
- * match many — compilation is the expensive half.
+ * match many: compilation is the expensive half.
+ *
+ * @remarks
+ * The supported subset (Java-regex flavoured):
+ *
+ * ```text
+ * alternation := concat ('|' concat)*
+ * concat      := repeat*                       (* empty alternate is legal: "a|" *)
+ * repeat      := atom ( '*' | '+' | '?' )?     (* exactly one quantifier *)
+ * atom        := '(' alternation ')'
+ *              | '(?:' alternation ')'
+ *              | '[' '^'? classItem+ ']'
+ *              | '.' | '^' | '$'
+ *              | escape
+ *              | literal
+ * classItem   := classAtom '-' classAtom | classAtom
+ * classAtom   := escape | literal
+ * escape      := '\' ( 'd' | 'D' | 'w' | 'W' | 's' | 'S' )   (* shorthand class *)
+ *              | '\' metacharacter                            (* literal *)
+ * metacharacter := one of  . \ - ( ) [ ] { } * + ? | ^ $ /
+ * ```
+ *
+ * Groups are non-capturing in effect: nothing captures, so `(...)` and `(?:...)` compile
+ * identically.
+ *
+ * Declined, never guessed: backreferences (`\1`), lookaround (`(?=`, `(?!`, `(?<=`,
+ * `(?<!`), bounded repetition (`{n,m}`), inline flags (`(?i)`), named groups (`(?<n>)`),
+ * unicode property escapes (`\p{L}`), lazy (`a*?`) and possessive (`a*+`) quantifiers,
+ * character-class union/intersection (`[a[b]]`, `[a&&b]`), the empty class `[]`, control
+ * escapes (`\n`, `\t`, `\b`, `\Q...\E`), and every other escape. Anything outside the
+ * grammar above produces a structured decline.
  *
  * @param pattern - The tenant-authored pattern, unanchored (full-match semantics
  *   are applied by the matcher, not by rewriting the pattern).
@@ -583,7 +577,17 @@ export function compileSafeRegex(
 /**
  * Run a compiled program against one input, with Java `matches()` semantics. No
  * state is visited twice per position, so the work is bounded by `states x input`
- * however the pattern nests its quantifiers — `(a+)+` costs the same as `a+`.
+ * however the pattern nests its quantifiers: `(a+)+` costs the same as `a+`.
+ *
+ * @remarks
+ * Known divergences from the JVM:
+ *
+ * - `\s` follows Java's ASCII definition (space, tab, newline, vertical tab, form feed,
+ *   carriage return), not JavaScript's Unicode-aware one. `\d` is `[0-9]` and `\w` is
+ *   `[A-Za-z0-9_]`, which match both flavours.
+ * - `.` excludes the Java line terminators: U+000A, U+000D, U+0085, U+2028, U+2029.
+ * - Matching is code-point based, so `.` matches one astral character, as on the JVM (and
+ *   unlike a non-unicode JavaScript `RegExp`).
  *
  * @param program - A program from {@link compileSafeRegex}.
  * @param input - The string to match in full (a group name).
@@ -686,7 +690,7 @@ function simulate(
 }
 
 /**
- * Match a tenant pattern against one input, compiling it on the way — one-shot
+ * Match a tenant pattern against one input, compiling it on the way. One-shot
  * use only. Matching many names against one pattern should compile once instead.
  *
  * @param pattern - The tenant-authored pattern.

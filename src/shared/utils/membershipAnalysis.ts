@@ -1,31 +1,29 @@
 /**
  * @module shared/utils/membershipAnalysis
- * @description Group-membership attribution heuristic — the app's single
- * *client-side* classifier, and the **fallback** attribution path.
+ * @description The client-side classifier that decides whether a user was placed in a group
+ * by a rule or added by hand. Okta's API does not say, so {@link analyzeMemberships} infers
+ * it, and this is the fallback attribution path.
  *
- * Okta's API does not say whether a user was placed in a group by a rule or
- * added by hand, so `analyzeMemberships` infers it: it honours rule exclusion
- * lists, and it evaluates each targeting rule's condition against the user
- * (`shared/ruleEvaluator`). Only when some condition is unevaluable does the
- * coarse heuristic apply, and the result is labelled `inferred` or `ambiguous`.
+ * @remarks
+ * - It honours rule exclusion lists and evaluates each targeting rule's condition against the
+ *   user (`shared/ruleEvaluator`). Only when some condition is unevaluable does the coarse
+ *   heuristic apply, and the result is labelled `inferred` or `ambiguous`.
+ * - It is the source of truth only where Okta itself said nothing. The group path
+ *   (`shared/membership/groupSource`) reads Okta's own `_embedded['group-rules']` first, and
+ *   that answer outranks this module. The user path has no such embed, so this module is all
+ *   that screen knows.
+ * - The two paths agree whenever `readEmbeddedGroupRules` returns `unknown`
+ *   (`shared/membership/attributionParity.test.ts` pins this). Where they differ, the
+ *   difference is provenance, carried beside the attribution
+ *   (`RuleMemberCounts.oktaAttributedCount`) rather than inside it.
+ * - `exact` means exact given the inputs supplied, not a claim about Okta's books. A partial
+ *   rule inventory makes every group look untargeted (use {@link unclassifiedMemberships}
+ *   instead). A partial user profile resolves an absent attribute to `null`, which compares
+ *   as a definitive `no-match` rather than `unevaluable`.
+ * - A change to the classification behavior belongs in its own commit with the
+ *   characterization assertions flipped.
  *
- * **It is the source of truth only where Okta itself said nothing.** The group
- * path (`shared/membership/groupSource`) reads Okta's own
- * `_embedded['group-rules']` first, and that answer outranks this module; the
- * user path has no such embed, so this module is all that screen knows. The
- * contract `shared/membership/attributionParity.test.ts` pins: the two paths
- * agree whenever `readEmbeddedGroupRules` returns `unknown`, and where it does
- * not, the difference is **provenance**, carried beside the attribution
- * (`RuleMemberCounts.oktaAttributedCount`) rather than inside it.
- *
- * **`exact` means exact given the inputs supplied**, not a claim about Okta's
- * books. Two caller-side gaps can make one wrong: a partial rule inventory makes
- * every group look untargeted (use {@link unclassifiedMemberships} instead), and
- * a partial user profile resolves an absent attribute to `null`, which compares
- * as a definitive `no-match` rather than `unevaluable`.
- *
- * Any change to the classification behavior belongs in its own commit with the
- * characterization assertions flipped.
+ * @see docs/claims.md
  */
 
 import type {
@@ -73,7 +71,7 @@ const ATTRIBUTION_SEMANTICS: Record<MembershipAttribution, AttributionSemantics>
 };
 
 /**
- * How to act on one attribution class — see {@link AttributionSemantics}.
+ * How to act on one attribution class. See {@link AttributionSemantics}.
  *
  * @returns Its evidence kind and whether its rules may be named as the source.
  */
@@ -82,8 +80,8 @@ export function attributionSemantics(attribution: MembershipAttribution): Attrib
 }
 
 /**
- * Whether an attribution is a deduction rather than a fact — i.e. whether a
- * caller must present it as unconfirmed.
+ * Whether an attribution is a deduction rather than a fact, so a caller must
+ * present it as unconfirmed.
  *
  * @returns `true` for every guessing class, `false` only for `exact`.
  */
@@ -93,7 +91,7 @@ export function isDeducedAttribution(attribution: MembershipAttribution): boolea
 
 /**
  * Whether an attribution licenses naming the rules it carries as the
- * membership's source — crediting them in a tally, deep-linking them as
+ * membership's source: crediting them in a tally, deep-linking them as
  * "added by".
  *
  * @returns `true` when each carried rule is at least a plausible source.
@@ -124,7 +122,7 @@ function isUserExcludedFromRule(rule: MembershipRule, userId: string): boolean {
 }
 
 /**
- * Whether a rule excludes the user by **group** —
+ * Whether a rule excludes the user by **group**, through
  * `conditions.people.groups.exclude`. Reads both rule shapes for the same reason
  * {@link isUserExcludedFromRule} does.
  *
@@ -170,7 +168,7 @@ export function isUserExcluded(
 
 /**
  * Which route a rule's exclusion took. `'none'` is a fact only when `groups` was
- * the user's complete list — with no context the group route is unanswerable
+ * the user's complete list. With no context the group route is unanswerable
  * and reads as `'none'`, exactly as {@link isUserExcluded} reads it as `false`.
  */
 export type ExclusionRoute = 'none' | 'user' | 'group';
@@ -197,7 +195,7 @@ export function exclusionRouteOf(
 /**
  * Coarse scorer, used only for candidate rules whose conditions could not be
  * evaluated. Returns every candidate whose referenced user attribute values
- * appear as a lowercased substring of its own condition text — crude, and the
+ * appear as a lowercased substring of its own condition text. This is crude, and the
  * only positive evidence this heuristic can produce. When it produces none, the
  * caller must not treat the first array element as an answer.
  *
@@ -247,7 +245,7 @@ const direct = (): Classification => ({
  * The answer for groups that could **not** be classified, because the inputs the
  * classifier needs were unavailable. Use it instead of calling
  * {@link analyzeMemberships} with a partial rule list, which would come back
- * `DIRECT`/`exact` — a fact claim manufactured out of a failed fetch.
+ * `DIRECT`/`exact`, a fact claim manufactured out of a failed fetch.
  *
  * `UNKNOWN` plus `ambiguous` is the vocabulary's way to say "not classified".
  * Callers must not cache the result as an analysis: it describes the load that
@@ -271,8 +269,8 @@ export interface MembershipAnalysisOptions {
    * and every group-based rule exclusion from unevaluable into a real verdict.
    *
    * **Never derived from the `groups` argument.** `groupSource` and
-   * `memberSourceIndex` call this with a one-group array — one member of one
-   * group, not a person's whole access — so deriving a context there would turn
+   * `memberSourceIndex` call this with a one-group array (one member of one
+   * group, not a person's whole access), so deriving a context there would turn
    * every group that member belongs to into a confident "they are not in it".
    * Omit it rather than passing a subset; see {@link RuleGroupContext}.
    */
@@ -286,15 +284,15 @@ export interface MembershipAnalysisOptions {
  * 1. `APP_GROUP`s are always application-managed → `RULE_BASED`, no rule,
  *    `attribution: 'exact'`.
  * 2. A group with no targeting ACTIVE rule → `DIRECT` (`exact`).
- * 3. A user excluded from EVERY targeting ACTIVE rule — by name, or by being in
- *    a group the rule excludes — yet still in the group → `DIRECT` (`exact`);
+ * 3. A user excluded from EVERY targeting ACTIVE rule (by name, or by being in
+ *    a group the rule excludes) yet still in the group → `DIRECT` (`exact`);
  *    they were added manually despite the rules.
  * 4. The user satisfies one or more non-excluding ACTIVE rules' conditions →
  *    `RULE_BASED` (`exact`), attributed to **all** of them. Two rules really can
  *    both put the same user in the same group; reporting only the first would be
  *    a fabricated singular answer.
  * 5. Every non-excluding ACTIVE rule's condition was evaluated and none matched
- *    → `DIRECT` (`exact`) — a manual add into a rule-fed group.
+ *    → `DIRECT` (`exact`), a manual add into a rule-fed group.
  * 6. Some condition is outside the client-side evaluable subset → `RULE_BASED`
  *    via the coarse scorer, over the candidates the evaluator did **not** rule
  *    out. Labelled `inferred` when the scorer found evidence or exactly one
@@ -371,8 +369,8 @@ function activeRulesTargeting(group: OktaGroup, rules: MembershipRule[]): Member
 
 /**
  * The per-group decision behind {@link analyzeMemberships}. Logging here is
- * reason codes and identifiers only — never condition text, group names, or
- * resolved profile values — and every line is built lazily, since this runs
+ * reason codes and identifiers only, never condition text, group names, or
+ * resolved profile values, and every line is built lazily, since this runs
  * once per group per user.
  *
  * @param targetingRulesOf - The group's ACTIVE targeting rules, supplied as a

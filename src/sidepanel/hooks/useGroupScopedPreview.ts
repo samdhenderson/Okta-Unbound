@@ -1,60 +1,39 @@
 /**
  * @module sidepanel/hooks/useGroupScopedPreview
- * @description The rule builder preview's group scope: for a condition no user
- * search can bound, the admin picks a group and the preview runs over that
- * group's members (ADR-0015). Every count it yields is a count of that group.
+ * @description The rule builder preview's group scope: for a condition no user search can bound,
+ * the admin picks a group and the preview runs over that group's members. Every count it yields
+ * is a count of that group.
  *
- * **What is read.** Picking a group reads `GET /api/v1/groups/{id}?expand=stats`
- * (one request) for its member count, so the offer states the group's size
- * before anything is walked. Pressing the walk reads
- * `GET /api/v1/groups/{id}/users?limit=200`, one Link-header walk
- * (`fetchAllPages`, nothing accumulated) inside one `runOperation` leg, with the
- * activity bar's Cancel. Each row is validated with `oktaUserSchema` at the
- * boundary, then reduced (`scopeProjection.heldMember`) before it is held.
- *
- * **Two holding modes, decided by the member count before the walk.** The
- * roster endpoint already returns each member's whole profile, so keeping it
- * costs no request and lets every later edit be decided from memory.
- *
- * - **Full** (`memberCount <= FULL_PROFILE_CEILING`): the whole profile, plus id,
- *   status and the top-level fields a rule may read. Any edit re-evaluates.
- * - **Projected** (a larger group, or no `stats` on the response): identity
- *   fields plus only the attributes the condition read at walk time. An edit
- *   reading an attribute that was dropped is reported as `stale-attributes`
- *   (never evaluated as unset), and a re-read keeps the union of both.
- *
- * Measured, not projected: a validated user with its profile whole costs about
- * 1.4× its JSON size on the V8 heap, ~0.8 KB with the base profile, ~1.6 KB with
- * 20 custom attributes, ~3.2 KB with 60, and double that for names outside
- * Latin-1. `credentials`, `managedBy`, `_links` and `_embedded` are not kept, so
- * a held full member is at or under those figures. At the 10,000-member ceiling
- * that is 8–32 MB, 64 MB in the two-byte worst case, in a side panel that shares
- * its renderer with the rest of the UI. A projected member keeps ~10 short
- * strings: under 0.5 KB, so the 100,000-member {@link MAX_SCOPED_MEMBERS} sanity
- * cap is under 50 MB (100 MB two-byte), the order the retired org scan accepted.
- * A group above that cap is refused before its walk, and a walk that passes its
- * mode's ceiling (the group grew since its count was read) stops as `capped`.
- *
- * **Other groups the condition names.** A condition may name literal group ids
- * other than the scope group (`isMemberOfGroup("00g…") OR user.department == …`).
- * Those clauses can only be decided from that group's whole roster, so the same
- * `runOperation` also reads `GET /api/v1/groups/{id}/users` for each such group
- * not already held (ids only, nothing else kept; {@link MAX_SCOPED_MEMBERS} is its
- * ceiling, and a roster that does not finish is dropped, never held partial).
- * {@link UseGroupScopedPreviewResult.quoteFor} names those extra walks in the
- * quote before the walk is pressed.
- *
- * **Reuse.** One walk per group per builder session: re-picking a group whose
- * walk finished reads nothing. Every finished walk is a whole roster, so each
- * answers membership clauses about its group (`rosters`), and the scope group's
- * roster is the held members themselves. A group with no held roster is never
- * guessed: the evaluator calls those clauses unevaluable.
- *
- * **Where the members live, and when they go.** Only in this hook's React
- * state. Never written to `entityCache`, IndexedDB, `chrome.storage`, or a log
- * line. Unmount drops them and stops a walk before its next page; an inactive
- * tab stops a walk (it ends `cancelled`, members read so far kept); an org
- * change drops every held group and reads idle. Logs carry codes and counts only.
+ * @remarks
+ * - What is read: picking a group reads `GET /api/v1/groups/{id}?expand=stats` (one request) for
+ *   its member count, so the offer states the group's size before anything is walked. Pressing
+ *   the walk reads `GET /api/v1/groups/{id}/users?limit=200`, one Link-header walk
+ *   (`fetchAllPages`, nothing accumulated) inside one `runOperation` leg, with the activity
+ *   bar's Cancel. Each row is validated with `oktaUserSchema` at the boundary, then reduced
+ *   (`scopeProjection.heldMember`) before it is held.
+ * - Full holding mode (`memberCount <= FULL_PROFILE_CEILING`): the whole profile, plus id, status
+ *   and the top-level fields a rule may read. The roster endpoint already returns each member's
+ *   whole profile, so keeping it costs no request, and any edit re-evaluates from memory. The
+ *   mode is decided by the member count before the walk.
+ * - Projected holding mode (a larger group, or no `stats` on the response): identity fields plus
+ *   only the attributes the condition read at walk time. An edit reading an attribute that was
+ *   dropped is reported as `stale-attributes` (never evaluated as unset), and a re-read keeps
+ *   the union of both.
+ * - Other groups the condition names: a condition may name literal group ids other than the
+ *   scope group (`isMemberOfGroup("00g…") OR user.department == …`). Those clauses can only be
+ *   decided from that group's whole roster, so the same `runOperation` also reads
+ *   `GET /api/v1/groups/{id}/users` for each such group not already held (ids only, nothing
+ *   else kept; {@link MAX_SCOPED_MEMBERS} is its ceiling, and a roster that does not finish is
+ *   dropped, never held partial). {@link UseGroupScopedPreviewResult.quoteFor} names those extra
+ *   walks in the quote before the walk is pressed.
+ * - Reuse: one walk per group per builder session, so re-picking a group whose walk finished
+ *   reads nothing. Every finished walk is a whole roster, so each answers membership clauses
+ *   about its group (`rosters`), and the scope group's roster is the held members themselves. A
+ *   group with no held roster is never guessed: the evaluator calls those clauses unevaluable.
+ * - The members live only in this hook's React state, never in `entityCache`, IndexedDB,
+ *   `chrome.storage` or a log line. Unmount drops them and stops a walk before its next page;
+ *   an inactive tab stops a walk (it ends `cancelled`, members read so far kept); an org change
+ *   drops every held group and reads idle. Logs carry codes and counts only.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type jsep from 'jsep';
@@ -82,13 +61,31 @@ import type { CoreApi } from './useOktaApi/core';
 
 const log = createLogger('useGroupScopedPreview');
 
-/** The most members held with whole profiles. See the module note for the measurement. */
+/**
+ * The most members held with whole profiles.
+ *
+ * @remarks
+ * Measured, not projected: a validated user with its profile whole costs about 1.4× its JSON size
+ * on the V8 heap, ~0.8 KB with the base profile, ~1.6 KB with 20 custom attributes, ~3.2 KB with
+ * 60, and double that for names outside Latin-1. `credentials`, `managedBy`, `_links` and
+ * `_embedded` are not kept, so a held full member is at or under those figures. At this ceiling
+ * that is 8–32 MB, 64 MB in the two-byte worst case, in a side panel that shares its renderer
+ * with the rest of the UI.
+ */
 export const FULL_PROFILE_CEILING = 10_000;
 
-/** The most members held at all, projected. See the module note for the measurement. */
+/**
+ * The most members held at all, projected.
+ *
+ * @remarks
+ * A projected member keeps ~10 short strings: under 0.5 KB, so this sanity cap is under 50 MB
+ * (100 MB two-byte), the order the retired org scan accepted. A group above the cap is refused
+ * before its walk, and a walk that passes its mode's ceiling (the group grew since its count was
+ * read) stops as `capped`.
+ */
 export const MAX_SCOPED_MEMBERS = 100_000;
 
-/** What a walk of the scope group alone spends: one walk of its members, named (ADR-0007). */
+/** What a walk of the scope group alone spends: one walk of its members, named. */
 export const GROUP_SCOPE_QUOTE: VerbCost = groupScopeQuote(0);
 
 /**
@@ -116,11 +113,11 @@ export type ScopeMode = 'full' | 'projected';
 /**
  * How a walk ended. A code; the sentence is copy.
  *
- * - `finished` — every page arrived and every row validated.
- * - `capped` — the mode's ceiling was reached with more to read.
- * - `cancelled` — the reader, the activity bar, or the tab going inactive stopped it.
- * - `failed` — a page request failed.
- * - `rows-dropped` — every page arrived but a row failed validation.
+ * - `finished`: every page arrived and every row validated.
+ * - `capped`: the mode's ceiling was reached with more to read.
+ * - `cancelled`: the reader, the activity bar, or the tab going inactive stopped it.
+ * - `failed`: a page request failed.
+ * - `rows-dropped`: every page arrived but a row failed validation.
  */
 export type GroupScopeStop = 'finished' | 'capped' | 'cancelled' | 'failed' | 'rows-dropped';
 

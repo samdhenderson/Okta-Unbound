@@ -1,47 +1,32 @@
 /**
  * @module shared/membership/groupSource
- * @description Pure "why does this group exist?" aggregation.
+ * @description The "why does this group exist?" aggregation. Given a group's current members and
+ * the rules that target it, it splits the membership into manual (`DIRECT`) and rule-managed
+ * (`RULE_BASED`) and tallies how many members each feeding rule accounts for. Pure.
  *
- * Given a group's current members and the rules that target it, splits the
- * membership into manual (DIRECT) vs rule-managed (RULE_BASED) and tallies how
- * many members each feeding rule accounts for.
- *
- * Attribution is answered from two sources, in priority order:
- *
- * 1. **Okta itself.** When the membership listing was read with
- *    `expand=group-rules`, each member carries the rules Okta says put them
- *    there — the same data the admin console's own "assigned by rule" column
- *    shows. Free (no extra request) and authoritative, so it wins outright.
- *    See {@link module:shared/membership/memberRuleAttribution}.
- * 2. **The client-side heuristic**, for any member Okta said nothing about:
- *    `shared/utils/membershipAnalysis.analyzeMemberships`. Members it could only
- *    attribute by guessing are counted as `unattributed`, letting callers
- *    distinguish "rule-managed" from "probably rule-managed".
- *
- * The fallback is not vestigial: `expand=group-rules` is a private, undocumented
- * parameter, so an org that ignores it still gets the heuristic.
- *
- * The user view (`sidepanel/hooks/useUserMemberships`) has no source 1, so it runs
- * source 2 alone. The reconciliation contract (pinned by
- * `attributionParity.test.ts`): where {@link readEmbeddedGroupRules} answers
- * `unknown`, both views run the same heuristic over the same inputs and must
- * agree; where it answers `rules` or `no-rules`, this view is Okta-asserted and the
- * user view client-evaluated, and the difference is *provenance*, carried by
- * {@link RuleMemberCounts.oktaAttributedCount} /
- * {@link RuleMemberCounts.clientAttributedCount}. Provenance is not a fourth
- * `MembershipAttribution` value.
- *
- * A rule is counted two ways, because only one of them can be drawn as a bar:
- *
- * - {@link MemberSourceBreakdown.byRule} counts **attributions** — "how many of
- *   this group's members does this rule account for?" A member Okta credits to
- *   two rules is counted in both, so these sum to more than `ruleBased`.
- * - {@link MemberSourceBreakdown.byRuleMembers} counts **people, exclusively** —
- *   members that rule *alone* explains — with multi-rule members pulled out into
- *   {@link MemberSourceBreakdown.multiRuleMembers}. Those buckets are disjoint,
- *   so a stacked meter built from them can never over-fill its track.
- *
- * @see {@link summarizeMemberSources}
+ * @remarks
+ * - Attribution comes from two sources in priority order. First Okta itself: when the listing
+ *   was read with `expand=group-rules`, each member carries the rules Okta says put them there,
+ *   the data behind the admin console's "assigned by rule" column. It costs no extra request
+ *   and wins outright (see `shared/membership/memberRuleAttribution`). Second the client-side
+ *   heuristic, `shared/utils/membershipAnalysis.analyzeMemberships`, for any member Okta said
+ *   nothing about.
+ * - The heuristic fallback is needed: `expand=group-rules` is a private, undocumented
+ *   parameter, so an org that ignores it still gets the heuristic. Members it can only
+ *   attribute by deduction are counted as `unattributed`.
+ * - A rule is counted two ways, because only one of them can be drawn as a bar.
+ *   {@link MemberSourceBreakdown.byRule} counts attributions, so a member Okta credits to two
+ *   rules is counted in both. {@link MemberSourceBreakdown.byRuleMembers} counts people
+ *   exclusively, with multi-rule members pulled out into
+ *   {@link MemberSourceBreakdown.multiRuleMembers}.
+ * - The user view (`sidepanel/hooks/useUserMemberships`) has no Okta source and runs the
+ *   heuristic alone. Where {@link readEmbeddedGroupRules} answers `unknown`, both views run the
+ *   same heuristic over the same inputs and must agree (pinned by `attributionParity.test.ts`).
+ * - Where it answers `rules` or `no-rules`, this view is Okta-asserted and the user view is
+ *   client-evaluated. The difference is provenance, carried by
+ *   {@link RuleMemberCounts.oktaAttributedCount} and
+ *   {@link RuleMemberCounts.clientAttributedCount}. Provenance is not a fourth
+ *   `MembershipAttribution` value.
  */
 
 import type { OktaGroup, OktaUser, MembershipRule, GroupType, GroupMembership } from '../types';
@@ -74,7 +59,7 @@ export interface RuleMemberCounts {
    * not merely inferred. Mutually exclusive across rules and disjoint from
    * {@link MemberSourceBreakdown.multiRuleMembers} and
    * {@link MemberSourceBreakdown.unattributed}, which is what makes a stacked
-   * meter's segments add up. A deduced member is excluded — `unattributed`
+   * meter's segments add up. A deduced member is excluded, because `unattributed`
    * already carries it.
    */
   soleCount: number;
@@ -108,7 +93,7 @@ export interface MemberSourceBreakdown {
    * 'inferred'` or `'ambiguous'`; see
    * `shared/utils/membershipAnalysis.isDeducedAttribution`).
    *
-   * **A subset of `ruleBased`, not a fourth disjoint bucket** — the invariants are
+   * **A subset of `ruleBased`, not a fourth disjoint bucket**: the invariants are
    * `direct + ruleBased === total` and `unattributed <= ruleBased`. A UI wanting
    * three exclusive buckets renders `ruleBased - unattributed` as "confirmed
    * rule-managed". A member Okta attributed itself is never counted here.
@@ -124,8 +109,8 @@ export interface MemberSourceBreakdown {
    * The same rules as {@link byRule}, counted as **people** so a meter can draw one
    * mutually-exclusive segment per rule, sorted by `soleCount` descending. The
    * invariant is `Σ soleCount + multiRuleMembers + unattributed <= ruleBased`, so
-   * the remainder — rule-managed members no single named rule explains, typically
-   * an `APP_GROUP`'s — stays non-negative.
+   * the remainder (rule-managed members no single named rule explains, typically
+   * an `APP_GROUP`'s) stays non-negative.
    *
    * **Optional**: `undefined` means per-rule exclusivity was never computed, which
    * is *unknown*, not "no rules". Consumers fall back to one aggregate
@@ -133,7 +118,7 @@ export interface MemberSourceBreakdown {
    */
   byRuleMembers?: RuleMemberCounts[];
   /**
-   * Members attributed to **more than one** rule at once, counted once each — the
+   * Members attributed to **more than one** rule at once, counted once each: the
    * reason per-rule segments cannot be drawn from {@link byRule}. `undefined`
    * alongside an absent {@link byRuleMembers} means "not computed"; `0` means
    * "computed, and there were none".
@@ -142,7 +127,7 @@ export interface MemberSourceBreakdown {
 }
 
 /**
- * One member's exclusive membership verdict — the decision the meter, the filter
+ * One member's exclusive membership verdict: the decision the meter, the filter
  * and the counters all have to agree on.
  *
  * Two consumers need the same answer at different costs:
@@ -164,7 +149,7 @@ export interface MemberSourceVerdict {
   /** Whether `credited` came from Okta's embed or from the client heuristic. */
   creditedBy: 'okta' | 'client';
   /**
-   * Rule-managed by deduction rather than by evidence — the `unattributed` tally,
+   * Rule-managed by deduction rather than by evidence: the `unattributed` tally,
    * and why such a member owns no exclusive rule segment.
    */
   deduced: boolean;
@@ -174,7 +159,7 @@ export interface MemberSourceVerdict {
   multiRule: boolean;
 }
 
-/** A manual add — the one verdict with nothing to say about rules. */
+/** A manual add: the one verdict with nothing to say about rules. */
 const DIRECT_VERDICT: MemberSourceVerdict = {
   kind: 'direct',
   credited: [],
@@ -186,8 +171,8 @@ const DIRECT_VERDICT: MemberSourceVerdict = {
 
 /**
  * Decide one member's verdict from Okta's answer and, where that does not settle
- * it, the client-side classification. Pure and total, and runs no heuristic itself
- * — the caller supplies one, so {@link summarizeMemberSources} can skip computing
+ * it, the client-side classification. Pure and total, and runs no heuristic itself.
+ * The caller supplies one, so {@link summarizeMemberSources} can skip computing
  * one on the paths that never consult it.
  *
  * @param answer - What Okta's `expand=group-rules` embed said about this member.
@@ -267,8 +252,8 @@ export interface GroupIdentity {
  * `expand=group-rules` carry Okta's attribution and are read authoritatively;
  * rows without it fall back to the heuristic, member by member.
  * @param rules - Candidate rules (ideally those targeting the group). Only the
- * fallback path consults them — Okta's embed already names its rules.
- * @returns A {@link MemberSourceBreakdown}. Pure — no API calls.
+ * fallback path consults them: Okta's embed already names its rules.
+ * @returns A {@link MemberSourceBreakdown}. Pure: no API calls.
  */
 export function summarizeMemberSources(
   group: GroupIdentity,

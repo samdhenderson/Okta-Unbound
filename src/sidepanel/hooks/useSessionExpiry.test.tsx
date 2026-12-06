@@ -1,6 +1,6 @@
 /**
  * Tests for `useSessionExpiry` — the panel's read of the one session-expiry signal
- * the background scheduler publishes (`D-007b`).
+ * the background scheduler publishes.
  *
  * An expired session must become one statement, not an error state on every
  * mounted surface, so these pin that the signal is global (it arrives on the

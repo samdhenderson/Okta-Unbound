@@ -1,16 +1,18 @@
 /**
  * @module sidepanel/components/TabPanel
- * @description One top-level tab's panel: its visibility, its Suspense boundary, and
- * its scroll offset.
+ * @description One top-level tab's panel: its visibility, its Suspense boundary, and its
+ * scroll offset.
  *
- * A tab mounts on first activation and is hidden — never unmounted — thereafter, and
- * every root-scrolling tab shares one scroller (the `overflow-y-auto` root in
- * {@link sidepanel/App}). Each panel therefore runs its own
- * {@link sidepanel/hooks/useScrollPreservation} against that shared scroller so
- * returning to a tab restores its own offset, not its neighbour's.
+ * @remarks
+ * - A tab mounts on first activation, then is hidden and never unmounted. Every
+ *   root-scrolling tab shares one scroller, the `overflow-y-auto` root in
+ *   `sidepanel/App`. Each panel runs its own `sidepanel/hooks/useScrollPreservation`
+ *   against that shared scroller, so returning to a tab restores its own offset, not
+ *   its neighbour's.
+ * - The Suspense boundary is per panel. A shared one would swap the fallback in for
+ *   every mounted tab while a newly activated lazy chunk loads, unmounting them.
  *
- * The Suspense boundary is per panel: a shared one would swap the fallback in for
- * every mounted tab while a newly activated lazy chunk loads, unmounting them.
+ * @see docs/page-shell.md
  */
 import React, { Suspense, useLayoutEffect, useRef } from 'react';
 import { LoadingSpinner } from './shared';
@@ -21,7 +23,7 @@ export interface TabPanelProps {
   /** Whether this is the selected top-level tab. Drives visibility and scroll. */
   isActive: boolean;
   /**
-   * Ref on the scrolling element the panel lives inside — the app root scroller,
+   * Ref on the scrolling element the panel lives inside: the app root scroller,
    * shared with every other panel. Tolerates `null` (stories, tests), in which case
    * scroll preservation is simply inert.
    */

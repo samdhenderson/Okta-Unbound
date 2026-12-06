@@ -2,26 +2,22 @@
  * @module sidepanel/components/RuleImpactModal
  * @description Read-only "what does this rule hold up?" preview for a group rule.
  *
- * Shows a rule's target groups with live member counts and, crucially, how many
- * members are held by this rule **alone** — nobody else's rule explains their
- * membership. Doubles as the confirmation gate for a deactivation: in
- * `deactivate` mode its footer commits the change. Computation is read-only —
- * see `shared/membership/ruleImpact`.
- *
- * **Deactivating a rule removes nobody** (D-052): Okta keeps every existing
- * membership and merely stops applying the rule to new users, so the deactivate
- * headline is that these members stay put and become *unattributed*. Removal exists
- * only on delete, which this panel does not offer.
- *
- * **What the population is, stated exactly.** The analysis reads every rule's
- * target groups and exclusions, so what it can assert is that *no other active
- * rule assigns these members to these groups*. It says that, rather than the
- * looser "appear to be held by this rule alone"; and the footnote names the one
- * thing Okta's listing does not report — whether a member was also added by hand.
- *
- * **A failed analysis blocks the deactivation.** The analysis exists to gate the
- * write, so while it has failed the Deactivate control is absent — not disabled,
- * because no handler can honestly run — and **Retry analysis** asks again.
+ * @remarks
+ * - Shows a rule's target groups with live member counts and how many members are held by
+ *   this rule alone: nobody else's rule explains their membership. The computation is
+ *   read-only; see `shared/membership/ruleImpact`.
+ * - Doubles as the confirmation gate for a deactivation: in `deactivate` mode its footer
+ *   commits the change.
+ * - Deactivating a rule removes nobody. Okta keeps every existing membership and merely stops
+ *   applying the rule to new users, so the deactivate headline is that these members stay put
+ *   and become unattributed. Removal exists only on delete, which this panel does not offer.
+ * - The population is stated exactly. The analysis reads every rule's target groups and
+ *   exclusions, so what it can assert is that no other active rule assigns these members to
+ *   these groups. The footnote names the one thing Okta's listing does not report: whether a
+ *   member was also added by hand.
+ * - A failed analysis blocks the deactivation. The analysis exists to gate the write, so while
+ *   it has failed the Deactivate control is absent, not disabled, because no handler can
+ *   honestly run, and **Retry analysis** asks again.
  */
 import React, { useId, useState } from 'react';
 import Modal from './shared/Modal';
@@ -297,7 +293,7 @@ const RuleImpactModal: React.FC<RuleImpactModalProps> = ({
 
             {/* `totalHeldSolely === 0` reads the same whether this rule was checked
                 against a real inventory of other rules or there was none to check it
-                against — say which one this is (D-047). */}
+                against — say which one this is. */}
             {totalHeldSolely === 0 &&
               (summary.emptyRuleInventory ? (
                 <p className="text-sm text-neutral-500">

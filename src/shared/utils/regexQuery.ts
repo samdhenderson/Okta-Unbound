@@ -1,22 +1,23 @@
 /**
  * @module shared/utils/regexQuery
- * @description Parser for rockstar-style `/pattern/flags` search queries.
+ * @description Parses a `/pattern/flags` search query. It is the one parser for that
+ * syntax, so a list that offers it cannot offer a subtly different one.
  *
- * The one parser for that syntax, so a list offering it cannot offer a subtly
- * different one. Adopted by the groups and apps filters (`groupFilters.ts`,
- * `appFilters.ts`); the users, policies and rules lists take plain substring
- * queries and do not call this. Parses with the real `RegExp` constructor —
- * never `eval` — and treats an invalid pattern as "not a regex query".
+ * @remarks
+ * - The groups and apps filters use it. The users, policies and rules lists take plain
+ *   substring queries and do not call it.
+ * - It parses with the real `RegExp` constructor, never `eval`.
+ * - An invalid pattern counts as "not a regex query".
  */
 
 /**
- * Parse a rockstar-style `/pattern/flags` regex query.
+ * Parse a `/pattern/flags` regex query.
  *
  * The `g` and `y` flags are stripped because they make `.test()` stateful
  * across the many calls one filter pass makes; `i`/`m`/`s`/`u` are preserved.
  *
  * @returns A compiled regex, or `null` when the query is not slash-wrapped or
- * the pattern is invalid — the caller then falls back to substring matching.
+ * the pattern is invalid. The caller then falls back to substring matching.
  *
  * @example
  * parseRegexQuery('/^sales-/i'); // => a RegExp matching names starting "sales-"

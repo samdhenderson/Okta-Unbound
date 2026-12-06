@@ -2,10 +2,12 @@
  * @module sidepanel/components/export/ExportPreviewTable
  * @description Read-only preview of the first rows an export will produce.
  *
- * Renders the enabled columns as a raw `<table>` in an `overflow-x-auto`
- * scroller, using the exact projection the engine uses, plus a summary banner, a
- * dropped-rows note, and an alert when the row cap was hit. A descriptor's
- * `linkify` column deep-links into the Okta Admin Console.
+ *
+ * @remarks
+ * - Renders the enabled columns as a raw `<table>` in an `overflow-x-auto` scroller, using
+ *   the exact projection the engine uses, plus a summary banner, a dropped-rows note, and
+ *   an alert when the row cap was hit.
+ * - A descriptor's `linkify` column deep-links into the Okta Admin Console.
  */
 import React from 'react';
 import { AlertMessage } from '../shared';

@@ -1,24 +1,23 @@
 /**
  * @module shared/rules/ruleEdit
- * @description Pure planning for writing a group rule's definition: an in-place
- * edit of its name, target groups and condition expression
- * ({@link planRuleEdit}), or a new rule ({@link planRuleCreate}).
+ * @description Pure planning for writing a group rule's definition: an in-place edit of its
+ * name, target groups and condition expression ({@link planRuleEdit}), or a new rule
+ * ({@link planRuleCreate}).
  *
- * Okta accepts a `PUT` only while a rule is inactive: an active rule is paused,
- * saved, and resumed. The planner decides whether a write may run at all
- * ({@link BlockReason}), which writes it needs, what each costs, and the exact
- * body — an edit's built from the **freshly re-read** raw rule, so the
- * exclusions and any field this panel does not model go back exactly as Okta
- * holds them now, never from a cached copy.
+ * @remarks
+ * - Okta accepts a `PUT` only while a rule is inactive: an active rule is paused, saved, and
+ *   resumed.
+ * - The planner decides whether a write may run at all ({@link BlockReason}), which writes
+ *   it needs, what each costs, and the exact body.
+ * - An edit's body is built from the freshly re-read raw rule, so the exclusions and any
+ *   field this panel does not model go back exactly as Okta holds them now, never from a
+ *   cached copy.
+ * - The condition is checked only for whether it parses. One the evaluator cannot evaluate
+ *   here is still a valid Okta condition and is not blocked.
+ * - Pure: no request is made here. `shared/rules/ruleTargets` plans a target-only edit
+ *   through {@link planRuleEdit}.
  *
- * The condition is checked only for whether it parses. One the evaluator cannot
- * evaluate here is still a valid Okta condition and is not blocked.
- *
- * Pure: no request is made here. `shared/rules/ruleTargets` plans a target-only
- * edit through {@link planRuleEdit}.
- *
- * @see {@link planRuleEdit}
- * @see {@link planRuleCreate}
+ * @see docs/rule-builder.md
  */
 
 import type { OktaGroupRule } from '../types';
@@ -27,34 +26,33 @@ import type { CreateRulePayload } from './consolidation';
 import { RULE_TARGET_FACTS, type RuleTargetFacts } from './ruleTargetFacts';
 
 /**
- * Okta caps a group rule's name at 50 characters — the one declaration of that
- * limit (D-090), shared by the rename check here and the create-a-rule draft.
+ * Okta caps a group rule's name at 50 characters. This is the one declaration of that
+ * limit, shared by the rename check here and the create-a-rule draft.
  */
 export const MAX_RULE_NAME_LENGTH = 50;
 
 /** Okta caps a group rule at 100 target groups. */
 export const MAX_RULE_TARGETS = 100;
 
-/** The `type` of a group rule's condition expression — the only one Okta defines. */
+/** The `type` of a group rule's condition expression: the only one Okta defines. */
 export const OKTA_EXPRESSION_TYPE = 'urn:okta:expression:1.0';
 
 /**
  * Why an edit cannot run. A code, never a sentence: the editor and the merge
  * confirm each phrase it, and neither branches on the phrasing.
  *
- * - `broken`        — the rule is `INVALID`; Okta accepts only a delete.
- * - `name-empty`    — the new name is blank once trimmed.
- * - `name-too-long` — the new name is over {@link MAX_RULE_NAME_LENGTH}.
- * - `name-taken`    — another loaded rule already has the name (case-insensitive),
- *   checked only while `RULE_TARGET_FACTS.namesAreUnique` holds.
- * - `zero`          — the edit leaves no target groups.
- * - `over-limit`    — the edit leaves more than {@link MAX_RULE_TARGETS}.
- * - `unchanged`     — the groups (as a set), the name and the condition match
- *   what Okta has.
- * - `expression-empty` — the new condition is blank once trimmed.
- * - `expression-unparseable` — the new condition does not parse (including one
- *   past the parser's length bound). A condition that parses but that the
- *   evaluator cannot evaluate is not blocked.
+ * - `broken`: the rule is `INVALID`; Okta accepts only a delete.
+ * - `name-empty`: the new name is blank once trimmed.
+ * - `name-too-long`: the new name is over {@link MAX_RULE_NAME_LENGTH}.
+ * - `name-taken`: another loaded rule already has the name (case-insensitive), checked only
+ *   while `RULE_TARGET_FACTS.namesAreUnique` holds.
+ * - `zero`: the edit leaves no target groups.
+ * - `over-limit`: the edit leaves more than {@link MAX_RULE_TARGETS}.
+ * - `unchanged`: the groups (as a set), the name and the condition match what Okta has.
+ * - `expression-empty`: the new condition is blank once trimmed.
+ * - `expression-unparseable`: the new condition does not parse (including one past the
+ *   parser's length bound). A condition that parses but that the evaluator cannot evaluate
+ *   is not blocked.
  */
 export type BlockReason =
   | 'over-limit'
@@ -93,7 +91,7 @@ export interface UpdateRulePayload {
   actions: { assignUserToGroups: { groupIds: string[] } };
 }
 
-/** What a write costs, counted from its plan — an edit's re-read included. */
+/** What a write costs, counted from its plan, an edit's re-read included. */
 export interface RuleWriteCost {
   /** Every request the run makes: one per step, plus the re-read for an edit. */
   requests: number;
@@ -108,7 +106,7 @@ export interface RuleEditNext {
   /** The target group ids afterwards. Duplicates are dropped. */
   groupIds?: readonly string[];
   /**
-   * The condition expression afterwards, sent exactly as given — never trimmed.
+   * The condition expression afterwards, sent exactly as given, never trimmed.
    * Byte-for-byte equal to the current expression counts as unchanged.
    */
   expression?: string;
@@ -173,7 +171,7 @@ export interface PlanRuleCreateInput {
   name: string;
   /** Its target group ids. Duplicates are dropped. */
   groupIds: readonly string[];
-  /** Its condition expression, sent exactly as given — never trimmed. */
+  /** Its condition expression, sent exactly as given, never trimmed. */
   expression: string;
   /** Names of every loaded rule, for the `name-taken` check. Omitted, not checked. */
   takenNames?: readonly string[];
@@ -280,9 +278,8 @@ function nameBlock(
 }
 
 /**
- * The block a rename hits, if any — the same check {@link planRuleEdit} runs,
- * exported so a rename field can say what is wrong while it is typed, before any
- * read.
+ * The block a rename hits, if any. This is the same check {@link planRuleEdit} runs,
+ * exported so a rename field can say what is wrong while it is typed, before any read.
  *
  * @param name - The proposed name, already trimmed.
  * @param currentName - The rule's name now.
@@ -325,7 +322,7 @@ function expressionBlock(expression: string): ExpressionBlock | null {
 }
 
 /**
- * Plan an edit of a rule's name, target groups and condition expression — any
+ * Plan an edit of a rule's name, target groups and condition expression, any
  * subset of them.
  *
  * Checks run in a fixed order and the first that applies wins: `broken`, then the
@@ -333,7 +330,7 @@ function expressionBlock(expression: string): ExpressionBlock | null {
  * `unchanged`. The condition is checked only when it changes, so a rule whose
  * current expression this parser rejects can still be renamed or retargeted.
  * An `ACTIVE` rule is paused, saved and resumed. An `INACTIVE` one is only saved
- * — pausing it is a write that changes nothing — unless `activate` asks for it to
+ * (pausing it is a write that changes nothing) unless `activate` asks for it to
  * be turned on afterwards. Asking to activate does not by itself count as a
  * change.
  *

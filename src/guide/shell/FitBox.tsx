@@ -1,12 +1,14 @@
 /**
  * @module guide/shell/FitBox
- * @description The box a frame is fitted into.
+ * @description The box a guide frame is fitted into.
  *
- * Wraps a `Stage` in the element `useFitToView` measures. The box takes
- * whatever height its band gives it; the frame inside is drawn at whatever
- * scale makes it whole there. With no height imposed (a narrow page, where
- * the bands stack and flow) the box is exactly the frame's height and the
- * scale stays 1, so this costs nothing until it is needed.
+ * @remarks
+ * - Wraps a `Stage` in the element `useFitToView` measures. The box takes whatever height
+ *   its band gives it, and the frame inside is scaled to fit that height.
+ * - With no height imposed (a narrow page, where the bands stack and flow) the box is
+ *   exactly the frame's height and the scale stays 1.
+ *
+ * @see docs/guide.md
  */
 import React from 'react';
 import { useFitToView } from './useFitToView';

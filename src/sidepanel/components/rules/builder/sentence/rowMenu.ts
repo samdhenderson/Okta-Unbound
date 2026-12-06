@@ -1,14 +1,16 @@
 /**
  * @module sidepanel/components/rules/builder/sentence/rowMenu
- * @description Each row's ⋯ menu, as the handoff lays it out: a comparison's
- * (Ignore case, Change to “is not” or Negate, then the structure verbs), a
- * group's (Group with next, Ungroup, the moves, Duplicate group, Delete group),
- * and every other row's (Negate, then the same structure verbs).
+ * @description Builds each row's ⋯ menu, as the handoff lays it out. A comparison's menu is
+ * Ignore case, Change to "is not" or Negate, then the structure verbs. A group's is Group with
+ * next, Ungroup, the moves, Duplicate group and Delete group. Every other row's is Negate, then
+ * the same structure verbs.
  *
- * Nothing is hidden for being unavailable: a verb that cannot run here stays
- * in the menu, disabled, with the lens's reason in words (`MENU_REASON`).
- * Where a move goes is the lens's `moveTargets`, so the menu and Alt+↑/↓
- * never disagree.
+ * @remarks
+ * - Nothing is hidden for being unavailable. A verb that cannot run here stays in the menu,
+ *   disabled, with the lens's reason in words (`MENU_REASON`).
+ * - Where a move goes is the lens's `moveTargets`, so the menu and Alt+Up/Down never disagree.
+ *
+ * @see docs/rule-builder.md
  */
 import type { MenuEntry } from '../../../shared';
 import {

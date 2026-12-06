@@ -1,12 +1,13 @@
 /**
  * @module sidepanel/components/apps/detail/certificateExpiry
- * @description When an app's signing certificate expires, decided from the key
- * Okta says the app signs with — or why that cannot be said.
+ * @description When an app's signing certificate expires, decided from the key Okta says
+ * the app signs with, or why that cannot be said.
  *
- * Pure. The app's `credentials.signing.kid` names the key in use; the app's key
- * credentials (`GET /api/v1/apps/{id}/credentials/keys`) carry each key's
- * `expiresAt`. An app keeps every key it ever generated in that list, so the
- * expiry is read off the matching `kid`, never off the first or the latest.
+ * @remarks
+ * - Pure. The app's `credentials.signing.kid` names the key in use. The app's key
+ *   credentials (`GET /api/v1/apps/{id}/credentials/keys`) carry each key's `expiresAt`.
+ * - An app keeps every key it ever generated in that list. The expiry is read off the
+ *   matching `kid`, never off the first or the latest.
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -26,9 +27,9 @@ export interface CertificateKey {
 /**
  * What can be said about the certificate.
  *
- * - `expires` — the signing key's expiry, with how it reads now: `ok`, `warning`
+ * - `expires`: the signing key's expiry, with how it reads now: `ok`, `warning`
  *   under {@link CERTIFICATE_WARNING_DAYS} days, `danger` once past.
- * - `not-reported` — the app signs, but Okta named no key, no matching key, or
+ * - `not-reported`: the app signs, but Okta named no key, no matching key, or
  *   no date for it.
  */
 export type CertificateExpiry =
@@ -42,7 +43,7 @@ export type CertificateExpiry =
   | { kind: 'not-reported' };
 
 /**
- * Whether the app has a signing certificate to speak of — a signing key id on
+ * Whether the app has a signing certificate to speak of: a signing key id on
  * its row, or a sign-on mode Okta documents signing for. An app with neither
  * (a bookmark, a password app) gets no certificate fact at all.
  *

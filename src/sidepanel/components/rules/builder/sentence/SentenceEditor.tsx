@@ -1,19 +1,20 @@
 /**
  * @module sidepanel/components/rules/builder/sentence/SentenceEditor
- * @description The rule builder's visual editor: an expression read as
- * sentences — "Users who match [all ▾] of:" then one row per condition on the
- * group's rail — wired to the sentence lens (`shared/rules/builder/sentence`)
- * by {@link useSentenceEditing}.
+ * @description The rule builder's visual editor: an expression read as sentences ("Users who
+ * match [all ▾] of:", then one row per condition on the group's rail), wired to the sentence
+ * lens (`shared/rules/builder/sentence`) by {@link useSentenceEditing}.
  *
- * Text stays the source of truth: every edit is a patch to the document's
- * text, written back through `onPatch`, so bytes no edit touched never change.
- * The surface decides the root line and the shape (`SURFACE_PRESENTATION`): a
- * group rule is a condition; a profile mapping is a value, or a condition with
- * **Use** and **Otherwise use** rows.
+ * @remarks
+ * - Text stays the source of truth: every edit is a patch to the document's text, written
+ *   back through `onPatch`, so bytes no edit touched never change.
+ * - The surface decides the root line and the shape (`SURFACE_PRESENTATION`): a group rule is
+ *   a condition; a profile mapping is a value, or a condition with **Use** and **Otherwise
+ *   use** rows.
+ * - Groups indent `MAX_INDENT_DEPTH` levels. A deeper one folds to one tile and opens on its
+ *   own, with a breadcrumb back out, so a 360px panel never scrolls sideways.
+ * - One line at the foot says what the last edit did.
  *
- * Groups indent `MAX_INDENT_DEPTH` levels; a deeper one folds to one tile and
- * opens on its own, with a breadcrumb back out, so a 360px panel never
- * scrolls sideways. One line at the foot says what the last edit did.
+ * @see docs/rule-builder.md
  */
 import React, { useCallback, useId, useMemo, useRef, useState, type RefObject } from 'react';
 import { Eyebrow, type GroupNameResolver } from '../../../shared';
@@ -55,7 +56,7 @@ export interface SentenceLint {
 
 /** Props for {@link SentenceEditor}. */
 export interface SentenceEditorProps {
-  /** The document — `createDoc(source)`. Its text is **untrusted**. */
+  /** The document, from `createDoc(source)`. Its text is **untrusted**. */
   doc: RuleDoc;
   /** The surface the expression is written for; decides sources, functions, shape and root line. */
   surface: Surface;
@@ -63,7 +64,7 @@ export interface SentenceEditorProps {
   schema?: AttributeTypeLookup;
   /** The attributes the pickers list, per source. */
   attributes: AttributeOptions;
-  /** Write the patched text — the builder's draft-writing setter. */
+  /** Write the patched text. This is the builder's draft-writing setter. */
   onPatch: (next: string) => void;
   /** Write a value's keystroke, which the draft history may fold. Omitted: `onPatch`. */
   onTypePatch?: (next: string) => void;
@@ -103,8 +104,6 @@ const ConditionBlock: React.FC<{ group: SentenceGroup; phrase: string }> = ({ gr
 
 /**
  * The sentence editor.
- *
- * @param props - See {@link SentenceEditorProps}.
  */
 const SentenceEditor: React.FC<SentenceEditorProps> = ({
   doc,

@@ -1,12 +1,12 @@
 /**
  * @module sidepanel/components/users/profileDisplayStoryFixture
- * @description The one profile every customize-mode story and test is built on.
+ * @description The one profile that every customize-mode story and test is built on.
  *
- * The fixture is deliberately interleaved — the two Identity attributes are
- * separated in `attrOrder` by an uncategorized one — so a reorder that swapped
- * with the visual neighbour instead of the section neighbour cannot pass.
- *
- * Every value here is a placeholder; no real org URL, id, or address appears.
+ * @remarks
+ * - The fixture is deliberately interleaved. The two Identity attributes are separated in
+ *   `attrOrder` by an uncategorized one, so a reorder that swapped with the visual neighbour
+ *   instead of the section neighbour cannot pass.
+ * - Every value here is a placeholder. No real org URL, id or address appears.
  */
 import {
   DEFAULT_PROFILE_DISPLAY_CONFIG,

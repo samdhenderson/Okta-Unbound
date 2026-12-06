@@ -278,7 +278,7 @@ describe('GroupMembersSection', () => {
 
     expect(screen.queryByText(/Showing the first 200/)).not.toBeInTheDocument();
     // Two places say it: the heading's count renders `205 of 205` from first
-    // paint rather than growing into that form when a filter applies (D-053f),
+    // paint rather than growing into that form when a filter applies,
     // and the list footer reports how far the roster has been mounted.
     expect(screen.getAllByText(/of 205$/)).not.toHaveLength(0);
     expect(screen.getByText(/Showing \d+ of 205$/)).toBeInTheDocument();

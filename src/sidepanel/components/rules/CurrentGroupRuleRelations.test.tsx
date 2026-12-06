@@ -173,7 +173,7 @@ describe('CurrentGroupRuleRelations', () => {
     expect(screen.queryByText('Reads Other Group')).not.toBeInTheDocument();
   });
 
-  it('marks an INVALID rule Broken, never Inactive (D-085)', () => {
+  it('marks an INVALID rule Broken, never Inactive', () => {
     // `INVALID` means the rule can no longer be evaluated (typically a
     // referenced group was deleted). Nobody chose that, so it must never read as
     // a deliberate pause.

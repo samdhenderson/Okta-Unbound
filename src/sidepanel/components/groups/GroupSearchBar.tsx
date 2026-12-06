@@ -20,25 +20,20 @@ interface GroupSearchBarProps {
 }
 
 /**
- * The search input row: a thin controlled wrapper over the shared `Input` that
- * swaps placeholder/value/onChange by mode, with a leading search glyph and a
- * trailing spinner while a live search is in flight.
+ * The search input row: a thin controlled wrapper over the shared `Input` that swaps
+ * placeholder, value and onChange by mode, with a leading search glyph and a trailing
+ * spinner while a live search is in flight.
  *
- * The spinner is a positioned sibling rather than `Input`'s `trailing` slot, which
- * would reserve a `pr-12` this field does not want.
- *
- * The fields are `type="text"`, not `type="search"`, for that same reason. `Input`
- * only suppresses the browser's native `type="search"` cancel button when the
- * trailing slot is interactive, so a search-typed field here would paint a native
- * "×" into the exact right-hand strip the spinner occupies during a live search
- * — two overlapping affordances, with no padding reserved to keep typed text
- * clear of either. `UserSearchBar` stays `type="text"` for the same reason. The
- * fields therefore expose role `textbox`.
- *
- * Each mode's field carries its own accessible name, because the two search
- * different corpora: live searches every group in the org, cached filters the
- * groups already loaded into the list. A placeholder is not a name, so the name
- * is given with `ariaLabel` — this field has no visible label.
+ * @remarks
+ * - The spinner is a positioned sibling, not `Input`'s `trailing` slot, which would reserve
+ *   a `pr-12` this field does not want.
+ * - The fields are `type="text"`, not `type="search"`. `Input` suppresses the native search
+ *   cancel button only when the trailing slot is interactive, so a search-typed field would
+ *   paint a native "×" into the strip the spinner occupies. `UserSearchBar` is `type="text"`
+ *   for the same reason. The fields expose role `textbox`.
+ * - Each mode's field has its own accessible name, because the two search different corpora:
+ *   live searches every group in the org, cached filters the groups already loaded. A
+ *   placeholder is not a name, so the name is given with `ariaLabel`.
  */
 const GroupSearchBar: React.FC<GroupSearchBarProps> = ({
   searchMode,

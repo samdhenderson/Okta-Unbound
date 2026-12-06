@@ -1,29 +1,31 @@
 /**
  * @module sidepanel/selection/verbs/misses
- * @description Why an item a run set out to change was not changed — as a
- * **code**, decided from what Okta answered and what the run did, never from an
- * error sentence (`docs/claims.md`).
+ * @description Why an item a run set out to change was not changed, as a code decided from what
+ * Okta answered and what the run did, never from an error sentence (`docs/claims.md`).
  *
- * Two facts decide everything a reader does next, and they are kept apart:
+ * @remarks
+ * - Two facts decide what a reader does next, and they are kept apart. Was it sent? An item the
+ *   run never sent, because the reader stopped it or it halted at a permissions wall, changed
+ *   nothing in Okta. What did Okta say? A 403 or a 404 is an answer a retry repeats, a 401 or a
+ *   429 is a refusal before acting, and no answer at all leaves it unknown whether the write
+ *   landed.
+ * - Only {@link MISS_RETRYABLE} reasons are offered again.
  *
- * - **Was it sent?** An item the run never sent — the reader stopped the run, or
- *   the run halted at a permissions wall — changed nothing in Okta, ever.
- * - **What did Okta say?** A 403 or a 404 is an answer a retry repeats. A 401 or
- *   a 429 is a refusal before acting. No answer at all leaves it unknown whether
- *   the write landed.
- *
- * Only {@link MISS_RETRYABLE} reasons are offered again, and they are the two
- * that were provably never sent: an item the reader's own stop left unstarted
- * (`skipped` in a stopped batch), and one the scheduler held because the session
- * had ended (`wasNotSent`, ADR-0028). Nothing that was started is ever offered: a retry never re-sends a write Okta may
- * already have applied, and never repeats one Okta will refuse the same way.
+ * @see docs/selection-verbs.md
  */
 import { isSessionExpired, wasNotSent } from '../../../shared/scheduler/requestResult';
 import type { RequestResult } from '../../../shared/scheduler/types';
 import type { BatchItemResult } from '../../../shared/scheduler/runBatch';
 import type { MissReason, VerbMiss } from './types';
 
-/** Whether a miss of this reason is offered again. See the module doc. */
+/**
+ * Whether a miss of this reason is offered again.
+ *
+ * Only the two reasons that were provably never sent are: an item the reader's own stop left
+ * unstarted (`skipped` in a stopped batch), and one the scheduler held because the session had
+ * ended (`wasNotSent`). Nothing that was started is ever offered, so a retry never re-sends a
+ * write Okta may already have applied, and never repeats one Okta will refuse the same way.
+ */
 export const MISS_RETRYABLE: Record<MissReason, boolean> = {
   forbidden: false,
   'not-found': false,
@@ -51,7 +53,7 @@ export const MISS_ORDER: readonly MissReason[] = [
 
 /**
  * The CSV's outcome cell for a miss, so the file names the same reason the
- * dialog groups it under — and every item the run set out to change has a row.
+ * dialog groups it under and every item the run set out to change has a row.
  */
 export const MISS_CSV: Record<MissReason, string> = {
   forbidden: 'refused (403)',

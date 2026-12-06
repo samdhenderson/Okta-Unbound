@@ -1,19 +1,14 @@
 /**
  * @module sidepanel/components/shared/Button
- * @description The primary text button primitive — the default choice for any clickable CTA.
+ * @description The text button. Use it for any clickable action that has a label, in six variants and four sizes, with an optional icon, spinner, badge and full-width layout.
  *
- * Six variants and four sizes, with optional leading/trailing icon, loading
- * spinner, badge, and full-width layout. For icon-only affordances use
- * `IconButton`; for filter toggles use `FilterPill`. A button that shows and
- * hides a region passes `expanded` + `controls`.
+ * @remarks
+ * - Icon-only: use `IconButton`. Filter toggle: use `FilterPill`.
+ * - A button that shows and hides a region passes `expanded` and `controls`.
+ * - `disabled` is the native attribute: dimmed, click-proof, and out of the tab order. Use it only when nothing needs to be said.
+ * - `unavailableReason` keeps the button focusable and says why. It renders `aria-disabled`, wires the sentence as the accessible description, and suppresses the click in the handler, because `aria-disabled` does not stop one. Same contract as `FilterPill.unavailableReason`.
  *
- * Two ways to stand a button down. `disabled` is the native attribute: dimmed,
- * click-proof, and **out of the tab order** — use it only when nothing needs to be
- * said. `unavailableReason` is for a control that keeps its place and must say why:
- * it renders `aria-disabled` (still focusable), wires the sentence as the accessible
- * description, and suppresses the click in the handler, because `aria-disabled` does
- * not stop one the way the native attribute does. Same contract as
- * `FilterPill.unavailableReason`.
+ * @see docs/components.md
  */
 import React, { useId } from 'react';
 import Icon, { type IconType } from '../shared/Icon';
@@ -23,11 +18,11 @@ import LoadingSpinner from './LoadingSpinner';
  * Visual treatments: `secondary` is the default; `danger`/`success` carry semantic
  * colour; `ghost` is a chromeless box that keeps its padding; `link` drops its
  * horizontal padding and reads as a phrase in running text. Never use `link` to
- * make a verb quieter — a verb gets `secondary`, and the size scale makes it quiet.
+ * make a verb quieter: a verb gets `secondary`, and the size scale makes it quiet.
  */
 export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'success' | 'link';
 /**
- * Height/padding scale — `xs` ≈ 24px, `sm` ≈ 36px, `md` ≈ 40px, `lg` ≈ 56px.
+ * Size scale, by minimum height: `xs` 24px, `sm` 36px, `md` 40px, `lg` 56px.
  *
  * `xs` is the recessed tier, reserved for permanent furniture whose height is a
  * standing cost to the rest of the screen: the selection register's controls and
@@ -55,7 +50,7 @@ interface ButtonProps {
   disabled?: boolean;
   /**
    * Why this button cannot be used, as one plain sentence. Present means the button
-   * stands down: dimmed, `aria-disabled`, click suppressed — but still focusable,
+   * stands down: dimmed, `aria-disabled`, click suppressed, but still focusable,
    * with this sentence as its accessible description. Absent means the button is
    * operable. Opt-in; `disabled` is unchanged.
    */
@@ -72,20 +67,20 @@ interface ButtonProps {
   badge?: string;
   /** Native `title` tooltip. */
   title?: string;
-  /** For a labelled disclosure trigger — reflected as `aria-expanded`. Pair with {@link ButtonProps.controls}. */
+  /** For a labelled disclosure trigger, reflected as `aria-expanded`. Pair with {@link ButtonProps.controls}. */
   expanded?: boolean;
-  /** `id` of the region this button shows/hides — reflected as `aria-controls`. */
+  /** `id` of the region this button shows or hides, reflected as `aria-controls`. */
   controls?: string;
   /**
    * Overrides the accessible name. Only for a button whose visible text is a
    * noun and whose verb lives in the surrounding layout; never to restate the
-   * label. A `title` cannot substitute — on an element with content it becomes
+   * label. A `title` cannot substitute: on an element with content it becomes
    * the accessible description, not the name.
    */
   ariaLabel?: string;
   /**
    * ARIA role, for a button that is an item of a composite widget rather than a
-   * free-standing control — `menuitem` inside a `role="menu"` (the launchpad).
+   * free-standing control: `menuitem` inside a `role="menu"` (the launchpad).
    * Pair it with `tabIndex={-1}`: a menu moves focus between its items itself.
    */
   role?: 'menuitem';

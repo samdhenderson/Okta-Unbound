@@ -3,8 +3,10 @@
  * @description The words every Activity pane shares: attribution evidence in
  * plain language, outcomes, counts and the retention line.
  *
- * Pure. Copy is derived from typed fields and never read back for a decision
- * (`docs/claims.md`).
+ * @remarks
+ * - Pure. Copy is derived from typed fields and never read back for a decision.
+ *
+ * @see docs/claims.md
  */
 import type { ActorAttribution, ActorClass } from '../../activity/actorAttribution';
 import { SYSTEM_LOG_RETENTION_DAYS } from '../../../shared/utils/systemLog';
@@ -13,7 +15,7 @@ import { ACTIVITY_READ_PAGES } from '../../hooks/useOktaApi/activityOperations';
 /** The retention fact, stated wherever a window is shown. */
 export const RETENTION_LINE = `The System Log keeps ${SYSTEM_LOG_RETENTION_DAYS} days; nothing earlier exists to show.`;
 
-/** What a new read costs — a range, a kind, an investigation — stated on the control that starts it. */
+/** What a new read costs (a range, a kind, an investigation), stated on the control that starts it. */
 export const READ_COST = `Reads up to ${ACTIVITY_READ_PAGES} pages of the System Log, 1,000 events each, and can be stopped from the activity bar.`;
 
 /** The one press that reads past where a read stopped. */

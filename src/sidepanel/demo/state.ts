@@ -1,21 +1,19 @@
 /**
  * @module sidepanel/demo/state
- * @description The demo org's mutable half: profile edits applied on top of the
- * frozen seed.
+ * @description The demo org's mutable half: profile edits applied on top of the frozen seed.
  *
- * {@link module:sidepanel/demo/users}'s `demoUsers` stays a deterministic array
- * built once from a seeded PRNG. Writes accumulate here as a map of per-user
- * profile patches, and a reader asks for the merged view — so the seed stays
- * diffable, reset is a `.clear()`, and with no patches applied the merged view
- * is the seed array itself by identity.
+ * @remarks
+ * - {@link module:sidepanel/demo/users}'s `demoUsers` stays a deterministic array built once
+ *   from a seeded PRNG. Writes accumulate here as a map of per-user profile patches, and a
+ *   reader asks for the merged view. With no patches applied, the merged view is the seed
+ *   array itself by identity, and reset is a `.clear()`.
+ * - {@link demoRevision} is the invalidation signal. {@link module:sidepanel/demo/memberships}
+ *   re-derives every rule-fed group when it moves. It is a monotonic counter, which cannot
+ *   get out of step the way a boolean dirty flag can when two writes land back to back.
+ * - Nothing here ships. Rollup follows the manifest entry graph and nothing there reaches
+ *   this module.
  *
- * {@link revision} is the invalidation signal:
- * {@link module:sidepanel/demo/memberships} re-derives every rule-fed group when
- * a profile changes, and a monotonic counter cannot get out of step the way a
- * boolean dirty flag can when two writes land back to back.
- *
- * Nothing here ships. Rollup follows the manifest entry graph and nothing there
- * reaches this module; it lives under `src` so tsc, eslint and knip still see it.
+ * @see docs/component-explorer.md
  */
 import type { OktaUser } from '../../shared/types';
 import { demoUsers } from './users';
@@ -26,7 +24,7 @@ export type DemoProfilePatch = Partial<OktaUser['profile']>;
 /** Per-user profile patches, keyed by Okta id. Empty until something writes. */
 const patches = new Map<string, DemoProfilePatch>();
 
-/** Bumped on every write. See the module note on invalidation. */
+/** Bumped on every write. Read it through {@link demoRevision}. */
 let revision = 0;
 
 /** Memoised merged view, rebuilt only when {@link revision} moves. */

@@ -1,51 +1,32 @@
 /**
  * @module sidepanel/components/selection/SelectionTab
- * @description The `selection` section's body (reached from the panel top's count, or from Go to) — the surface that
- * reviews the entity-selection basket (ADR-0005), keeps a cohort worth keeping,
- * and spends it.
+ * @description The `selection` section's body (reached from the panel top's count, or from
+ * Go to): the surface that reviews the entity-selection basket, keeps a cohort worth
+ * keeping, and spends it.
  *
- * ## Four panes, and none of them move
+ * @remarks
+ * - The body is a `Tabs` shell over four panes, following `GroupDetailView`'s five-pane
+ *   precedent: **Selection** (the roster), **Actions** (the verbs that spend a cohort),
+ *   **Reports** (the read-only questions) and **Collections** (the saved cohorts). Every
+ *   pane is one tap away and none is gated behind another.
+ * - A pane with nothing in it stays, stating why in a sentence, so the strip never gains or
+ *   loses a seat. A *section* inside a pane differs: an empty kind there is absent rather
+ *   than stated as a zero. The tab strip is not a band: it scrolls with the body, so the
+ *   rung's sticky bands are the header and the action strip.
+ * - Every verb the panes offer comes from `selection/verbs/registry`, keyed by its `path`:
+ *   `convert` renders beside the roster it edits, `write` in Actions, `read` in Reports.
+ *   Adding a verb is adding a definition module; this file does not change. One
+ *   {@link module:sidepanel/components/selection/run/useVerbRun} machine serves all three
+ *   panes.
+ * - All four panes are always rendered; the inactive ones carry the `hidden` attribute, so
+ *   their local state (a pending collection load, a refusal, an armed clear confirm)
+ *   survives a switch of pane. Anything in a pane that spends requests is gated on that
+ *   pane's own active state (`isActive && pane === key`), not on the tab's alone.
+ * - The strip's sub-row search filters the roster and the saved collections alike, and each
+ *   pane states what it is showing of what it holds rather than restating the filtered
+ *   number as the total.
  *
- * The body is a `Tabs` shell over four panes, following `GroupDetailView`'s
- * five-pane precedent: **Selection** (the roster), **Actions** (the verbs that
- * spend a cohort), **Reports** (the read-only questions), and **Collections**
- * (the saved cohorts). Every pane is one tap away and none is gated behind
- * another.
- *
- * A pane with nothing in it **stays**, stating why in a sentence. A strip that
- * grew a seat as each verb landed — or lost one as a partition emptied — would
- * be chrome reshuffling under the reader, and the panes were chosen to stop
- * exactly that. This is a different question from a *section* inside a pane,
- * where an empty kind is still absent rather than stated as a zero
- * (`docs/claims.md`).
- *
- * The tab strip is not a band: it scrolls with the body, so the rung's sticky
- * bands are still the header and the action strip, unchanged.
- *
- * ## The verbs arrive from the registry, not from this file
- *
- * Every verb the panes offer comes from `selection/verbs/registry`, keyed by its
- * `path`: `convert` renders beside the roster it edits, `write` in Actions,
- * `read` in Reports. Adding a verb is adding a definition module; this file does
- * not change. One {@link module:sidepanel/components/selection/run/useVerbRun}
- * machine serves all three panes, so a run is measured, confirmed, executed and
- * reported the same way whichever pane started it.
- *
- * ## Panes stay mounted
- *
- * All four panes are always rendered; the inactive ones carry the `hidden`
- * attribute. Their local state — a pending collection load, a refusal, an armed
- * clear confirm — therefore survives a switch of pane. Each pane is fed by state
- * this container lifts (the basket, the collections, the query), and anything in a
- * pane that spends requests is gated on that pane's own active state
- * (`isActive && pane === key`), not on the tab's alone.
- *
- * ## One query, two panes
- *
- * The strip's sub-row search filters the roster and the saved collections
- * alike, and each pane keeps its own counts honest under it — the pane states
- * what it is showing of what it holds rather than quietly restating the
- * filtered number as the total.
+ * @see docs/selection-verbs.md
  */
 import React, { useCallback, useMemo, useState } from 'react';
 import { PageHeader, Tabs, type TabItem } from '../shared';
@@ -70,8 +51,8 @@ type SelectionPaneKey = 'selection' | 'actions' | 'reports' | 'collections';
 /** Props for {@link SelectionTab}. */
 export interface SelectionTabProps {
   /**
-   * Whether the Selection tab is the visible one. The basket needs no fetch —
-   * it lives in memory — but a collection's *load* does, so this carries the
+   * Whether the Selection tab is the visible one. The basket needs no fetch
+   * (it lives in memory), but a collection's *load* does, so this carries the
    * house meaning as well as the house signature.
    */
   isActive?: boolean;
@@ -83,8 +64,6 @@ export interface SelectionTabProps {
 
 /**
  * The Selection tab: the whole-basket strip, and the four panes under it.
- *
- * @param props - See {@link SelectionTabProps}.
  */
 const SelectionTab: React.FC<SelectionTabProps> = ({
   isActive = true,

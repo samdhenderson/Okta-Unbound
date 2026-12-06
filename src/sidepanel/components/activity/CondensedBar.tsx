@@ -1,17 +1,19 @@
 /**
  * @module sidepanel/components/activity/CondensedBar
- * @description The activity bar's condensed line — the bar's default state at
- * every width.
+ * @description The activity bar's condensed line, which is its default state at every
+ * width.
  *
- * Status, rate-limit headroom, and a processed/progress tally, and **no bars**:
- * the rack, the reset timeline and the operation ledger are expanded-only, since
- * a lane at this width is a few pixels of colour and the rack's height grows
- * with what the org has been doing. The condensed line is a fixed **36px** —
- * `py-1` around a 24px control row, plus the 4px progress track — because this
- * band is docked over the content for the whole session.
+ * @remarks
+ * - Status, rate-limit headroom, and a processed or progress tally, with no bars. The
+ *   rack, the reset timeline and the operation ledger are expanded-only. At this width a
+ *   lane is a few pixels of colour, and the rack's height grows with what the org has
+ *   been doing.
+ * - The condensed line is a fixed 36px: `py-1` around a 24px control row, plus the 4px
+ *   progress track. The band is docked over the content for the whole session.
+ * - This is a separate tree from the full layout, swapped rather than cross-faded. Shared
+ *   parts come from `sidepanel/components/activity/barParts`.
  *
- * A **separate tree** from the full layout, swapped rather than cross-faded; see
- * {@link module:sidepanel/components/activity/barParts}.
+ * @see docs/activity.md
  */
 import React from 'react';
 import { StatusDot } from './barParts';
@@ -27,8 +29,6 @@ export interface CondensedBarProps {
 
 /**
  * Render the condensed line.
- *
- * @param props - See {@link CondensedBarProps}.
  */
 const CondensedBar: React.FC<CondensedBarProps> = ({ view, actions }) => (
   <div className="flex items-center gap-(--sp-inline) px-(--sp-gutter) py-1 text-xs">

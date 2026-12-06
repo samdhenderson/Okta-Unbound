@@ -1,22 +1,20 @@
 /**
  * @module shared/storage/workingSetStore
- * @description The Home tab's working set: the entities you pinned, and the last
- * few you looked at.
+ * @description The Home tab's working set: the entities you pinned, and the last few you
+ * looked at. Reach for the exported store to read, pin, unpin or record a visit.
  *
- * One `chrome.storage.local` key holding one JSON blob, rather than IndexedDB:
- * the data is a handful of rows and has to repaint when another surface writes
- * it, which `chrome.storage.onChanged` gives for free.
- *
- * **Every entry is scoped to the org it came from.** An admin working across two
- * Okta orgs must never see one org's names while connected to the other.
- *
- * An entry is an id, a display name, an optional pane, and a timestamp — no
- * email, no status, no profile, no member list, because `chrome.storage` is
- * plaintext. `recent` is capped and expires; `pinned` does neither, because a
- * pin is a decision the reader made and only they should undo it.
- *
- * Every method is fire-and-forget: failures are logged and never propagate, and
- * a read degrades to an empty set.
+ * @remarks
+ * - One `chrome.storage.local` key holds one JSON blob, rather than IndexedDB: the data is a
+ *   handful of rows and has to repaint when another surface writes it, which
+ *   `chrome.storage.onChanged` gives for free.
+ * - Every entry is scoped to the org it came from, so an admin working across two Okta orgs
+ *   never sees one org's names while connected to the other.
+ * - An entry is an id, a display name, an optional pane, and a timestamp. It holds no email,
+ *   status, profile or member list, because `chrome.storage` is plaintext.
+ * - `recent` is capped and expires. `pinned` does neither, because a pin is a decision the
+ *   reader made and only they should undo it.
+ * - Every method is fire-and-forget: failures are logged and never propagate, and a read
+ *   degrades to an empty set.
  */
 import { createLogger } from '../utils/logger';
 
@@ -35,7 +33,7 @@ export const PINNED_LIMIT = 20;
 export const RECENT_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 
 /**
- * The entity kinds the working set can hold — every kind the side panel can
+ * The entity kinds the working set can hold: every kind the side panel can
  * open by id, each onto its detail rung.
  */
 export type WorkingSetKind = 'group' | 'user' | 'app' | 'rule';
@@ -52,7 +50,7 @@ const WORKING_SET_KINDS: ReadonlySet<string> = new Set<WorkingSetKind>([
 export interface WorkingSetRef {
   /** Which tab opens it. See {@link WorkingSetKind}. */
   kind: WorkingSetKind;
-  /** Okta id — the identity of the row. */
+  /** Okta id; the identity of the row. */
   id: string;
   /** Display name, as it read when last seen. */
   name: string;
@@ -79,8 +77,8 @@ export interface WorkingSet {
  * Widening {@link WorkingSetKind} is a compatible change and keeps `version: 1`:
  * an older build's `isRef` drops the kinds it does not know and keeps the rest.
  * A version bump is reserved for a change of shape, because an older build's
- * {@link normalizeFile} discards a file whose version it does not recognise —
- * every pin, not just the new kinds.
+ * {@link normalizeFile} discards a file whose version it does not recognise,
+ * which loses every pin, not just the new kinds.
  */
 interface WorkingSetFile {
   version: 1;
@@ -191,7 +189,7 @@ export function applyPin(set: WorkingSet, ref: WorkingSetRef): WorkingSet {
 }
 
 /**
- * Unpin an entity. It does **not** fall back into `recent` — the reader just
+ * Unpin an entity. It does **not** fall back into `recent`, because the reader just
  * said they were done with it.
  *
  * @param set - The current set.
@@ -203,7 +201,7 @@ export function applyUnpin(set: WorkingSet, ref: { kind: WorkingSetKind; id: str
 }
 
 /**
- * Put a pin back where it was — what an Undo after an unpin does. The entry is
+ * Put a pin back where it was, as an Undo after an unpin does. The entry is
  * restored whole (its name, pane and timestamp), so the undone pin is the pin
  * the reader had, not a fresh one appended at the end.
  *
@@ -382,7 +380,7 @@ class WorkingSetStore {
   }
 
   /**
-   * Subscribe to writes from any surface — including another panel instance.
+   * Subscribe to writes from any surface, including another panel instance.
    *
    * @param listener - Called with the whole file whenever the key changes.
    * @returns An unsubscribe function.

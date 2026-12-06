@@ -1,10 +1,9 @@
 /**
  * @module sidepanel/components/apps/appFilters
- * @description Pure filter/sort helpers for the read-only Applications list.
- *
- * The search predicate, the status bucket predicate, the sort comparator, the
- * combined {@link filterAndSortApps} pipeline, and the status → badge-variant
- * mapping — all side-effect free, mirroring `groups/groupFilters.ts`.
+ * @description Pure filter and sort helpers for the read-only Applications list: the search
+ * predicate, the status bucket predicate, the sort comparator, the combined
+ * {@link filterAndSortApps} pipeline, and the status to badge-variant mapping. All are
+ * side-effect free, mirroring `groups/groupFilters.ts`.
  */
 import { isGroupPushApp, type OktaAppListItem } from '../../../shared/schemas/okta';
 import { parseRegexQuery } from '../../../shared/utils/regexQuery';
@@ -15,13 +14,13 @@ export type AppStatusFilter = '' | 'ACTIVE' | 'INACTIVE';
 /**
  * Group-assignment filter (`''` = all).
  *
- * `no-groups` means Group Push is on and the app pushes nothing — not "no group
+ * `no-groups` means Group Push is on and the app pushes nothing, not "no group
  * is assigned to this app". The snapshot walks `/api/v1/apps/{id}/groups` only
  * for apps Okta flags `GROUP_PUSH`, so for any other app an absent assignment
  * means we never asked, and widening the bucket would report the whole
  * inventory as unassigned.
  *
- * D-060 confirmed Okta offers no single listing of app→group assignments:
+ * Okta offers no single listing of app→group assignments:
  * `GET /api/v1/apps` supports only `expand=user/{userId}`, so the per-app and
  * per-group routes are a fan-out either way. See
  * `.claude/skills/okta-api/references/apps-and-policies.md`.
@@ -46,7 +45,7 @@ export interface AppFilterState {
 /**
  * The name to show for an app. `label` is the admin-facing display name, `name`
  * the app-type key; both are optional on the lenient list-item schema, so the id
- * is the last resort — a row is never rendered nameless.
+ * is the last resort and a row is never rendered nameless.
  */
 export function appDisplayLabel(app: OktaAppListItem): string {
   return app.label || app.name || app.id;
@@ -92,7 +91,7 @@ export function matchesAppStatus(status: string | undefined, filter: AppStatusFi
  * Group-push predicate: is this a push app that pushes no groups?
  *
  * An app without the `GROUP_PUSH` feature is `false` whatever
- * `appsWithPushedGroups` holds — the snapshot never asked about it, and silence
+ * `appsWithPushedGroups` holds: the snapshot never asked about it, and silence
  * is not an answer (see {@link AppGroupsFilter}).
  */
 export function pushesNoGroups(

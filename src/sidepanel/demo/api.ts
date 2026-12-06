@@ -2,14 +2,16 @@
  * @module sidepanel/demo/api
  * @description Demo implementations of the `useOktaApi` operations the scenes use.
  *
- * Plain async functions with no Storybook or test-runner import, so they are
- * type-checked, linted and knip-reachable like the rest of `src`;
- * `.storybook/mocks/demoApi.ts` wraps each one in a spy.
+ * @remarks
+ * - Plain async functions with no Storybook or test-runner import, so they are
+ *   type-checked, linted and knip-reachable like the rest of `src`.
+ *   `.storybook/mocks/demoApi.ts` wraps each one in a spy.
+ * - `makeApiRequest` is answered here too, through the endpoint router
+ *   ({@link demoMakeApiRequest}), because several hooks call the core transport directly.
+ * - Rule impact is computed with the app's real `summarizeRuleImpact` over the demo
+ *   memberships, not hand-written.
  *
- * `makeApiRequest` is answered here too, through the endpoint router below,
- * because several hooks call the core transport directly. Rule impact is
- * computed with the app's real {@link summarizeRuleImpact} over the demo
- * memberships rather than hand-written.
+ * @see docs/component-explorer.md
  */
 import type { MemberMfaResult, OktaGroup, OktaUser } from '../../shared/types';
 import type { OktaUserProfileSchema } from '../../shared/schemas/okta';
@@ -292,7 +294,7 @@ export async function demoGetUserProfileSchema(): Promise<OktaUserProfileSchema>
   return DEMO_USER_PROFILE_SCHEMA;
 }
 
-/** The whole validated user, profile included — what a profile editor needs. */
+/** The whole validated user, profile included, as a profile editor needs it. */
 export async function demoGetUserRaw(userId: string): Promise<OktaUser | null> {
   return currentUserById(userId) ?? null;
 }
@@ -366,8 +368,8 @@ const SCAN_WALL_CLOCK_MS = 7000;
 /**
  * Scan a set of users for enrolled MFA factors, the way the real operation does.
  *
- * Mirrors `useOktaApi`'s `scanGroupMfa` — same signature, same `Map` return,
- * same per-user summarization through {@link summarizeFactors}. It cannot drive
+ * Mirrors `useOktaApi`'s `scanGroupMfa`: same signature, same `Map` return,
+ * same per-user summarization through `summarizeFactors`. It cannot drive
  * the ActivityBar through `coreApi.runOperation` (the scenes mock that facade),
  * so progress goes through the `__OKTA_DEMO__.progress` bridge into the same
  * `ProgressContext` the real bar reads.

@@ -173,7 +173,7 @@ describe('GroupListItem member-source meter', () => {
 });
 
 describe('GroupListItem open affordances', () => {
-  // Inverted (ADR-0024): the row had two open affordances, the chevron and the
+  // Inverted: the row had two open affordances, the chevron and the
   // body. It now has one — the body opens the group — and no disclosure at all.
   it('offers one open affordance, the row body, and no chevron', () => {
     renderRow({ onOpenDetail: vi.fn() });

@@ -275,7 +275,7 @@
     1
   );
   /*
-   * The first-run intro (ADR-0012). Its strip's glyphs pop in after a lead that
+   * The first-run intro. Its strip's glyphs pop in after a lead that
    * lets the strip open first, one `--stagger-word` apart (the basket strip's step);
    * at the reveal the address, Refresh and the facts row follow one step apart.
    */
@@ -301,7 +301,7 @@
    * That trapped `ActionBar`'s `z-30` *inside* the rung, below the header's `z-20`
    * sticky layer, so the header repainted its own 1px border over the very pixel the
    * merge's `top: -1px` had just covered: the Groups detail rung showed a hairline
-   * above its action strip where the Users rung showed none. ADR-0032's sticky stack
+   * above its action strip where the Users rung showed none. The sticky stack
    * only resolves if nothing between the band and the header is a stacking context.
    *
    * Nothing about the motion changes. `push-in` and `pop-in` both end at
@@ -425,7 +425,7 @@
   --sp-inline: 8px; /* between chips, pills, icons */
   --sp-field: 10px; /* between form controls */
   /*
-   * Seventh role (I-022). Gap inside a toolbar cluster,
+   * Seventh role. Gap inside a toolbar cluster,
    * above the card stack. Structural, so it snaps to the 4px grid, and it
    * must stay strictly tighter than `--sp-rung` and strictly looser than
    * `--sp-inline` at every density — that ordering is the reason the role
@@ -623,7 +623,7 @@
  * wrapper element to exist for no behavioural gain. The media query resolves against
  * exactly the same measurement with none of that.
  *
- * It also survives Storybook: ADR-0014's `sidepanelCompact` (360) / `sidepanelDefault`
+ * It also survives Storybook: the `sidepanelCompact` (360) / `sidepanelDefault`
  * (480) / `sidepanelWide` (720) presets resize the story iframe's viewport, so every
  * story exercises the real breakpoints for free.
  *
@@ -731,7 +731,7 @@
    * transform on `.press` only and let `.press-subtle` override the variable, so
    * `.press-subtle` alone silently did nothing — it set a custom property no rule read.
    * Eight call sites across five directories had already adopted it that way before the
-   * gap was caught, and *none* of them could fail a test: ADR-0023 bans asserting on
+   * gap was caught, and *none* of them could fail a test: `docs/testing.md` bans asserting on
    * class names, and the headless story runner loads no CSS, so an inert press class is
    * invisible to every gate this repo has.
    */
@@ -1334,7 +1334,7 @@
   }
 
   /*
-   * The first-run intro (ADR-0012, `usePanelTopIntro`). The phase is a
+   * The first-run intro (`usePanelTopIntro`). The phase is a
    * `data-intro` attribute on the panel top and on the shell; everything here
    * keys on it, so the hook runs only the phase clock.
    *
@@ -1398,7 +1398,7 @@
 
   /*
    * The docking band — the sticky action strip merging into the page header as
-   * the rung scrolls (ADR-0032). At rest it is a rounded card inset in the page
+   * the rung scrolls. At rest it is a rounded card inset in the page
    * gutter; at full merge it has bled edge to edge, dropped its radius and its
    * top/side borders, covered the header's bottom seam and grown a shadow, so
    * header and strip read as one continuous pinned surface.
@@ -1423,7 +1423,7 @@
    * `PageHeader` knowing this band exists: the strip paints *over* that 1px
    * border. A `[data-header-scope]:has(.dock-band)` selector would have been the
    * obvious alternative and is wrong — `UsersTab` keeps both rungs mounted and
-   * merely `hidden` (ADR-0016), so it would fade the seam on the search rung too,
+   * merely `hidden`, so it would fade the seam on the search rung too,
    * where there is no strip to replace it.
    *
    * ## The merge tracks *docking*, not scrolling

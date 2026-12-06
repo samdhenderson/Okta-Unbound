@@ -1,14 +1,14 @@
 /**
  * @module shared/rules/builder/tree/draft
- * @description A node to be written: the shape the printer prints and the
- * edits insert, with no spans and no inferred types — and the test that a
- * projected node is the draft it was printed from.
+ * @description A node to be written: the shape the printer prints and the edits insert, with
+ * no spans and no inferred types, and the test that a projected node is the draft it was
+ * printed from.
  *
- * A draft mirrors the tree's kinds, plus `text`: existing text kept exactly as
- * written (an island, or an argument an edit carries over). The match test
- * compares structure, never spelling: `==` and `eq` are one operator, `'x'`
- * and `"x"` one literal, and a `text` draft matches whatever its own text
- * projects to.
+ * @remarks
+ * - A draft mirrors the tree's kinds, plus `text`: existing text kept exactly as written (an
+ *   island, or an argument an edit carries over).
+ * - The match test compares structure, never spelling: `==` and `eq` are one operator, `'x'`
+ *   and `"x"` one literal, and a `text` draft matches whatever its own text projects to.
  */
 
 import type { ComparisonOperator } from '../../clauseShape';
@@ -39,7 +39,7 @@ export type DraftNode =
   | {
       readonly kind: 'group';
       readonly connective: GroupKind;
-      /** Two or more — a group of fewer has no text of its own. */
+      /** Two or more: a group of fewer has no text of its own. */
       readonly children: readonly DraftNode[];
     }
   | { readonly kind: 'not'; readonly operand: DraftNode }
@@ -51,7 +51,7 @@ export type DraftNode =
     }
   | {
       readonly kind: 'concat';
-      /** Two or more — a concatenation of fewer has no text of its own. */
+      /** Two or more: a concatenation of fewer has no text of its own. */
       readonly parts: readonly DraftNode[];
     }
   | {
@@ -69,7 +69,7 @@ export type DraftNode =
   | {
       readonly kind: 'index';
       readonly target: DraftNode;
-      /** A number literal (a `literal` draft) — anything else does not read back as an index. */
+      /** A number literal (a `literal` draft); anything else does not read back as an index. */
       readonly position: DraftNode;
     }
   | {
@@ -85,7 +85,7 @@ export type DraftNode =
     };
 
 /**
- * How tightly a draft's printed text binds as an operand — the printer's own
+ * How tightly a draft's printed text binds as an operand: the printer's own
  * output, before any parentheses its slot adds.
  *
  * @param draft - The draft.
@@ -229,7 +229,7 @@ function draftChildren(draft: DraftNode): readonly DraftNode[] {
 }
 
 /**
- * Whether a projected node is the draft — the printer's parse-back proof.
+ * Whether a projected node is the draft: the printer's parse-back proof.
  *
  * @param node - A projected node.
  * @param source - The text it was projected from.

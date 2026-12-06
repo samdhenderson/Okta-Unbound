@@ -1,7 +1,7 @@
 /**
  * @module sidepanel/components/shared/useClauseLedger
- * @description Logic for {@link ClauseLedger}: memoises the tree explanation and
- * owns the tree/raw view toggle, so the component itself is pure layout.
+ * @description Logic for {@link ClauseLedger}: memoises the tree explanation and owns the
+ * tree/raw view toggle, so the component itself is pure layout.
  */
 import { useMemo, useState } from 'react';
 import {
@@ -24,8 +24,8 @@ export interface UseClauseLedgerOptions {
    * it is given, so a group missing from here reads as a confident "not in it", and
    * a filtered or still-loading list reports groups the user *is* in as failures.
    *
-   * With it, all seven `isMemberOf*` functions answer — `isMemberOfGroupNameRegex`
-   * included, via the linear-time engine in `shared/rules/safeRegex` (ADR-0002),
+   * With it, all seven `isMemberOf*` functions answer, `isMemberOfGroupNameRegex`
+   * included, via the linear-time engine in `shared/rules/safeRegex`,
    * which declines a pattern outside its subset rather than guessing at it.
    */
   groupContext?: RuleGroupContext;
@@ -37,7 +37,7 @@ export interface UseClauseLedgerOptions {
 
 /** What {@link useClauseLedger} returns. */
 export interface UseClauseLedgerResult {
-  /** The explanation — `tree` is what `ClauseLedger` renders. */
+  /** The explanation. `tree` is what `ClauseLedger` renders. */
   explanation: RuleExplanation;
   /**
    * The merged name resolver: `groupContext` entries first, then the host's own.
@@ -55,7 +55,6 @@ export interface UseClauseLedgerResult {
  *
  * @param expression - The rule's condition expression (untrusted Okta data).
  * @param user - The user to explain the condition against.
- * @param options - See {@link UseClauseLedgerOptions}.
  */
 export function useClauseLedger(
   expression: string,

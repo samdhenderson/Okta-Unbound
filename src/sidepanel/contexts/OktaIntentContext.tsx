@@ -1,16 +1,18 @@
 /**
  * @module sidepanel/contexts/OktaIntentContext
- * @description Whether the reader is pointing at an action that opens an Okta
- * tab — the signal that lifts the ring in the panel top's Okta context.
+ * @description Whether the reader is pointing at an action that opens an Okta tab. That
+ * signal lifts the ring in the panel top's Okta context.
  *
- * An Okta action spreads {@link useOktaIntent}'s handlers on its control (or a
- * wrapper around it). Hover or focus marks it active; leave, blur or unmount
- * clears it. The panel top reads {@link usePointingAtOkta}. Each source is
- * tracked by its own id, so two overlapping sources cannot clear each other.
+ * @remarks
+ * - An Okta action spreads the handlers from `useOktaIntent` on its control, or on a wrapper
+ *   around it. Hover or focus marks it active. Leave, blur or unmount clears it.
+ * - The panel top reads `usePointingAtOkta`. Each source is tracked by its own id, so two
+ *   overlapping sources cannot clear each other.
+ * - The writer and the reader sit on two contexts, so a source never re-renders when the
+ *   flag flips. Without a provider (a story, a unit test, the guide), the handlers do nothing
+ *   and the flag is `false`.
  *
- * The writer and the reader sit on two contexts, so a source never re-renders
- * when the flag flips. Without a provider (a story, a unit test, the guide) the
- * handlers do nothing and the flag is `false`.
+ * @see docs/page-shell.md
  */
 import React, {
   createContext,

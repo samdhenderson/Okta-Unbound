@@ -1,17 +1,17 @@
 /**
  * @module sidepanel/components/apps/profiles/ProfilesPane
- * @description The app rung's Profiles pane: which people assigned this app
- * individually hold a profile a group could hold instead.
+ * @description The app rung's Profiles pane: which people assigned this app individually hold a
+ * profile a group could hold instead.
  *
- * Its states, from {@link module:sidepanel/components/apps/profiles/useAssignmentProfiles}:
- *
- * - **preparing** — the schema and mappings are being read: a skeleton.
- * - **offer** — the offer first, with its cost; *What gets compared* folded.
- * - **nothing comparable** — only when every attribute is personal to each user.
- * - **scanning** — the steps, the bar, the elapsed time; Cancel is the bar's.
- * - **stopped / failed** — the reason nothing is shown, and the offer again.
- *   A partial read never renders a count.
- * - **results** — {@link module:sidepanel/components/apps/profiles/ProfileResultsView}.
+ * @remarks
+ * - Its states come from `useAssignmentProfiles`.
+ * - **preparing**: the schema and mappings are being read. Shows a skeleton.
+ * - **offer**: the offer first, with its cost, and *What gets compared* folded.
+ * - **nothing comparable**: shown only when every attribute is personal to each user.
+ * - **scanning**: the steps, the bar and the elapsed time. Cancel is the bar's.
+ * - **stopped / failed**: the reason nothing is shown, and the offer again. A partial read never
+ *   renders a count.
+ * - **results**: `ProfileResultsView`.
  */
 import React from 'react';
 import { EmptyState, Skeleton } from '../../shared';
@@ -38,7 +38,7 @@ export interface ProfilesPaneProps {
   state: ProfilesState;
   /** The arranged result, once a scan completed. */
   results: ProfileResults | null;
-  /** Whether an Okta tab is connected — nothing is offered without one. */
+  /** Whether an Okta tab is connected. Nothing is offered without one. */
   connected: boolean;
   /** Names a group id from the snapshot. */
   resolveGroupName: (groupId: string) => string | undefined;
@@ -49,14 +49,12 @@ export interface ProfilesPaneProps {
   onRetryPrepare: () => void;
   /** Open the add confirm; omitted when no run may be offered. */
   onAdd?: (fit: FitGroup) => void;
-  /** The rung is on screen — its clocks tick only then. */
+  /** The rung is on screen. Its clocks tick only then. */
   active?: boolean;
 }
 
 /**
  * The Profiles pane, in whichever state its reads are in.
- *
- * @param props - See {@link ProfilesPaneProps}.
  */
 const ProfilesPane: React.FC<ProfilesPaneProps> = ({
   appLabel,

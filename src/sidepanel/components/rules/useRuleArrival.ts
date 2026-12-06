@@ -1,17 +1,17 @@
 /**
  * @module sidepanel/components/rules/useRuleArrival
- * @description Lands a link's destination on the rule rung it opened: **Check
- * user** run for the named user, **Edit groups** open, or **Preview impact**
- * started — each one the rung's own verb, pressed for the reader.
+ * @description Lands a link's destination on the rule rung it opened: **Check user** run
+ * for the named user, **Edit groups** open, or **Preview impact** started. Each is the
+ * rung's own verb, pressed for the reader.
  *
- * A verb lands only where the rung would offer it: no Check user without a tab,
- * no Edit groups where the card withholds it (a Broken rule, or no tab), no
- * Preview impact on a rule with no target groups. Withheld, the rule simply
- * opens. Either way the destination is spent once — it is a one-shot, so the
- * host clears it and a later link can ask again.
- *
- * Nothing here writes: Edit groups only opens the editor, and its save stays
- * behind the run's own confirm.
+ * @remarks
+ * - A verb lands only where the rung would offer it: no Check user without a tab, no Edit
+ *   groups where the card withholds it (a Broken rule, or no tab), no Preview impact on a
+ *   rule with no target groups. Withheld, the rule simply opens.
+ * - Either way the destination is spent once. It is a one-shot, so the host clears it and a
+ *   later link can ask again.
+ * - Nothing here writes: Edit groups only opens the editor, and its save stays behind the
+ *   run's own confirm.
  */
 import { useEffect, useRef } from 'react';
 import type { RuleDestination } from '../../contexts/NavigationContext';

@@ -1,24 +1,24 @@
 /**
  * @module shared/rules/dialect/catalog
- * @description The Okta Expression Language function catalog and the surfaces
- * that speak it, as typed data for the expression editor.
+ * @description The Okta Expression Language function catalog and the surfaces that speak it,
+ * as typed data for the expression editor.
  *
- * The catalog gives every Okta EL function the panel knows of a signature —
- * typed parameters (with variadic and optional slots and a label code), a
- * return type, and a category. A surface (a group rule's condition, a profile
- * attribute mapping) then declares which sources it may read, what type its
- * expression must produce, and which catalog entries it allows or refuses, with
- * a reason code for each refusal.
+ * @remarks
+ * - The catalog gives every Okta EL function the panel knows of a signature: typed
+ *   parameters (with variadic and optional slots and a label code), a return type, and a
+ *   category.
+ * - A surface (a group rule's condition, a profile attribute mapping) declares which sources
+ *   it may read, what type its expression must produce, and which catalog entries it allows
+ *   or refuses, with a reason code for each refusal.
+ * - Evaluability is not declared here. Whether the panel can evaluate a function is owned by
+ *   the evaluator (`SUPPORTED_FUNCTIONS`, `GROUP_MEMBERSHIP_FUNCTIONS` in
+ *   `shared/ruleEvaluator`) and read through {@link evaluabilityOf} / {@link isEvaluable},
+ *   so the two cannot drift.
+ * - The co-located test pins the catalog's arity against the evaluator's own arity check for
+ *   every evaluable function.
+ * - Copy lives in the UI, never here: parameter labels and refusal reasons are codes.
  *
- * **Evaluability is not declared here.** Whether the panel can evaluate a
- * function is owned by the evaluator (`SUPPORTED_FUNCTIONS`,
- * `GROUP_MEMBERSHIP_FUNCTIONS` in `shared/ruleEvaluator`) and read through
- * {@link evaluabilityOf} / {@link isEvaluable}, so the two cannot drift. The
- * co-located test pins the catalog's arity against the evaluator's own arity
- * check for every evaluable function.
- *
- * Copy lives in the UI, never here: parameter labels and refusal reasons are
- * codes (`docs/claims.md`).
+ * @see docs/rule-expression.md
  */
 
 import { GROUP_MEMBERSHIP_FUNCTIONS, SUPPORTED_FUNCTIONS } from '../../ruleEvaluator';
@@ -70,11 +70,11 @@ export type ParamLabel =
 /**
  * One parameter of a function signature.
  *
- * - `variadic` — the trailing run of variadic parameters repeats zero or more
- *   times, as a unit (`key, value` in `String.stringSwitch` repeat as a pair).
- *   Variadic parameters must be the last ones in the list.
- * - `optional` — the parameter may be left off. Optional parameters must
- *   trail every required one, and a signature with a variadic run carries none.
+ * - `variadic`: the trailing run of variadic parameters repeats zero or more times, as a
+ *   unit (`key, value` in `String.stringSwitch` repeat as a pair). Variadic parameters must
+ *   be the last ones in the list.
+ * - `optional`: the parameter may be left off. Optional parameters must trail every required
+ *   one, and a signature with a variadic run carries none.
  */
 export interface CatalogParam {
   readonly type: CatalogValueType;
@@ -92,10 +92,10 @@ interface PinnedFunction {
 }
 
 /**
- * A single function the panel knows by name and result, whose parameters no
- * source in this repo pins — the evaluator does not implement it and the
- * okta-api skill lists it without an argument list. It has no `params` so no
- * editor can offer argument slots for it until they are pinned.
+ * A single function the panel knows by name and result, whose parameters no source in this
+ * repo pins: the evaluator does not implement it and the okta-api skill lists it without an
+ * argument list. It has no `params`, so no editor can offer argument slots for it until they
+ * are pinned.
  */
 interface UnpinnedFunction {
   readonly kind: 'function-unpinned';
@@ -133,14 +133,13 @@ function many<T extends CatalogValueType>(
 
 /**
  * Every Okta EL function the panel knows. Keys are fully-qualified Okta EL
- * names; a key ending in `.*` (or a bare namespace such as `Instant`) stands for
- * the whole namespace — resolve a call with {@link catalogNameOf}, not a direct
- * lookup.
+ * names; a key ending in `.*` (or a bare namespace such as `Instant`) stands for the whole
+ * namespace, so resolve a call with {@link catalogNameOf}, not a direct lookup.
  *
- * Arities follow the evaluator, which is what the test pins: `String.join` is
- * `separator` then one or more strings — Okta's `(String separator, String...
- * strings)` — declared as one required string and a variadic run, the way the
- * `…Any…` membership functions declare theirs.
+ * Arities follow the evaluator, which is what the test pins. `String.join` is `separator`
+ * then one or more strings (Okta's `(String separator, String... strings)`), declared as one
+ * required string and a variadic run, the way the `…Any…` membership functions declare
+ * theirs.
  */
 export const FUNCTION_CATALOG = {
   'String.toLowerCase': {
@@ -425,9 +424,8 @@ export function catalogNameOf(name: string): CatalogName | undefined {
 }
 
 /**
- * The argument counts a pinned signature accepts: at least `min`, and — when
- * `repeat` is above zero — `min` plus any whole number of `repeat`-sized runs;
- * otherwise at most `max`.
+ * The argument counts a pinned signature accepts: at least `min`, and, when `repeat` is
+ * above zero, `min` plus any whole number of `repeat`-sized runs; otherwise at most `max`.
  */
 export interface Arity {
   readonly min: number;
@@ -452,10 +450,10 @@ export function acceptsArgCount(params: readonly CatalogParam[], argCount: numbe
 /**
  * Whether the panel's evaluator can answer a call to `name`:
  *
- * - `always` — in `SUPPORTED_FUNCTIONS`.
- * - `with-group-context` — a group-membership function, answered only when the
- *   user's complete group list is supplied.
- * - `never` — the evaluator reports any call to it unevaluable.
+ * - `always`: in `SUPPORTED_FUNCTIONS`.
+ * - `with-group-context`: a group-membership function, answered only when the user's
+ *   complete group list is supplied.
+ * - `never`: the evaluator reports any call to it unevaluable.
  */
 export function evaluabilityOf(name: string): 'always' | 'with-group-context' | 'never' {
   if (SUPPORTED_FUNCTIONS.has(name)) return 'always';
@@ -469,17 +467,22 @@ export function isEvaluable(name: string): boolean {
 }
 
 /**
- * Why a function is refused outright — a code, never a sentence (`docs/claims.md`).
+ * Why a function is refused outright: a code, never a sentence (`docs/claims.md`).
  *
- * - `okta-rejects-in-group-rule` — Okta itself rejects it inside a group-rule condition.
- * - `org-timezone-unreadable`    — its answer depends on the org's timezone, which the panel cannot read.
- * - `java-regex-target`          — its target is a Java regex the bounded engine does not yet extend to.
- * - `returns-collection`         — it returns a collection, which no comparison here accepts.
- * - `group-claims-only`          — Okta documents it for group claims only, not for any expression surface here.
- * - `oie-only`                   — it exists only in Identity Engine EL; Classic EL has no spelling for it.
- * - `not-in-oie-reference`       — Okta's Identity Engine EL reference does not list it; read, never offered.
- * - `no-oie-spelling`            — Identity Engine EL has no way to write it (no `isMemberOf` criterion does).
- * - `read-only-shape`            — read and stated, but the editor has no rows to write it with.
+ * - `okta-rejects-in-group-rule`: Okta itself rejects it inside a group-rule condition.
+ * - `org-timezone-unreadable`: its answer depends on the org's timezone, which the panel
+ *   cannot read.
+ * - `java-regex-target`: its target is a Java regex the bounded engine does not yet extend
+ *   to.
+ * - `returns-collection`: it returns a collection, which no comparison here accepts.
+ * - `group-claims-only`: Okta documents it for group claims only, not for any expression
+ *   surface here.
+ * - `oie-only`: it exists only in Identity Engine EL; Classic EL has no spelling for it.
+ * - `not-in-oie-reference`: Okta's Identity Engine EL reference does not list it; read,
+ *   never offered.
+ * - `no-oie-spelling`: Identity Engine EL has no way to write it (no `isMemberOf` criterion
+ *   does).
+ * - `read-only-shape`: read and stated, but the editor has no rows to write it with.
  */
 export type RefusalReason =
   | 'okta-rejects-in-group-rule'
@@ -526,9 +529,9 @@ export type Surface = 'groupRule' | 'profileMapping' | 'appSignIn' | 'accountMan
 
 /**
  * An internal property a surface reads on one of its sources: through an
- * accessor call (`user.getInternalProperty("status")`, Classic), or — with
- * `form: 'member'` — as a plain member (`user.status`, Identity Engine), where
- * `accessor` is unused.
+ * accessor call (`user.getInternalProperty("status")`, Classic), or, with
+ * `form: 'member'`, as a plain member (`user.status`, Identity Engine), where `accessor` is
+ * unused.
  */
 export interface InternalProperty {
   readonly name: string;
@@ -542,19 +545,18 @@ export interface InternalProperty {
  * An Okta EL general operator a surface may offer beyond comparison and the
  * connectives:
  *
- * - `concat` — `+` joining two strings (`user.firstName + " " + user.lastName`),
- *   which Okta's expression reference lists under its general operators.
+ * - `concat`: `+` joining two strings (`user.firstName + " " + user.lastName`), which Okta's
+ *   expression reference lists under its general operators.
  */
 export type SurfaceOperator = 'concat';
 
 /**
  * Which spelling of Okta EL a surface is written in:
  *
- * - `classic` — Okta Classic EL: attributes read as `user.department`, and the
- *   function catalog above. Every surface declared here is classic.
- * - `oie` — Identity Engine EL (`user.profile.department`, its own function
- *   names). A slot only: no surface is declared in it, and anything keyed by
- *   dialect (the sentence lens's writers) has no `oie` entry until one is.
+ * - `classic`: Okta Classic EL: attributes read as `user.department`, and the function
+ *   catalog above. `groupRule` and `profileMapping` are written in it.
+ * - `oie`: Identity Engine EL (`user.profile.department`, its own function names).
+ *   `appSignIn` and `accountManagement` are written in it.
  */
 export type Dialect = 'classic' | 'oie';
 
@@ -573,21 +575,6 @@ export interface SurfaceSpec {
   readonly refused: Readonly<Partial<Record<CatalogName, RefusalReason>>>;
 }
 
-/**
- * Every surface an expression is written for, and what each allows.
- *
- * - `groupRule` — a group rule's condition. Reads `user` only: Okta does not
- *   resolve `app.*` or `session.*` in a group-rule condition, and rejects the
- *   `Convert` and `Time` families there (okta-api skill,
- *   `groups-and-rules.md`). Its refusals mirror the permanent-refusal list in
- *   `docs/claims.md` ("Every withheld answer is scheduled work"). It offers
- *   `+` string concatenation: Okta lists `+` among its general operators, and
- *   nothing this repo holds says a group rule rejects it.
- * - `profileMapping` — a profile attribute mapping, declared but not yet built:
- *   it reads `user`, `appuser`, `app` and `source`, and its result is a value.
- *   It refuses nothing yet; its refusals are pinned when the mapping surface
- *   is built, from what Okta accepts in a mapping.
- */
 /** The Identity-Engine-only catalog entries, as every classic surface refuses them. */
 const OIE_ONLY_REFUSALS = {
   'Version.greaterThan': 'oie-only',
@@ -670,15 +657,28 @@ const OIE_REFUSED = {
   getGroupsCriteria: 'read-only-shape',
 } as const satisfies Readonly<Partial<Record<CatalogName, RefusalReason>>>;
 
+/**
+ * Every surface an expression is written for, and what each allows.
+ *
+ * - `groupRule`: a group rule's condition. Reads `user` only: Okta does not resolve `app.*`
+ *   or `session.*` in a group-rule condition, and rejects the `Convert` and `Time` families
+ *   there (okta-api skill, `groups-and-rules.md`). Its refusals mirror the
+ *   permanent-refusal list in `docs/claims.md` ("Every withheld answer is scheduled
+ *   work"). It offers `+` string concatenation: Okta lists `+` among its general operators,
+ *   and nothing this repo holds says a group rule rejects it.
+ * - `profileMapping`: a profile attribute mapping, declared but not yet built. It reads
+ *   `user`, `appuser`, `app` and `source`, and its result is a value. It refuses nothing
+ *   yet; its refusals are pinned when the mapping surface is built, from what Okta accepts
+ *   in a mapping.
+ */
 export const SURFACES = {
   groupRule: {
     dialect: 'classic',
     sources: ['user'],
     /**
-     * Internal properties readable through `accessor`. Not yet evaluable: the
-     * evaluator does not support `getInternalProperty`, and
-     * {@link isEvaluable}(`'getInternalProperty'`) reports so — the builder must
-     * not claim a status clause evaluable until it does.
+     * Internal properties readable through `accessor`. Not yet evaluable: the evaluator does
+     * not support `getInternalProperty`, and {@link isEvaluable}(`'getInternalProperty'`)
+     * reports so, so the builder must not claim a status clause evaluable until it does.
      */
     internalProperties: [
       { name: 'status', source: 'user', accessor: 'getInternalProperty', category: 'status' },
@@ -739,7 +739,7 @@ export const SURFACES = {
   /**
    * An `ACCESS_POLICY` rule's `conditions.elCondition.condition`: Identity
    * Engine EL, a boolean. Okta: "All policy conditions, as well as conditions
-   * for at least one rule must be met" — the expression is one condition among
+   * for at least one rule must be met". The expression is one condition among
    * the rule's others, never the rule's whole verdict.
    *
    * Allowed is what Okta's Identity Engine reference lists with a spelling in
@@ -757,9 +757,9 @@ export const SURFACES = {
   /**
    * The Okta account management policy's rules: the same `elCondition`, on the
    * one `ACCESS_POLICY` whose `_embedded.resourceType` is
-   * `END_USER_ACCOUNT_MANAGEMENT`. Its rules also read `accessRequest` — the
+   * `END_USER_ACCOUNT_MANAGEMENT`. Its rules also read `accessRequest`: the
    * operation (`enroll`, `unenroll`, `recover`, `unlockAccount`) and the
-   * authenticator it is for — per Okta's account management policy guide.
+   * authenticator it is for, per Okta's account management policy guide.
    */
   accountManagement: {
     dialect: 'oie',

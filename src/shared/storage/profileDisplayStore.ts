@@ -1,21 +1,20 @@
 /**
  * @module shared/storage/profileDisplayStore
- * @description IndexedDB-backed store for the admin-authored profile display
- * configuration, one record per Okta org.
+ * @description IndexedDB-backed store for the admin-authored profile display configuration,
+ * one record per Okta org. Reach for the {@link profileDisplayStore} singleton to read, save or
+ * clear it.
  *
- * Mirrors {@link module:shared/storage/presetStore}: a lazily-opened reused
- * connection, an `idb` `DBSchema`, and a singleton export
- * ({@link profileDisplayStore}). Every method is fire-and-forget — failures are
- * logged and never propagate, and a failed read degrades to `null` so the caller
- * falls back to {@link DEFAULT_PROFILE_DISPLAY_CONFIG}.
- *
- * IndexedDB rather than `chrome.storage.sync`: the config carries an order array
- * plus an assignment map over the org's whole profile schema, which approaches
- * `sync`'s 8KB per-item cap.
- *
- * Attribute names and category labels are admin-authored and may echo
- * org-specific vocabulary, so **nothing here ever logs a category name, an
- * attribute name, or an attribute value**.
+ * @remarks
+ * - Mirrors `shared/storage/presetStore`: a lazily-opened reused connection, an `idb`
+ *   `DBSchema`, and a singleton export.
+ * - Every method is fire-and-forget. Failures are logged and never propagate, and a failed
+ *   read degrades to `null` so the caller falls back to {@link DEFAULT_PROFILE_DISPLAY_CONFIG}.
+ * - IndexedDB rather than `chrome.storage.sync`: the config carries an order array plus an
+ *   assignment map over the org's whole profile schema, which approaches `sync`'s 8KB per-item
+ *   cap.
+ * - Attribute names and category labels are admin-authored and may echo org-specific
+ *   vocabulary, so nothing here ever logs a category name, an attribute name, or an attribute
+ *   value.
  */
 
 import { openDB, DBSchema, IDBPDatabase } from 'idb';
@@ -125,7 +124,7 @@ class ProfileDisplayStore {
    *
    * @param oktaOrigin - Okta org origin (e.g. `https://example.okta.com`).
    * @returns The stored config, or `null` when the org has none *or* the read
-   *   failed — callers treat both as "fall back to
+   *   failed; callers treat both as "fall back to
    *   {@link DEFAULT_PROFILE_DISPLAY_CONFIG}".
    */
   async getConfig(oktaOrigin: string): Promise<ProfileDisplayConfig | null> {
@@ -134,7 +133,7 @@ class ProfileDisplayStore {
       const record = await db.get(CONFIGS_STORE, oktaOrigin);
       return record?.config ?? null;
     } catch {
-      // Throws: IndexedDB open/read/write failures only. Fixed string only (D-187).
+      // Throws: IndexedDB open/read/write failures only. Fixed string only.
       log.error('Failed to read profile display config');
       return null;
     }
@@ -144,7 +143,7 @@ class ProfileDisplayStore {
    * Upsert the configuration for one org (one record per origin).
    *
    * @param oktaOrigin - Okta org origin (e.g. `https://example.okta.com`).
-   * @param config - The configuration to persist, stored verbatim — including
+   * @param config - The configuration to persist, stored verbatim, including
    *   placements for attributes not currently in the schema, so a transiently
    *   missing attribute keeps its position.
    */
@@ -158,7 +157,7 @@ class ProfileDisplayStore {
         version: 1,
       });
     } catch {
-      // Throws: IndexedDB open/read/write failures only. Fixed string only (D-187).
+      // Throws: IndexedDB open/read/write failures only. Fixed string only.
       log.error('Failed to save profile display config');
     }
   }
@@ -173,14 +172,14 @@ class ProfileDisplayStore {
       const db = await this.getDB();
       await db.delete(CONFIGS_STORE, oktaOrigin);
     } catch {
-      // Throws: IndexedDB open/read/write failures only. Fixed string only (D-187).
+      // Throws: IndexedDB open/read/write failures only. Fixed string only.
       log.error('Failed to clear profile display config');
     }
   }
 }
 
 /**
- * Shared profile-display store singleton — use this rather than
+ * Shared profile-display store singleton; use this rather than
  * `new ProfileDisplayStore()`.
  */
 export const profileDisplayStore = new ProfileDisplayStore();

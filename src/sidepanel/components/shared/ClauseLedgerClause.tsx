@@ -1,21 +1,18 @@
 /**
  * @module sidepanel/components/shared/ClauseLedgerClause
- * @description One {@link module:shared/rules/explainExpression.LeafClauseNode} of
- * a {@link ClauseLedger} tree: what the clause asks, its outcome chip, the group
- * references it named, and the profile evidence that drove it.
+ * @description One {@link module:shared/rules/explainExpression.LeafClauseNode} of a
+ * {@link ClauseLedger} tree: what the clause asks, its outcome chip, the group references it
+ * named, and the profile evidence that drove it.
  *
- * A leaf carrying a predicate is stated as a sentence by {@link ClausePhrase}
- * *instead of* its expression text, never as well as it; a group-membership clause
- * gets its own plain-language label; anything the explainer could not describe
- * falls back to verbatim text through {@link RuleExpressionText}. The raw
- * expression stays one toggle away in the ledger's raw view.
- *
- * `not-evaluated` renders neutrally with a reason sentence from
- * {@link UNEVALUABLE_REASON_TEXT}, never the `danger` treatment reserved for a
- * clause that genuinely resolved to `false`.
- *
- * Clause text, resolved values, group names and attribute values are untrusted
- * tenant data: rendered through React's escaping and never logged.
+ * @remarks
+ * - A leaf carrying a predicate is stated as a sentence by {@link ClausePhrase} instead of its
+ *   expression text, never as well as it. A group-membership clause gets its own plain-language
+ *   label. Anything the explainer could not describe falls back to verbatim text through
+ *   {@link RuleExpressionText}. The raw expression stays one toggle away in the ledger's raw view.
+ * - `not-evaluated` renders neutrally with a reason sentence from {@link UNEVALUABLE_REASON_TEXT},
+ *   never the `danger` treatment reserved for a clause that genuinely resolved to `false`.
+ * - Clause text, resolved values, group names and attribute values are untrusted tenant data:
+ *   rendered through React's escaping and never logged.
  */
 import React from 'react';
 import Icon, { type IconType } from './Icon';
@@ -69,7 +66,7 @@ const statusPresentation: Record<ClauseStatus, StatusPresentation> = {
   },
 };
 
-/** The widest label the chip track has to hold — derives from the table, never re-typed. */
+/** The widest label the chip track has to hold. It derives from the table, never re-typed. */
 const WIDEST_STATUS = Object.values(statusPresentation).reduce((a, b) =>
   b.label.length > a.label.length ? b : a,
 );
@@ -112,8 +109,8 @@ const AttributeReadLine: React.FC<{ read: AttributeRead }> = ({ read }) => (
   <p className="text-xs text-neutral-500">
     <span className="font-mono">{read.path}</span> →{' '}
     {read.value === null ? (
-      // `null` is what Okta reports for an attribute a user holds no value for
-      // (ADR-0004); "not set" is what that means to an admin reading a row.
+      // `null` is what Okta reports for an attribute a user holds no value for;
+      // "not set" is what that means to an admin reading a row.
       <span>not set</span>
     ) : (
       <span className="font-mono text-xs text-neutral-700">{formatRuleValue(read.value)}</span>
@@ -124,8 +121,6 @@ const AttributeReadLine: React.FC<{ read: AttributeRead }> = ({ read }) => (
 /**
  * One leaf clause: its text (or plain-language group-membership label), outcome
  * chip, group references, evidence, and reason sentence.
- *
- * @param props - See {@link ClauseLedgerClauseProps}.
  */
 const ClauseLedgerClause: React.FC<ClauseLedgerClauseProps> = ({ leaf, resolveGroupName }) => {
   const presentation = statusPresentation[leaf.status];

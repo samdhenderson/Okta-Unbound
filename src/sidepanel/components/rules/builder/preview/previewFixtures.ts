@@ -1,9 +1,13 @@
 /**
  * @module sidepanel/components/rules/builder/preview/previewFixtures
- * @description Fake preview data for the preview's stories and tests: users,
- * outcomes in the states the section renders, an impact block, and pinned-user
- * verdicts decided by the real qualification engine. Every id is a `…FAKE…`
- * placeholder and every address is at `example.com`.
+ * @description Fake preview data for the preview's stories and tests: users, outcomes in
+ * the states the section renders, an impact block, and pinned-user verdicts decided by the
+ * real qualification engine.
+ *
+ * @remarks
+ * - Every id is a `…FAKE…` placeholder and every address is at `example.com`.
+ *
+ * @see docs/rule-builder.md
  */
 import type { FormattedRule, OktaUser, UserStatus } from '../../../../../shared/types';
 import { assessRuleForUser } from '../../../../../shared/membership/qualification';

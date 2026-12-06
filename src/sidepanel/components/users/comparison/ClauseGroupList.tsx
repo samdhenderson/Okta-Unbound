@@ -2,19 +2,18 @@
  * @module sidepanel/components/users/comparison/ClauseGroupList
  * @description The groups a failing `isMemberOf*` clause names, rendered per polarity.
  *
- * Pure: no I/O, no logging. The two polarities are **not** mirror images. A
- * positive clause failed because none of its groups matched, so every candidate
- * is listed and satisfied entries are marked rather than hidden. A negated clause
- * failed because one did match, so only the memberships the user actually holds
- * are shown and the rest of the excluded set is counted.
- *
- * Each entry's name/satisfied unit is the shared `GroupReferenceChip`, so a group
- * named here reads identically on the full clause checklist. This module owns the
- * polarity heading, the preview limit, and the "blocking"/"already in" words —
- * stated, never carried by colour alone.
- *
- * Group names and ids are untrusted tenant data: rendered through React's
- * escaping, never logged.
+ * @remarks
+ * - Pure: no I/O, no logging.
+ * - The two polarities are not mirror images. A positive clause failed because none of its groups
+ *   matched, so every candidate is listed and satisfied entries are marked rather than hidden. A
+ *   negated clause failed because one did match, so only the memberships the user holds are shown
+ *   and the rest of the excluded set is counted.
+ * - Each entry's name and satisfied state is the shared `GroupReferenceChip`, so a group named
+ *   here reads the same as on the full clause checklist.
+ * - This module owns the polarity heading, the preview limit, and the "blocking" and "already in"
+ *   words, which are stated and never carried by colour alone.
+ * - Group names and ids are untrusted tenant data: render them through React's escaping, and
+ *   never log them.
  */
 import React, { useState } from 'react';
 import { Button, GroupReferenceChip } from '../../shared';
@@ -29,7 +28,7 @@ const CANDIDATE_PREVIEW_LIMIT = 5;
 /** Props for {@link ClauseGroupList}. */
 export interface ClauseGroupListProps {
   /**
-   * **Every** group the clause named, satisfied or not — not a pre-filtered set.
+   * **Every** group the clause named, satisfied or not: not a pre-filtered set.
    * This component decides what to show from {@link requirement}, so a caller
    * cannot accidentally hide the one entry that explains the failure.
    */
@@ -44,7 +43,7 @@ export interface ClauseGroupListProps {
    */
   resolveGroupName?: (groupId: string) => string | undefined;
   /**
-   * Per-group action. Rendered only for entries the user could act on — the
+   * Per-group action. Rendered only for entries the user could act on: the
    * unsatisfied ones under `member`, the satisfied ones under `non-member`.
    * Returning `null` for a group the host cannot resolve is expected; the entry
    * is still named.
@@ -115,7 +114,7 @@ const ClauseGroupList: React.FC<ClauseGroupListProps> = ({
   );
 };
 
-/** "…would qualify by joining…" — phrased for how much of the list is already met. */
+/** "…would qualify by joining…": phrased for how much of the list is already met. */
 function prerequisiteHeading(
   who: string,
   references: readonly ClauseGroupReference[],
@@ -128,7 +127,7 @@ function prerequisiteHeading(
   return `The rule asks for ${one ? 'this group' : 'one of these groups'}:`;
 }
 
-/** "…must not be in any of N…" — leads with the count they are actually in. */
+/** "…must not be in any of N…": leads with the count they are actually in. */
 function exclusionHeading(who: string, total: number, blockingCount: number): string {
   const scope = total === 1 ? 'this group' : `any of ${total} excluded groups`;
   if (blockingCount === 0) return `${who} must not be in ${scope}.`;

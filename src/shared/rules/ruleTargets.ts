@@ -1,21 +1,19 @@
 /**
  * @module shared/rules/ruleTargets
- * @description Pure planning for an in-place edit of a group rule's target
- * groups (and, for a merge, its name).
+ * @description Pure planning for an in-place edit of a group rule's target groups (and, for a
+ * merge, its name). A thin wrapper over `shared/rules/ruleEdit`'s `planRuleEdit`: a target
+ * edit is a rule edit that leaves the condition alone.
  *
- * Okta lets an existing rule's targets change, but only while the rule is
- * inactive: an active rule is paused, saved, and resumed. {@link planTargetEdit}
- * decides whether an edit may run at all ({@link BlockReason}), which of those
- * three writes it needs, what each costs, and the exact `PUT` body — built from
- * the **freshly re-read** raw rule, so the conditions sent back are the ones Okta
- * holds now, never a cached copy.
+ * @remarks
+ * - Okta lets an existing rule's targets change, but only while the rule is inactive: an
+ *   active rule is paused, saved, and resumed.
+ * - {@link planTargetEdit} decides whether an edit may run at all ({@link BlockReason}),
+ *   which of those three writes it needs, what each costs, and the exact `PUT` body.
+ * - The body is built from the freshly re-read raw rule, so the conditions sent back are the
+ *   ones Okta holds now, never a cached copy.
+ * - Pure: no request is made here. The executor is `hooks/useRuleTargetWrite`.
  *
- * A thin wrapper over `shared/rules/ruleEdit`'s `planRuleEdit` — a target edit is
- * a rule edit that leaves the condition alone.
- *
- * Pure: no request is made here. The executor is `hooks/useRuleTargetWrite`.
- *
- * @see {@link planTargetEdit}
+ * @see docs/rule-builder.md
  */
 
 import type { OktaGroupRule } from '../types';
@@ -40,7 +38,7 @@ export {
 /** One write of an edit, in run order. */
 export type TargetEditStep = 'pause' | 'save' | 'resume';
 
-/** What an edit costs, counted from its plan — the executor's re-read included. */
+/** What an edit costs, counted from its plan, the executor's re-read included. */
 export interface TargetEditCost {
   /** Every request the run makes: one re-read plus one per step. */
   requests: number;
@@ -96,7 +94,7 @@ export type TargetEditPlan = BlockedTargetEdit | RunnableTargetEdit;
  *
  * Checks run in a fixed order and the first that applies wins: `broken`, then the
  * name checks, then `zero`, `over-limit`, and finally `unchanged`. A rule that
- * is not `ACTIVE` gets only the save step — pausing an inactive rule is a write
+ * is not `ACTIVE` gets only the save step: pausing an inactive rule is a write
  * that changes nothing, and resuming one would turn on a rule the admin left off.
  *
  * @param input - See {@link PlanTargetEditInput}.

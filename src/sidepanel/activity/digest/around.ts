@@ -1,22 +1,23 @@
 /**
  * @module sidepanel/activity/digest/around
- * @description A person's groups and apps **around** a selected moment: for
- * each, whether it was held just before the moment, just after it, and today,
- * and what the moment and the changes read either side of it did to it. What an
- * About picture's history lists are built from.
+ * @description A person's groups and apps **around** a selected moment: for each, whether it
+ * was held just before the moment, just after it, and today, and what the moment and the
+ * changes read either side of it did to it. What an About picture's history lists are built
+ * from. It is pure.
  *
- * Same evidence rules as {@link module:sidepanel/activity/digest/rewind}: today's
- * list replayed backwards through the changes read, withheld when today's list
- * has not loaded, when the moment is older than the read reaches, or when the
- * changes disagree with today's list. Pure.
+ * @remarks
+ * - The evidence rules are those of {@link module:sidepanel/activity/digest/rewind}: today's
+ *   list is replayed backwards through the changes read, and withheld when today's list has
+ *   not loaded, when the moment is older than the read reaches, or when the changes disagree
+ *   with today's list.
+ * - A moment is a stretch of time, and every fact about it is read off that one stretch, on
+ *   every list: held before it, held after it, and changed inside it. A change counts as made
+ *   *here* because of when it happened, never because of which lane or which pixel cluster the
+ *   reader pressed.
+ * - It also holds the **removal run**, the rule About's *Latest group removals* uses to select
+ *   a leaver's offboarding however the plot clusters it.
  *
- * A moment is a stretch of time, and every fact about it is read off that one
- * stretch, on every list: held before it, held after it, and changed inside it.
- * A change counts as made *here* because of when it happened, never because of
- * which lane or which pixel cluster the reader pressed.
- *
- * Also here: the **removal run**, the rule About's *Latest group removals*
- * uses to select a leaver's offboarding however the plot clusters it.
+ * @see docs/activity.md
  */
 import type { AccessChange, AccessNow, Named } from './rewind';
 
@@ -31,7 +32,7 @@ export interface AroundEntry {
   today: boolean;
   /**
    * The change the moment made to it, net: set only when it was held before
-   * and not after, or after and not before — then it is the newest change
+   * and not after, or after and not before. It is then the newest change
    * inside the moment, which is the one that left it so.
    */
   here: AccessChange | null;
@@ -197,7 +198,7 @@ export const REMOVAL_RUN_GAP_MS = 60 * 60_000;
 /**
  * The newest run of group removals: the newest group removal read, and every
  * group removal before it with no quiet longer than {@link REMOVAL_RUN_GAP_MS}
- * between one removal and the next — what an admin calls the offboarding when a
+ * between one removal and the next. An admin calls this the offboarding when a
  * workflow removes a leaver's groups one by one before deactivating them.
  *
  * A group added in the middle (a rule putting one back) does not end the run,

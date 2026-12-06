@@ -1,44 +1,29 @@
 /**
  * @module sidepanel/components/shared/SelectionSummaryButton
- * @description The chrome control that reports what is in the selection
- * basket and opens the surface that manages it.
+ * @description The chrome control that reports what is in the selection basket and opens the
+ * surface that manages it. It lives in the panel top's second row, immediately left of Refresh.
  *
- * Lives in the panel top's second row, immediately left of Refresh. At
- * rest it is a single glyph and a total — constant width, nothing that could
- * overflow — so the verb under the pointer never changes identity. Hovering
- * or focusing it discloses the per-kind breakdown, but that disclosure is
- * pure convenience: the accessible name already states the whole breakdown
- * at rest, so a mouse-only or a keyboard-only reader ends up knowing the
- * same thing either way.
+ * @remarks
+ * - At rest it is a single glyph and a total, so its width is constant and the verb under the
+ *   pointer never changes identity. Hovering or focusing it discloses the per-kind breakdown,
+ *   but the accessible name already states the whole breakdown at rest, so a mouse-only and a
+ *   keyboard-only reader end up knowing the same thing.
+ * - At `total === 0` it renders `null`, not a disabled control and not a `(0)`. The basket
+ *   lives in memory, so there is no loading state between "not yet read" and "empty", and
+ *   absence always means empty (`docs/claims.md`, "a verb with no wired handler is omitted").
+ * - The expanded breakdown is a white strip (one `neutral-200` border, `rounded-md`, the
+ *   control's own height) absolutely positioned against the control's left edge. It can cover
+ *   the address to its left without shifting Refresh or changing the band's own height.
+ * - The strip's choreography lives in `tailwind.css` (`.basket-strip`) on the shared duration,
+ *   easing and stagger tokens: it spreads leftward out of the control while each kind's chip
+ *   pops in on a stagger, and gathers back with the chips held still and clipped. Reduced
+ *   motion needs no code here, because the blanket rule collapses the transitions and the
+ *   strip's own entry in that block zeroes the chip delays.
+ * - A touch screen has no hover, so the first tap discloses the strip and the second opens the
+ *   selection. Focus leaving the control re-arms the gate. A mouse click and a keyboard press
+ *   open on the first activation.
  *
- * ## Nothing to act on is nothing shown
- *
- * At `total === 0` this renders `null`, not a disabled control and not a
- * `(0)`. The basket lives in memory, so there is no loading state between
- * "not yet read" and "empty" to render — absence here always means empty
- * (`docs/claims.md`, "a verb with no wired handler is omitted").
- *
- * ## Growing leftward without moving anything else
- *
- * The expanded breakdown is a white strip — one `neutral-200` border,
- * `rounded-md`, the rest control's own height — absolutely positioned against
- * the control's left edge, so it can cover the address to its left without
- * shifting the Refresh control to its right or changing the band's own height. Its motion is
- * the panel-top intro strip's: the strip spreads leftward out of the control
- * while each kind's chip pops in on a stagger, and gathers back toward the
- * control with the chips held still and clipped. The choreography lives in
- * `tailwind.css` (`.basket-strip`) on the shared duration, easing and stagger
- * tokens. Reduced motion needs no code here: the blanket rule collapses the
- * transitions, and the strip's own entry in that block zeroes the chip delays,
- * so the strip simply appears.
- *
- * ## Touch
- *
- * A touch screen has no hover, so the first tap on the control discloses the
- * strip and the second opens the selection. Focus leaving the control re-arms
- * the gate. A mouse click and a keyboard press open on the first activation,
- * as they always have — both readers already have the breakdown (by hover, or
- * in the accessible name).
+ * @see docs/claims.md
  */
 import React, { useRef, useState } from 'react';
 import Button from './Button';
@@ -69,8 +54,8 @@ function joinNaturally(parts: readonly string[]): string {
 /** Props for {@link SelectionSummaryButton}. */
 export interface SelectionSummaryButtonProps {
   /**
-   * One entry per **non-empty** kind. A kind with nothing selected is absent
-   * from this object; it is never present holding `0` — absent is not zero.
+   * One entry per non-empty kind. A kind with nothing selected is absent from this object;
+   * it is never present holding `0`.
    */
   counts: Partial<Record<EntityType, number>>;
   /** How many entities are ticked across every kind. */

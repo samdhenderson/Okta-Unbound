@@ -1,6 +1,13 @@
 /**
- * @module hooks/useOktaApi/groupAnalysis
+ * @module sidepanel/hooks/useOktaApi/groupAnalysis
  * @description Group comparison and cross-group user search.
+ *
+ * @remarks
+ * - `compareGroups` is all-or-nothing: it throws rather than return overlap figures computed
+ *   from some of the groups.
+ * - `searchUserAcrossGroups` is a pure in-memory search over an already-loaded member cache.
+ *
+ * @see docs/architecture.md
  */
 
 import type { OktaUser, GroupComparisonResult } from '../../../shared/types';
@@ -36,6 +43,8 @@ export function createGroupAnalysisOperations(
    * @param memberCache - Optional id → members cache; hits skip the fetch and misses populate it.
    * @returns A {@link GroupComparisonResult} with the full intersection, per-group
    * uniques, each pair's overlap, and the total distinct user count.
+   * @throws {Error} When `groups` holds fewer than 2 or more than 5 entries, or when the
+   * member walks were cancelled, failed or skipped (`Group comparison incomplete`).
    * @remarks The only API cost is one paginated member fetch per uncached group.
    */
   const compareGroups = async (
@@ -137,7 +146,7 @@ export function createGroupAnalysisOperations(
    * @param groupMembersCache - Map of groupId → members to search.
    * @param groupNames - Map of groupId → display name for labeling results.
    * @returns One `{ groupId, groupName, user }` per user-in-group match, de-duplicated per pair.
-   * @remarks Pure in-memory operation — no API calls.
+   * @remarks Pure in-memory operation, with no API calls.
    */
   const searchUserAcrossGroups = (
     query: string,

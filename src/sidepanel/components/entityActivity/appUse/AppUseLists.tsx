@@ -1,11 +1,16 @@
 /**
  * @module sidepanel/components/entityActivity/appUse/AppUseLists
- * @description An app picture's moment content: the two reads behind "has vs
- * uses" (its sign-ins, and who it is assigned to), each offered with its cost
- * until made, and once both are made, history lists of the people assigned and
- * not seen opening it, opening it while not assigned today, and refused while
- * not assigned today — each person opening their page and tickable into the
- * selection. "Not seen" is stated against the stretch the sign-ins read covered.
+ * @description An app picture's moment content: the two reads behind "has vs uses" (its
+ * sign-ins, and who it is assigned to).
+ *
+ * @remarks
+ * - Each read is offered with its cost until it is made.
+ * - Once both are made, history lists show the people assigned and not seen opening it,
+ *   opening it while not assigned today, and refused while not assigned today. Each
+ *   person opens their page and can be ticked into the selection.
+ * - "Not seen" is stated against the stretch the sign-ins read covered.
+ *
+ * @see docs/activity.md
  */
 import React from 'react';
 import { Button } from '../../shared';

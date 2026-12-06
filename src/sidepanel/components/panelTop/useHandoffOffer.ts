@@ -1,17 +1,19 @@
 /**
  * @module sidepanel/components/panelTop/useHandoffOffer
- * @description The Okta-tab offer: `none` or `open`.
+ * @description The Okta-tab offer, in the phases `none` and `open`. It opens when the live
+ * Okta tab lands on an entity the panel is not showing.
  *
- * When the live Okta tab lands on an entity the panel is not showing, the offer
- * opens in the chrome bar's Okta context and **stays** — there is no countdown.
- * It ends when the reader acts on it (Show here, or dismissing it), when the Okta
- * tab moves on (a new entity re-opens it for that one; no entity clears it), or
- * when the panel arrives at the offered entity by any route — the quick flip-back
- * included.
+ * @remarks
+ * - The offer opens in the chrome bar's Okta context and stays: there is no countdown.
+ * - It ends when the reader takes it up with Show here, when the Okta tab moves on (a new
+ *   entity re-opens it for that one; no entity clears it), or when the panel arrives at the
+ *   offered entity by any route, the quick flip-back included.
+ * - It offers and never navigates. {@link UseHandoffOfferResult.showHere} hands the key to the
+ *   caller and clears the offer, nothing more.
+ * - Only a change opens an offer. The entity the Okta tab is already on when the hook mounts
+ *   is not one.
  *
- * It offers and never navigates: {@link UseHandoffOfferResult.showHere} hands the
- * key to the caller and clears the offer, nothing more. Only a *change* opens an
- * offer — the entity the Okta tab is already on when the hook mounts is not one.
+ * @see docs/page-shell.md
  */
 import { useCallback, useState } from 'react';
 
@@ -20,7 +22,7 @@ export type HandoffOfferPhase = 'none' | 'open';
 
 /** The entity the live Okta tab is showing. */
 export interface HandoffOfferEntity {
-  /** Stable identity — normally the Okta id. */
+  /** Stable identity, normally the Okta id. */
   key: string;
   /** Display name, as the live page reported it. */
   name: string;

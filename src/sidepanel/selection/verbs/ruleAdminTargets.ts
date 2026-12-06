@@ -1,19 +1,19 @@
 /**
  * @module sidepanel/selection/verbs/ruleAdminTargets
- * @description The rule builder's admin-group preflight: what reading a target
- * group's admin roles found, and the sentences the confirm and the builder state
- * from it.
+ * @description The rule builder's admin-group preflight: what reading a target group's admin
+ * roles found, and the sentences the confirm and the builder state from it.
  *
- * Only targets the draft **adds** are read, and only when Save or Create is pressed
- * — never per pick — so the cost is one `GET /api/v1/groups/{id}/roles` per added
- * group, per press. A group that holds admin roles blocks the save: the builder
- * shows it beside the target with a remove fix, and the confirm refuses. A read
- * Okta refused (`403`) or that failed is stated as **not checked** — never as
- * clear. What Okta itself does with such a rule is the pending fact
- * `adminGroupTargetRejected`, worded by its own `adminTargetNote`.
+ * @remarks
+ * - Only targets the draft adds are read, and only when Save or Create is pressed, never per
+ *   pick. The cost is one `GET /api/v1/groups/{id}/roles` per added group, per press.
+ * - A group that holds admin roles blocks the save: the builder shows it beside the target with
+ *   a remove fix, and the confirm refuses. What Okta itself does with such a rule is the pending
+ *   fact `adminGroupTargetRejected`, worded by its own `adminTargetNote`.
+ * - A read Okta refused (`403`) or that failed is stated as not checked, never as clear.
+ * - Codes only drive the gate. Every sentence here is built from a code, never read back
+ *   (`docs/claims.md`).
  *
- * Codes only drive the gate; every sentence here is built from a code, never read
- * back (`docs/claims.md`).
+ * @see docs/rule-builder.md
  */
 import {
   RULE_CONDITION_FACTS,
@@ -28,8 +28,8 @@ export type AdminTargetCheck =
   /** The read succeeded and the group holds no admin role. */
   | { readonly kind: 'clear' }
   /**
-   * The read did not complete. `forbidden` — Okta answered `403` for this session;
-   * `failed` — any other failure, or the read never ran.
+   * The read did not complete. `forbidden`: Okta answered `403` for this session.
+   * `failed`: any other failure, or the read never ran.
    */
   | { readonly kind: 'not-checked'; readonly reason: 'forbidden' | 'failed' };
 

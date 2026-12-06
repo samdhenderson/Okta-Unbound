@@ -1,15 +1,16 @@
 /**
  * @module shared/rules/builder/patch
- * @description Text patches — the only way the rule builder changes a rule's
- * source. Every edit (a block edit, a lint fix, an envelope change) becomes a
- * set of {@link TextPatch}es applied to the source text, so bytes no patch
- * covers never change.
+ * @description Text patches, the only way the rule builder changes a rule's source. Every edit
+ * (a block edit, a lint fix, an envelope change) becomes a set of {@link TextPatch}es applied
+ * to the source text.
  *
- * A patch set is applied as one edit against the **original** offsets: the
- * patches are ordered by position, checked to be in range and pairwise
- * disjoint, then applied right-to-left so no earlier offset moves. An
- * overlapping or out-of-range set is refused with a typed reason — never
- * clipped, reordered into meaning, or silently dropped.
+ * @remarks
+ * - Bytes no patch covers never change.
+ * - A patch set is applied as one edit against the original offsets, whatever order the
+ *   patches arrive in. They are ordered by position, checked to be in range and pairwise
+ *   disjoint, then applied right-to-left so no earlier offset moves.
+ * - An overlapping or out-of-range set is refused with a typed reason. It is never clipped,
+ *   reordered into meaning, or silently dropped.
  */
 
 /** Replace `source.slice(start, end)` with `text`. `start === end` inserts. */

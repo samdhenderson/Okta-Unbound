@@ -1,12 +1,15 @@
 /**
  * @module sidepanel/components/entityActivity/ActivityPivotStack
- * @description Holds the investigation views opened from an Activity pane.
- * The pane stays mounted underneath, hidden, so *Back* returns to it with its
- * filters, open rows and read events exactly as they were; a pivot from a view
- * stacks another view on top, and every view under it stays mounted too.
+ * @description Holds the investigation views opened from an Activity pane. The pane stays
+ * mounted underneath, hidden, so *Back* returns to it with its filters, open rows and
+ * read events exactly as they were.
  *
- * Focus follows the stack: a pushed view takes focus, and Back returns it to
- * the control that opened the view.
+ * @remarks
+ * - A pivot from a view stacks another view on top. Every view under it stays mounted too.
+ * - Focus follows the stack. A pushed view takes focus, and Back returns it to the control
+ *   that opened the view.
+ *
+ * @see docs/activity.md
  */
 import React, { useCallback, useEffect, useId, useState, useSyncExternalStore } from 'react';
 import ActivityQueryView from './ActivityQueryView';

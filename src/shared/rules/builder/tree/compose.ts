@@ -1,13 +1,15 @@
 /**
  * @module shared/rules/builder/tree/compose
- * @description Composing tree edits: run one edit, re-project, run the next
- * against the result, and return the whole as one patch against the original
- * document.
+ * @description Composing tree edits: run one edit, re-project, run the next against the
+ * result, and return the whole as one patch against the original document.
  *
- * Paths move when text does, so a second edit is planned against the text the
- * first one produced, never against stale offsets. The combined patch is the
- * one stretch between the longest unchanged prefix and suffix, so every byte
- * neither edit touched is carried through exactly as it was.
+ * @remarks
+ * - Paths move when text does, so a second edit is planned against the text the first one
+ *   produced, never against stale offsets.
+ * - The combined patch is the one stretch between the longest unchanged prefix and suffix.
+ *   Every byte neither edit touched is carried through exactly as it was.
+ *
+ * @see docs/rule-builder.md
  */
 
 import { editDoc, type RuleDoc } from '../document';
@@ -18,8 +20,6 @@ import { finish, refuse, type TreeEditResult } from './editKit';
  * The one patch turning `before` into `after`: the stretch between their
  * longest common prefix and suffix. None when they are equal.
  *
- * @param before - The original text.
- * @param after - The edited text.
  * @returns At most one patch.
  */
 export function diffPatches(before: string, after: string): TextPatch[] {
@@ -44,8 +44,6 @@ export type EditStep = (doc: RuleDoc) => TreeEditResult;
  * Run edits in order, each against the document the one before produced, and
  * return them as one patch against `doc`. The first refusal is returned as is.
  *
- * @param doc - The document.
- * @param steps - The edits, in order.
  * @param allowEmpty - Whether an empty result is acceptable.
  * @returns One patch (none when nothing changed), or the first refusal.
  */

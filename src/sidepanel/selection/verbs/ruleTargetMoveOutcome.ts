@@ -1,18 +1,19 @@
 /**
  * @module sidepanel/selection/verbs/ruleTargetMoveOutcome
- * @description The sentences a target-group move states: the confirm's order
- * and pause lines, and what the results say happened to each of the two rules.
+ * @description The sentences a target-group move states: the confirm's order and pause lines,
+ * and what the results say happened to each of the two rules.
  *
- * Pure. Every function reads a **code** — a {@link RuleTargetWriteResult} per
- * rule — and returns copy plus the follow-up codes the results offer. Nothing
- * reads a sentence back (`docs/claims.md`).
+ * @remarks
+ * - Pure. Every function reads a code (a {@link RuleTargetWriteResult} per rule) and returns
+ *   copy plus the follow-up codes the results offer. Nothing reads a sentence back
+ *   (`docs/claims.md`).
+ * - A move is two edits in a fixed order: add to the destination, then remove from the source.
+ *   The order is the safety property: at every point the group is on at least one of the two
+ *   rules, so nobody the rules add is left out of both. The results say which half landed.
+ * - An unconfirmed removal is said as unconfirmed, never as failed, and is offered as **Retry
+ *   removal**, which re-reads the source before it writes.
  *
- * A move is two edits in a fixed order: add to the destination, then remove
- * from the source. The order is the safety property — at every point the group
- * is on at least one of the two rules, so nobody the rules add is left out of
- * both — and the results say which half landed. An unconfirmed removal is said
- * as unconfirmed, never as failed, and is offered as **Retry removal**, which
- * re-reads the source before it writes.
+ * @see docs/rule-builder.md
  */
 import { BLOCK_SENTENCE, driftLines } from './ruleTargetsOutcome';
 import type { VerbStatus } from './types';
@@ -26,10 +27,10 @@ import type {
  * A next step a move's results may offer. A code; the label is built by the
  * verb, because it names a rule.
  *
- * - `retry-removal`      — re-read the source and remove the group if it is still there.
- * - `resume-destination` — turn the destination back on after a resume that did not land.
- * - `resume-source`      — the same, for the source.
- * - `move-back`          — move the group back, as a move of its own with its own confirm.
+ * - `retry-removal`: re-read the source and remove the group if it is still there.
+ * - `resume-destination`: turn the destination back on after a resume that did not land.
+ * - `resume-source`: the same, for the source.
+ * - `move-back`: move the group back, as a move of its own with its own confirm.
  */
 export type MoveFollowUpKind =
   'retry-removal' | 'resume-destination' | 'resume-source' | 'move-back';
@@ -54,7 +55,7 @@ export interface MoveNames {
   byId?: Readonly<Record<string, string>>;
 }
 
-/** The confirm's sentence on order — the reason the move is safe to interrupt. */
+/** The confirm's sentence on order: the reason the move is safe to interrupt. */
 export function orderSentence(names: MoveNames): string {
   return `Adds to ${names.destination} first, then removes from ${names.source}, so nobody is left out of both.`;
 }
@@ -171,7 +172,6 @@ function additionMissed(result: RuleTargetWriteResult, names: MoveNames): Descri
  * the destination. Shared by the move and by **Retry removal**.
  *
  * @param result - The source leg's result.
- * @param names - See {@link MoveNames}.
  * @returns Lines and follow-ups, and whether the removal is confirmed.
  */
 export function describeRemoval(
@@ -264,7 +264,6 @@ export function describeRemoval(
  * @param addition - The destination leg's result.
  * @param removal - The source leg's result; `null` when it was never run
  *   because the addition did not land.
- * @param names - See {@link MoveNames}.
  */
 export function describeMove(
   addition: RuleTargetWriteResult,
@@ -307,7 +306,6 @@ export function describeMove(
  * What **Retry removal**'s results say.
  *
  * @param result - The source leg's result.
- * @param names - See {@link MoveNames}.
  */
 export function describeRetryRemoval(
   result: RuleTargetWriteResult,

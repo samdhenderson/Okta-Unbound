@@ -1,21 +1,21 @@
 /**
  * @module sidepanel/components/users/BlastRadiusCascade
- * @description The body of a blast-radius cascade disclosure: the rules that read
- * a group this edit moves, and what each of those rules assigns.
+ * @description The body of a blast-radius cascade disclosure: the rules that read a group this
+ * edit moves, and what each of those rules assigns.
  *
- * One component serves **both** Blast Radius row types — a group row passes the
- * single group it is about, a rule row passes each affected group it assigns into
- * — so the copy has one source.
+ * @remarks
+ * - One component serves both Blast Radius row types. A group row passes the single group it is
+ *   about, a rule row passes each affected group it assigns into, so the copy has one source.
+ * - Every line is a fact about the rule inventory's text, and none claims the rule will fire.
+ *   The footer says so once rather than hedging each line.
+ * - The trigger carries no tally, and a group with no cascade renders nothing. The scan
+ *   under-reports by design (a negated connective and a declined regex pattern both yield no
+ *   group references), so a count or an emptiness claim would assert a completeness the engine
+ *   cannot back.
+ * - Rule and group names are untrusted tenant data, rendered through React's escaping only.
+ *   This module logs nothing.
  *
- * Every line is a fact about the rule inventory's text; none claims the rule will
- * fire, and the footer says so once rather than hedging each line. The trigger
- * carries no tally and a group with no cascade renders nothing: the scan
- * under-reports by design (a negated connective and a declined regex pattern both
- * yield no group references), so a count or an emptiness claim would assert a
- * completeness the engine cannot back.
- *
- * Rule and group names are untrusted tenant data, rendered through React's
- * escaping only; this module logs nothing.
+ * @see docs/claims.md
  */
 
 import React from 'react';
@@ -25,7 +25,7 @@ import type { CascadeDirection } from '../../../shared/membership/blastRadiusTyp
 
 /** One affected group, and the rules that read it. */
 export interface CascadeGroupBlock {
-  /** The affected group's Okta id — the React key. */
+  /** The affected group's Okta id, used as the React key. */
   readonly groupId: string;
   /** Its display name, for the per-block caption. **Untrusted.** */
   readonly groupName: string;
@@ -39,7 +39,7 @@ export interface BlastRadiusCascadeProps {
    * One entry per affected group. A group row passes exactly one; a rule row
    * passes one per affected group it assigns into.
    *
-   * With more than one, each block gains a caption naming its group — with
+   * With more than one, each block gains a caption naming its group. With
    * exactly one, the trigger that opened the panel already named it, so the
    * caption would be the duplication this component exists to avoid.
    */

@@ -1,10 +1,11 @@
 /**
  * @module sidepanel/hooks/useUserSearch
- * @description Debounced Okta user search bound to a specific tab.
+ * @description Debounced Okta user search bound to a specific tab. A thin wrapper over the
+ * shared {@link useDebouncedUserSearch} engine that surfaces failures as local state.
  *
- * Searches route through the rate-limited scheduler at `interactive` priority as the
- * query changes. A thin wrapper over the shared {@link useDebouncedUserSearch} engine
- * that surfaces failures as local state.
+ * @remarks
+ * - Searches route through the rate-limited scheduler at `interactive` priority as the query
+ *   changes.
  */
 
 import { useState, useCallback } from 'react';

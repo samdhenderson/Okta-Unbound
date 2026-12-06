@@ -2,14 +2,17 @@
  * @module sidepanel/hooks/useEntityHandoff
  * @description The offer to bring what the live Okta tab is showing into the panel.
  *
- * Two rules hold: **it offers, it never navigates** — nothing here fetches,
- * selects or switches tabs on its own, so admin navigation cannot hijack the
- * panel — and **dismissal is per entity**, so declining hides the offer for that
- * entity alone and a different one brings it back.
+ * @remarks
+ * - It offers and never navigates. Nothing here fetches, selects or switches tabs on its own,
+ *   so admin navigation cannot hijack the panel.
+ * - Dismissal is per entity. Declining hides the offer for that entity alone, and a different
+ *   entity brings it back.
+ * - The dismissal is React state holding one Okta id for the session, never `chrome.storage`,
+ *   because a durable record of which people an admin looked at and declined has no business
+ *   in plaintext storage.
+ * - Nothing here logs.
  *
- * The dismissal is React state holding one Okta id for the session, never
- * `chrome.storage`: a durable record of which people an admin looked at and
- * declined has no business in plaintext storage. Nothing here logs.
+ * @see docs/page-shell.md
  */
 import { useCallback, useState } from 'react';
 import type { OktaPageContext, PageType } from './useOktaPageContext';
@@ -76,7 +79,7 @@ export interface UseEntityHandoffOptions {
   /** The panel's one page-context engine result. */
   page: OktaPageContext;
   /**
-   * Whether the panel can currently open that kind at all — `EntityLink`'s
+   * Whether the panel can currently open that kind at all: `EntityLink`'s
    * `canNavigateTo` in prop form.
    */
   canNavigateTo: (kind: JumpKind) => boolean;

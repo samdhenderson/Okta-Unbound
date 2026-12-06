@@ -1,18 +1,18 @@
 /**
  * @module sidepanel/components/panelTop/LaunchpadLaunchView
- * @description The launchpad's column before anything is typed: the Okta offer,
- * the entity's actions, **Jump back** and the **Panel** commands. The sections
- * are not here — they are the spine beside the column
- * ({@link module:sidepanel/components/panelTop/LaunchpadSpine}).
+ * @description The launchpad's column before anything is typed: the Okta offer, the entity's
+ * actions, Jump back and the Panel commands.
  *
- * Every left edge sits on the column's own edge: an action's or a command's
- * hover wash starts where its eyebrow starts, with no negative margin, and its
- * content is inset by `--sp-row-x`. Jump back is one bordered list with its rows
- * divided, not a stack of cards.
+ * @remarks
+ * - The sections are not here: they are the spine beside the column (`LaunchpadSpine`).
+ * - Every left edge sits on the column's own edge. An action's or a command's hover wash starts
+ *   where its eyebrow starts, with no negative margin, and its content is inset by
+ *   `--sp-row-x`. Jump back is one bordered list with its rows divided, not a stack of cards.
+ * - Every item is a `menuitem` with `tabIndex={-1}`, and the menu moves focus between them.
+ * - Each group rises in on the `.menu-cascade` stagger, after the column's org line and search
+ *   field.
  *
- * Every item is a `menuitem` with `tabIndex={-1}` — the menu moves focus between
- * them. Each group rises in on the `.menu-cascade` stagger, after the column's
- * org line and search field.
+ * @see docs/page-shell.md
  */
 import React, { useId } from 'react';
 import { Button, Eyebrow, ListRow } from '../shared';
@@ -26,7 +26,7 @@ import type {
   LaunchpadVerb,
 } from './launchpadModel';
 
-/** Props for {@link LaunchpadLaunchView}. */
+/** Props for the launch view. */
 export interface LaunchpadLaunchViewProps {
   /** The Okta tab's entity when it differs from the panel's; omitted otherwise. */
   offer?: LaunchpadOffer | null;

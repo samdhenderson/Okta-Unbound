@@ -2,7 +2,7 @@
  * The rule detail rung's body.
  *
  * Two of these cases are **retargeted** from `RuleCard.test.tsx`, where they
- * pinned D-039 against the card's expanded body: group names resolve
+ * pinned the card's memoisation against its expanded body: group names resolve
  * asynchronously, so a rule can be painted with `groupNames` and
  * `allGroupNamesMap` still empty and be handed the resolved set moments later.
  * That body is this view now, so the assertions moved with it, query for query.
@@ -39,8 +39,8 @@ const unresolved: FormattedRule = {
 
 /**
  * The same rule once the org snapshot answered. Every other field is identical —
- * the resolution is the only change, which is the update D-039's comparator used
- * to swallow.
+ * the resolution is the only change, which is the update the card's old comparator
+ * used to swallow.
  */
 const resolved: FormattedRule = {
   ...unresolved,
@@ -104,7 +104,7 @@ describe('RuleDetailView', () => {
   });
 
   /*
-    I-003: an unresolved group must not be printed where a name belongs, or it becomes
+    An unresolved group must not be printed where a name belongs, or it becomes
     indistinguishable from a group actually called `00gFAKE…`. The gap is stated and the id
     renders as an identifier with its own copy control.
   */
@@ -118,7 +118,7 @@ describe('RuleDetailView', () => {
   });
 
   /*
-    I-017: a valid id is a valid destination whether or not this view learned the
+    A valid id is a valid destination whether or not this view learned the
     name, so the unresolved half of a target list opens as the resolved half does.
   */
   it('opens an unresolved target group by id', async () => {
@@ -210,7 +210,7 @@ describe('RuleDetailView', () => {
     renderView();
 
     expect(screen.queryByText(unresolved.name)).not.toBeInTheDocument();
-    // Neither Okta's code nor the panel's word for it (ADR-0024).
+    // Neither Okta's code nor the panel's word for it.
     expect(screen.queryByText('ACTIVE')).not.toBeInTheDocument();
     expect(screen.queryByText('Active')).not.toBeInTheDocument();
   });

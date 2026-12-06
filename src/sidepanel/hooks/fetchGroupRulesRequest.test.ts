@@ -15,13 +15,13 @@ import type { RequestResult } from '../../shared/scheduler/types';
 vi.mock('../../shared/snapshot/orgSnapshotStore', () => ({
   orgSnapshotStore: {
     getCollection: vi.fn(async () => []),
-    // The walk's completeness gates the missing-target read (D-061), so the
+    // The walk's completeness gates the missing-target read, so the
     // double has to answer it. Default `false`: the state for an unwalked org.
     getMeta: vi.fn(async () => ({ complete: false })),
   },
 }));
 
-// D-106: no caught error or Okta-derived message may reach the logger.
+// No caught error or Okta-derived message may reach the logger.
 const { logError } = vi.hoisted(() => ({ logError: vi.fn() }));
 vi.mock('../../shared/utils/logger', () => ({
   createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: logError }),
@@ -242,7 +242,7 @@ describe('fetchGroupRulesRequest', () => {
     expect(result).toEqual({ success: false, error: 'scheduler down' });
   });
 
-  it('logs a fixed string on failure, never the caught message or error (D-106)', async () => {
+  it('logs a fixed string on failure, never the caught message or error', async () => {
     logError.mockClear();
     const makeApiRequest = vi.fn().mockRejectedValue(new Error('Group "Secret Name" is invalid'));
 
@@ -257,7 +257,7 @@ describe('fetchGroupRulesRequest', () => {
     }
   });
 
-  // D-050: the page is validated at the response boundary. A row that fails
+  // The page is validated at the response boundary. A row that fails
   // `oktaGroupRuleSchema` is dropped by `parseOktaList`, and the rest of the
   // page still reaches this fetch's consumers.
   describe('boundary validation', () => {
@@ -318,7 +318,7 @@ describe('fetchGroupRulesRequest', () => {
   });
 });
 
-describe('fetchGroupRulesRequest · missing target groups (D-061)', () => {
+describe('fetchGroupRulesRequest · missing target groups', () => {
   it('names a target id the completed group walk has no group for', async () => {
     stubGroupsCache([{ id: 'gX', name: 'Group X' }]);
     stubGroupWalk(true);

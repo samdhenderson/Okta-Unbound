@@ -2,20 +2,20 @@
  * @module sidepanel/components/explorer/SamlTracer
  * @description The Explorer's SAML sub-tab: get an assertion, read what is in it.
  *
- * Two ways in. **Paste** takes a base64 `SAMLResponse` — the one copied out of the
- * browser's network tab, or off the app's own details panel. **Fetch by app** asks
- * the content script to follow an app's sign-on link and hand back the assertion
- * that comes out of it (`useSamlTrace`).
+ * @remarks
+ * - Two ways in. **Paste** takes a base64 `SAMLResponse`, the one copied out of the
+ *   browser's network tab or off the app's own details panel. **Fetch by app** asks the
+ *   content script to follow an app's sign-on link and hand back the assertion that comes
+ *   out of it (`useSamlTrace`).
+ * - Fetching is not a read. Following an SSO link signs in to that app as whoever holds
+ *   the session, and the org's System Log records it as an app sign-on. That is stated
+ *   above the picker, before the button is pressed.
+ * - The decoded assertion never leaves this component's state: not to `chrome.storage`,
+ *   not to IndexedDB, not through `logger`, not into the audit trail. It is a bearer
+ *   credential inside its validity window and PII throughout. Clearing the field drops
+ *   it, and so does leaving the tab.
  *
- * Fetching is not a read. Following an SSO link **signs in to that app** as
- * whoever holds the session, and the org's System Log records it as an app
- * sign-on. That is stated above the picker, before the button is pressed — not in
- * a toast afterwards.
- *
- * The decoded assertion never leaves this component's state: not to
- * `chrome.storage`, not to IndexedDB, not through `logger`, not into the audit
- * trail. It is a bearer credential inside its validity window and PII throughout.
- * Clearing the field drops it, and so does leaving the tab.
+ * @see docs/api-explorer.md
  */
 import React from 'react';
 import {
@@ -86,11 +86,7 @@ export interface SamlTracerProps {
   oktaOrigin?: string;
 }
 
-/**
- * The SAML sub-tab.
- *
- * @param props - See {@link SamlTracerProps}.
- */
+/** The SAML sub-tab. */
 const SamlTracer: React.FC<SamlTracerProps> = ({
   isActive = true,
   targetTabId = null,

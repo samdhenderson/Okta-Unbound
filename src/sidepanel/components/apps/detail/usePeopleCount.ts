@@ -1,13 +1,15 @@
 /**
  * @module sidepanel/components/apps/detail/usePeopleCount
- * @description The Access pane's *Count people* action: how many people an app
- * is assigned to, and how many of them hold an individual assignment.
+ * @description The Access pane's *Count people* action: how many people an app is assigned to,
+ * and how many of them hold an individual assignment.
  *
- * The total is not the sum of the group sizes — memberships overlap — so it is
- * withheld until this walk reads it: one request per 200 people, run only when
- * the admin asks, through the scheduler under a declared plan. A finished count
- * is cached (counts only, never a user) under `cacheKeys.appAssignmentScopes`;
- * a refusal or a failure is not.
+ * @remarks
+ * - The total is not the sum of the group sizes, because memberships overlap, so it is withheld
+ *   until this walk reads it.
+ * - The walk costs one request per 200 people. It runs only when the admin asks, through the
+ *   scheduler under a declared plan.
+ * - A finished count is cached (counts only, never a user) under
+ *   `cacheKeys.appAssignmentScopes`. A refusal or a failure is not.
  */
 import { useCallback, useState } from 'react';
 import { peek, setEntry } from '../../../cache/entityCache';
@@ -35,7 +37,7 @@ export interface UsePeopleCountOptions {
     appId: string,
     knownTotal?: number | null,
   ) => Promise<AppReadOutcome<AppAssignmentScopes>>;
-  /** Whether a tab is connected — without one, the action is not offered. */
+  /** Whether a tab is connected. Without one, the action is not offered. */
   canRun: boolean;
 }
 
@@ -43,8 +45,8 @@ export interface UsePeopleCountOptions {
 export interface UsePeopleCountResult {
   state: PeopleCountState;
   /**
-   * The assigned-user total when it is already known for free — the Apps list's
-   * expanded row caches it — so the cost can be stated as an exact page count.
+   * The assigned-user total when it is already known for free (the Apps list's
+   * expanded row caches it), so the cost can be stated as an exact page count.
    * `null` when not known.
    */
   knownTotal: number | null;
@@ -56,8 +58,6 @@ export interface UsePeopleCountResult {
 
 /**
  * Hold one app's *Count people* walk.
- *
- * @param options - See {@link UsePeopleCountOptions}.
  */
 export function usePeopleCount({
   appId,

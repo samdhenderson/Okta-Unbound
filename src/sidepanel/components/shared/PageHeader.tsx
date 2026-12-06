@@ -1,27 +1,27 @@
 /**
  * @module sidepanel/components/shared/PageHeader
- * @description The rung's facts row — the slimmed header under the panel's address bar.
+ * @description The rung's facts row: the slimmed header under the panel's address bar. It says
+ * only what the address does not, which is an entity's facts (counts, status, type, timestamps)
+ * from its {@link sidepanel/components/shared/identityDescriptor.EntityIdentityDescriptor}, or a
+ * one-line description on a rung with no entity.
  *
- * The panel's top chrome names where you are: section, trail, entity and id, and
- * the way back up. This header says only what the address does not: an entity's
- * facts (counts, status, type, timestamps) from its
- * {@link sidepanel/components/shared/identityDescriptor.EntityIdentityDescriptor},
- * or a one-line description on a rung with no entity. It renders no title, badge,
- * back button, breadcrumbs or verbs — its `title` is a visually hidden `<h1>`.
+ * @remarks
+ * - It renders no title, badge, back button, breadcrumbs or verbs. Its `title` is a visually
+ *   hidden `<h1>`.
+ * - A tab using {@link sidepanel/hooks/useViewStack.useViewStack} keeps one header mounted and
+ *   swaps its contents as views are pushed and popped. The facts crossfade on a change of
+ *   entity and swap silently on a refresh.
+ * - Given a {@link PageHeaderProps.tabId} and {@link PageHeaderProps.isActive}, it publishes
+ *   its rung's address (section, trail, entity name, id and link) to
+ *   {@link sidepanel/contexts/PanelAddressContext.usePublishAddress}, which is what the address
+ *   bar renders. Without a provider that is a no-op.
+ * - Sticky, it pins to the top of the scroller, collapses, and publishes its measured height as
+ *   `--header-h` for the action strip to dock under.
+ * - While pinned it floors its tab's panel
+ *   ({@link sidepanel/hooks/usePinFloor.usePinFloor}), so the collapse can never shorten the
+ *   page back above the line it pinned at.
  *
- * A tab using {@link sidepanel/hooks/useViewStack.useViewStack} keeps **one**
- * header mounted and swaps its contents as views are pushed and popped; the
- * facts crossfade on a change of entity and swap silently on a refresh.
- *
- * Given a {@link PageHeaderProps.tabId} and {@link PageHeaderProps.isActive}, the
- * header publishes its rung's address — section, trail, entity name, id and
- * link — to {@link sidepanel/contexts/PanelAddressContext.usePublishAddress}, which
- * is what the address bar renders. Without a provider it is a no-op.
- *
- * Sticky, it pins to the top of the scroller, collapses, and publishes its
- * measured height as `--header-h` for the action strip to dock under. While pinned it
- * floors its tab's panel ({@link sidepanel/hooks/usePinFloor.usePinFloor}), so the
- * collapse can never shorten the page back above the line it pinned at.
+ * @see docs/page-shell.md
  */
 import React, { useEffect, useRef, useState } from 'react';
 import EntityIdentity from './EntityIdentity';
@@ -44,20 +44,20 @@ const SWAP_MS = 220;
 
 interface PageHeaderProps {
   /**
-   * What the rung is — the section, the entity's name, or a pushed view's own
-   * name. Rendered as a visually hidden `<h1>`: the panel's address bar shows the
-   * name, and this keeps one level-1 heading per rung for assistive tech.
+   * What the rung is: the section, the entity's name, or a pushed view's own name. Rendered as
+   * a visually hidden `<h1>`: the panel's address bar shows the name, and this keeps one
+   * level-1 heading per rung for assistive tech.
    */
   title: string;
   /**
-   * The one-line description of a rung with no entity — a section root, or a
+   * The one-line description of a rung with no entity: a section root, or a
    * pushed view such as a comparison. Not rendered when
    * {@link PageHeaderProps.descriptor} is set: an entity is described by its facts.
    */
   subtitle?: string;
   /**
    * The rung's entity, when it describes one. Its `rows` render as the facts row
-   * (the `id` fact excepted — the address bar carries it), and its `key` drives
+   * (the `id` fact excepted, because the address bar carries it), and its `key` drives
    * the crossfade: a changed key means a different entity and animates, an
    * unchanged key means the same entity's data refreshed and swaps silently. Its
    * name, id and link are published to the panel's address.
@@ -80,7 +80,7 @@ interface PageHeaderProps {
   tabId?: TabType;
   /**
    * Whether this header's tab is the visible one. Only the active tab's header
-   * publishes its address — every tab stays mounted, so a bare `true` would let a
+   * publishes its address, because every tab stays mounted and a bare `true` would let a
    * hidden tab overwrite the visible one's. Defaults to `false`.
    */
   isActive?: boolean;
@@ -91,7 +91,7 @@ interface PageHeaderProps {
   trail?: ReadonlyArray<PageAddressCrumb>;
   /**
    * Pops one level up the tab's view stack; absent at the root. Published as the
-   * address's way up — the header itself renders no back control.
+   * address's way up. The header itself renders no back control.
    */
   onBack?: () => void;
 }

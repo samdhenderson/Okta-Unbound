@@ -2,15 +2,15 @@
  * @module guide/show/keysFrame
  * @description Where the title card's frame goes, and how large it is drawn.
  *
- * `keysGeometry` is the handoff's arithmetic: where each key is at a given
- * moment, in the film's own 1920x1080 space. This is the other half, and it is
- * the guide's own decision rather than the handoff's: which part of that space a
- * given browser window sees, and the ceiling on how many screen pixels one film
- * unit may take.
+ * @remarks
+ * - `keysGeometry` is the handoff's arithmetic: where each key is at a given moment, in the
+ *   film's own 1920x1080 space. This module is the other half, the guide's own decision: which
+ *   part of that space a given browser window sees, and the ceiling on how many screen pixels
+ *   one film unit may take.
+ * - It is a module of its own so the ceiling can be pinned without a browser
+ *   (`keysFrame.test.ts`). None of it needs layout.
  *
- * A module of its own, so the component file stays a component file and so the
- * ceiling can be pinned without a browser (`keysFrame.test.ts`). None of it needs
- * layout, and a runner that loads no stylesheet could not see it anyway.
+ * @see docs/guide.md
  */
 
 import { keyPath, keyTransform } from '../../sidepanel/components/shared/unboundGeometry';
@@ -119,10 +119,8 @@ export function drawnUnit(aspect: number, drawnHeight: number): number {
  *
  * The lowest ink is the mark, not the lockup: the settled U is centred on the
  * same line the lockup is set on, and its bowl hangs further below it than the
- * byline does. Measuring the words alone is what once put the passage's first
- * line through the bottom of the mark at every wide size. `MARK_REACH` is half
- * the box the panel fits the U into, which is the same number
- * `show/KeysMark.tsx` frames itself with.
+ * byline does. `MARK_REACH` is half the box the panel fits the U into, which is
+ * the same number `show/KeysMark.tsx` frames itself with.
  */
 const INK_BELOW_CENTRE = MARK_REACH;
 
@@ -136,7 +134,7 @@ const INK_BELOW_CENTRE = MARK_REACH;
  */
 const PASSAGE_AIR = 28;
 
-/** The floor, for a window that draws the card small. Matches the old constant. */
+/** The floor, for a window that draws the card small. */
 const PASSAGE_FLOOR = 96;
 
 /**
@@ -144,8 +142,7 @@ const PASSAGE_FLOOR = 96;
  *
  * The card is drawn in film units and the passage is set in the page's, so this
  * is the conversion: whatever the window does to the size of the title, the
- * paragraph under it keeps the same air. A constant in `rem` is what let a tall
- * window draw the title straight through it.
+ * paragraph under it keeps the same air.
  */
 export function passageDrop(aspect: number, drawnHeight: number): number {
   const unit = drawnUnit(aspect, drawnHeight);

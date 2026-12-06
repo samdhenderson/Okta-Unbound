@@ -1,24 +1,21 @@
 /**
- * @module hooks/useOktaApi/policyOperations
- * @description Read-only authentication/access policy operations (Auth Policies tab).
+ * @module sidepanel/hooks/useOktaApi/policyOperations
+ * @description Read-only authentication and access policy operations (Auth Policies tab): list
+ * policies of a given type, read a policy's rules, and resolve the access policy attached to an
+ * app.
  *
- * Lists policies of a given type, reads a policy's rules, and resolves the access
- * policy attached to an app. Read-only: nothing here mutates a policy, a rule,
- * or an app.
+ * @remarks
+ * - Read-only: nothing here mutates a policy, a rule, or an app.
+ * - `getAppAccessPolicyId` never throws. It degrades to `null`, because policy endpoints are
+ *   commonly forbidden for non-super-admins and one failure must not break the panel.
+ * - `getPolicyRules` throws with the failing status, because its one caller shows the rules and
+ *   a 403 rendered as "no rules" is a false claim (`docs/claims.md`).
+ * - `listPolicies` returns a {@link PolicyListResult} so an org with no policies is
+ *   distinguishable from a role that cannot read them. A refusal is a distinct outcome carrying
+ *   Okta's own 403, not a shorter list. A caller that only wants rows says so at the call site
+ *   with {@link policiesOrNone}.
  *
- * @remarks `getAppAccessPolicyId` never throws: it degrades to `null`, because
- * policy endpoints are commonly forbidden for non-super-admins and one failure
- * must not break the panel. `getPolicyRules` throws with the failing status,
- * because its one caller shows the rules and a 403 rendered as "no rules" is a
- * false claim (`docs/claims.md`).
- *
- * `listPolicies` is the exception, and deliberately so: collapsing it to `[]`
- * left every caller unable to tell an org with no policies from a role that
- * cannot read them, which is exactly the "or" a surface is forbidden to print
- * (`docs/claims.md`). It returns a {@link PolicyListResult} instead — a refusal
- * is a distinct outcome carrying Okta's own 403, not a shorter list. A caller
- * that genuinely only wants rows says so at the call site with
- * {@link policiesOrNone}.
+ * @see docs/claims.md
  */
 
 import type { CoreApi } from './core';
@@ -80,8 +77,8 @@ const FORBIDDEN_STATUS = 403;
  * The rows from a {@link PolicyListResult}, collapsing a refusal or a failure to
  * none.
  *
- * For callers that genuinely cannot act on the difference — a multi-entity search
- * that has its own no-results state, a collection loader resolving ids to names.
+ * For callers that genuinely cannot act on the difference, such as a multi-entity search
+ * that has its own no-results state or a collection loader resolving ids to names.
  * Named rather than inlined so the collapse is a visible decision at the call
  * site instead of a silent `?? []`.
  */
@@ -110,12 +107,12 @@ function readAccessPolicyHref(links: unknown): string | null {
 }
 
 /**
- * Extract the trailing path segment of a policy href (`…/api/v1/policies/{id}`).
+ * Extract the trailing path segment of a policy href (`.../api/v1/policies/{id}`).
  *
  * @param href - Raw href from `_links.accessPolicy.href`.
  * @returns The last non-empty path segment, or `null` when there is none.
  * @remarks Query string and fragment are stripped first, and trailing slashes are
- * ignored, so `…/policies/{id}/?x=1` still yields `{id}`. Parsed as a string
+ * ignored, so `.../policies/{id}/?x=1` still yields `{id}`. Parsed as a string
  * rather than via `new URL` so a relative href works too.
  */
 function trailingSegment(href: string): string | null {
@@ -158,7 +155,7 @@ export function createPolicyOperations(coreApi: CoreApi) {
    * List every policy of one type, following `Link` pagination (200 per page).
    *
    * @param type - Policy type to list; defaults to `'ACCESS_POLICY'`.
-   * @returns A {@link PolicyListResult} — never throws. `listed` carries every
+   * @returns A {@link PolicyListResult}; never throws. `listed` carries every
    * validated policy across all pages (an empty array meaning Okta reported
    * none); `forbidden` means the admin role may not read policies; `failed`
    * carries the message for anything else.
@@ -206,9 +203,9 @@ export function createPolicyOperations(coreApi: CoreApi) {
    *
    * @param policyId - Policy whose rules to read.
    * @returns The validated rules.
-   * @throws An `OktaRequestError` carrying the status when Okta refuses or fails
+   * @throws {Error} An `OktaRequestError` carrying the status when Okta refuses or fails
    * the read, and whatever the transport threw otherwise.
-   * @remarks Single request at `normal` priority — the rules endpoint is not
+   * @remarks Single request at `normal` priority; the rules endpoint is not
    * paginated in practice (a policy holds a handful of rules).
    */
   const getPolicyRules = async (policyId: string): Promise<OktaPolicyRule[]> => {
@@ -236,7 +233,7 @@ export function createPolicyOperations(coreApi: CoreApi) {
    * @remarks Okta exposes the attachment only as `_links.accessPolicy.href` on
    * `GET /api/v1/apps/{id}`; parsing and validation live in the pure
    * {@link extractAccessPolicyId}. Prefer that helper when the app record is
-   * already in hand — this wrapper costs a request.
+   * already in hand; this wrapper costs a request.
    */
   const getAppAccessPolicyId = async (appId: string): Promise<string | null> => {
     try {

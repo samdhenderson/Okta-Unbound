@@ -1,16 +1,16 @@
 /**
  * @module sidepanel/components/activity/PipelineMeter
- * @description The four-state bar that shows where an operation's requests are:
- * already spent, in flight, queued, or still only planned.
+ * @description The four-state bar that shows where an operation's requests are: already
+ * spent, in flight, queued, or still only planned.
  *
- * Four segments in one track rather than four numbers, because "how much of this
- * is still to come?" is a comparison of magnitudes.
+ * @remarks
+ * - The four states are four segments in one track rather than four numbers.
  */
 import React from 'react';
 
 /** The four states a request in an operation can be in, in pipeline order. */
 export interface PipelineCounts {
-  /** Settled — the budget is gone. */
+  /** Settled: the budget is gone. */
   spent: number;
   /** Dispatched, awaiting a response. */
   active: number;
@@ -43,8 +43,6 @@ function Segment({ fraction, style }: { fraction: number; style: React.CSSProper
  *
  * An all-zero pipeline renders as an empty track rather than nothing, so a row
  * that gains work does not change height.
- *
- * @param props - See {@link PipelineMeterProps}.
  */
 const PipelineMeter: React.FC<PipelineMeterProps> = ({ counts, label }) => {
   const total = counts.spent + counts.active + counts.queued + counts.planned;

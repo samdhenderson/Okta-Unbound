@@ -1,11 +1,13 @@
 /**
  * @module sidepanel/components/shared/JsonNode
- * @description Recursive, collapsible single key/value row for {@link JsonViewer}'s response tree.
+ * @description One row of the response tree in `JsonViewer`. It renders a primitive leaf, or
+ * a collapsible object or array whose children are more `JsonNode`s.
  *
- * Renders one primitive leaf, or an expandable object/array node whose children
- * are more `JsonNode`s. Each node's expand/collapse state is uncontrolled and
- * starts open for the first two levels, collapsed deeper, since Okta responses
- * nest a few levels (`_embedded.users[].profile`).
+ * @remarks
+ * - Each node keeps its own expand state. Nodes start open for the first two levels and
+ *   collapsed below that, since Okta responses nest a few levels (`_embedded.users[].profile`).
+ *
+ * @see docs/api-explorer.md
  */
 import React, { useState } from 'react';
 import Icon from '../shared/Icon';
@@ -13,7 +15,7 @@ import Icon from '../shared/Icon';
 interface JsonNodeProps {
   /** Object key or array index this node is nested under; omitted for the root. */
   keyLabel?: string;
-  /** The value this node renders — a primitive leaf, or an object/array to recurse into. */
+  /** The value this node renders: a primitive leaf, or an object or array to recurse into. */
   value: unknown;
   /** Nesting depth, used for indentation and the default open/collapsed state. */
   depth: number;

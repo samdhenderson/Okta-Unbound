@@ -2,30 +2,27 @@
  * @module sidepanel/hooks/useRefreshSubject
  * @description Who the app's one refresh control is currently pointed at.
  *
- * The app has one refresh control, in the top bar, and its subject is whatever
- * the panel is showing. Only the rung knows what "again" means for itself, so
- * the rung registers it through {@link useRefreshSubject} and the chrome reads
- * the current registration through {@link useCurrentRefreshSubject}.
- *
- * A module store rather than a context: the control lives in the panel top, which
- * `App` renders as a sibling of every tab, so a provider inside `App`'s tree
- * could not be read by `App`'s own body. This is the shape
- * `sidepanel/cache/entityCache` already uses for panel-wide session state.
- *
- * Registrations form a stack and the most recent wins, because a detail rung
- * legitimately nests over a list rung and popping it must restore the list's
- * subject. Callers gate registration on the same `isActive` their fetches use,
- * so a hidden rung never claims the control.
- *
- * Nothing here logs, and a subject carries a display name only — never an id.
+ * @remarks
+ * - The app has one refresh control, in the top bar, and its subject is whatever the panel is
+ *   showing. Only the rung knows what "again" means for itself, so the rung registers it
+ *   through {@link useRefreshSubject} and the chrome reads the current registration through
+ *   {@link useCurrentRefreshSubject}.
+ * - A module store rather than a context: the control lives in the panel top, which `App`
+ *   renders as a sibling of every tab, so a provider inside `App`'s tree could not be read by
+ *   `App`'s own body. `sidepanel/cache/entityCache` uses the same shape for panel-wide session
+ *   state.
+ * - Registrations form a stack and the most recent wins, because a detail rung nests over a
+ *   list rung and popping it restores the list's subject. Callers gate registration on the
+ *   same `isActive` their fetches use, so a hidden rung never claims the control.
+ * - Nothing here logs, and a subject carries a display name only, never an id.
  */
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 
 /** What the app-level refresh control acts on right now. */
 export interface RefreshSubject {
   /**
-   * What the control is pointed at, in the reader's words — `Payments Team`,
-   * `the apps list`.
+   * What the control is pointed at, in the reader's words, such as `Payments Team`
+   * or `the apps list`.
    *
    * Used **only** for the control's tooltip and accessible name
    * (`Refresh Payments Team`), never as visible label text in the chrome band:
@@ -87,7 +84,7 @@ function getSnapshot(): RefreshSubject | null {
  *
  * Registration is a stack entry for as long as `enabled` holds; the chrome acts
  * on the most recent one. `run` is read through a ref at press time, so an
- * inline closure is fine and does not churn the registration — only `name` and
+ * inline closure is fine and does not churn the registration; only `name` and
  * `enabled` do.
  *
  * @param name - The subject, in the reader's words. See {@link RefreshSubject.name}.

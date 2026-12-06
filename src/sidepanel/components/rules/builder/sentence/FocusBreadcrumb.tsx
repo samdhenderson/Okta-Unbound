@@ -1,9 +1,12 @@
 /**
  * @module sidepanel/components/rules/builder/sentence/FocusBreadcrumb
- * @description The way back out of a focused group: "Whole condition › all
- * of › any of" — the whole condition, then each enclosing group by its mode,
- * each a link back to that level. The group in view is plain text, marked as
- * the current location (the focus target when a view opens).
+ * @description The way back out of a focused group: "Whole condition › all of › any of". It
+ * lists the whole condition, then each enclosing group by its mode, each a link back to that
+ * level.
+ *
+ * @remarks
+ * - The group in view is plain text, marked as the current location. It is the focus target
+ *   when a view opens.
  */
 import React from 'react';
 import { TextLink } from '../../../shared';

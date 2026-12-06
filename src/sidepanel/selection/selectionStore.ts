@@ -1,57 +1,31 @@
 /**
  * @module sidepanel/selection/selectionStore
- * @description The selection basket: the entities the reader has ticked, across
- * every rung, waiting for a verb to spend them on.
+ * @description The selection basket: the entities the reader has ticked, across every rung,
+ * waiting for a verb to spend them on.
  *
- * A bulk edit needs a cohort before it can write anything — everyone in Marketing
- * whose department becomes Advertising, everyone in one role whose titles drifted
- * apart. Assembling that cohort is its own act, and it does not happen on one
- * screen: a reader ticks people in a group's filtered member list, adds two more
- * from a search, remembers a rule that also needs looking at, and only then goes
- * looking for the verb.
+ * @remarks
+ * - There is one basket, not one per rung, and an entry is keyed by `{kind, id}`. Ticking the
+ *   same person on the Users rung and inside a group's member list produces **one** entry, so
+ *   selection is a property of the entity and not of the list drawing it. Kinds are partitions
+ *   of that one basket because verbs differ by kind, while the assembling does not: a reader
+ *   who has ticked three users and a group sees one count.
+ * - The basket is session-only. It lives in memory and writes nothing to disk.
+ *   {@link module:shared/storage/workingSetStore} persists because it is bounded at twenty rows
+ *   per org, and a basket has no such bound: a bulk rename banks around 1,200 display names,
+ *   which in this app are usually email addresses, and `chrome.storage` is plaintext with no
+ *   TTL (`docs/security.md`). A cohort worth keeping is kept deliberately as a saved set (see
+ *   {@link module:sidepanel/selection/collectionStore}).
+ * - It is a module store rather than a context. The count renders in the panel top, which `App`
+ *   draws as a **sibling** of every tab, while the ticking happens deep inside those tabs. A
+ *   provider inside `App`'s tree could not be read by `App`'s own body, and
+ *   `docs/state-management.md` holds the panel to four contexts. `sidepanel/cache/entityCache`
+ *   and {@link module:sidepanel/hooks/useRefreshSubject} use the same shape for panel-wide
+ *   session state, and there is exactly one side panel per browser profile.
+ * - An entry carries `kind`, `id`, `name` and `pickedAt`: no email, no status, no profile. The
+ *   name is what renders a reviewable row, and nothing else is needed to hold a place in a
+ *   list. Nothing here logs a name; codes and counts only.
  *
- * ## One basket, partitioned by kind
- *
- * There is one basket, not one per rung, and an entry is keyed by `{kind, id}`.
- * That single fact is what makes selection work on *embedded* lists for free:
- * ticking the same person on the Users rung and inside a group's member list
- * produces **one** entry, because it is one `{kind: 'user', id}`. Selection is a
- * property of the entity, not of the list that happens to be drawing it.
- *
- * Kinds are partitions rather than separate baskets because the verbs differ by
- * kind — a department rename means nothing to a rule — but the *assembling*
- * doesn't, and a reader who has ticked three users and a group should see one
- * count, not two widgets.
- *
- * ## Session-only, and why that is not a shortcut
- *
- * This store holds its basket in memory and writes nothing to disk.
- * {@link module:shared/storage/workingSetStore} persists, and is entitled to:
- * it is bounded at twenty rows per org by construction. A basket has no such
- * bound. The Marketing rename banks around 1,200 display names, which in this app
- * are usually email addresses, and `chrome.storage` is plaintext with no TTL
- * (`docs/security.md`) — persisting the basket would leave that list readable on
- * disk across browser restarts as a side effect of a cohort the reader assembled
- * for one afternoon.
- *
- * A cohort worth keeping is kept deliberately, as a **saved set**, which is a
- * named thing the reader asked for rather than a by-product of ticking boxes.
- *
- * ## Why a module store rather than a context
- *
- * The count renders in the panel top, which `App` draws as a **sibling** of every
- * tab, while the ticking happens deep inside those tabs. A provider mounted
- * inside `App`'s tree could not be read by `App`'s own body, and
- * `docs/state-management.md` holds the panel to four contexts. This is the shape
- * `sidepanel/cache/entityCache` and {@link module:sidepanel/hooks/useRefreshSubject}
- * already use for panel-wide session state, and there is exactly one side panel
- * per browser profile.
- *
- * ## What an entry carries, and what it deliberately does not
- *
- * `kind`, `id`, `name`, `pickedAt`. No email, no status, no profile — the name is
- * what renders a reviewable row and nothing else is needed to hold a place in a
- * list. Nothing here logs a name; codes and counts only.
+ * @see docs/selection-verbs.md
  */
 import { createLogger } from '../../shared/utils/logger';
 import type { EntityType } from '../contexts/NavigationContext';
@@ -68,7 +42,7 @@ export type SelectionKind = EntityType;
 /**
  * How many entries one kind may hold.
  *
- * A backstop, not a UX opinion — the same framing as `PINNED_LIMIT`. It sits far
+ * A backstop, not a UX opinion, the same framing as `PINNED_LIMIT`. It sits far
  * above any real cohort (the largest driving case is around 1,200 users) so that
  * it never arbitrates a reader's decision; it exists so a runaway Select-all
  * cannot grow the basket without bound.
@@ -79,7 +53,7 @@ export const SELECTION_LIMIT = 2000;
 export interface SelectionRef {
   /** Which partition it falls in, and which verbs can reach it. */
   kind: SelectionKind;
-  /** Okta id — the identity of the entry, wherever it was ticked. */
+  /** Okta id: the identity of the entry, wherever it was ticked. */
   id: string;
   /** Display name, as it read when ticked. */
   name: string;
@@ -91,8 +65,8 @@ export interface SelectionRef {
  * The basket.
  *
  * An object with one field rather than a bare array, so that a later
- * query-backed selection — "everyone matching this filter", resolved at
- * preflight instead of enumerated now — can arrive as a sibling field without
+ * query-backed selection ("everyone matching this filter", resolved at
+ * preflight instead of enumerated now) can arrive as a sibling field without
  * moving anything that reads `picked` today.
  */
 export interface SelectionBasket {
@@ -162,7 +136,7 @@ export function applyToggle(basket: SelectionBasket, ref: SelectionRef): Selecti
 
 /** What a bulk add did. */
 export interface AddOutcome {
-  /** The resulting basket — unchanged when the batch was refused. */
+  /** The resulting basket, unchanged when the batch was refused. */
   basket: SelectionBasket;
   /** How many of `refs` were newly ticked. */
   added: number;
@@ -180,7 +154,7 @@ export interface AddOutcome {
 }
 
 /**
- * Tick many entities at once — a Select-all over a filtered list.
+ * Tick many entities at once, as a Select-all over a filtered list.
  *
  * @param basket - The current basket.
  * @param refs - The entities to add. Duplicates of entries already held are
@@ -215,7 +189,7 @@ export function applyAddMany(basket: SelectionBasket, refs: SelectionRef[]): Add
 }
 
 /**
- * Replace one partition wholesale — a Select-all over a filtered view, or
+ * Replace one partition wholesale: a Select-all over a filtered view, or
  * loading a saved set.
  *
  * **Atomic on purpose.** The obvious spelling, `applyClearKind` then
@@ -226,9 +200,9 @@ export function applyAddMany(basket: SelectionBasket, refs: SelectionRef[]): Add
  * which is true and useless. Here the cap is checked against the replacement set
  * before anything is discarded, so a refusal is a genuine no-op.
  *
- * Checking against the replacement alone — rather than the partition plus the
- * replacement — is also the only correct reading: the old entries are going
- * away, so they cannot be what makes the new ones not fit.
+ * The cap is checked against the replacement alone, not the partition plus the
+ * replacement: the old entries are going away, so they cannot be what makes the
+ * new ones not fit.
  *
  * @param basket - The current basket.
  * @param kind - Which partition to replace.
@@ -276,7 +250,7 @@ export function applyRemove(
 }
 
 /**
- * Untick many entities of one kind at once — a list's *Deselect shown*.
+ * Untick many entities of one kind at once, as a list's *Deselect shown*.
  *
  * Scoped to the ids given and to one kind, never the partition: a reader who
  * narrowed a list and pressed Deselect meant the rows in front of them, not the
@@ -352,7 +326,7 @@ export class SelectionStore {
    * changes.
    *
    * An admin who works two Okta orgs must never carry one org's people into the
-   * other — the ids would not resolve, and a cohort silently half-belonging to a
+   * other: the ids would not resolve, and a cohort silently half-belonging to a
    * previous connection is worse than an empty one. The same rule
    * `workingSetStore` scopes by origin for, enforced here by discarding rather
    * than partitioning: nothing is persisted, so there is no second org's basket
@@ -470,5 +444,5 @@ export class SelectionStore {
   }
 }
 
-/** Shared singleton — one side panel, one basket. */
+/** Shared singleton: one side panel, one basket. */
 export const selectionStore = new SelectionStore();

@@ -112,7 +112,7 @@ describe('usePreviewAppsRead', () => {
     });
   });
 
-  it('does not offer a retry for a group added after a successful read (I-059)', async () => {
+  it('does not offer a retry for a group added after a successful read', async () => {
     const { result, rerender, api } = setup(async () => reply([app(1)]), { targetGroupIds: [G1] });
     await act(() => result.current.start());
     expect(result.current.view).toEqual({ kind: 'done' });

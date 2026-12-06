@@ -2,12 +2,14 @@
  * @module sidepanel/hooks/useAddToGroup
  * @description Add-to-Group modal state machine for the Users tab.
  *
- * Owns the modal's open state, a 300ms-debounced group type-ahead (via `useOktaApi`
- * → the rate-limited scheduler), the chosen group, and the add-in-flight flag. On a
- * successful add it closes the modal and asks the caller to refresh memberships so
- * the new group appears immediately; failures surface as a `danger` result message
- * built from a reason code (`shared/readFailure`), never Okta's own error text.
- * The caller owns the selected user and the result banner.
+ * @remarks
+ * - Owns the modal's open state, a 300ms-debounced group type-ahead (via `useOktaApi` and the
+ *   rate-limited scheduler), the chosen group, and the add-in-flight flag.
+ * - A successful add closes the modal and asks the caller to refresh memberships so the new
+ *   group appears immediately.
+ * - A failure surfaces as a `danger` result message built from a reason code
+ *   (`shared/readFailure`), never Okta's own error text.
+ * - The caller owns the selected user and the result banner.
  */
 
 import { useState, useEffect, useCallback } from 'react';

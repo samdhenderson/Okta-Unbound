@@ -1,32 +1,29 @@
 /**
  * @module shared/snapshot/rangedWalk
- * @description Walk one Okta listing as several id-ranges at once.
+ * @description Walk one Okta listing as several id-ranges at once. Reach for it when a
+ * listing's cost is per row on Okta's side, so a single `Link`-header chain is the whole
+ * wall-clock.
  *
- * A `Link`-header walk is a chain: each page's URL comes from the page before,
- * so it can never overlap with itself. For a listing whose cost is **per row on
- * Okta's side** — `expand=stats` on groups (~11ms a group), the apps listing
- * itself (~19ms an app) — that chain is the whole wall-clock. Okta accepts any
- * id as an `after=` cursor and works concurrent requests in parallel, so the
- * listing is cut into ranges at known ids and each range is its own chain.
- *
- * **Coverage never depends on where the cuts fall.** A range keeps paging
- * until it sees its own last id, the next range's first id, or the end of the
- * listing; a row added or removed since the cuts were chosen moves where a
- * range stops, never whether a row is read. Overlap is harmless — rows are
- * keyed by id downstream — so every uncertainty resolves towards reading more.
- *
- * Two orders:
- *
- * - `listed` — Okta's order is stable but opaque (groups). Cuts are real ids
- *   from a prior cheap listing; nothing is inferred about ids in between.
- * - `sorted` — the listing is ordered by plain string comparison of `id`
- *   (apps). Cuts may then be **made-up ids** between two real ones, which is
- *   what lets a range with no stored ids split itself across idle seats. Every
- *   page is checked against that claim, and a page that breaks it throws
- *   {@link RangeOrderError} so the caller can fall back to a serial walk.
- *
- * Owns no transport and no store: the page request and the row sink are
- * injected, exactly as {@link module:shared/snapshot/snapshotSync} injects them.
+ * @remarks
+ * - A `Link`-header walk is a chain: each page's URL comes from the page before, so it can
+ *   never overlap with itself. For a listing whose cost is per row on Okta's side
+ *   (`expand=stats` on groups, ~11ms a group; the apps listing itself, ~19ms an app), that
+ *   chain is the whole wall-clock. Okta accepts any id as an `after=` cursor and works
+ *   concurrent requests in parallel, so the listing is cut into ranges at known ids and each
+ *   range is its own chain.
+ * - Coverage never depends on where the cuts fall. A range keeps paging until it sees its own
+ *   last id, the next range's first id, or the end of the listing, so a row added or removed
+ *   since the cuts were chosen moves where a range stops, never whether a row is read.
+ * - Overlap is harmless because rows are keyed by id downstream, so every uncertainty resolves
+ *   towards reading more.
+ * - `listed` order: Okta's order is stable but opaque (groups). Cuts are real ids from a prior
+ *   cheap listing, and nothing is inferred about ids in between.
+ * - `sorted` order: the listing is ordered by plain string comparison of `id` (apps). Cuts may
+ *   be made-up ids between two real ones, which lets a range with no stored ids split itself
+ *   across idle seats. Every page is checked against that claim, and a page that breaks it
+ *   throws {@link RangeOrderError} so the caller can fall back to a serial walk.
+ * - Owns no transport and no store: the page request and the row sink are injected, as
+ *   `shared/snapshot/snapshotSync` injects them.
  */
 
 import type { z } from 'zod';
@@ -41,7 +38,7 @@ import { runBatch } from '../scheduler/runBatch';
 /** One page request; the background routes it through the scheduler. */
 export type RangePageRequest = (url: string) => Promise<PaginatedPageResult>;
 
-/** How the listing orders its rows. See the module description. */
+/** How the listing orders its rows: `listed` is stable but opaque, `sorted` is by `id`. */
 export type RangeOrder = 'listed' | 'sorted';
 
 /** One range of the listing, walked as its own `after=` chain. */
@@ -55,7 +52,7 @@ export interface IdRange {
   last: string | null;
   /** The first id of the next range; `null` when this range runs to the end. */
   until: string | null;
-  /** Page size of the range's first request — sized to the range when known. */
+  /** Page size of the range's first request, sized to the range when known. */
   limit: number;
   /** Page size of every later request in this range. */
   continueLimit: number;
@@ -77,7 +74,7 @@ export interface WalkRangesOptions<T> {
   order: RangeOrder;
   /** The starting cuts. More appear only for a `sorted` listing, by splitting. */
   ranges: IdRange[];
-  /** Ranges in flight at once — the scheduler's per-bucket seat count. */
+  /** Ranges in flight at once; the scheduler's per-bucket seat count. */
   concurrency: number;
   /** Receives each page's validated rows; awaited before the range continues. */
   onRows: (rows: T[]) => Promise<void>;
@@ -98,7 +95,7 @@ export class RangeOrderError extends Error {
 
 /**
  * The characters an Okta id is built from, in the order plain string
- * comparison puts them — digits, then upper case, then lower case.
+ * comparison puts them: digits, then upper case, then lower case.
  */
 const ID_ALPHABET = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 
@@ -142,7 +139,7 @@ function cutDigits(value: number): string {
 
 /**
  * Made-up ids that divide the open interval `(low, high)` into `parts` pieces.
- * Each is shaped like `low` — same prefix, same length, padded with `0` —
+ * Each is shaped like `low` (same prefix, same length, padded with `0`)
  * because Okta refuses an `after=` cursor that is not id-shaped.
  *
  * @param high - The upper bound, or `null` for the end of the id space.
@@ -223,7 +220,7 @@ function pageUrl(baseUrl: string, limit: number, after: string | null): string {
  * @throws {@link PaginatedFetchError} for the first failed page, after the
  * ranges in flight settle and no new range starts; {@link RangeOrderError}
  * when a `sorted` listing breaks its ordering. Rows already handed to `onRows`
- * stay handed — whether they count as a complete walk is the caller's call.
+ * stay handed; whether they count as a complete walk is the caller's call.
  */
 export async function walkRanges<T>(options: WalkRangesOptions<T>): Promise<void> {
   const { request, baseUrl, schema, context, order, concurrency, onRows } = options;

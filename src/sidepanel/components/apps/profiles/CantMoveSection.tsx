@@ -1,12 +1,12 @@
 /**
  * @module sidepanel/components/apps/profiles/CantMoveSection
- * @description *Can't move as-is*: one collapsed row counting the people no
- * group fits exactly. Opened, it shows the groups they are one attribute away
- * from — with the diff list and why no add is offered — then the
- * configurations nothing fits, then anyone who could not be compared.
+ * @description *Can't move as-is*: one collapsed row counting the people no group fits exactly.
+ * Opened, it shows the groups they are one attribute away from (with the diff list and why no
+ * add is offered), then the configurations nothing fits, then anyone who could not be compared.
  *
- * No add is offered for a near match: joining would change the attribute that
- * differs, which is a change to someone's access the reader did not ask for.
+ * @remarks
+ * - No add is offered for a near match: joining would change the attribute that differs, which
+ *   is a change to someone's access the reader did not ask for.
  */
 import React from 'react';
 import { DetailSection, ListRow } from '../../shared';
@@ -44,8 +44,6 @@ const SubHeading: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 
 /**
  * Who can't move, and why.
- *
- * @param props - See {@link CantMoveSectionProps}.
  */
 const CantMoveSection: React.FC<CantMoveSectionProps> = ({
   near,

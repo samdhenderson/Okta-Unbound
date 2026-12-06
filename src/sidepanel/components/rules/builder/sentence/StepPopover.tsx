@@ -30,11 +30,7 @@ interface StepPopoverProps {
   control: RowPanelControl;
 }
 
-/**
- * The step picker.
- *
- * @param props - See {@link StepPopoverProps}.
- */
+/** The step picker. */
 const StepPopover: React.FC<StepPopoverProps> = ({ row, path, control }) => {
   const { actions, editing } = useSentence();
   const found = stepAt(editing.sentence, path);

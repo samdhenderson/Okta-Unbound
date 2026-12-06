@@ -71,8 +71,8 @@ export const Default: Story = {
     await expect(canvas.queryByText('1')).not.toBeInTheDocument();
 
     /*
-      D-053f — an applied filter must not widen this control and shrink the `flex-1`
-      field beside it — used to be guarded by a reserved badge-width node, and that
+      An applied filter must not widen this control and shrink the `flex-1`
+      field beside it. That used to be guarded by a reserved badge-width node, and that
       node was what this story asserted. The guard is now the box itself: one fixed
       square class in both states, with the badge absolutely positioned. So the
       assertion is the absence of any in-flow sibling of the glyph. The width itself

@@ -1,23 +1,23 @@
 /**
  * @module sidepanel/components/shared/Tooltip
- * @description Hover- and focus-triggered label chip for a control whose own
- * rendering does not name it.
+ * @description A hover- and focus-triggered label chip for a control whose own rendering does
+ * not name it.
  *
- * Replaces the native `title` attribute, which cannot be styled, fires on an
- * uncontrollable ~1s delay, and never appears for a keyboard user at all. This one
- * opens on hover **and** on focus after `--dur-hover-intent`, carries
- * `role="tooltip"` wired to its trigger with `aria-describedby`, and closes on
- * Escape, on blur, on pointer-leave, and on any scroll that would move the trigger
- * out from under it.
+ * @remarks
+ * - It replaces the native `title` attribute, which cannot be styled, fires on an uncontrollable
+ *   ~1s delay, and never appears for a keyboard user at all. This one opens on hover and on
+ *   focus after `--dur-hover-intent`, carries `role="tooltip"` wired to its trigger with
+ *   `aria-describedby`, and closes on Escape, on blur, on pointer-leave, and on any scroll that
+ *   would move the trigger out from under it.
+ * - A tooltip is additive: it describes, it does not name. A control with no visible text still
+ *   needs its own `aria-label`, because the chip is a second, richer affordance for sighted
+ *   pointer and keyboard users, not the accessible name.
+ * - It renders no wrapper element at all (a positioning `<span>` between a `role="tablist"` and
+ *   its tabs fails axe's `aria-required-children`). It hands a bag of props to the trigger the
+ *   caller renders and portals the chip to `document.body`, which also escapes any ancestor's
+ *   `overflow: hidden`.
  *
- * A tooltip is **additive**: it describes, it does not name. A control with no
- * visible text still needs its own `aria-label` — the chip is a second, richer
- * affordance for sighted pointer and keyboard users, not the accessible name.
- *
- * It renders **no wrapper element at all** — a positioning `<span>` between a
- * `role="tablist"` and its tabs fails axe's `aria-required-children` — so it
- * hands a bag of props to the trigger the caller renders and portals the chip to
- * `document.body`, which also escapes any ancestor's `overflow: hidden`.
+ * @see docs/components.md
  */
 import React, { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -58,7 +58,7 @@ export interface TooltipTriggerProps {
 /** Props for {@link Tooltip}. */
 interface TooltipProps {
   /**
-   * The chip's text. Keep it to a few words — a tooltip names a thing, it does not
+   * The chip's text. Keep it to a few words: a tooltip names a thing, it does not
    * explain it, and the chip never wraps.
    */
   label: string;

@@ -1,18 +1,18 @@
 /**
  * @module sidepanel/components/apps/detail/useAppAccess
- * @description The Access pane's data: the org snapshot's groups, rules and
- * apps, plus the app's group assignments, joined by
+ * @description The Access pane's data: the org snapshot's groups, rules and apps, plus the
+ * app's group assignments, joined by
  * {@link module:sidepanel/components/apps/detail/appAccess.buildAppAccess}.
  *
- * The group assignments come from the snapshot when it walked this app — its
- * `appGroups` collection covers the apps that push groups — and otherwise from
- * one live walk of `/api/v1/apps/{id}/groups` (one request per 200 groups),
- * cached under `cacheKeys.appGroupAssignments`. A snapshot answer is used only
- * when the collection finished and holds rows for this app: a push app with no
- * groups stores no rows, and nothing distinguishes it from an app never walked,
- * so that case reads live rather than claiming zero.
- *
- * The snapshot is read, never synced from here: the Apps list owns that sync.
+ * @remarks
+ * - The group assignments come from the snapshot when it walked this app (its `appGroups`
+ *   collection covers the apps that push groups). Otherwise they come from one live walk of
+ *   `/api/v1/apps/{id}/groups`, one request per 200 groups, cached under
+ *   `cacheKeys.appGroupAssignments`.
+ * - A snapshot answer is used only when the collection finished and holds rows for this app. A
+ *   push app with no groups stores no rows, and nothing distinguishes it from an app never
+ *   walked, so that case reads live rather than claiming zero.
+ * - The snapshot is read, never synced from here: the Apps list owns that sync.
  */
 import { useMemo } from 'react';
 import { useOrgSnapshot } from '../../../cache/useOrgSnapshot';
@@ -49,7 +49,7 @@ export type AppAccessState =
 
 /** Options for {@link useAppAccess}. */
 export interface UseAppAccessOptions {
-  /** The app, or `undefined` while no rung is open — every read is then idle. */
+  /** The app, or `undefined` while no rung is open. Every read is then idle. */
   appId: string | undefined;
   oktaOrigin: string | null | undefined;
   targetTabId: number | null;
@@ -64,13 +64,13 @@ export interface UseAppAccessOptions {
 /** What {@link useAppAccess} exposes. */
 export interface UseAppAccessResult {
   state: AppAccessState;
-  /** The assigned-group count, once the assignments are known — for the header. */
+  /** The assigned-group count, once the assignments are known, for the header. */
   groupCount?: number;
   /** Names a group id from the snapshot; `undefined` for a group it does not hold. */
   resolveGroupName: (groupId: string) => string | undefined;
   /**
    * A group's type code from the snapshot; `null` for a group it does not hold
-   * or one Okta sent without a type — never defaulted.
+   * or one Okta sent without a type. It is never defaulted.
    */
   resolveGroupType: (groupId: string) => GroupType | null;
   /** Re-read the live assignments, when that is where they came from. */
@@ -79,8 +79,6 @@ export interface UseAppAccessResult {
 
 /**
  * Join the snapshot and the app's group assignments into the Access answer.
- *
- * @param options - See {@link UseAppAccessOptions}.
  */
 export function useAppAccess({
   appId,

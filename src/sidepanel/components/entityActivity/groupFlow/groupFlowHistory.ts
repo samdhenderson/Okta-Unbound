@@ -3,8 +3,12 @@
  * @description The group picture's history lists, as facts: on the playhead's
  * day, one row per cause that moved people in or out (a rule, a person, or a
  * class of actor such as an import or Okta), and across the read, one row per
- * person moved in and out more than once. Counts are the events read, never
- * the group's size.
+ * person moved in and out more than once.
+ *
+ * @remarks
+ * - Counts are the events read, never the group's size.
+ *
+ * @see docs/activity.md
  */
 import type { ActivityWindow } from '../../../activity/activityWindow';
 import {
@@ -103,7 +107,7 @@ const times = (n: number) => (n === 1 ? 'once' : `${n.toLocaleString()} times`);
 
 /**
  * One person moved in and out as a row: how often each way, and their last
- * move — when, and by whom.
+ * move: when, and by whom.
  *
  * @param person - The person's moves.
  * @param ruleNames - Group-rule names by id.

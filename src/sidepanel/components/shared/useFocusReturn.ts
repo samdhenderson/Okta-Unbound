@@ -1,13 +1,16 @@
 /**
  * @module sidepanel/components/shared/useFocusReturn
- * @description The focus half of every overlay's contract: move focus in when
- * it opens, and hand it back to whatever opened it when it closes.
+ * @description The focus half of every overlay's contract: move focus in when it opens, and
+ * hand it back to whatever opened it when it closes.
  *
- * Shared by `Modal`, `Popover` and `Menu` so the three cannot drift apart. The
- * return is skipped in exactly one case — focus has already moved somewhere
- * else on purpose (the reader tabbed out of a popover), and yanking it back
- * would undo their move. Focus that died with the overlay (it lands on `<body>`
- * when the focused node unmounts) or still sits inside it is returned.
+ * @remarks
+ * - `Modal`, `Popover` and `Menu` share this hook so the three cannot drift apart.
+ * - Focus is not returned when it has already moved somewhere else on purpose, such as when
+ *   the reader tabbed out of a popover. Returning it would undo that move. Focus that died
+ *   with the overlay (it lands on `<body>` when the focused node unmounts) or still sits
+ *   inside it is returned.
+ *
+ * @see docs/ux-guidelines.md
  */
 import type React from 'react';
 import { useEffect, useEffectEvent } from 'react';
@@ -17,8 +20,8 @@ export interface UseFocusReturnOptions {
   /** The overlay's own element. Focus inside it at close time is returned. */
   containerRef: React.RefObject<HTMLElement | null>;
   /**
-   * Where focus goes back to. Omitted, it is whatever held focus when the
-   * overlay opened — `Modal`'s behaviour.
+   * Where focus goes back to. Omitted, it is whatever held focus when the overlay opened,
+   * which is `Modal`'s behaviour.
    */
   returnTo?: React.RefObject<HTMLElement | null>;
   /**
@@ -36,7 +39,6 @@ export interface UseFocusReturnOptions {
  * in, the close transition (or an unmount while open) returns.
  *
  * @param active - Whether the overlay is open.
- * @param options - See {@link UseFocusReturnOptions}.
  */
 export function useFocusReturn(active: boolean, options: UseFocusReturnOptions): void {
   const open = useEffectEvent((): HTMLElement | null => {

@@ -1,18 +1,20 @@
 /**
  * @module sidepanel/components/panelTop/useSpineReveal
- * @description Pops each of the launchpad spine's sections in the moment the
- * spine's growing edge passes its slot, and out again — lowest first — as the
- * edge rises past it on the way back.
+ * @description Pops each of the launchpad spine's sections in the moment the spine's growing
+ * edge passes its slot, and out again, lowest first, as the edge rises past it on the way back.
  *
- * The edge is the spine's own animated height, read each frame while it moves;
- * nothing about the spring is restated here, so a retuned `--ease-spine-*` moves
- * the pops with it. The verdict lands as `data-pop` (`in` / `out`) straight on
- * each section, so a frame costs no render; the CSS plays the pop. Once the spine
- * has folded shut, `data-pop` is cleared, so the next open pops from the start.
+ * @remarks
+ * - The edge is the spine's own animated height, read each frame while it moves. Nothing about
+ *   the spring is restated here, so a retuned `--ease-spine-*` moves the pops with it.
+ * - The verdict lands as `data-pop` (`in` / `out`) straight on each section, so a frame costs
+ *   no render. The CSS plays the pop. Once the spine has folded shut, `data-pop` is cleared, so
+ *   the next open pops from the start.
+ * - The frame loop runs only between an open or a close and the spine settling, never while
+ *   the menu rests either way.
+ * - Reduced motion, `[data-motion='off']` and no stylesheet skip it: every section shows the
+ *   moment the menu opens.
  *
- * The frame loop runs only between an open or a close and the spine settling —
- * never while the menu rests either way. Reduced motion, `[data-motion='off']` and
- * no stylesheet skip it: every section shows the moment the menu opens.
+ * @see docs/motion.md
  */
 import { useCallback, useLayoutEffect, useState } from 'react';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
@@ -35,7 +37,7 @@ interface Slot {
 const sectionsOf = (spine: HTMLElement) =>
   Array.from(spine.querySelectorAll<HTMLElement>('[data-spine-slot]'));
 
-/** Set every section's verdict at once — the no-motion path, and the settle. */
+/** Set every section's verdict at once: the no-motion path, and the settle. */
 function settle(spine: HTMLElement, open: boolean) {
   for (const item of sectionsOf(spine)) {
     if (open) item.dataset.pop = 'in';
@@ -47,7 +49,7 @@ function settle(spine: HTMLElement, open: boolean) {
  * Drive the spine's section pops.
  *
  * @param open - Whether the menu is open.
- * @returns A callback ref for the spine — the element whose height grows.
+ * @returns A callback ref for the spine, the element whose height grows.
  */
 export function useSpineReveal(open: boolean): (element: HTMLElement | null) => void {
   const [spine, setSpine] = useState<HTMLElement | null>(null);

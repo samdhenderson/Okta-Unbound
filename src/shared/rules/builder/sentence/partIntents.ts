@@ -1,15 +1,16 @@
 /**
  * @module shared/rules/builder/sentence/partIntents
- * @description The sentence editor's intents over the parts of a value and of a
- * row that the other intent modules leave out: negate a row; add or remove a
- * part of joined text or an item of a list; remove a fallback; change how a
- * membership row names its groups. Each goes from a {@link RuleDoc} and a path
- * to text patches with a status message, or a coded refusal, through the tree
- * edits — so bytes no intent touches never change.
+ * @description The sentence editor's intents over the parts of a value and of a row that the
+ * other intent modules leave out: negate a row; add or remove a part of joined text or an item
+ * of a list; remove a fallback; change how a membership row names its groups. Each takes a
+ * {@link RuleDoc} and a path and returns text patches with a status message, or a coded
+ * refusal.
  *
- * **Negating a row.** `!` is toggled on the row itself, except that the one
- * row of a `none` group of one (`!x` read as none of [x]) is un-negated by
- * removing that `!`: negating it again would write `!!x`.
+ * @remarks
+ * - Every edit goes through the tree edits, so bytes no intent touches never change.
+ * - Negating a row toggles `!` on the row itself, except that the one row of a `none` group of
+ *   one (`!x` read as none of [x]) is un-negated by removing that `!`: negating it again would
+ *   write `!!x`.
  */
 
 import type { RuleDoc } from '../document';
@@ -51,7 +52,7 @@ const isJoinCall = (node: TreeNode): node is Extract<TreeNode, { kind: 'call' }>
   node.kind === 'call' && node.name === 'String.join';
 
 /**
- * Negate a row, or remove its negation (see the module notes).
+ * Negate a row, or remove its negation (see the module remarks).
  *
  * @param doc - The document.
  * @param ctx - The context.

@@ -1,13 +1,17 @@
 /**
  * @module sidepanel/components/rules/builder/preview/PreviewScope
- * @description The group-scoped preview's own states, as pure renders: the
- * offer to preview within a group (picker, the picked group's size and holding
- * mode, and the walk's quote), the re-read an edit can need, and the note beside
- * a scoped outcome saying whose counts these are and why org-wide totals are
- * not stated.
+ * @description The group-scoped preview's own states, as pure renders: the offer to preview
+ * within a group, the re-read an edit can need, and the note beside a scoped outcome.
  *
- * The picker is the rules surface's own `RuleTargetPicker`: the same live group
- * search, labelled for this use.
+ * @remarks
+ * - The offer holds the picker, the picked group's size and holding mode, and the walk's
+ *   quote.
+ * - The note says whose counts a scoped outcome holds and why org-wide totals are not
+ *   stated.
+ * - The picker is the rules surface's own `RuleTargetPicker`: the same live group search,
+ *   labelled for this use.
+ *
+ * @see docs/rule-builder.md
  */
 import React from 'react';
 import { AlertMessage, Button } from '../../../shared';
@@ -62,8 +66,6 @@ const ChangeGroup: React.FC<{ onClear: () => void }> = ({ onClear }) => (
 
 /**
  * The needs-scope state: why no search bounds the condition, and the group picker.
- *
- * @param props - See {@link PreviewScopeOfferProps}.
  */
 export const PreviewScopeOffer: React.FC<PreviewScopeOfferProps> = ({
   reason,
@@ -144,8 +146,6 @@ export interface PreviewScopeStaleProps extends Pick<ScopeActions, 'onWalk' | 'o
 /**
  * The stale-attributes state: the edit reads attributes the held projection
  * dropped, so the held members cannot decide it, and a re-read is offered.
- *
- * @param props - See {@link PreviewScopeStaleProps}.
  */
 export const PreviewScopeStale: React.FC<PreviewScopeStaleProps> = ({
   group,
@@ -174,8 +174,6 @@ export interface PreviewScopeNoteProps extends Pick<ScopeActions, 'onWalk' | 'on
 /**
  * Beside a scoped outcome: what is held, why org totals are absent, and the
  * scope's controls. A walk that stopped short offers a re-read.
- *
- * @param props - See {@link PreviewScopeNoteProps}.
  */
 export const PreviewScopeNote: React.FC<PreviewScopeNoteProps> = ({
   scope,

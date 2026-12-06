@@ -2,20 +2,17 @@
  * @module sidepanel/components/groups/detail/GroupPushSection
  * @description Apps this group is pushed to, and the target group each push writes into.
  *
- * Deliberately carries **no activation status**. `GET /api/v1/apps/{appId}/groups`
- * returns none, so an ACTIVE/INACTIVE pill here would be an inference dressed up
- * as an Okta fact. `priority` is the real returned field and is labelled as a
- * priority, never as a state.
- *
- * Distinguishes "not pushed anywhere" (an empty array — a loaded fact) from "push
- * mappings were never loaded" (`undefined` — the group load's push enrichment is
- * non-fatal and can be skipped), so an unknown is never rendered as a zero.
- *
- * The same discipline applies to the app itself: `appName` is optional, so a named
- * app renders as the shared `EntityLink` and an un-named one as that component's
- * id-only mode, which states the missing name in the non-answer register, shows the
- * raw id, and still opens the app (I-003, I-017). Neither path fetches to close the
- * gap.
+ * @remarks
+ * - It carries no activation status. `GET /api/v1/apps/{appId}/groups` returns none, so an
+ *   ACTIVE/INACTIVE pill here would be an inference dressed up as an Okta fact. `priority` is
+ *   the real returned field and is labelled as a priority, never as a state.
+ * - It distinguishes "not pushed anywhere" (an empty array, a loaded fact) from "push
+ *   mappings were never loaded" (`undefined`: the group load's push enrichment is non-fatal
+ *   and can be skipped), so an unknown is never rendered as a zero.
+ * - The same discipline applies to the app itself: `appName` is optional, so a named app
+ *   renders as the shared `EntityLink` and an un-named one as that component's id-only mode,
+ *   which states the missing name in the non-answer register, shows the raw id, and still
+ *   opens the app. Neither path fetches to close the gap.
  */
 import React from 'react';
 import { DetailSection, EntityLink } from '../../shared';
@@ -60,7 +57,7 @@ const GroupPushSection: React.FC<GroupPushSectionProps> = ({ mappings }) => (
                   name={mapping.appName}
                   copyId
                   // Several mappings can share a screen and two apps can share a
-                  // label, so the copy control names the id, not the app (I-009).
+                  // label, so the copy control names the id, not the app.
                   copyIdLabel={`Copy application id ${mapping.appId}`}
                 />
               ) : (

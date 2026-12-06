@@ -1,19 +1,18 @@
 /**
  * @module sidepanel/components/home/jumpDestinations
- * @description Where each resolvable entity kind sends the reader, and what the
- * row says it will do.
+ * @description Where each resolvable entity kind sends the reader, and what the row says it will
+ * do.
  *
- * The jump bar mixes result kinds in one list, so **every result row names its
- * destination on the right edge** (`Groups ›`, `Rules ›`). The label is read
- * from {@link module:sidepanel/tabs}' `TAB_DEFS` rather than written down here,
- * so a renamed tab cannot leave Go to and the jump row disagreeing.
- *
- * The side-panel half of a split: {@link module:shared/utils/oktaId} classifies
- * an id and knows nothing about tabs, so `src/shared/` stays free of
- * `src/sidepanel/` imports. This table says which tab *owns* a kind; whether
- * that tab can currently be opened at a specific entity is
- * {@link module:sidepanel/contexts/NavigationContext}'s `canNavigateTo`, and a
- * caller asks both.
+ * @remarks
+ * - The jump bar mixes result kinds in one list, so every result row names its destination on
+ *   the right edge (`Groups ›`, `Rules ›`). The label is read from
+ *   {@link module:sidepanel/tabs}' `TAB_DEFS` rather than written down here, so a renamed tab
+ *   cannot leave Go to and the jump row disagreeing.
+ * - This is the side-panel half of a split. {@link module:shared/utils/oktaId} classifies an id
+ *   and knows nothing about tabs, so `src/shared/` stays free of `src/sidepanel/` imports.
+ * - This table says which tab *owns* a kind. Whether that tab can currently be opened at a
+ *   specific entity is {@link module:sidepanel/contexts/NavigationContext}'s `canNavigateTo`,
+ *   and a caller asks both.
  */
 import type { JumpKind, JumpResult } from '../../hooks/useJumpResolver';
 import type { OktaAdminTarget } from '../../../shared/utils/oktaUrl';
@@ -23,8 +22,8 @@ import type { IconType } from '../shared/Icon';
 
 /**
  * Compile-time proof that every {@link JumpKind} is a navigable
- * {@link EntityType}. The two unions are declared independently — one is what
- * the panel can search for, the other what it can navigate to — so this
+ * {@link EntityType}. The two unions are declared independently (one is what
+ * the panel can search for, the other what it can navigate to), so this
  * assignment fails to compile if their spellings diverge.
  */
 const KIND_TO_ENTITY_TYPE: Record<JumpKind, EntityType> = {
@@ -80,7 +79,7 @@ export function destinationLabel(kind: JumpKind): string {
  * The navigation target for a resolved kind.
  *
  * A pass-through today, because {@link JumpKind} and {@link EntityType} share
- * spellings — but it gives callers one named place to go through, so a future
+ * spellings, but it gives callers one named place to go through, so a future
  * divergence is a change here rather than at every call site.
  *
  * @param kind - The resolved entity kind.

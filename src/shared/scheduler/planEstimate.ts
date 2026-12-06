@@ -1,15 +1,17 @@
 /**
  * @module shared/scheduler/planEstimate
- * @description Turning what the app already knows into a request estimate.
+ * @description Turns what the app already knows into a request estimate.
  *
- * Every helper here converts a number the extension has **already paid for** —
- * an `expand=stats` member count, an `x-total-count` header, a persisted
- * `SyncMeta.itemCount`, a fan-out's item list — into the {@link PlanEstimate} a
- * plan leg declares. None issues a request, and none guesses: a caller with
- * nothing to go on declares `unknown`, and the bar renders the leg as
- * unquantified rather than folding an invented number into a total.
+ * @remarks
+ * - Every helper converts a number the extension has already paid for (an `expand=stats`
+ *   member count, an `x-total-count` header, a persisted `SyncMeta.itemCount`, a fan-out's
+ *   item list) into the {@link PlanEstimate} a plan leg declares.
+ * - None issues a request, and none guesses. A caller with nothing to go on declares
+ *   `unknown`, and the bar renders the leg as unquantified rather than folding an invented
+ *   number into a total.
+ * - `PlanRegistry` consumes these.
  *
- * @see `PlanRegistry` — consumes these.
+ * @see docs/scheduler.md
  */
 
 import { OKTA_PAGE_SIZE } from '../utils/oktaPagination';
@@ -19,7 +21,7 @@ import type { PlanEstimate } from './plan';
  * Requests a full pagination walk of `itemCount` items will cost.
  *
  * Okta pages at {@link OKTA_PAGE_SIZE}, so the cost is `ceil(n / 200)`, except
- * that **zero items still costs one request** — the walk has to ask before it
+ * that **zero items still costs one request**: the walk has to ask before it
  * can learn the collection is empty.
  *
  * @param itemCount - How many items the collection holds.
@@ -63,7 +65,7 @@ export function openingWalkEstimate(): PlanEstimate {
  * @param pagesFetched - Pages already requested, including the one just settled.
  * @param hasMore - Whether the `Link` header promised another page.
  * @returns `atLeast pagesFetched + 1` while more pages are promised; `exact
- * pagesFetched` once the walk is done — the moment a floor becomes a fact.
+ * pagesFetched` once the walk is done, the moment a floor becomes a fact.
  */
 export function refinedWalkEstimate(pagesFetched: number, hasMore: boolean): PlanEstimate {
   const fetched = Math.max(1, Math.floor(pagesFetched));
@@ -74,7 +76,7 @@ export function refinedWalkEstimate(pagesFetched: number, hasMore: boolean): Pla
 
 /**
  * An exact estimate for a fan-out that makes a fixed number of requests per
- * item, which is exact by construction — the item list is in hand.
+ * item. It is exact by construction, since the item list is in hand.
  *
  * @param itemCount - Items in the fan-out.
  * @param requestsPerItem - Requests each item costs. Defaults to 1.

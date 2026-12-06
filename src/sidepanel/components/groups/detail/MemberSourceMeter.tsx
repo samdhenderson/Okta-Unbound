@@ -1,16 +1,18 @@
 /**
  * @module sidepanel/components/groups/detail/MemberSourceMeter
- * @description Stacked bar + legend showing where a group's members came from — one segment per rule.
+ * @description A stacked bar and legend showing where a group's members came from, with one
+ * segment per rule.
  *
- * The bar is decorative (`aria-hidden`): every number it encodes is also printed
- * in the legend beneath it. Segment order, labels, colours and percentages come
- * from the pure {@link sidepanel/components/groups/memberSourceBuckets} module,
- * including the mutual exclusivity that lets the segments be added up at all.
- *
- * Segments carry a `min-w-1` floor so a one-member segment stays a visible sliver;
- * a zero-count segment is dropped entirely; and the tail past the ramp's six stops
- * folds into `Other rules`, which prints `+N more rules` rather than truncating
- * silently.
+ * @remarks
+ * - The bar is decorative (`aria-hidden`). Every number it encodes is also printed in the
+ *   legend beneath it.
+ * - Segment order, labels, colours and percentages come from
+ *   {@link sidepanel/components/groups/memberSourceBuckets}, including the mutual exclusivity
+ *   that lets the segments be added up.
+ * - Segments carry a `min-w-1` floor, so a one-member segment stays a visible sliver. A
+ *   zero-count segment is dropped.
+ * - The tail past the ramp's six stops folds into `Other rules`, which prints `+N more rules`
+ *   rather than truncating silently.
  */
 import React from 'react';
 import type { MemberSourceBreakdown } from '../../../../shared/membership/groupSource';

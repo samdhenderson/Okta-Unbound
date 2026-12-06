@@ -1,8 +1,12 @@
 /**
  * @module sidepanel/components/entityActivity/trouble/TroubleReadout
- * @description The sign-in trouble report's readout: the reads that would answer
- * it, who was in trouble in the fifteen minutes under the playhead, and what two
- * or more of them share — stated as what the events show, never as a cause.
+ * @description The sign-in trouble report's readout: the reads that would answer it, who was
+ * in trouble in the fifteen minutes under the playhead, and what two or more of them share.
+ *
+ * @remarks
+ * - Shared traits are stated as what the events show, never as a cause.
+ *
+ * @see docs/activity.md
  */
 import React from 'react';
 import { Button } from '../../shared';

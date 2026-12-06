@@ -3,12 +3,12 @@
  * @description Picks the *other* group for a membership comparison from the
  * Group Detail rung.
  *
- * A detail page has no rows to tick, so this modal supplies the second operand
- * and hands both groups to the comparison rung (`GroupComparisonView`), which does the overlap
- * analysis. The comparison is not reimplemented here.
- *
- * A pure view over {@link sidepanel/hooks/useGroupComparison.useGroupComparison}:
- * the query, the debounced search and the chosen group all live in the hook.
+ * @remarks
+ * - A detail page has no rows to tick, so this modal supplies the second operand and hands
+ *   both groups to the comparison rung (`GroupComparisonView`), which does the overlap
+ *   analysis.
+ * - A pure view over {@link sidepanel/hooks/useGroupComparison.useGroupComparison}: the
+ *   query, the debounced search and the chosen group all live in the hook.
  */
 import React from 'react';
 import { Button, Modal, ReadFailureAlert, SearchDropdown } from '../../shared';
@@ -21,7 +21,7 @@ import { groupTypeWord } from '../groupIdentity';
 export interface CompareGroupModalProps {
   /** Whether the picker is open. */
   isOpen: boolean;
-  /** The group already on screen — the first operand, named in the field label. */
+  /** The group already on screen, the first operand, named in the field label. */
   group: GroupSummary;
   /** Controlled type-ahead query. */
   query: string;
@@ -41,7 +41,7 @@ export interface CompareGroupModalProps {
   onSelect: (hit: GroupSummary) => void;
   /** Clear the chosen group. */
   onClearSelected: () => void;
-  /** `false` when no Okta tab is connected — the type-ahead has nothing to search. */
+  /** `false` when no Okta tab is connected, so the type-ahead has nothing to search. */
   canSearch: boolean;
   /** Close without comparing (Cancel, Escape, overlay, header close). */
   onClose: () => void;
@@ -64,8 +64,6 @@ const groupRow = (hit: GroupSummary): React.ReactNode => (
 /**
  * The group picker behind *Compare*: a live group search over everything but the
  * group being viewed, and a confirm that opens the existing comparison.
- *
- * @param props - See {@link CompareGroupModalProps}.
  */
 const CompareGroupModal: React.FC<CompareGroupModalProps> = ({
   isOpen,

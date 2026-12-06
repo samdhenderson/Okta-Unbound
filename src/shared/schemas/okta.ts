@@ -1,13 +1,14 @@
 /**
  * @module shared/schemas/okta
- * @description Zod schemas validating untrusted Okta JSON at the content-script
- * fetch boundary.
+ * @description Zod schemas validating untrusted Okta JSON at the content-script fetch
+ * boundary. Reach for them when a response is about to be rendered or branched on.
  *
- * Prefer the `z.infer` types over hand-written `any`-laden interfaces. Two house
- * rules run through the whole file: schemas `.passthrough()` unknown fields, so
- * the boundary never decides what the app is allowed to know; and list schemas
- * degrade rather than crash — {@link parseOktaList} drops a malformed row, which
- * is why leniency (`.optional().catch(undefined)`) on a field is load-bearing.
+ * @remarks
+ * - Prefer the `z.infer` types over hand-written `any`-laden interfaces.
+ * - Schemas `.passthrough()` unknown fields, so the boundary never decides what the app is
+ *   allowed to know.
+ * - List schemas degrade rather than crash: {@link parseOktaList} drops a malformed row, which
+ *   is why leniency (`.optional().catch(undefined)`) on a field is load-bearing.
  */
 
 import { z } from 'zod';
@@ -30,27 +31,15 @@ export const userStatusSchema = z.enum([
 /**
  * An optional Okta profile string: present, absent, **or explicitly `null`**.
  *
- * `.nullish()` rather than `.optional()`, and the difference is the whole point.
- * Okta sends `null` — not an omitted key — for an attribute that exists in the
- * org's profile schema but holds no value on this user, and
- * `z.string().optional()` accepts `undefined` while *rejecting* `null`. Because
- * {@link parseOktaList} DROPS a row that fails validation, one nulled optional
- * attribute costs the caller the entire user.
+ * `.nullish()` rather than `.optional()`. Okta sends `null`, not an omitted key, for an
+ * attribute that exists in the org's profile schema but holds no value on this user, and
+ * `z.string().optional()` accepts `undefined` while rejecting `null`. Because
+ * {@link parseOktaList} drops a row that fails validation, one nulled optional attribute would
+ * cost the caller the entire user.
  *
- * That is not hypothetical. `secondEmail` was `z.string().optional()`, so seven
- * members of a 313-person group — the seven who had once set a secondary email
- * and cleared it — failed validation and never reached the roster. The list
- * rendered 306 while the header, which reads Okta's own `stats.usersCount`, kept
- * saying 313; nothing reported the gap, and it was only visible by subtraction.
- *
- * Identical in mechanism to the `signOnMode: null` defect on
- * {@link oktaAppListItemSchema}, which is why that schema catches
- * every field below `id`. Enumerating which attributes Okta may null is the
- * losing move: a null must degrade to "not reported", which every reader here
- * already handles, rather than deleting a person from a membership list.
- *
- * The transform normalizes `null → undefined` so the output still matches the
- * `OktaUser` domain type's `field?: string`.
+ * A null must degrade to "not reported", which every reader here already handles, rather than
+ * deleting a person from a membership list. The transform normalizes `null` to `undefined` so
+ * the output still matches the `OktaUser` domain type's `field?: string`.
  */
 const optionalProfileText = z
   .string()
@@ -61,7 +50,7 @@ const optionalProfileText = z
  * A user's profile. Known fields are typed; unknown extra attributes are allowed
  * (Okta profiles are org-extensible) via `.passthrough()`.
  *
- * Every optional attribute uses {@link optionalProfileText} — see there for why
+ * Every optional attribute uses {@link optionalProfileText}: see there for why
  * `.optional()` is banned on this object. The four required fields (`login`,
  * `email`, `firstName`, `lastName`) deliberately keep their strict `z.string()`:
  * they are non-optional on the `OktaUser` domain type and on every reader, so
@@ -82,7 +71,7 @@ export const oktaProfileSchema = z
   })
   .passthrough();
 
-/** A user from `GET /api/v1/users/{id}` — identity, status, and profile. */
+/** A user from `GET /api/v1/users/{id}`: identity, status, and profile. */
 export const oktaUserSchema = z.object({
   id: z.string(),
   status: userStatusSchema,
@@ -102,7 +91,7 @@ export const oktaUserSchema = z.object({
   /**
    * Account-level mastering. `provider.type` is `'OKTA'` when Okta owns the
    * credential, or `'ACTIVE_DIRECTORY'`/`'IMPORT'`/`'FEDERATION'` when an external
-   * directory does — the signal that decides whether `login` is editable.
+   * directory does, the signal that decides whether `login` is editable.
    *
    * Not `.passthrough()`, unlike its siblings here: Okta also returns
    * `credentials.password` and `recovery_question` on this object, and stripping
@@ -145,7 +134,7 @@ export const oktaGroupSchema = z
     type: z.enum(['OKTA_GROUP', 'APP_GROUP', 'BUILT_IN']).optional(),
     created: z.string().nullish(),
     lastUpdated: z.string().nullish(),
-    /** When the group's *membership* last changed — not its profile. */
+    /** When the group's *membership* last changed, not its profile. */
     lastMembershipUpdated: z.string().nullish(),
     profile: z.object({
       name: z.string(),
@@ -156,7 +145,7 @@ export const oktaGroupSchema = z
 
 /**
  * Okta's `GroupRuleStatus`, in full: a rule is `ACTIVE`, deliberately `INACTIVE`,
- * or `INVALID` — the state Okta reports when the rule stopped being evaluable,
+ * or `INVALID`: the state Okta reports when the rule stopped being evaluable,
  * e.g. its expression or target names a group that has since been deleted.
  * `INVALID` must stay in the enum: rejecting it would drop exactly the broken
  * rows the rules surface exists to show.
@@ -205,8 +194,8 @@ export const oktaUserListItemSchema = oktaUserSchema.passthrough();
  * A group as it appears in a *list* response (search results, membership).
  *
  * Lenient so a real list row is almost never dropped: only `id` is required, and
- * `.passthrough()` preserves `type`, `_embedded` member counts and `lastUpdated`
- * — stripping `type` would corrupt an `APP_GROUP` into a `DIRECT` membership.
+ * `.passthrough()` preserves `type`, `_embedded` member counts and `lastUpdated`.
+ * Stripping `type` would corrupt an `APP_GROUP` into a `DIRECT` membership.
  * `description` is normalized `null → undefined`. Use with {@link parseOktaList}.
  */
 export const oktaGroupListItemSchema = z
@@ -229,7 +218,7 @@ export const oktaGroupListItemSchema = z
 /**
  * An app as it appears in a *list* response (`GET /api/v1/apps`).
  *
- * Lenient — only `id` is required; identity fields are optional and unknown
+ * Lenient: only `id` is required; identity fields are optional and unknown
  * fields `.passthrough()`. Shared by the app search op and the Apps export
  * descriptor. Use with {@link parseOktaList}.
  */
@@ -363,7 +352,7 @@ export type OktaAppUser = z.infer<typeof oktaAppUserSchema>;
 
 /**
  * An app user **with its app profile**, as `GET /api/v1/apps/{appId}/users`
- * returns it — {@link oktaAppUserSchema} plus the per-assignment `profile`
+ * returns it: {@link oktaAppUserSchema} plus the per-assignment `profile`
  * (Okta's `AppUserProfile`: arbitrary org- and app-defined keys) and, under
  * `expand=user`, the Okta user in `_embedded.user`.
  *
@@ -380,8 +369,8 @@ export const oktaAppUserProfileSchema = oktaAppUserSchema.extend({
 /**
  * How Okta reports the origin of an app assignment on an app-user object.
  *
- * - `'USER'` — the user **has a direct assignment** to the app.
- * - `'GROUP'` — the assignment reaching this user comes from a group.
+ * - `'USER'`: the user **has a direct assignment** to the app.
+ * - `'GROUP'`: the assignment reaching this user comes from a group.
  *
  * Not an exclusive classification. Okta reports a single `scope` per app-user and
  * prefers `'USER'`, so `'USER'` means "has a direct assignment", never "direct
@@ -419,7 +408,7 @@ export function extractAppAssignmentScope(embedded: unknown): AppAssignmentScope
 }
 
 /**
- * The `features` value that means an app instance is a **profile source** — what
+ * The `features` value that means an app instance is a **profile source**: what
  * Okta's admin console calls the profile master for the users assigned to it.
  *
  * `IMPORT_PROFILE_UPDATES` is not a synonym: an app can import profile updates
@@ -433,7 +422,7 @@ const PROFILE_SOURCE_FEATURE = 'PROFILE_MASTERING';
  * This is what turns an org-wide `master.type: 'PROFILE_MASTER'` on a schema
  * property into a verdict about one person; see
  * `sidepanel/components/users/profileEditability`. `undefined` features return
- * `false` — safe only because the gate never unlocks on this alone.
+ * `false`, safe only because the gate never unlocks on this alone.
  *
  * @param features - The app row's `features` array, or `undefined`.
  * @returns `true` when the array contains `PROFILE_MASTERING`.
@@ -443,7 +432,7 @@ export function isProfileSourceApp(features: readonly string[] | undefined): boo
 }
 
 /**
- * The `features` value that means an app instance has **Group Push** turned on —
+ * The `features` value that means an app instance has **Group Push** turned on:
  * the integration that mirrors Okta groups into the downstream app.
  *
  * Load-bearing beyond labelling: it is the exact population the org snapshot
@@ -501,7 +490,7 @@ function trailingPathSegment(href: string): string | undefined {
  * from `_embedded.user._links.group.href`.
  *
  * Not the complement of `scope`: a `'USER'` row may still carry a group link, and
- * both facts are true. A missing answer is `undefined`, never "direct" — an
+ * both facts are true. A missing answer is `undefined`, never "direct": an
  * absent or rejected link means Okta named no group here, not that no group path
  * exists.
  *
@@ -587,7 +576,7 @@ const resourceTypeSchema = z.object({ resourceType: z.string() }).passthrough();
  * Read an `ACCESS_POLICY`'s kind from its untyped `_embedded`.
  *
  * Pure and total: any other shape, or a resource type this panel does not
- * know, is `undefined` — the kind is then not stated, never guessed.
+ * know, is `undefined`: the kind is then not stated, never guessed.
  *
  * @param embedded - The policy's raw `_embedded` value (shape not guaranteed).
  * @returns The kind, or `undefined`.
@@ -625,12 +614,12 @@ export const oktaPolicyRuleSchema = z
  * read three ways, because absent and unreadable are different facts
  * (`docs/claims.md`):
  *
- * - `none` — the rule has no `elCondition`, so no custom expression applies;
- * - `expression` — the expression text. **Untrusted**: tenant-written, so it
+ * - `none`: the rule has no `elCondition`, so no custom expression applies;
+ * - `expression`: the expression text. **Untrusted**: tenant-written, so it
  *   is parsed, never evaluated as code, and rendered only through React;
- * - `unreadable` — an `elCondition` is present but its `condition` is not a
+ * - `unreadable`: an `elCondition` is present but its `condition` is not a
  *   string. Something applies that the panel cannot read.
- * - `blank` — an `elCondition` whose condition is empty or only whitespace.
+ * - `blank`: an `elCondition` whose condition is empty or only whitespace.
  */
 export type PolicyRuleCustomExpression =
   | { readonly kind: 'none' }
@@ -726,7 +715,7 @@ export function parseOkta<T>(
 /**
  * Parse an Okta *list* response leniently: validate each item, keep the valid
  * ones, drop the malformed ones, and never throw. A non-array returns `[]`.
- * Warnings carry `{ context, dropped, total }` only — never field values or PII.
+ * Warnings carry `{ context, dropped, total }` only, never field values or PII.
  *
  * @param itemSchema - Schema applied to each element (e.g. {@link oktaUserListItemSchema}).
  * @param data - The raw `response.data` from the content-script fetch boundary.
@@ -773,7 +762,7 @@ export function parseOktaList<S extends z.ZodTypeAny>(
 
 /**
  * One property of the org's user-profile schema
- * (`GET /api/v1/meta/schemas/user/default`) — a single attribute's metadata, not
+ * (`GET /api/v1/meta/schemas/user/default`): a single attribute's metadata, not
  * a value.
  *
  * Every field is optional and unknown fields `.passthrough()`, because Okta emits
@@ -790,7 +779,7 @@ export const oktaUserSchemaPropertySchema = z
     title: z.string().optional(),
     /** JSON-schema type, e.g. `string`, `boolean`, `number`, `array`. */
     type: z.string().optional(),
-    /** `READ_WRITE` | `READ_ONLY` | `WRITE_ONLY` — kept for the future editor. */
+    /** `READ_WRITE` | `READ_ONLY` | `WRITE_ONLY`: kept for the future editor. */
     mutability: z.string().optional(),
     /** Whether Okta requires a value. Kept for the future editor. */
     required: z.boolean().optional(),
@@ -915,13 +904,13 @@ export type OktaUserProfileSchema = z.infer<typeof oktaUserProfileSchemaSchema>;
  * Everything optional and `.passthrough()`, like the user schema's properties.
  * The three fields the assignment-profile analysis branches on:
  *
- * - `scope` — `SELF` (the console's *User personal*: never set by a group) or
+ * - `scope`: `SELF` (the console's *User personal*: never set by a group) or
  *   `NONE` (*Group*: a group assignment may set it). Okta's spec enumerates the
  *   two values (`UserSchemaAttributeScope`); Okta's Terraform provider documents
  *   `NONE` as the default.
- * - `union` — `ENABLE` (*Combine values across groups*) or `DISABLE` (*Use group
+ * - `union`: `ENABLE` (*Combine values across groups*) or `DISABLE` (*Use group
  *   priority*). Only an array attribute takes it.
- * - `items.type` — an array attribute's element type.
+ * - `items.type`: an array attribute's element type.
  *
  * Plain strings, never enums: an unrecognised value survives validation and is
  * narrowed by the reader (`shared/appProfiles/appUserSchema`).
@@ -978,7 +967,7 @@ const oktaProfileMappingEndSchema = z
   .passthrough();
 
 /**
- * A row of `GET /api/v1/mappings` — the list returns `id`, `source` and `target`
+ * A row of `GET /api/v1/mappings`: the list returns `id`, `source` and `target`
  * only, never the property expressions. Use with {@link parseOktaList}.
  */
 export const oktaProfileMappingListItemSchema = z
@@ -994,7 +983,7 @@ export type OktaProfileMappingListItem = z.infer<typeof oktaProfileMappingListIt
 
 /**
  * One mapped target property: the expression (Okta EL, **untrusted**, never
- * logged) and its push setting — `PUSH` applies the mapping on create and
+ * logged) and its push setting: `PUSH` applies the mapping on create and
  * update, `DONT_PUSH` on create only (Okta's `ProfileMappingPropertyPushStatus`).
  * Both nullable: Okta removes a mapping by nulling them.
  */
@@ -1051,7 +1040,7 @@ export const OKTA_ERROR_CAUSES_MAX = 5;
  * `{ errorSummary, errorCauses: [{ errorSummary }] }`.
  *
  * Lenient (`passthrough`, everything optional), because it is read only to
- * extract text. The text is untrusted — Okta can echo the request back in it —
+ * extract text. The text is untrusted: Okta can echo the request back in it,
  * so it is bounded, rendered as React-escaped text only, and never logged.
  */
 export const oktaErrorBodySchema = z
@@ -1109,14 +1098,14 @@ export function readOktaRejection(
 }
 
 /**
- * One key credential from `GET /api/v1/apps/{appId}/credentials/keys` — Okta's
+ * One key credential from `GET /api/v1/apps/{appId}/credentials/keys`, Okta's
  * `JsonWebKey`, documented as an array of these.
  *
  * Only the two fields the app detail rung reads are named: `kid`, which the
  * app's `credentials.signing.kid` points at, and `expiresAt` ("Timestamp when
  * the certificate expires", `date-time`). Both are `.catch(undefined)`, so a
  * malformed value degrades to "not reported" rather than dropping the key. The
- * certificate chain (`x5c`) and the RSA parameters are deliberately not typed —
+ * certificate chain (`x5c`) and the RSA parameters are deliberately not typed:
  * nothing reads them, and nothing stores them.
  */
 export const oktaAppKeyCredentialSchema = z
@@ -1132,7 +1121,7 @@ const appSigningCredentialsSchema = z.object({
 });
 
 /**
- * The key id an app signs with — `credentials.signing.kid` on an app object.
+ * The key id an app signs with: `credentials.signing.kid` on an app object.
  *
  * Okta documents the field on SAML 2.0, SAML 1.1, WS-Federation and OpenID
  * Connect apps; every other app has none, and neither does an app whose row
@@ -1166,7 +1155,7 @@ const systemLogEntitySchema = z
 /**
  * One System Log event from `GET /api/v1/logs`.
  *
- * Only `uuid`, `published` and `eventType` are required — an event without them
+ * Only `uuid`, `published` and `eventType` are required: an event without them
  * cannot be placed on a timeline or classified. Everything else is caught to
  * `undefined`, so one odd field degrades a sentence rather than dropping the
  * event. `target` is an **array**: a membership change names the user and the

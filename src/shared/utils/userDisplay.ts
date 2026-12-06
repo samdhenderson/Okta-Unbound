@@ -10,9 +10,10 @@ import type { OktaUser } from '../types';
  * Display name for an Okta user: "First Last", falling back to login, then email,
  * then the literal `'User'`.
  *
- * NOTE: not consolidated with `memberAnalytics.memberFullName`, which falls
- * back to `name || login || ''` rather than `name || login || email || 'User'`.
- * A swap would change rendered text.
+ * @remarks
+ * - Not consolidated with `memberAnalytics.memberFullName`, which falls back to
+ *   `name || login || ''` rather than `name || login || email || 'User'`. A swap
+ *   would change rendered text.
  *
  * @returns A non-empty display string.
  */
@@ -40,7 +41,7 @@ export const initialsOf = (user: OktaUser): string => {
 /**
  * Deterministic hue (0–359) derived from a user id, so avatar colors stay
  * consistent across renders: a `* 31` rolling hash mod 360. The exact arithmetic
- * is a rendering contract for the avatar gradient — do not "simplify" it.
+ * is a rendering contract for the avatar gradient, so do not "simplify" it.
  *
  * @returns An integer hue in the range 0–359.
  */

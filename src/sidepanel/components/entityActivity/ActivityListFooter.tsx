@@ -1,9 +1,10 @@
 /**
  * @module sidepanel/components/entityActivity/ActivityListFooter
- * @description The foot of an Activity list: *Show N more* while events read
- * are still undrawn, then — only once every event read is drawn, and while no
- * walk is reading — *Read 3 more pages* (its cost stated), with why the last
- * read stopped short of the window's start.
+ * @description The foot of an Activity list: *Show N more* while events read are still
+ * undrawn. Once every event read is drawn, and no walk is reading, it offers *Read 3 more
+ * pages* (its cost stated), with why the last read stopped short of the window's start.
+ *
+ * @see docs/activity.md
  */
 import React from 'react';
 import { Button } from '../shared';

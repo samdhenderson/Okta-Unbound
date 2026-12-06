@@ -1,9 +1,14 @@
 /**
  * @module sidepanel/components/entityActivity/groupFlow/groupFlowLanes
- * @description The group picture's lanes: people moved in and out by rules, by
- * people, and by imports, automation or Okta — gathered per five minutes so a
- * rule run of hundreds reads as one mark with its count — and the group's own
- * changes (its apps, its profile).
+ * @description Builds the group picture's lanes: people moved in and out by rules, by
+ * people, and by imports, automation or Okta, plus the group's own changes (its apps, its
+ * profile).
+ *
+ * @remarks
+ * - Moves are gathered per five minutes, so a rule run of hundreds reads as one mark with
+ *   its count.
+ *
+ * @see docs/activity.md
  */
 import type { ActivityItem } from '../../../activity/activityItems';
 import { causeOf, type FlowCause, type FlowChange } from '../../../activity/digest/groupFlow';

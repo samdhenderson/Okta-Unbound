@@ -4,28 +4,26 @@
  * rule seeded from another tab, the condition as expression blocks or text, the
  * lint, and the preview.
  *
- * The builder is a rung on the Rules tab, not a tab, so it is scenes on the
- * Rules page rather than a chapter of its own (`guide/chapters.ts`). The Rules
- * chapter renders them after its own four; nothing else imports this file.
+ * @remarks
+ * - The builder is a rung on the Rules tab, not a tab, so it is scenes on the Rules page rather
+ *   than a chapter of its own (`guide/chapters.ts`). The Rules chapter renders them after its own
+ *   four; nothing else imports this file.
+ * - Every frame is the builder's own leaf components, wired the way `RuleBuilderView` wires them,
+ *   out of the pure parts of the rung: the draft store, the draft's undo history, the
+ *   completions, the editor mode, the envelope, the lint engine and the save gate. What the rung
+ *   adds on top fetches (the schema query, the org snapshot, the raw rule, the preview's reads,
+ *   the writes), so each is replaced by the demo org's answer to the same question
+ *   (`parts/ruleBuilderFixtures`). Under the frame rule (`docs/guide.md`): nothing here, or
+ *   anything it imports, reaches the API, storage, or `chrome`.
+ * - Every frame is poke-able. Type a name and Create appears; switch Visual and Text; edit a
+ *   block, then Undo edit; apply a lint's fix; pick the other person. A verb that would write
+ *   goes to a `noop`.
+ * - No frame wears a box: none opens a modal, so each stands bare at the panel's width.
+ * - Copy about what the builder withholds reads the shipped facts
+ *   (`shared/rules/ruleConditionFacts`) and the save gate, so a fact recorded as verified
+ *   rewrites the sentence here without anyone touching this file.
  *
- * Every frame is the builder's own leaf components, wired the way
- * `RuleBuilderView` wires them, out of the pure parts of the rung: the draft
- * store, the draft's undo history, the completions, the editor mode, the
- * envelope, the lint engine and the save gate. What the rung adds on top
- * fetches (the schema query, the org snapshot, the raw rule, the preview's
- * reads, the writes), so each is replaced by the demo org's answer to the same
- * question (`parts/ruleBuilderFixtures`). Under the frame rule
- * (`docs/guide.md`): nothing here, or anything it imports, reaches the API,
- * storage, or `chrome`.
- *
- * Every frame is poke-able. Type a name and Create appears; switch Visual and
- * Text; edit a block, then Undo edit; apply a lint's fix; pick the other person.
- * A verb that would write goes to a `noop`. No frame wears a box: none opens a
- * modal, so each stands bare at the panel's width.
- *
- * Copy about what the builder withholds reads the shipped facts
- * (`shared/rules/ruleConditionFacts`) and the save gate, so a fact recorded as
- * verified rewrites the sentence here without anyone touching this file.
+ * @see docs/guide.md
  */
 import React, { useCallback, useMemo, useState } from 'react';
 import Scene from '../../shell/Scene';

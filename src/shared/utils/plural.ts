@@ -1,19 +1,19 @@
 /**
  * @module shared/utils/plural
- * @description English pluralisation — single source of truth for the two
- * shapes the panel actually needs: *the `s`*, and *a count with its noun*.
+ * @description English pluralisation for the two shapes the panel needs: the `s`, and a count
+ * with its noun.
  *
- * The counting rule: singular at **exactly one**, plural everywhere else,
- * including zero and fractions. No `Intl.PluralRules` — every string this module
- * builds is English copy authored in this repo, and a real i18n pass would
- * replace the call sites rather than this helper.
- *
- * {@link pluralize} formats the count with `toLocaleString()`, because every
- * panel string quoting a count wants thousands separators. A caller that needs
- * the raw number uses {@link pluralNoun} and interpolates it itself.
+ * @remarks
+ * - The counting rule: singular at exactly one, plural everywhere else, including zero and
+ *   fractions.
+ * - It does not use `Intl.PluralRules`. Every string it builds is English copy authored in
+ *   this repo.
+ * - {@link pluralize} formats the count with `toLocaleString()`, so it carries thousands
+ *   separators. A caller that needs the raw number uses {@link pluralNoun} and interpolates
+ *   it itself.
  */
 
-/** A noun whose plural is not the singular plus `s` — `{ one: 'Policy', other: 'Policies' }`. */
+/** A noun whose plural is not the singular plus `s`: `{ one: 'Policy', other: 'Policies' }`. */
 export interface NounForms {
   /** The form used at a count of exactly one. */
   one: string;
@@ -35,7 +35,7 @@ function forms(noun: Noun): NounForms {
 }
 
 /**
- * The bare plural suffix — `''` at one, `'s'` otherwise.
+ * The bare plural suffix: `''` at one, `'s'` otherwise.
  *
  * For copy already assembled around the noun, as in
  * `` `${n} match${pluralSuffix(n) && 'es'}` ``. Prefer {@link pluralNoun} when
@@ -48,7 +48,7 @@ export function pluralSuffix(count: number): string {
 }
 
 /**
- * The noun alone, in the form the count calls for — no number.
+ * The noun alone, in the form the count calls for, with no number.
  *
  * @param noun - Singular string, or explicit {@link NounForms} for an irregular.
  * @returns The singular form at a count of one, the plural form otherwise.
@@ -83,7 +83,7 @@ export function pluralize(count: number, noun: Noun): string {
  *
  * Regular plurals only: `-ies → -y`, `-sses/-shes/-ches/-xes/-zes` drop the
  * `es`, a doubled `ss` (`access`) is left alone, anything else drops a trailing
- * `s`. **Not an inflector** — it will not know `people` or `indices`. A caller
+ * `s`. **Not an inflector**: it will not know `people` or `indices`. A caller
  * with an irregular noun states both forms via {@link NounForms} instead.
  *
  * @param plural - The plural noun, e.g. `'group rules'`.

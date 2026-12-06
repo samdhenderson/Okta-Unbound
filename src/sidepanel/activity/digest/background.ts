@@ -1,15 +1,17 @@
 /**
  * @module sidepanel/activity/digest/background
- * @description Background clients: the desktop agents and token refreshes that
- * sign a person in at an OAuth token endpoint without a browser. A Kandji
- * Passport check writes five events in one request every five minutes; read raw,
- * they bury everything else. Here each request is one check, each client is one
- * line, and a check is shown on its own only when it differs from that client's
- * usual checks: it failed, a policy answered other than ALLOW, or it came from
- * another IP, place or device.
+ * @description Background clients: the desktop agents and token refreshes that sign a person
+ * in at an OAuth token endpoint without a browser. It is pure.
  *
- * Pure. "Usual" is the most common value among the checks read — a count of what
- * was read, said as such, never a claim about what is normal for the person.
+ * @remarks
+ * - A Kandji Passport check writes five events in one request every five minutes; read raw,
+ *   they bury everything else. Here each request is one check and each client is one line.
+ * - A check is shown on its own only when it differs from that client's usual checks: it
+ *   failed, a policy answered other than ALLOW, or it came from another IP, place or device.
+ * - "Usual" is the most common value among the checks read. It is a count of what was read,
+ *   said as such, never a claim about what is normal for the person.
+ *
+ * @see docs/activity.md
  */
 import type { SystemLogEvent } from '../../../shared/schemas/okta';
 import {
@@ -148,8 +150,8 @@ function differences(check: BackgroundCheck, usual: BackgroundClient['usual']): 
 /**
  * Fold checks into one line per client.
  *
- * A check is keyed by the app it names. A check that names none — a refused
- * password writes only the failed factor event — joins the one client that
+ * A check is keyed by the app it names. A check that names none (a refused
+ * password writes only the failed factor event) joins the one client that
  * shares its user-agent product, when exactly one does; otherwise it is a client
  * of its own, named by its product.
  *

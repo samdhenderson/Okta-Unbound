@@ -1,13 +1,14 @@
 /**
  * @module sidepanel/activity/digest/digest.fixtures
- * @description Fake System Log events for the digest tests and stories, shaped
- * like real ones: a desktop agent's background check is the five events Okta
- * writes for one password grant at the token endpoint (factor, policy, app
- * sign-in, two token grants), all in one request.
+ * @description Fake System Log events for the digest tests and stories, shaped like real ones.
  *
- * Every id, name, address and place is a placeholder: `FAKE` ids, `example.com`
- * logins, and IPs from the documentation ranges (192.0.2.x, 198.51.100.x,
- * 203.0.113.x).
+ * @remarks
+ * - A desktop agent's background check is the five events Okta writes for one password grant
+ *   at the token endpoint (factor, policy, app sign-in, two token grants), all in one request.
+ * - Every id, name, address and place is a placeholder: `FAKE` ids, `example.com` logins, and
+ *   IPs from the documentation ranges (192.0.2.x, 198.51.100.x, 203.0.113.x).
+ *
+ * @see docs/activity.md
  */
 import { systemLogEventSchema, type SystemLogEvent } from '../../../shared/schemas/okta';
 

@@ -1,24 +1,19 @@
 /**
  * @module content/samlRequest
- * @description Fetch an app's SSO link and return **only** the base64
- * `SAMLResponse` it contains.
+ * @description Fetches an app's SSO link and returns only the base64 `SAMLResponse` it contains.
  *
- * This exists because the API-response path cannot carry it: `handleMakeApiRequest`
- * parses a body only when the content type is JSON, and an SSO link answers with
- * an HTML form. Rather than loosen that — which would let every response body in
- * the app become an arbitrary string — this is a separate, narrower action whose
- * answer is one base64 token and nothing else. **The HTML never crosses the
- * message boundary.**
- *
- * It reuses the same two path guards as every other fetch here: same-origin, and
- * a path that parses to itself. It does not go through the background scheduler,
- * and the reason is specific rather than convenient — the scheduler manages Okta's
- * `/api/v1` rate-limit buckets, and this is a sign-on page load, not an API call.
- * It is user-initiated, one at a time, never looped and never batched.
- *
- * **Fetching an SSO link mints a real assertion**, which lands in the org's System
- * Log as an app sign-on by whoever is signed in. That is a side effect worth
- * stating to the reader before it runs, and the UI does (`SamlTracer`).
+ * @remarks
+ * - The API-response path cannot carry it: `handleMakeApiRequest` parses a body only when the
+ *   content type is JSON, and an SSO link answers with an HTML form. This is a separate,
+ *   narrower action whose answer is one base64 token and nothing else. The HTML never crosses
+ *   the message boundary.
+ * - It uses the same two path guards as every other fetch here: same-origin, and a path that
+ *   parses to itself.
+ * - It does not go through the background scheduler. The scheduler manages Okta's `/api/v1`
+ *   rate-limit buckets, and this is a sign-on page load, not an API call. It is
+ *   user-initiated, one at a time, never looped and never batched.
+ * - Fetching an SSO link mints a real assertion, which lands in the org's System Log as an app
+ *   sign-on by whoever is signed in. The UI states this before it runs (`SamlTracer`).
  */
 
 import type { MessageResponse } from '../shared/types';
@@ -29,7 +24,7 @@ import { isSameOriginPath } from './apiRequest';
 const log = createLogger('Content');
 
 /**
- * Largest SSO page this will read, in characters — `String.length`, not bytes. A
+ * Largest SSO page this will read, in characters (`String.length`, not bytes). A
  * sign-on form is a few kilobytes either way; the cap exists to bound the read,
  * not to meter it.
  */

@@ -1,17 +1,17 @@
 /**
  * @module sidepanel/hooks/useGroupAccessGrants
- * @description Loads what membership in a group actually grants: the apps it is
- * assigned to, and the admin roles it carries for every member.
+ * @description Loads what membership in a group actually grants: the apps it is assigned to, and
+ * the admin roles it carries for every member.
  *
- * Two requests per open — `GET /api/v1/groups/{id}/apps?limit=200` and
- * `GET /api/v1/groups/{id}/roles` — gated on `isActive` via {@link useOwedLoad}
- * so a hidden tab issues no API traffic. Read-only.
- *
- * The two axes fail differently. An apps failure is a real error
- * (`appsStatus: 'error'`). A roles failure is usually a `403` for a
- * non-super-admin session, so it degrades to `rolesStatus: 'unavailable'` and
- * the caller hides the subsection — distinct from `'available'` with an empty
- * list, which is a confirmed "this group carries no admin role".
+ * @remarks
+ * - Two read-only requests per open, `GET /api/v1/groups/{id}/apps?limit=200` and
+ *   `GET /api/v1/groups/{id}/roles`, gated on `isActive` via {@link useOwedLoad} so a hidden tab
+ *   issues no API traffic.
+ * - The two axes fail differently. An apps failure is a real error (`appsStatus: 'error'`).
+ *   A roles failure is usually a `403` for a non-super-admin session, so it degrades to
+ *   `rolesStatus: 'unavailable'` and the caller hides the subsection.
+ * - `'unavailable'` is not `'available'` with an empty list, which is a confirmed "this group
+ *   carries no admin role".
  */
 
 import { useCallback, useRef, useState } from 'react';
@@ -32,8 +32,8 @@ const log = createLogger('useGroupAccessGrants');
 /**
  * One app this group is assigned to, reduced to what the view shows.
  *
- * Validated leniently against {@link oktaAppListItemSchema} — only `id` is
- * required — so an app row missing every optional field still renders (with an
+ * Validated leniently against {@link oktaAppListItemSchema} (only `id` is
+ * required), so an app row missing every optional field still renders (with an
  * id-derived fallback label) instead of vanishing.
  */
 export interface AppGrant {
@@ -42,7 +42,7 @@ export interface AppGrant {
   /** Display label. */
   label: string;
   /**
-   * The app's Okta `name` — the app *type* key (`oidc_client`, `salesforce`),
+   * The app's Okta `name`: the app *type* key (`oidc_client`, `salesforce`),
    * not the display label. The Admin Console's app route is
    * `/admin/app/{name}/instance/{id}`, so the id alone cannot open the app.
    * Absent means the org reported no name and the link is withheld.
@@ -50,7 +50,7 @@ export interface AppGrant {
   name?: string;
   /**
    * Okta lifecycle status (`ACTIVE`, `INACTIVE`, …), when the row reported one.
-   * Absent is genuinely unknown — render nothing, not an "Unknown" badge.
+   * Absent is genuinely unknown: render nothing, not an "Unknown" badge.
    */
   status?: string;
   /** Sign-on mode, when the row reported one. Same optionality contract as {@link status}. */
@@ -62,10 +62,10 @@ export interface AppGrant {
 /**
  * Whether the admin-roles read could be completed.
  *
- * - `'loading'` — the request is in flight.
- * - `'available'` — the read succeeded; `roles` is the confirmed (possibly
+ * - `'loading'`: the request is in flight.
+ * - `'available'`: the read succeeded; `roles` is the confirmed (possibly
  *   empty) list.
- * - `'unavailable'` — the read failed (most commonly a `403`). `roles` is `[]`,
+ * - `'unavailable'`: the read failed (most commonly a `403`). `roles` is `[]`,
  *   which is **not** the same claim as `'available'` with an empty list.
  */
 export type RolesReadStatus = 'loading' | 'available' | 'unavailable';
@@ -120,10 +120,10 @@ function toAppGrant(app: {
  * @param targetTabId - Connected Okta tab id (the load no-ops when absent).
  * @param enabled - Whether the hosting tab is the visible one. The Group Detail
  *   view stays mounted while another top-level tab is selected, and a new
- *   `targetTabId` re-arms the load — so while this is `false` the load is
+ *   `targetTabId` re-arms the load, so while this is `false` the load is
  *   **deferred, not dropped**, and runs once the view is on screen again.
  *   Defaults to `true`.
- * @returns The apps and roles axes, each with its own status — see
+ * @returns The apps and roles axes, each with its own status; see
  *   {@link UseGroupAccessGrantsReturn}.
  */
 export function useGroupAccessGrants(
@@ -185,7 +185,7 @@ export function useGroupAccessGrants(
       .catch((err) => {
         if (runId !== runIdRef.current) return;
         // Throws: the paginated app-assignments read; its message can be Okta's errorSummary,
-        // so the pane renders the reason code and never the message. Fixed string only (D-187).
+        // so the pane renders the reason code and never the message. Fixed string only.
         log.error('Failed to load group app assignments');
         setAppsFailure(readFailureOf(err));
         setAppsStatus('error');
@@ -212,7 +212,7 @@ export function useGroupAccessGrants(
   // A load is owed whenever the group or the API target changes, and is paid the
   // next time the view is visible.
   useOwedLoad(targetTabId == null ? groupId : `${targetTabId}:${groupId}`, enabled, load);
-  // A read the 401 interrupted reloads once when the session is back (ADR-0028).
+  // A read the 401 interrupted reloads once when the session is back.
   useReloadAfterSignIn(appsFailure, load, enabled);
 
   return { apps, appsStatus, appsFailure, roles, rolesStatus, reload: load };

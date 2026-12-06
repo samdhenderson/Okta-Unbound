@@ -1,14 +1,18 @@
 /**
  * @module sidepanel/components/shared/CollapsibleSection
- * @description Bordered card whose header toggles the body open/closed.
+ * @description Bordered card whose header toggles the body open and closed.
  *
- * Uncontrolled by default, seeded by `defaultOpen`; pass `open` with
- * `onOpenChange` to control it (a caller that must open it on its own, as the
- * Export filter does when a preset lands in Advanced). The body height animates
- * via the shared `.disclose` grid wrapper, so children stay mounted while
- * collapsed — held out of the tab order and the accessible tree with `inert`
- * rather than unmounted. A `summary` line under the header says what the closed
- * body holds, so collapsing it does not hide the answer.
+ * @remarks
+ * - Uncontrolled by default, seeded by `defaultOpen`. Pass `open` with `onOpenChange` to control
+ *   it (a caller that must open it on its own, as the Export filter does when a preset lands in
+ *   Advanced).
+ * - The body height animates via the shared `.disclose` grid wrapper, so children stay mounted
+ *   while collapsed, held out of the tab order and the accessible tree with `inert` rather than
+ *   unmounted.
+ * - A `summary` line under the header says what the closed body holds, so collapsing it does not
+ *   hide the answer.
+ *
+ * @see docs/components.md
  */
 import React, { useId, useState } from 'react';
 
@@ -23,8 +27,8 @@ interface CollapsibleSectionProps {
   onOpenChange?: (open: boolean) => void;
   /**
    * Body content. Stays mounted while the section is collapsed (hidden by the
-   * `.disclose` height animation and made `inert`), so it keeps its own state —
-   * don't rely on collapsing to reset or unmount it.
+   * `.disclose` height animation and made `inert`), so it keeps its own state.
+   * Collapsing does not reset or unmount it.
    */
   children: React.ReactNode;
   /** Optional count rendered as a small badge next to the title. */

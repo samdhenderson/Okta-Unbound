@@ -1,7 +1,7 @@
 /**
  * @module sidepanel/hooks/useUserMemberships.ruleSource.test
  * @description Where the rule inventory behind "why is this user in this group" comes
- * from (D-029b): the background-owned org snapshot, the same collection every other
+ * from: the background-owned org snapshot, the same collection every other
  * rule-derived surface reads.
  *
  * Two kinds of case. **Characterisation**: when the shared org-rules source and the

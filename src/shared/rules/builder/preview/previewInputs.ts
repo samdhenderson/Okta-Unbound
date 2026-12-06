@@ -1,28 +1,25 @@
 /**
  * @module shared/rules/builder/preview/previewInputs
- * @description The pure glue between the preview's reads and its arithmetic:
- * which groups a condition names, the evaluator's group context built from
- * their rosters, whether another active rule still holds a member, and the
- * sample of who would change.
+ * @description The pure glue between the preview's reads and its arithmetic: which groups a
+ * condition names, the evaluator's group context built from their rosters, whether another
+ * active rule still holds a member, and the sample of who would change.
  *
- * **The group context is complete for what the condition asks.**
- * `RuleGroupContext` promises the evaluator *every* group a user is in, because
- * the membership functions answer both ways. Walking the condition's referenced
- * rosters gives, for each user, exactly which of *those* groups they are in. An
- * id-taking function (`isMemberOfGroup`, `isMemberOfAnyGroup`) asks about
- * nothing else. A name-taking one (`isMemberOfGroupName`, `…StartsWith`,
- * `…Contains`, `isMemberOfAnyGroupName`) asks about every group whose name
- * matches — and the group search `candidateSearch.groupNameQueryOf` builds
- * returns every such group (more, when Okta folds case), so walking the rosters
- * of every group it found, each named as Okta returned it, leaves out only
- * groups the function cannot match — provided the search covers every group
- * type, so name-taking functions wait on `groupSearchCoversEveryType`. For both
- * the context is then whole.
- * `isMemberOfGroupNameRegex`, a computed argument, or an argument no group
- * search bounds gets no context at all, and its membership calls stay
- * `group-membership-fn`.
- *
- * Pure: no I/O, no logging. User ids and group ids are tenant data.
+ * @remarks
+ * - The group context is complete for what the condition asks. `RuleGroupContext` promises
+ *   the evaluator every group a user is in, because the membership functions answer both
+ *   ways. Walking the condition's referenced rosters gives, for each user, exactly which of
+ *   those groups they are in.
+ * - An id-taking function (`isMemberOfGroup`, `isMemberOfAnyGroup`) asks about nothing else,
+ *   so its context is whole.
+ * - A name-taking one (`isMemberOfGroupName`, `…StartsWith`, `…Contains`,
+ *   `isMemberOfAnyGroupName`) asks about every group whose name matches. The group search
+ *   `candidateSearch.groupNameQueryOf` builds returns every such group (more, when Okta folds
+ *   case), so walking the rosters of every group it found, each named as Okta returned it,
+ *   leaves out only groups the function cannot match. That holds only if the search covers
+ *   every group type, so name-taking functions wait on `groupSearchCoversEveryType`.
+ * - `isMemberOfGroupNameRegex`, a computed argument, or an argument no group search bounds
+ *   gets no context at all, and its membership calls stay `group-membership-fn`.
+ * - Pure: no I/O, no logging. User ids and group ids are tenant data.
  */
 import type jsep from 'jsep';
 import {
@@ -110,7 +107,7 @@ export function membershipReferences(
  * One user's group context over the referenced groups.
  *
  * Only valid when {@link MembershipReferences.contextable} held and every
- * referenced roster — each id's, and each group every name search found — was
+ * referenced roster (each id's, and each group every name search found) was
  * read whole. A group a name search found carries the name Okta returned for
  * it; a group named only by id carries the empty string, which no name-taking
  * argument matches (`groupNameQueryOf` refuses an empty one, and a group a
@@ -201,7 +198,7 @@ export type ChangedTotalWithheldReason =
   /** Some member's departure could not be predicted. */
   | 'losses-undetermined';
 
-/** The first changes, and how many there are in all — or why that is not known. */
+/** The first changes, and how many there are in all, or why that is not known. */
 export interface ChangedSample {
   /** The first {@link CHANGED_SAMPLE_SIZE} known changes: joiners, then leavers, per group. */
   readonly sample: readonly MembershipChange[];

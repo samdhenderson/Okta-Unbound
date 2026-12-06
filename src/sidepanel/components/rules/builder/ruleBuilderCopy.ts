@@ -1,11 +1,14 @@
 /**
  * @module sidepanel/components/rules/builder/ruleBuilderCopy
- * @description The builder rung's words for a parse outcome, and the line:column
- * arithmetic behind them.
+ * @description The builder rung's words for a parse outcome, and the line:column arithmetic
+ * behind them.
  *
- * Every gate reads `parseRuleSource`'s reason code and `parseFailureDetail`'s kind, never these strings, so the copy
- * here can be rewritten without moving a decision (`docs/claims.md`). Each sentence
- * states what happened; none guesses at what the admin meant.
+ * @remarks
+ * - Every gate reads `parseRuleSource`'s reason code and `parseFailureDetail`'s kind, never
+ *   these strings, so the copy can be rewritten without moving a decision.
+ * - Each sentence states what happened. None guesses at what the admin meant.
+ *
+ * @see docs/claims.md
  */
 import {
   MAX_EXPRESSION_LENGTH,
@@ -73,8 +76,8 @@ const parseErrorSentence: Record<
 };
 
 /**
- * The sentence for a condition that produced no tree. `empty` has none — an empty
- * editor is a starting state, not a fault.
+ * The sentence for a condition that produced no tree. `empty` has none: an empty editor is
+ * a starting state, not a fault.
  *
  * @param reason - Why `parseRuleSource` produced no tree.
  * @param detail - The classified syntax failure, for a `parse-error`; `null` when there is none.

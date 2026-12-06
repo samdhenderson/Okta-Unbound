@@ -1,17 +1,18 @@
 /**
  * @module sidepanel/hooks/useOktaApi/qualificationSubject
- * @description Load one user as a **qualification subject**: the whole,
- * validated user plus their complete group list, as one declared two-leg plan.
+ * @description Load one user as a **qualification subject**: the whole, validated user
+ * plus their complete group list, as one declared two-leg plan.
  *
- * The only validated `OktaUser` in the codebase comes from `getUserRaw`; a
- * search row is unparsed, and a trimmed profile reaching the evaluator is the
- * bug `docs/claims.md` names. So a subject is always these two requests — never
- * the row the picker handed back — and never fewer.
+ * @remarks
+ * - The only validated `OktaUser` in the codebase comes from `getUserRaw`. A search row is
+ *   unparsed, and a trimmed profile reaching the evaluator is the bug `docs/claims.md`
+ *   names. So a subject is always these two requests, never the row the picker handed
+ *   back, and never fewer.
+ * - Sequential, not `Promise.all`: a missing user makes the group walk pointless, and both
+ *   legs sit under one plan so the activity bar shows one row.
+ * - Logs identifiers and outcomes only.
  *
- * Sequential, not `Promise.all`: a missing user makes the group walk pointless,
- * and both legs sit under one plan so the activity bar shows one row.
- *
- * Logs identifiers and outcomes only.
+ * @see docs/claims.md
  */
 
 import type { CoreApi } from './core';
@@ -30,7 +31,7 @@ const log = createLogger('qualificationSubject');
 /** Which leg of the subject load did not answer. */
 export type QualificationSubjectFailure = 'user-not-found' | 'groups-failed';
 
-/** The subject, or the leg that failed — never a partial subject. */
+/** The subject, or the leg that failed. Never a partial subject. */
 export type QualificationSubjectResult =
   | { readonly ok: true; readonly user: OktaUser; readonly groups: readonly OktaGroup[] }
   | {
@@ -60,7 +61,7 @@ export function createQualificationSubjectOperations(coreApi: CoreApi, getUserRa
    * Load a user and their complete group list under one two-leg plan.
    *
    * @returns The validated user and every group they hold, or the leg that
-   *   failed. `user-not-found` also covers a payload that did not validate —
+   *   failed. `user-not-found` also covers a payload that did not validate:
    *   `getUserRaw` folds both into `null` and logs which.
    */
   const loadQualificationSubject = async (userId: string): Promise<QualificationSubjectResult> =>

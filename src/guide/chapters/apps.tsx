@@ -2,30 +2,26 @@
  * @module guide/chapters/apps
  * @description The Apps chapter: who can reach an app, and through what.
  *
- * The show walks the three routes into an app in four beats: the inventory
- * rows land, a group's Access rows land and the pushed one opens on its
- * mapping, then a person's four rows land with the source of each. The
- * storyboard in `docs/guide.md` names three phases; the second is split in
- * two here so the pushed row lands closed and then opens, the way a click
- * opens it, rather than arriving already open. Three reader scenes follow, one
- * per route, poke-able. Every piece is a real leaf component fed the same
- * fixtures, under the frame rule (`docs/guide.md`): nothing here, or anything
- * it imports, reaches the API, storage, or `chrome`.
+ * @remarks
+ * - The show walks the three routes into an app in four beats: the inventory rows land, a
+ *   group's Access rows land and the pushed one opens on its mapping, then a person's four rows
+ *   land with the source of each. The storyboard in `docs/guide.md` names three phases; the
+ *   second is split in two so the pushed row lands closed and then opens, the way a click opens
+ *   it. Three poke-able reader scenes follow, one per route.
+ * - Every piece is a real leaf component fed the same fixtures, under the frame rule
+ *   (`docs/guide.md`): nothing here, or anything it imports, reaches the API, storage, or
+ *   `chrome`.
+ * - The list scene hands the demo inventory to shared primitives rather than to `AppListItem`,
+ *   because that row counts assignments through the entity cache the moment it opens, and the
+ *   guide may not carry that cache.
+ * - `GroupAppRow` and `UserAppRow` render as `<li>` and take no wrapper, so the Access and Apps
+ *   scenes keep them in one `<ul>` each, as the panel does. `RowList` measures the rows to set
+ *   the markers beside them and lights a row from the list rather than from a wrapper of its own.
+ * - Every frame is the pane's own chrome and no more of it: rows are cards on the stage's canvas,
+ *   each list takes the gap its pane takes (`ROW_GAP`), and the two panes keep the furniture
+ *   they draw above their rows. Nothing is boxed in a card the panel does not have.
  *
- * The list scene hands the demo inventory to shared primitives rather than to
- * `AppListItem`, because that row counts assignments through the entity cache
- * the moment it opens, and the guide may not carry that cache.
- *
- * `GroupAppRow` and `UserAppRow` render as `<li>` and take no wrapper, so the
- * Access and Apps scenes keep them in one `<ul>` each, as the panel does, and
- * `RowList` measures the rows to set the markers beside them and lights a row
- * from the list rather than from a wrapper of its own.
- *
- * Every frame here is the pane's own chrome and no more of it: rows are cards
- * on the stage's canvas because that is where the panel puts them, each list
- * takes the gap its pane takes (`ROW_GAP`), and the two panes keep the
- * furniture they draw above their rows. Nothing is boxed in a card the panel
- * does not have.
+ * @see docs/guide.md
  */
 import React, { useId, useLayoutEffect, useRef, useState } from 'react';
 import ChapterPage, { type ShowSpec } from '../shell/ChapterPage';

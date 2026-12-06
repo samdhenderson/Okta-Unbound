@@ -2,18 +2,17 @@
  * @module sidepanel/export/filter/compile
  * @description Compile condition-builder rows to the Okta expression sent on the wire.
  *
- * The output is the exact string appended as `search=` / `filter=` — the engine
- * URL-encodes it (`export/endpoint.ts`). This module owns the other half of the
- * injection surface: every value is written in the syntax its type requires and
- * nothing else. A string is a JSON string literal (`JSON.stringify`), so a quote,
- * a backslash or a control character in a value is escaped and can never close
- * the literal and append a clause. Numbers, booleans and dates are validated to
- * their exact shape before they are written unquoted or quoted. Attribute paths
- * are never typed by the admin; they come from a descriptor or from a profile
- * schema name that `profileFields.ts` has already validated.
- *
- * Validation is a typed {@link ConditionIssue}, never copy: the footer and the
- * row read the code, and the words live in one map beside the component.
+ * @remarks
+ * - The output is the exact string appended as `search=` / `filter=`. The engine URL-encodes
+ *   it (`export/endpoint.ts`).
+ * - This module owns the injection surface for values. A string is a JSON string literal
+ *   (`JSON.stringify`), so a quote, a backslash or a control character in a value is
+ *   escaped and can never close the literal and append a clause. Numbers, booleans and
+ *   dates are validated to their exact shape before they are written.
+ * - Attribute paths are never typed by the admin. They come from a descriptor or from a
+ *   profile schema name that `profileFields.ts` has already validated.
+ * - Validation is a typed {@link ConditionIssue}, never copy: the footer and the row read
+ *   the code, and the words live in one map beside the component.
  */
 import type { FilterField } from '../types';
 import { isDayCount, wireOperator, type BuilderOperator } from './operators';

@@ -2,13 +2,14 @@
  * @module shared/utils/platform
  * @description The platform's modifier chord, named for the keyboard in front of the reader.
  *
- * The panel's one chord (`useCommandPalette`) accepts ⌘ and Ctrl alike, so the only
- * question is what to *print*: ⌘K on macOS, Ctrl+K everywhere else.
- *
- * The platform comes from User-Agent Client Hints (`navigator.userAgentData.platform`,
- * a structured field Chromium fills in — this is a Chrome extension), not from parsing
- * the user-agent string. Where client hints are absent (a non-Chromium story runner),
- * the legacy `navigator.platform` field stands in. Neither needs a permission.
+ * @remarks
+ * - The panel's one chord (`useCommandPalette`) accepts ⌘ and Ctrl alike. The only question
+ *   is what to print: ⌘K on macOS, Ctrl+K everywhere else.
+ * - The platform comes from User-Agent Client Hints (`navigator.userAgentData.platform`), a
+ *   structured field that Chromium fills in, since this is a Chrome extension. It is not
+ *   parsed from the user-agent string.
+ * - Where client hints are absent (a non-Chromium story runner), the legacy
+ *   `navigator.platform` field stands in. Neither needs a permission.
  */
 
 /** The two keyboards the panel prints a chord for. */
@@ -18,7 +19,7 @@ export type ChordPlatform = 'mac' | 'other';
 export interface PlatformSource {
   /** User-Agent Client Hints, where the browser provides them. */
   userAgentData?: { platform?: string };
-  /** The legacy platform string — `MacIntel`, `Win32`, `Linux x86_64`. */
+  /** The legacy platform string, such as `MacIntel`, `Win32`, or `Linux x86_64`. */
   platform?: string;
 }
 

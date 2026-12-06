@@ -1,30 +1,24 @@
 /**
  * @module sidepanel/selection/verbs/definitions/cleanup
- * @description The membership-hygiene verb: remove every member of the ticked
- * groups whose Okta account is no longer usable.
+ * @description The membership-hygiene verb: removes every member of the ticked groups whose
+ * Okta account is no longer usable.
  *
- * "No longer usable" is three statuses, not one — `DEPROVISIONED`, `SUSPENDED`
- * and `LOCKED_OUT` — and the verb names all three rather than the shorter,
- * commoner, wrong word. A reader who confirms "remove deactivated members" and
- * finds suspended colleagues gone has been misled by a label
- * (`docs/claims.md`).
+ * @remarks
+ * - "No longer usable" is three statuses, not one: `DEPROVISIONED`, `SUSPENDED` and
+ *   `LOCKED_OUT`. The verb names all three rather than the shorter, commoner, wrong word, so a
+ *   reader who confirms "remove deactivated members" does not find suspended colleagues gone.
+ * - The verb reads before it offers to write. How many of a group's members are unusable is not
+ *   a fact the basket holds, so the preflight walks the memberships and counts, and only then
+ *   does the confirm get a number, one that was measured rather than projected. Its `lines`
+ *   are per group, so a reader can see the one group carrying all the removals before agreeing
+ *   to any of them.
+ * - The run removes exactly what was counted. The preflight keeps the members it counted, and
+ *   the run deletes those through the same `membershipRuns.performRemovals` the combination
+ *   verb uses. Every removal is itemised: each one Okta confirmed, each one it refused with its
+ *   typed reason, and each one a stop left unsent, with a CSV row for all of them and one
+ *   History entry per group for what landed.
  *
- * ## Why this verb reads before it offers to write
- *
- * How many of a group's members are unusable is not a fact the basket holds, so
- * there is no honest way to quote the write's cost from the selection alone.
- * The preflight walks the memberships, counts what it finds, and only then does
- * the confirm get a number — one that was measured rather than projected. Its
- * `lines` are per group, so a reader can see the one group carrying all the
- * removals before agreeing to any of them.
- *
- * ## The run removes exactly what was counted
- *
- * The preflight keeps the members it counted, and the run deletes those —
- * through the same `membershipRuns.performRemovals` the combination verb uses —
- * so every removal is itemised: each one Okta confirmed, each one it refused
- * with its typed reason, and each one a stop left unsent, with a row in the CSV
- * for all of them and one History entry per group for what landed.
+ * @see docs/selection-verbs.md
  */
 import type { OktaUser } from '../../../../shared/types';
 import type { SelectionBasket } from '../../selectionStore';
@@ -50,7 +44,7 @@ interface GroupFinding {
   inactive: number;
   /** How many members it has in total. */
   total: number;
-  /** The members holding an unusable status — exactly what the run removes. */
+  /** The members holding an unusable status: exactly what the run removes. */
   members: OktaUser[];
 }
 

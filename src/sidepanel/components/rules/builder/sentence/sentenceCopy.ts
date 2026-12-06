@@ -1,14 +1,17 @@
 /**
  * @module sidepanel/components/rules/builder/sentence/sentenceCopy
- * @description Every word the sentence editor shows, keyed by the codes the
- * sentence lens carries (`shared/rules/builder/sentence`; `docs/claims.md`: a
- * decision never reads copy): operator words, step labels, group modes, the
- * status line after each intent, and the sentence for each refused one.
+ * @description Every word the sentence editor shows: operator words, step labels, group modes,
+ * the status line after each intent, and the sentence for each refused one. Each is keyed by
+ * the codes the sentence lens carries (`shared/rules/builder/sentence`).
  *
- * Each sentence asserts or withholds. A status line states what the edit did;
- * a refusal says the edit was not applied and why. Attribute keys and literal
- * values in a summary are untrusted tenant text: React escapes them, and
- * nothing here logs them.
+ * @remarks
+ * - A decision never reads these strings; it reads the lens's codes.
+ * - Each sentence asserts or withholds. A status line states what the edit did. A refusal says
+ *   the edit was not applied and why.
+ * - Attribute keys and literal values in a summary are untrusted tenant text. React escapes
+ *   them, and nothing here logs them.
+ *
+ * @see docs/claims.md
  */
 import type {
   SentenceEditResult,

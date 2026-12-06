@@ -1,12 +1,12 @@
 /**
  * @module shared/rules/builder/tree/groupEdits
- * @description The expression tree's group-structure edits — insert a child, a
- * group or a group membership; wrap siblings in a group; unwrap a group into
- * its parent — as pure functions from a {@link RuleDoc} and node paths to text
- * patches, or a coded refusal.
+ * @description The expression tree's group-structure edits: insert a child, a group or a
+ * group membership; wrap siblings in a group; unwrap a group into its parent. Each is a pure
+ * function from a {@link RuleDoc} and node paths to text patches, or a coded refusal.
  *
- * A group has no text of its own until it has two children, so a new group is
- * always inserted with its children, and wrapping takes at least two siblings.
+ * @remarks
+ * - A group has no text of its own until it has two children, so a new group is always
+ *   inserted with its children, and wrapping takes at least two siblings.
  */
 
 import { SURFACES, type CatalogName, type RefusalReason } from '../../dialect/catalog';
@@ -71,7 +71,7 @@ export function insertChild(
  * @param groupPath - The group to insert into.
  * @param index - Position among its children.
  * @param kind - The new group's connective.
- * @param children - The new group's children — two or more.
+ * @param children - The new group's children, two or more.
  * @returns The patches, or a refusal (`unprintable` / `group-too-small` for
  *   fewer than two children).
  */
@@ -196,7 +196,7 @@ export function wrapInGroup(
 
 /**
  * Unwrap a group into its parent group: its parentheses go, its children take
- * its place, and — when the two connectives differ — its tokens are
+ * its place, and, when the two connectives differ, its tokens are
  * re-spelled to the parent's, parenthesising a child that would otherwise
  * regroup.
  *

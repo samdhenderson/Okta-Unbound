@@ -1,13 +1,15 @@
 /**
  * @module sidepanel/components/rules/builder/sentence/sentenceContext
- * @description What every part of the sentence editor reads: the editing state
- * and its verbs, the surface, the attributes the pickers list, the group
- * search and names, the drag, the lint findings anchored to rows, and the
- * focused view.
+ * @description What every part of the sentence editor reads: the editing state and its verbs,
+ * the surface, the attributes the pickers list, the group search and names, the drag, the lint
+ * findings anchored to rows, and the focused view.
  *
- * Groups render rows and rows render groups, so the editor root supplies the
- * renderer for a group standing as a row ({@link SentenceContextValue.renderGroup}): the modules never
- * import each other in a cycle, and each is testable under a provider.
+ * @remarks
+ * - Groups render rows and rows render groups, so the editor root supplies the renderer for a
+ *   group standing as a row ({@link SentenceContextValue.renderGroup}). The modules never
+ *   import each other in a cycle, and each is testable under a provider.
+ *
+ * @see docs/rule-builder.md
  */
 import { createContext, useContext, type ReactNode } from 'react';
 import type { GroupNameResolver } from '../../../shared';

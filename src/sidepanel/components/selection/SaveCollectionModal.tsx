@@ -2,41 +2,28 @@
  * @module sidepanel/components/selection/SaveCollectionModal
  * @description The naming step that turns the basket into a saved collection.
  *
- * {@link module:sidepanel/selection/collectionStore}'s module doc states the one
- * thing that separates a collection from a basket: a collection exists **because
- * someone typed a name for it**. This dialog is where that typing happens, and
- * everything in it follows from that — the name field and its checks, which
- * partition of the basket is being kept, and the one storage decision the reader
- * is allowed to make.
+ * @remarks
+ * - A collection exists because someone typed a name for it
+ *   ({@link module:sidepanel/selection/collectionStore}'s module doc). This dialog is where
+ *   that typing happens, and the name field, the partition of the basket being kept and the
+ *   one storage decision all follow from it.
+ * - The name: a blank field disables Save without shouting at a field nobody has filled in
+ *   yet, and only a real fault (too long, already taken) becomes an `error` that replaces
+ *   the `hint`.
+ * - What to save is the whole basket or one kind of it. A kind with nothing ticked is not
+ *   offered at all: an empty partition is absent, never a pill reading `(0)`.
+ * - Remembering display names is the one storage decision with a consequence, so both
+ *   answers state theirs as a fact. Keeping the names writes them to this device
+ *   unencrypted; dropping them costs one `GET /api/v1/users/{id}` per user on reopen.
+ *   Neither sentence estimates a duration.
+ * - `onSave` resolves to the store's {@link SaveOutcome}. A refusal keeps the dialog open
+ *   and is rendered from its reason code through `refusalText`, never by reading a message
+ *   the store wrote for a human.
+ * - Two of the checks here (duplicate, over-length) are deliberately duplicated with the
+ *   store's: this side stops a doomed write before it happens, and the store stays the
+ *   authority regardless of who calls it.
  *
- * ## Three things it asks, and why each is there
- *
- * 1. **The name.** A blank field disables Save without shouting at a field
- *    nobody has filled in yet, and only a real fault (too long, already taken) becomes an `error`
- *    that replaces the `hint`.
- * 2. **What to save.** The whole basket, or one kind of it. A kind with nothing
- *    ticked is not offered at all — an empty partition is absent, never a pill
- *    reading `(0)` (`docs/claims.md`).
- * 3. **Whether to remember display names.** The one storage decision with a
- *    consequence, so both answers state theirs as a fact. Keeping the names
- *    writes them to this device unencrypted; dropping them means the exact
- *    number of requests a reopen costs, because the store's module doc has
- *    already worked that number out — one `GET /api/v1/users/{id}` per user.
- *    Neither sentence estimates a duration: how long four-at-a-time requests
- *    take is not something this dialog knows, and a guessed "about 30 seconds"
- *    is the hedge `docs/claims.md` forbids.
- *
- * ## The refusal comes back from the store, not from a string
- *
- * `onSave` resolves to the store's {@link SaveOutcome}. A refusal keeps the
- * dialog open and is rendered from its **reason code** through
- * `refusalText` — never by reading a message the store wrote for a human.
- * That is what lets both the store's log line and this copy be rewritten
- * without moving a gate (`docs/claims.md`).
- *
- * Two of the checks here (duplicate, over-length) are therefore deliberately
- * duplicated with the store's: this side stops a doomed write before it
- * happens, and the store stays the authority regardless of who calls it.
+ * @see docs/claims.md
  */
 import React, { useMemo, useState } from 'react';
 import { AlertMessage, Button, Checkbox, FilterPill, Input, Modal, typeNounForms } from '../shared';
@@ -61,7 +48,7 @@ export interface SaveCollectionModalProps {
   onClose: () => void;
   /**
    * Per-kind counts of the current basket. Kinds with nothing ticked are
-   * **absent**, not zero — an absent kind gets no pill and is named in no
+   * **absent**, not zero: an absent kind gets no pill and is named in no
    * sentence.
    */
   counts: Partial<Record<SelectionKind, number>>;
@@ -92,7 +79,7 @@ interface KindCount {
  * Why a save was refused, as a sentence.
  *
  * Keyed by reason code rather than derived from any message the store produced:
- * a correctness decision — and the copy hanging off one — never reads a string
+ * a correctness decision, and the copy hanging off one, never reads a string
  * written for a human (`docs/claims.md`).
  *
  * @param refusal - The store's reason code.
@@ -116,7 +103,7 @@ function refusalText(refusal: SaveRefusal): string {
 }
 
 /**
- * Join phrases into an English list — `a`, `a and b`, `a, b and c`.
+ * Join phrases into an English list: `a`, `a and b`, `a, b and c`.
  *
  * @param parts - The phrases, already pluralised.
  * @returns The joined list.
@@ -126,21 +113,19 @@ function joinPhrases(parts: string[]): string {
   return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
 }
 
-/** `12 users`, `3 groups`, `1 policy` — the count with the right form of its noun. */
+/** `12 users`, `3 groups`, `1 policy`: the count with the right form of its noun. */
 const phrase = ({ kind, count }: KindCount): string =>
   `${count.toLocaleString()} ${pluralNoun(count, typeNounForms[kind])}`;
 
-/** `Users`, `Policies` — a pill's label, plural form, sentence-cased. */
+/** `Users`, `Policies`: a pill's label, plural form, sentence-cased. */
 const pillLabel = ({ kind, count }: KindCount): string => {
   const noun = pluralNoun(count, typeNounForms[kind]);
   return `${noun.charAt(0).toUpperCase()}${noun.slice(1)} (${count.toLocaleString()})`;
 };
 
 /**
- * Name the basket, pick what to keep, decide whether display names travel with
- * it — then save, or hear why it could not be.
- *
- * @param props - See {@link SaveCollectionModalProps}.
+ * Name the basket, pick what to keep, and decide whether display names travel with
+ * it. Save, or hear why it could not be.
  *
  * @example
  * ```tsx
@@ -200,7 +185,7 @@ const SaveCollectionModal: React.FC<SaveCollectionModalProps> = ({
   const activeScope: SaveScope =
     scope !== 'all' && !present.some((entry) => entry.kind === scope) ? 'all' : scope;
 
-  /** What `activeScope` actually covers — the sentence's and the checkbox's input. */
+  /** What `activeScope` actually covers: the sentence's and the checkbox's input. */
   const covered = useMemo<KindCount[]>(
     () => (activeScope === 'all' ? present : present.filter((e) => e.kind === activeScope)),
     [activeScope, present],

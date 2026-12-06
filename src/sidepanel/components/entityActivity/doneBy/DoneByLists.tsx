@@ -2,13 +2,15 @@
  * @module sidepanel/components/entityActivity/doneBy/DoneByLists
  * @description The Done-by picture's moment content: the people, groups, apps,
  * and rules, policies and settings a person's actions named, each a history
- * list whose rows open their page and — people, groups and apps — tick into the
+ * list whose rows open their page and, for people, groups and apps, tick into the
  * selection. What the selected stop names leads, under *Named here*.
  *
- * A group's row adds its member count from the org snapshot, stated with when
- * the snapshot read it, and offers one read of the apps it grants, stated as
- * today's. Neither is ever stated as what the group held when the change was
- * made.
+ * @remarks
+ * - A group's row adds its member count from the org snapshot, stated with when the snapshot
+ *   read it, and offers one read of the apps it grants, stated as today's.
+ * - Neither is ever stated as what the group held when the change was made.
+ *
+ * @see docs/activity.md
  */
 import React from 'react';
 import { Button, EntityLink } from '../../shared';

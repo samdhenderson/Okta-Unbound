@@ -4,8 +4,11 @@
  * range and category it reads, the read itself, and this session's recorded
  * request ids for Unbound attribution.
  *
- * A thin composition over {@link module:sidepanel/components/entityActivity/useEntityActivity},
- * so App, User and Group rungs wire their panes identically.
+ * @remarks
+ * - A thin composition over {@link module:sidepanel/components/entityActivity/useEntityActivity},
+ *   so App, User and Group rungs wire their panes identically.
+ *
+ * @see docs/activity.md
  */
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import type { ActivityScope } from '../../activity/activityScope';
@@ -44,11 +47,7 @@ export interface UseEntityActivityPaneResult extends UseEntityActivityResult {
   setCategory: (category: ActivityKind | null) => void;
 }
 
-/**
- * Hold one entity's Activity pane.
- *
- * @param options - See {@link UseEntityActivityPaneOptions}.
- */
+/** Hold one entity's Activity pane. */
 export function useEntityActivityPane({
   scope,
   viewpoint,

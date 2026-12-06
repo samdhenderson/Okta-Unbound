@@ -1,26 +1,26 @@
 /**
  * @module sidepanel/components/panelTop/useExitPresence
- * @description Keeps an overlay mounted for one exit animation after it closes —
- * the launchpad surface folding back into the Menu button — instead of letting it
- * vanish on the frame its `open` flag drops.
+ * @description Keeps an overlay mounted for one exit animation after it closes, such as the
+ * launchpad surface folding back into the Menu button, instead of letting it vanish on the
+ * frame its `open` flag drops. It is the mount-hold `Modal` runs, for a surface that owns no
+ * focus trap.
  *
- * The same mount-hold `Modal` runs, sized for a surface that owns no focus trap:
+ * @remarks
+ * - Opening mounts at once, in the same render, so a caller that focuses into the overlay on
+ *   open finds it attached. Each open bumps `generation`; keying the overlay on it remounts
+ *   it, so its entrance plays on every open, even one that interrupts a close.
+ * - Closing holds the overlay with `closing` set until its exit's `animationend`, or until a
+ *   fallback timer of the exit's duration token plus `--dur-instant` slack, whichever lands
+ *   first. The timer covers an interrupted animation, a `display: none` ancestor, and an
+ *   environment that runs none (jsdom).
+ * - The exit is the root's own animation by default, or the named one
+ *   ({@link ExitPresenceOptions.exitAnimation}) wherever it runs inside.
+ * - Reduced motion, `[data-motion='off']` and a missing stylesheet unmount at once: there is
+ *   no exit to wait for.
+ * - It also holds the value the overlay last rendered while open (`shown`), so a caller whose
+ *   inputs reset on close plays its exit over what was on screen.
  *
- * - **Opening** mounts at once, in the same render, so a caller that focuses
- *   into the overlay on open finds it attached. Each open bumps `generation`;
- *   keying the overlay on it remounts it, so its entrance (the growth out of the
- *   Menu button, the cascade) plays on every open — even one that interrupts a close.
- * - **Closing** holds the overlay with `closing` set until its exit's
- *   `animationend`, or until a fallback timer of the exit's duration token plus
- *   `--dur-instant` slack, whichever lands first. The timer covers an
- *   interrupted animation, a `display: none` ancestor, and an environment that
- *   runs none (jsdom). The exit is the root's own animation by default, or the
- *   named one ({@link ExitPresenceOptions.exitAnimation}) wherever it runs inside.
- * - **Reduced motion, `[data-motion='off']` and a missing stylesheet** unmount
- *   at once: there is no exit to wait for.
- *
- * It also holds the value the overlay last rendered while open (`shown`), so a
- * caller whose inputs reset on close plays its exit over what was on screen.
+ * @see docs/motion.md
  */
 import type React from 'react';
 import { useCallback, useEffect, useState } from 'react';
@@ -40,7 +40,7 @@ export interface ExitPresenceOptions {
 
 /** What {@link useExitPresence} returns. */
 export interface ExitPresence<T> {
-  /** Whether the overlay is in the DOM — open, or closing. */
+  /** Whether the overlay is in the DOM: open, or closing. */
   present: boolean;
   /** Whether the overlay is playing its exit. Set it `inert` for the window. */
   closing: boolean;
@@ -58,10 +58,7 @@ export interface ExitPresence<T> {
 /**
  * Hold an overlay in the DOM through its exit animation.
  *
- * @param open - Whether the overlay is open.
- * @param value - What the overlay renders from — held through the exit.
- * @param options - See {@link ExitPresenceOptions}.
- * @returns See {@link ExitPresence}.
+ * @param value - What the overlay renders from. Held through the exit.
  */
 export function useExitPresence<T>(
   open: boolean,

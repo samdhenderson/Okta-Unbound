@@ -3,7 +3,12 @@
  * @description Who was refused or locked out today, org-wide: people refused at sign-in or
  * MFA, or locked out, counted as people per fifteen minutes on one clock; what
  * two or more of them share; and each person, one press from their own
- * Activity. Read only when asked, one page at a time; held in memory only.
+ * Activity.
+ *
+ * @remarks
+ * - Read only when asked, one page at a time; held in memory only.
+ *
+ * @see docs/activity.md
  */
 import React, { useMemo, useState } from 'react';
 import { ListRow } from '../../shared';

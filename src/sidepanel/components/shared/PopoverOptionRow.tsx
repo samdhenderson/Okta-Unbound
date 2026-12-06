@@ -1,15 +1,16 @@
 /**
  * @module sidepanel/components/shared/PopoverOptionRow
- * @description One `role="option"` row in a `Popover`'s listbox: the label on
- * the left, a short meta on the right, and — for a disabled option — the reason
- * underneath.
+ * @description One `role="option"` row in a `Popover`'s listbox: the label on the left, a short
+ * meta on the right, and, for a disabled option, the reason underneath.
  *
- * The row is a `<div role="option">`, never a `<button>`: focus stays on the
- * popover's search field (or its listbox) and the active row is pointed at with
- * `aria-activedescendant`, so an option must not be focusable or interactive
- * itself — a `<button>` inside `role="option"` is axe's `nested-interactive`.
- * Same call, same reason, as `explorer/PathCombobox`'s rows
- * (`docs/components.md`, "Combobox rows").
+ * @remarks
+ * - The row is a `<div role="option">`, never a `<button>`. Focus stays on the popover's search
+ *   field (or its listbox) and the active row is pointed at with `aria-activedescendant`, so an
+ *   option must not be focusable or interactive itself: a `<button>` inside `role="option"` is
+ *   axe's `nested-interactive`.
+ * - `explorer/PathCombobox`'s rows follow the same rule (`docs/components.md`, "Combobox rows").
+ *
+ * @see docs/components.md
  */
 import React, { useEffect, useRef } from 'react';
 import Icon from './Icon';
@@ -18,9 +19,9 @@ import Icon from './Icon';
 export interface PopoverOption {
   /** Stable key, unique within the popover. Never rendered. */
   id: string;
-  /** What the option does or names. Rendered as React text — tenant text is safe here. */
+  /** What the option does or names. Rendered as React text, so tenant text is safe here. */
   label: React.ReactNode;
-  /** A short fact on the right edge — an attribute's path, a type, a count. */
+  /** A short fact on the right edge: an attribute's path, a type, a count. */
   meta?: string;
   /** Set `meta` in the mono face, for code (`user.department`, `String.toLowerCase`). */
   metaMono?: boolean;

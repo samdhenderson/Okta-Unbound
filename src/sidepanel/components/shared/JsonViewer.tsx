@@ -1,13 +1,15 @@
 /**
  * @module sidepanel/components/shared/JsonViewer
- * @description Response viewer with a Shape/Redacted/Raw switcher, built for the
- * API Explorer.
+ * @description The API Explorer's response viewer, with a Shape, Redacted and Raw switcher.
  *
- * Presentational: it owns only which view is active. The caller (`useApiExplorer`)
- * computes `redacted`/`shape` via `redact.ts`/`shapeInference.ts`.
+ * @remarks
+ * - Presentational. It owns only which view is active. The caller (`useApiExplorer`)
+ *   computes `redacted` and `shape` with `redact.ts` and `shapeInference.ts`.
+ * - It opens on Shape, the view with no values, so a gap in pattern-based redaction cannot
+ *   show in it.
+ * - Raw carries a warning, so it is never mistaken for Redacted.
  *
- * Opens on Shape, the values-free view immune to any gap in pattern-based
- * redaction. Raw carries a warning strip so it is never mistaken for Redacted.
+ * @see docs/api-explorer.md
  */
 import React, { useState } from 'react';
 import Tabs from './Tabs';
@@ -30,8 +32,8 @@ interface JsonViewerProps {
 }
 
 /**
- * Switches between a type-only shape outline, a redacted value tree, and the raw
- * response — with a copy button that always copies whichever view is active.
+ * Switches between a type-only shape outline, a redacted value tree and the raw response.
+ * A copy button always copies whichever view is active.
  *
  * @example
  * ```tsx

@@ -1,16 +1,17 @@
 /**
  * @module sidepanel/components/groups/detail/GroupAppRow
  * @description One app the group is assigned to: what it is, whether it is live,
- * and — behind the disclosure — how it is wired.
+ * and, behind the disclosure, how it is wired.
  *
- * Same shape as `users/UserAppRow` and `members/MemberRow`: two facts in the
- * header, everything else disclosed. Nothing the row shows costs a request —
- * `AppGrant` carries exactly what `GET /api/v1/groups/{id}/apps` returned, and an
- * absent field renders as absent rather than as "Unknown".
- *
- * Security: app labels, sign-on modes and target group names are
- * end-user-controllable Okta data — escaped React text, never logged. The deep
- * link is built by `OpenInOktaLink` from a validated origin plus a validated id.
+ * @remarks
+ * - Same shape as `users/UserAppRow` and `members/MemberRow`: two facts in the header,
+ *   everything else disclosed.
+ * - Nothing the row shows costs a request. `AppGrant` carries exactly what
+ *   `GET /api/v1/groups/{id}/apps` returned, and an absent field renders as absent rather
+ *   than as "Unknown".
+ * - App labels, sign-on modes and target group names are end-user-controllable Okta data:
+ *   they render as escaped React text and are never logged.
+ * - The deep link is built by `OpenInOktaLink` from a validated origin plus a validated id.
  */
 import React, { useId } from 'react';
 import {

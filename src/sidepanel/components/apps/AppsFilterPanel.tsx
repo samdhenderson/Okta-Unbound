@@ -1,18 +1,19 @@
 /**
  * @module sidepanel/components/apps/AppsFilterPanel
- * @description The Applications rung's disclosed filter panel: the status and
- * group-push buckets, and the list sort order.
+ * @description The Applications rung's disclosed filter panel: the status and group-push
+ * buckets, and the list sort order.
  *
- * The other half of the rung's filtering is {@link sidepanel/components/apps/AppsToolbar},
- * which docks inside the action strip's `subRow`; everything here sits behind
- * that row's `FilterToggle`, whose count is what stays visible once this panel
- * closes.
+ * @remarks
+ * - The other half of the rung's filtering is {@link sidepanel/components/apps/AppsToolbar},
+ *   which docks inside the action strip's `subRow`. Everything here sits behind that row's
+ *   `FilterToggle`, whose count is what stays visible once this panel closes.
+ * - Buckets route through the shared {@link FilterPill} and the sort row through
+ *   {@link SortPill}, in the same container recipe the Groups and Rules panels use, so the
+ *   three rungs read as one pattern.
+ * - Fully controlled: the tab shell owns every axis, so the same values drive both this panel
+ *   and the filtered list.
  *
- * Buckets route through the shared {@link FilterPill} and the sort row through
- * {@link SortPill}, in the same container recipe the Groups and Rules panels
- * use, so the three rungs read as one pattern. Fully controlled: the tab shell
- * owns every axis, so the same values drive both this panel and the filtered
- * list.
+ * @see docs/component-primitives.md
  */
 import React from 'react';
 import { FilterPill, SortPill } from '../shared';
@@ -34,7 +35,7 @@ const STATUS_OPTIONS: ReadonlyArray<{ value: AppStatusFilter; label: string }> =
 /**
  * The group-push buckets offered.
  *
- * "Pushes nothing" is scoped to apps with Group Push enabled on purpose — see
+ * "Pushes nothing" is scoped to apps with Group Push enabled on purpose; see
  * {@link AppGroupsFilter} for why a wider reading would be false.
  */
 const GROUPS_OPTIONS: ReadonlyArray<{ value: AppGroupsFilter; label: string }> = [
@@ -50,12 +51,12 @@ const SORT_OPTIONS: ReadonlyArray<{ field: AppSortField; label: string }> = [
 ];
 
 /**
- * How many of this panel's axes the reader has moved off their default — the
+ * How many of this panel's axes the reader has moved off their default: the
  * number on the strip's {@link sidepanel/components/shared/FilterToggle} badge,
  * and the only statement of this panel's state once it is closed.
  *
  * One per axis, never one per pill: `Status: Inactive` is one filter, not three
- * buttons. A non-default sort counts too — a reader who left `Created, newest
+ * buttons. A non-default sort counts too: a reader who left `Created, newest
  * first` on has a list whose order they cannot otherwise explain with the panel
  * shut. `label` ascending is the rung's default order.
  *
@@ -85,7 +86,7 @@ export interface AppsFilterPanelProps {
   onToggleSort: (field: AppSortField) => void;
   /**
    * How many filter axes are away from their default bucket. Gates the
-   * "Clear all" affordance — with nothing applied there is nothing to clear.
+   * "Clear all" affordance: with nothing applied there is nothing to clear.
    * The sort order is not counted here: `onClearFilters` does not reset it.
    */
   activeFilterCount: number;

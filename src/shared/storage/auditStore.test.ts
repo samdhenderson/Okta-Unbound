@@ -390,7 +390,7 @@ describe('AuditStore', () => {
     });
   });
 
-  // `D-032`: the DB predates `actorResolution`, so a row can lack it.
+  // The DB predates `actorResolution`, so a row can lack it.
   // `getHistory` must neither invent a value nor promise one in its type.
   describe('rows persisted before actorResolution existed', () => {
     /**
@@ -400,7 +400,7 @@ describe('AuditStore', () => {
      */
     const requireResolution = (_value: ActorResolution): void => {};
 
-    /** A row as written before `D-013a`: the `actorResolution` key is absent. */
+    /** A row as written before the field existed: the `actorResolution` key is absent. */
     const legacyRow = (): PersistedAuditLogEntry => ({
       id: 'legacy-1',
       timestamp: new Date('2024-11-02T00:00:00.000Z'),
@@ -503,7 +503,7 @@ describe('AuditStore', () => {
     });
 
     it('exports a pre-D-013a row with its stored actor, not the unavailable label', async () => {
-      // The row carries an actor string but no `actorResolution` (D-032). The
+      // The row carries an actor string but no `actorResolution`. The
       // export decides the cell from `performedBy` alone, so it must not be
       // mistaken for an unresolved actor.
       const legacy: PersistedAuditLogEntry = {
@@ -524,9 +524,9 @@ describe('AuditStore', () => {
     });
   });
 
-  // `D-043`: a row read back out of IndexedDB is untrusted — the database is
+  // A row read back out of IndexedDB is untrusted — the database is
   // plaintext, and a row may predate the current shape.
-  describe('malformed rows read back from storage (D-043)', () => {
+  describe('malformed rows read back from storage', () => {
     const goodRow = (): PersistedAuditLogEntry => ({
       id: 'good-1',
       timestamp: new Date('2025-06-01T00:00:00.000Z'),
@@ -574,7 +574,7 @@ describe('AuditStore', () => {
       const degraded = result.find((r) => r.id === 'garbage-actor-resolution');
       // Degraded, not dropped, and not passed through as the garbage string:
       // the field reverts to the "attribution unknown" state a legacy
-      // pre-`D-013a` row reports.
+      // pre-`actorResolution` row reports.
       expect(degraded?.actorResolution).toBeUndefined();
       expect(degraded?.performedBy).toBe('admin@example.com');
 

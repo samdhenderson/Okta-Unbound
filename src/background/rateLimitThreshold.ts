@@ -1,14 +1,17 @@
 /**
  * @module background/rateLimitThreshold
- * @description Learns each connected org's rate-limit warning threshold once and
- * hands it to the global `ApiScheduler`, so the cooldown trigger is the number the
- * org chose rather than a hardcoded default.
+ * @description Learns each connected org's rate-limit warning threshold once and hands it to the
+ * global `ApiScheduler`, so the cooldown trigger is the number the org chose rather than a
+ * hardcoded default.
  *
- * Costs at most one request per org per browser session: the result — including a
- * failure, since Rate Limit Settings is a Super Admin surface and 403 is a stable
- * answer — is memoised in `chrome.storage.session`, which survives worker
- * suspension and dies with the browser. The probe goes through `scheduleRequest`
- * like every other Okta call. Nothing here logs a response body.
+ * @remarks
+ * - Costs at most one request per org per browser session. The result, including a failure, is
+ *   memoised in `chrome.storage.session`, which survives worker suspension and dies with the
+ *   browser. A 403 is a stable answer because Rate Limit Settings is a Super Admin surface.
+ * - The probe goes through `scheduleRequest` like every other Okta call.
+ * - Nothing here logs a response body.
+ *
+ * @see docs/scheduler.md
  */
 
 import type { ApiScheduler } from '../shared/scheduler/apiScheduler';
@@ -126,12 +129,14 @@ async function probe(scheduler: ApiScheduler, origin: string, tabId: number): Pr
  * Make sure the scheduler is using this org's threshold, probing for it once.
  *
  * Safe to call on every inbound request: a memoised org re-applies its stored
- * value, and an in-flight probe is joined rather than duplicated. The returned
- * promise **never rejects** and settles once the org's answer (or its absence) is
- * applied. An interactive request must not wait on it, so `scheduleApiRequest`
- * discards it — a request must not be failed or delayed by an optional refinement
- * of the backoff policy. The background snapshot walk, with no user waiting,
- * awaits it so its first fan-out never dispatches on the default threshold.
+ * value, and an in-flight probe is joined rather than duplicated. An interactive
+ * request must not wait on it, so `scheduleApiRequest` discards the promise: a request
+ * must not be failed or delayed by an optional refinement of the backoff policy. The
+ * background snapshot walk, with no user waiting, awaits it so its first fan-out never
+ * dispatches on the default threshold.
+ *
+ * @returns A promise that **never rejects** and settles once the org's answer (or its
+ * absence) is applied.
  */
 export function ensureRateLimitThreshold(scheduler: ApiScheduler, tabId: number): Promise<void> {
   return (async () => {
@@ -157,8 +162,8 @@ export function ensureRateLimitThreshold(scheduler: ApiScheduler, tabId: number)
 }
 
 /**
- * Forget every memoised threshold. Test seam only — `chrome.storage.session` is
- * per browser session, so production never needs this.
+ * Test seam: clears the in-flight probes. Production never needs it, because
+ * `chrome.storage.session` is per browser session.
  */
 export function resetRateLimitThresholdMemo(): void {
   inFlight.clear();

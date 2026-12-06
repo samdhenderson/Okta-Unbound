@@ -2,14 +2,15 @@
  * @module guide/status
  * @description How settled each part of the product is, in one place.
  *
- * Every chapter carries a chip and the closing roadmap chapter lists whatever
- * is not yet settled. Both read this registry, so they cannot disagree. The
- * vocabulary mirrors the tab map in `docs/product.md`; when that table moves,
- * this file moves with it.
+ * @remarks
+ * - Every chapter's chip and the roadmap chapter's list of unsettled work both read this
+ *   registry, so they cannot disagree.
+ * - The vocabulary mirrors the tab map in `docs/product.md`; when that table moves, this file
+ *   moves with it.
+ * - The chip and the roadmap branch on {@link ChapterStatus}. {@link STATUS_LABEL} is copy
+ *   and can be rewritten freely.
  *
- * A correctness decision never reads a label: the chip and the roadmap branch
- * on {@link ChapterStatus}, and {@link STATUS_LABEL} is copy that can be
- * rewritten freely.
+ * @see docs/guide.md
  */
 import type { ChapterId } from './chapters';
 

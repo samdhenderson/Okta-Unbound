@@ -2,20 +2,17 @@
  * @module sidepanel/hooks/useUserComparison
  * @description Orchestrator for the two-user comparison surface.
  *
- * Composes the search, memberships, apps and group-copy hooks, owns the phase
- * switch (`comparedUser`) and `activeTab`, drives the two reset paths (the
- * surface going away and change-user), and derives the shared/only buckets plus
- * Jaccard similarity for groups and apps.
- *
- * The hook takes an abstract {@link UseUserComparisonOptions.isActive} — "the
- * surface is on screen" — because a host may hide it as a dialog or as a pushed
- * view. Every host keeps the hook mounted while the surface is away, so that flag
- * going false is the only thing preventing a stale comparison from coming back on
- * the next open.
- *
- * The debounced user search is the one thing here that reaches Okta without a
- * click, so it is gated separately on
- * {@link UseUserComparisonOptions.searchEnabled}.
+ * @remarks
+ * - Composes the search, memberships, apps and group-copy hooks, owns the phase switch
+ *   (`comparedUser`) and `activeTab`, drives the two reset paths (the surface going away and
+ *   change-user), and derives the shared/only buckets plus Jaccard similarity for groups and
+ *   apps.
+ * - The hook takes an abstract {@link UseUserComparisonOptions.isActive}, "the surface is on
+ *   screen", because a host may hide it as a dialog or as a pushed view. Every host keeps the
+ *   hook mounted while the surface is away, so that flag going false is the only thing
+ *   preventing a stale comparison from coming back on the next open.
+ * - The debounced user search is the one thing here that reaches Okta without a click, so it
+ *   is gated separately on {@link UseUserComparisonOptions.searchEnabled}.
  */
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
@@ -70,7 +67,7 @@ const NO_ATTRIBUTES: readonly AttributeDescriptor[] = Object.freeze([]);
 /**
  * Union two `profileRuleReads` maps, preserving each map's rule order. The chip
  * beside an attribute answers "does a rule read this?" for the pair, not for the
- * baseline alone — a rule reading `department` to grant the compared user a group
+ * baseline alone: a rule reading `department` to grant the compared user a group
  * the context user lacks is exactly what this tab exists to surface.
  */
 function mergeRuleReads(first: ProfileRuleReads, second: ProfileRuleReads): ProfileRuleReads {
@@ -89,7 +86,7 @@ function mergeRuleReads(first: ProfileRuleReads, second: ProfileRuleReads): Prof
 /** Options for {@link useUserComparison}. */
 export interface UseUserComparisonOptions {
   /**
-   * Whether the comparison surface is on screen — `isOpen` for the dialog host,
+   * Whether the comparison surface is on screen: `isOpen` for the dialog host,
    * "a comparison view is pushed" for the Users tab's view-stack host. Going false
    * triggers a full reset, so the next open/push starts pristine.
    */
@@ -105,13 +102,13 @@ export interface UseUserComparisonOptions {
   contextUser: OktaUser;
   /**
    * The context user's memberships, used to build the group buckets, or
-   * `undefined` when nobody has read them — which here means the read **failed**:
+   * `undefined` when nobody has read them, which here means the read **failed**:
    * the host disables *Compare* while the load is in flight, so this surface is
    * never entered mid-load.
    *
    * It is never substituted with `[]`. The rule evaluator answers every
    * `isMemberOf*` clause two-valued over the list it is given, so an empty list
-   * is the claim *this user is in no groups* — and the cause worklist would go on
+   * is the claim *this user is in no groups*, and the cause worklist would go on
    * to recommend adding them to groups they may already hold. `undefined` makes
    * the comparison blocking instead, through the same `loadError` the compared
    * side already uses.
@@ -122,7 +119,7 @@ export interface UseUserComparisonOptions {
   /**
    * The connected org's origin: the profile schema is cached under
    * `cacheKeys.userSchema(oktaOrigin)` and the display configuration is stored per
-   * org. Absent, both degrade rather than fail — the inventory falls back to the
+   * org. Absent, both degrade rather than fail: the inventory falls back to the
    * user's own profile keys plus `BASE_PROFILE_ATTRIBUTES`.
    */
   oktaOrigin?: string | null;
@@ -132,12 +129,12 @@ export interface UseUserComparisonOptions {
    * Publishes a context user the Attributes tab just saved, so every other surface
    * showing that person sees the new values. The context user is a prop, so only
    * the host that owns it can publish it. Absent, the context column offers no edit
-   * affordance at all — a save nobody publishes leaves the panel rendering values
+   * affordance at all, because a save nobody publishes leaves the panel rendering values
    * Okta no longer holds.
    */
   onContextUserUpdated?: (user: OktaUser) => void;
   /**
-   * A second user already chosen upstream — a forwarded answer that named both
+   * A second user already chosen upstream, such as a forwarded answer that named both
    * people. Fetched once when the surface opens and selected as if picked, so the
    * search phase is skipped. A fetch that fails leaves the search phase in place:
    * the reader picks, rather than seeing a comparison against nobody.
@@ -150,8 +147,7 @@ export interface UseUserComparisonOptions {
  * group-copy concern; owns `comparedUser` (the phase switch) and `activeTab`, the
  * two reset paths, and the derived buckets and similarity.
  *
- * @param options - See `UseUserComparisonOptions`.
- * @returns The comparison view model — see {@link UserComparisonState}. Four
+ * @returns The comparison view model (see {@link UserComparisonState}). These
  *   properties of it are contracts rather than data:
  *
  *   - `loadError` (the baseline's list unread) and `comparedGroupsFailure` (the
@@ -166,7 +162,7 @@ export interface UseUserComparisonOptions {
  *   - `attributeEdit` is always present; a column that may not be edited says so
  *     through `canEdit` rather than by being absent, and the context column is
  *     read-only unless the host supplied `onContextUserUpdated`.
- *   - `causes` is `undefined` until the org rule inventory resolves — "not
+ *   - `causes` is `undefined` until the org rule inventory resolves, meaning "not
  *     computed", which consumers must not render as a finding.
  *   - `attributeRuleReads` is `undefined` on the same grounds, plus whenever either
  *     user's group list is unread: an empty map is the finding *no rule reads any

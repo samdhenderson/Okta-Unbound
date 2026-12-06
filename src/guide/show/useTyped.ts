@@ -2,10 +2,13 @@
  * @module guide/show/useTyped
  * @description A string that arrives one character at a time.
  *
- * A value producer for a real input: the beat that "types" a query renders
- * the same controlled field the panel uses and feeds it this value, so the
- * field's own look, clear button and spinner all behave. One character per
- * `--dur-quick`; under the motion gate the whole string is there at once.
+ * @remarks
+ * - A value producer for a real input. The beat that "types" a query renders the same
+ *   controlled field the panel uses and feeds it this value, so the field's own look, clear
+ *   button and spinner all behave.
+ * - One character per `--dur-quick`. Under the motion gate the whole string is there at once.
+ *
+ * @see docs/motion.md
  */
 import { useEffect, useState } from 'react';
 import { useReducedMotion } from '../../sidepanel/hooks/useReducedMotion';

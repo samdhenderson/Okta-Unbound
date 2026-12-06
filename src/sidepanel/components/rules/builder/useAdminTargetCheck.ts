@@ -2,13 +2,14 @@
  * @module sidepanel/components/rules/builder/useAdminTargetCheck
  * @description The builder's admin-group preflight read, and what it last found.
  *
- * {@link AdminTargetCheckState.check} is what the save and create verbs call at
- * preflight (`selection/verbs/ruleAdminTargets`): it reads the admin roles of the
- * given groups in one tracked operation (`runOperation`, through the scheduler) with
- * the same request the group detail uses (`hooks/groupAdminRoles`). Nothing reads on
- * a pick. The findings are kept here so the envelope section can state them beside
- * the targets — and the save gate can withhold Save — until the group is removed or
- * the next press reads again.
+ * @remarks
+ * - {@link AdminTargetCheckState.check} is what the save and create verbs call at preflight
+ *   (`selection/verbs/ruleAdminTargets`). It reads the admin roles of the given groups in one
+ *   tracked operation (`runOperation`, through the scheduler), with the same request the group
+ *   detail uses (`hooks/groupAdminRoles`).
+ * - Nothing reads on a pick.
+ * - The findings are kept here, so the envelope section can state them beside the targets. The
+ *   save gate can withhold Save until the group is removed or the next press reads again.
  */
 import { useCallback, useState } from 'react';
 import type { useOktaApi } from '../../../hooks/useOktaApi';

@@ -1,16 +1,17 @@
 /**
  * @module sidepanel/components/rules/RuleTargetPicker
- * @description The inline group picker under the rule card's edit-mode rows:
- * type a name, pick a group, and it is staged as **Added**.
+ * @description The inline group picker under the rule card's edit-mode rows: type a name, pick a
+ * group, and it is staged as **Added**.
  *
- * `SearchDropdown` renders its results in flow, so they push the card's footer
- * down rather than floating over it. One search per settled query (300ms
- * debounce). The searcher states the shortest query it answers through
- * {@link GroupSearch.minQuery}: a snapshot-backed one
- * (`useRuleGroupSearch`) matches from one character at zero requests, and Okta's
- * `q=` search, which short-circuits anything shorter, needs two. A searcher that
- * states nothing is taken to be the live one. Groups already on the rule or
- * already staged are left out of the results.
+ * @remarks
+ * - `SearchDropdown` renders its results in flow, so they push the card's footer down rather than
+ *   floating over it.
+ * - It runs one search per settled query (300ms debounce).
+ * - The searcher states the shortest query it answers through {@link GroupSearch.minQuery}. A
+ *   snapshot-backed one (`useRuleGroupSearch`) matches from one character at zero requests, and
+ *   Okta's `q=` search, which short-circuits anything shorter, needs two. A searcher that states
+ *   nothing is taken to be the live one.
+ * - Groups already on the rule or already staged are left out of the results.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { SearchDropdown } from '../shared';
@@ -21,7 +22,7 @@ import type { TargetGroup } from '../../hooks/useRuleTargetEdit';
 export interface GroupHit {
   id: string;
   name: string;
-  /** Okta's group type — `OKTA_GROUP`, `APP_GROUP`. */
+  /** Okta's group type, such as `OKTA_GROUP` or `APP_GROUP`. */
   type?: string;
 }
 
@@ -53,11 +54,7 @@ export interface RuleTargetPickerProps {
 /** The shortest query Okta's live `q=` search answers; `searchGroups` short-circuits shorter. */
 const LIVE_MIN_QUERY = 2;
 
-/**
- * The group picker.
- *
- * @param props - See {@link RuleTargetPickerProps}.
- */
+/** The group picker. */
 const RuleTargetPicker: React.FC<RuleTargetPickerProps> = ({
   searchGroups,
   takenIds,

@@ -1,12 +1,13 @@
 /**
  * @module sidepanel/components/apps/detail/AccessSummary
- * @description The sentence above the Access tree — how many groups, and what
- * fills them — and the people total that sentence cannot give.
+ * @description The sentence above the Access tree (how many groups, and what fills them) and
+ * the people total that sentence cannot give.
  *
- * The number of people is not the sum of the group sizes, because memberships
- * overlap, so it is withheld until asked for. The quiet *Count people* action
- * states its cost before it runs, as a page count when the assigned-user total
- * is already known and per 200 people otherwise — never as a duration.
+ * @remarks
+ * - The number of people is not the sum of the group sizes, because memberships overlap, so it
+ *   is withheld until asked for.
+ * - The quiet *Count people* action states its cost before it runs: as a page count when the
+ *   assigned-user total is already known, per 200 people otherwise, and never as a duration.
  */
 import React from 'react';
 import { LoadingSpinner, TextLink } from '../../shared';

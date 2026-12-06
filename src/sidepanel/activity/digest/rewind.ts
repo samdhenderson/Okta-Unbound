@@ -1,21 +1,21 @@
 /**
  * @module sidepanel/activity/digest/rewind
- * @description Access rewind: a person's groups and apps at any moment in the
- * window, from what the panel already holds today (their groups, their apps)
- * replayed backwards through the membership and assignment changes read.
+ * @description Access rewind: a person's groups and apps at any moment in the window, from
+ * what the panel already holds today (their groups, their apps) replayed backwards through the
+ * membership and assignment changes read.
  *
- * Assert or withhold. A list is stated only when:
- *
- * - today's list is loaded (groups from the Groups pane, apps from a finished
- *   Apps walk);
- * - every change between the moment and now was read (the moment is not older
- *   than the oldest event of an unfinished read); and
- * - the changes agree with today's list — an add for something already absent,
- *   or a remove for something already present, means the cache and the log
+ * @remarks
+ * - A list is stated only when today's list is loaded (groups from the Groups pane, apps from
+ *   a finished Apps walk).
+ * - A list is stated only when every change between the moment and now was read, so the
+ *   moment is not older than the oldest event of an unfinished read.
+ * - A list is stated only when the changes agree with today's list. An add for something
+ *   already absent, or a remove for something already present, means the cache and the log
  *   disagree, and nothing is stated.
+ * - Apps rewind only through app assignment changes read. A group change carries that group's
+ *   apps today (Okta's named grants), labelled as today's.
  *
- * Apps rewind only through app assignment changes read; a group change carries
- * that group's apps *today* (Okta's named grants), labelled as today's.
+ * @see docs/activity.md
  */
 import type { ActivityItem } from '../activityItems';
 import { entityLabel } from './eventFacts';

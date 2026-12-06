@@ -1,24 +1,20 @@
 /**
  * @module sidepanel/components/users/GroupMembershipRow
- * @description One row of the Groups pane: what the group is, one verdict, one
- * source line — and everything else behind the disclosure.
+ * @description One row of the Groups pane: what the group is, one verdict, one source line, and
+ * everything else behind the disclosure.
  *
- * The collapsed row says exactly two things — {@link membershipVerdict}'s badge
- * and `membershipSourceLine`'s sentence. The evidence, the caveat, the proof
- * action and the deep link live inside the disclosure, closed by default because
- * this list is as long as the user has groups.
- *
- * `.disclose` animates `grid-template-rows` with no JS measurement and holds the
- * panel `inert` while collapsed, so nothing inside it is tabbable, announced or
- * clickable until it is open — which is what keeps the proof action off a row
- * nobody has opened.
- *
- * Group names, rule names and condition text are untrusted Okta data: rendered as
- * escaped React text, never logged, and parsed by the shared rule parser only.
- *
- * The row is ticked through `ListRow`'s `selection` — the mark is shown in the
- * list's Select mode and whenever the group is ticked. No `onToggleSelect`, no
- * mark.
+ * @remarks
+ * - The collapsed row says exactly two things: {@link membershipVerdict}'s badge and
+ *   `membershipSourceLine`'s sentence. The evidence, the caveat, the proof action and the deep
+ *   link live inside the disclosure, closed by default because this list is as long as the user
+ *   has groups.
+ * - `.disclose` animates `grid-template-rows` with no JS measurement and holds the panel `inert`
+ *   while collapsed. Nothing inside it is tabbable, announced or clickable until it is open,
+ *   which keeps the proof action off a row nobody has opened.
+ * - Group names, rule names and condition text are untrusted Okta data: rendered as escaped
+ *   React text, never logged, and parsed by the shared rule parser only.
+ * - The row is ticked through `ListRow`'s `selection`, shown in the list's Select mode and
+ *   whenever the group is ticked. With no `onToggleSelect` there is no mark.
  */
 import React, { useId } from 'react';
 import { Badge, IconButton, ListRow, OpenInOktaLink, type GroupNameResolver } from '../shared';
@@ -47,7 +43,7 @@ export interface GroupMembershipRowProps {
    */
   groupContext?: RuleGroupContext;
   /**
-   * Names the group ids {@link groupContext} cannot — the ones this user is not
+   * Names the group ids {@link groupContext} cannot: the ones this user is not
    * in. Built once by the pane; the row fetches nothing.
    */
   resolveGroupName?: GroupNameResolver;
@@ -63,14 +59,14 @@ export interface GroupMembershipRowProps {
   flash?: boolean;
   /**
    * Applications this group grants, when the caller knows them. **Absent is not
-   * empty** — the line is omitted rather than claiming the group grants nothing.
+   * empty**: the line is omitted rather than claiming the group grants nothing.
    */
   appNames?: string[];
   /** Whether the surface can prove a membership at all (a resolver was supplied). */
   proofEnabled: boolean;
   /** Where this row's proof request has got to, or `undefined` before anyone asked. */
   proofOutcome?: MembershipProofOutcome;
-  /** Asks Okta about this one membership — one API call, from a click only. */
+  /** Asks Okta about this one membership: one API call, from a click only. */
   onProve: (membership: GroupMembership) => void;
   /**
    * Whether this group sits in the selection basket. A ticked row paints
@@ -79,7 +75,7 @@ export interface GroupMembershipRowProps {
   selected?: boolean;
   /**
    * Tick or untick this group, called with its id. **Omitted means no checkbox
-   * is rendered at all** — a pane that assembles no cohort draws no control for
+   * is rendered at all**: a pane that assembles no cohort draws no control for
    * one, never a disabled one.
    */
   onToggleSelect?: (groupId: string) => void;

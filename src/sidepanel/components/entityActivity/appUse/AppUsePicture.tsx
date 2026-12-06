@@ -1,9 +1,10 @@
 /**
  * @module sidepanel/components/entityActivity/appUse/AppUsePicture
- * @description The top of an app's Activity: who has it and who uses it. Its
- * sign-ins and refusals on one clock with the changes to the app, and two reads
- * on request — the window's sign-ins, and who it is assigned to — set against
- * each other.
+ * @description The top of an app's Activity: who has it and who uses it. Its sign-ins and
+ * refusals run on one clock with the changes to the app. Two reads happen on request (the
+ * window's sign-ins, and who it is assigned to), and they are set against each other.
+ *
+ * @see docs/activity.md
  */
 import React, { useMemo } from 'react';
 import { markRef, type InstrumentJump } from '../../../activity/instrument';

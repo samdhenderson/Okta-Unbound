@@ -1,17 +1,16 @@
 /**
  * @module shared/rules/builder/sentence/valueIntents
- * @description The sentence editor's value intents — replace a value, change
- * its kind (text, a number, an attribute, joined text, a fallback) — each from
- * a {@link RuleDoc} and a node path to text patches with a status message, or
- * a coded refusal. The step intents (`sentence/stepIntents`) share the
- * type-change rule through {@link withTypeRule}.
+ * @description The sentence editor's value intents: replace a value, change its kind (text, a
+ * number, an attribute, joined text, a fallback). Each takes a {@link RuleDoc} and a node path
+ * and returns text patches with a status message, or a coded refusal.
  *
- * **The type-change rule.** A value that is a condition's subject decides its
- * operator list. When an edit leaves the subject a type its operator does not
- * fit, the condition is rewritten with the type's first offered operator in
- * the same patch: an operator with no right side drops it, `oneOf` makes it a
- * list, and leaving `oneOf` keeps the first item. The status names the
- * operator it reset to.
+ * @remarks
+ * - The type-change rule: a value that is a condition's subject decides its operator list.
+ *   When an edit leaves the subject a type its operator does not fit, the condition is
+ *   rewritten with the type's first offered operator in the same patch. An operator with no
+ *   right side drops it, `oneOf` makes it a list, and leaving `oneOf` keeps the first item.
+ *   The status names the operator it reset to.
+ * - The step intents (`sentence/stepIntents`) share the rule through {@link withTypeRule}.
  */
 
 import type { RuleDoc } from '../document';
@@ -47,7 +46,7 @@ function ownerOf(sentence: Sentence, path: NodePath): SentenceCondition | undefi
 
 /**
  * Run an edit inside a value, then apply the type-change rule to the
- * condition whose subject it is (see the module notes).
+ * condition whose subject it is (see the module remarks).
  *
  * @param doc - The document.
  * @param ctx - The context.

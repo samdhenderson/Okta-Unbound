@@ -98,7 +98,7 @@ describe('searchApps', () => {
 /**
  * The four `AppLookup` outcomes. "Okta says there is no such app" and "we never
  * got an answer" must never be the same value — a throttled or unauthenticated
- * lookup rendering as an authoritative absence is the defect (`D-007a`).
+ * lookup rendering as an authoritative absence is the defect.
  */
 describe('getAppById', () => {
   it('returns the validated entity when Okta answers', async () => {
@@ -465,10 +465,10 @@ describe('getAppGroupAssignments', () => {
 });
 
 /**
- * An id is untrusted input (D-167): one holding `/` must stay a single encoded
+ * An id is untrusted input: one holding `/` must stay a single encoded
  * segment, or it addresses a different endpoint than the operation names.
  */
-describe('hostile ids reach the transport as one encoded segment (D-167)', () => {
+describe('hostile ids reach the transport as one encoded segment', () => {
   it('encodes the app id on the by-id read, the count probes and the group walk', async () => {
     const hostile = 'x/lifecycle/deactivate';
     const makeApiRequest = vi.fn().mockResolvedValue({ success: true, data: [], headers: {} });

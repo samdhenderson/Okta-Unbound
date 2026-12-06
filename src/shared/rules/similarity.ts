@@ -1,17 +1,15 @@
 /**
  * @module shared/rules/similarity
- * @description Pure ordering of rules so similar ones sit next to each other.
+ * @description Pure ordering of rules so similar ones sit next to each other. Reach for it
+ * when a list of rules needs to show alike rules together.
  *
- * Clusters rules that are alike — same or similar match expression, same attribute
- * shape, or same/similar name — and orders the list so each cluster stays
- * contiguous, largest first.
- *
- * Separate from `consolidation.findMergeableRuleGroups`, which surfaces only
- * *identical*-expression rules that are safe to auto-merge. Similarity here is
- * fuzzier and for the human eye, never for a write. Pure and deterministic.
- *
- * @see {@link sortRules}
- * @see {@link clusterSimilarRules}
+ * @remarks
+ * - Rules are alike when they share a similar match expression, the same attribute shape, or
+ *   a similar name. Each cluster stays contiguous, largest first.
+ * - Separate from `consolidation.findMergeableRuleGroups`, which surfaces only
+ *   identical-expression rules that are safe to auto-merge. Similarity here is fuzzier and for
+ *   the human eye, never for a write.
+ * - Pure and deterministic.
  */
 
 import type { FormattedRule } from '../types';
@@ -207,9 +205,9 @@ export function clusterSimilarRules(rules: FormattedRule[]): SimilarRuleCluster[
 /**
  * Order rules for display according to a {@link RuleSortMode}.
  *
- * - `default` — preserve the incoming (load) order.
- * - `name` — alphabetical by name (case-insensitive), id as a stable tiebreak.
- * - `similarity` — group similar rules adjacently (see {@link clusterSimilarRules}).
+ * - `default`: preserve the incoming (load) order.
+ * - `name`: alphabetical by name (case-insensitive), id as a stable tiebreak.
+ * - `similarity`: group similar rules adjacently (see {@link clusterSimilarRules}).
  *
  * Always returns a new array; never mutates the input.
  *

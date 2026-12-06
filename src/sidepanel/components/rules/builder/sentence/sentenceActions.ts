@@ -1,9 +1,15 @@
 /**
  * @module sidepanel/components/rules/builder/sentence/sentenceActions
- * @description The sentence editor's verbs: each runs one lens intent
- * (`shared/rules/builder/sentence/*Intents`) through {@link SentenceEditing.run}
- * with the focus rule (`sentenceFocus`) and the follow-up picker the verb
- * calls for. Components call these; none of them reaches into the tree.
+ * @description The sentence editor's verbs. Components call these instead of editing the tree.
+ *
+ * @remarks
+ * - Each verb runs one lens intent (`shared/rules/builder/sentence/*Intents`) through
+ *   {@link SentenceEditing.run}.
+ * - Each verb passes the focus rule (`sentenceFocus`) and, where the verb calls for one, the
+ *   follow-up picker to open.
+ * - None of the verbs reaches into the tree.
+ *
+ * @see docs/rule-builder.md
  */
 import type { DraftNode } from '../../../../../shared/rules/builder/tree/draft';
 import { nodeAt } from '../../../../../shared/rules/builder/tree/navigate';
@@ -75,11 +81,11 @@ const parentOf = (path: NodePath): NodePath => path.slice(0, -1);
  *
  * @param editing - The editor's state and its `run`.
  * @param top - The group a focused view shows; moves stop at its edge.
- * @returns The verbs.
+ * @returns The verbs, as an object keyed by verb name.
  */
 export function sentenceActions(editing: SentenceEditing, top?: NodePath) {
   const { doc, ctx, sentence, tree, source, run } = editing;
-  /** A row's text as written, `!` included — how a moved row is found again. */
+  /** A row's text as written, `!` included, which is how a moved row is found again. */
   const textOf = (path: NodePath): string => {
     const node = nodeAt(tree, path);
     return node ? source.slice(node.inner[0], node.inner[1]) : '';

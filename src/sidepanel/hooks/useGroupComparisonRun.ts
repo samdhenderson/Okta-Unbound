@@ -1,11 +1,13 @@
 /**
  * @module sidepanel/hooks/useGroupComparisonRun
- * @description Runs one group comparison for the pushed comparison rung: once per
- * set of groups, only while the rung is on screen, with a retry.
+ * @description Runs one group comparison for the pushed comparison rung: once per set of groups,
+ * only while the rung is on screen, with a retry.
  *
- * The rung stays mounted under a hidden tab, so the read is owed rather than run
- * while hidden ({@link useOwedLoad}). A failed read shows no partial answer: an
- * overlap computed from some groups' members would understate every figure.
+ * @remarks
+ * - The rung stays mounted under a hidden tab, so the read is owed rather than run while hidden
+ *   ({@link useOwedLoad}).
+ * - A failed read shows no partial answer: an overlap computed from some groups' members would
+ *   understate every figure.
  */
 import { useCallback, useState } from 'react';
 import { useOwedLoad } from './useOwedLoad';

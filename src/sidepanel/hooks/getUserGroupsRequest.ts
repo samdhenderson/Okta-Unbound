@@ -1,13 +1,13 @@
 /**
  * @module sidepanel/hooks/getUserGroupsRequest
- * @description Scheduler-routed fetch of a user's group memberships, paginated
- * by `Link` header.
+ * @description Scheduler-routed fetch of a user's group memberships, paginated by `Link` header.
  *
- * Every membership is `UNKNOWN`: `/users/{id}/groups` has no `expand=group-rules`
- * analogue, so this endpoint says nothing about how the user joined. That is why
- * `useUserMemberships` is heuristic-only. If Okta ever adds per-membership
- * attribution here, this module is the seam, and
- * `shared/membership/attributionParity.test.ts` pins the current divergence.
+ * @remarks
+ * - Every membership is `UNKNOWN`. `/users/{id}/groups` has no `expand=group-rules` analogue,
+ *   so this endpoint says nothing about how the user joined, and `useUserMemberships` is
+ *   heuristic-only for that reason.
+ * - This module is the seam where per-membership attribution would enter if Okta adds it.
+ *   `shared/membership/attributionParity.test.ts` pins the current divergence.
  */
 
 import type { OktaGroup } from '../../shared/types';
@@ -43,7 +43,7 @@ export interface GetUserGroupsOptions {
   planId?: string;
   /**
    * Called after each page lands with how many have been fetched and whether
-   * Okta says more follow — the hook a plan uses to refine its walk estimate.
+   * Okta says more follow. A plan uses it to refine its walk estimate.
    */
   onPage?: (pagesFetched: number, hasMore: boolean) => void;
 }
@@ -94,7 +94,7 @@ export async function getUserGroupsRequest(
 
     return { success: true, data: memberships, count: memberships.length };
   } catch (error) {
-    // Throws: the paginated group read; its message can be Okta's errorSummary (the failure result still carries it for the UI). Fixed string only (D-187).
+    // Throws: the paginated group read; its message can be Okta's errorSummary (the failure result still carries it for the UI). Fixed string only.
     log.error('getUserGroups error');
     return {
       success: false,

@@ -1,15 +1,15 @@
 /**
  * @module sidepanel/components/members/MemberFilterPanel
- * @description Expandable panel of status, MFA-factor, last-login, and sort controls for the member list.
+ * @description Panel of status, MFA-factor, last-login, and sort controls for the member list.
  *
- * Presentational: it reflects the active {@link MemberFilter} set into pressed
- * pill states and reports every change via callbacks. The MFA scan trigger is
- * inline, next to the factor filters it enables, and the factor controls stay
- * hidden until scan results are supplied.
- *
- * The active-filter chips are **not** here: they sit in the explorer's
- * always-visible control line ({@link ActiveFilterChips}), so the answer to
- * "what is filtering this list?" is not inside the thing you open to find out.
+ * @remarks
+ * - Presentational: it reflects the active `MemberFilter` set into pressed pill states and
+ *   reports every change through callbacks.
+ * - The MFA scan trigger is inline, next to the factor filters it enables. The factor
+ *   controls stay hidden until scan results are supplied.
+ * - The active-filter chips are not here. They sit in the explorer's always-visible control
+ *   line (`ActiveFilterChips`), so the answer to "what is filtering this list?" is not inside
+ *   the thing you open to find out.
  */
 import React from 'react';
 import type { MemberMfaResult, MfaScanStatus } from '../../../shared/types';
@@ -25,7 +25,7 @@ import {
 import type { FactorMode } from '../../hooks/useMemberFilters';
 import { type BreakdownRow, type MemberFilter, type SortField } from './memberAnalytics';
 
-/** Props for {@link MemberFilterPanel}. */
+/** Props for the filter panel. */
 interface MemberFilterPanelProps {
   /** Active facet filters, reflected into pressed pill states. */
   filters: MemberFilter[];

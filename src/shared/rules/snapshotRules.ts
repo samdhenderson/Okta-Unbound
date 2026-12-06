@@ -1,13 +1,12 @@
 /**
  * @module shared/rules/snapshotRules
- * @description Turn the org's raw group rules into the display payload every
- * rules surface reads: formatted rules, the raw rows, aggregate stats, and the
- * conflicts between them.
+ * @description Turn the org's raw group rules into the display payload every rules surface
+ * reads: formatted rules, the raw rows, aggregate stats, and the conflicts between them.
  *
- * One join for every source of raw rules — the org snapshot's `rules`
- * collection and the panel's own paginated walk alike — so no two surfaces can
- * disagree on shape. `detectConflicts` is quadratic in the rule count and runs
- * exactly once per call.
+ * @remarks
+ * - One join serves every source of raw rules (the org snapshot's `rules` collection and the
+ *   panel's own paginated walk), so no two surfaces disagree on shape.
+ * - `detectConflicts` is quadratic in the rule count and runs exactly once per call.
  */
 
 import type { FormattedRule, OktaGroupRule, RuleConflict, RuleStats } from '../types';
@@ -19,7 +18,7 @@ export interface CachedGroupIndex {
   /** Group id → display name, for every group the snapshot holds. */
   nameById: Map<string, string>;
   /**
-   * Every group id the snapshot holds — including the ones with no usable name,
+   * Every group id the snapshot holds, including the ones with no usable name,
    * which {@link CachedGroupIndex.nameById} necessarily drops. A membership
    * question asked of this set must not turn on whether a row happened to carry
    * a `profile.name`.
@@ -56,7 +55,7 @@ const GROUP_ID_IN_EXPRESSION = /\b00g[a-zA-Z0-9]{17}\b/g;
  * The expression is read through `ruleUtils.expressionText`, the shared
  * string-or-`''` guard: `expression.value` is typed `string`, but that is a claim
  * about an Okta response rather than a check of one, and a non-string would throw
- * `.match` out of the caller's `.map` and cost the whole rules surface (D-066).
+ * `.match` out of the caller's `.map` and cost the whole rules surface.
  */
 function groupIdsReferencedBy(rule: OktaGroupRule): string[] {
   const ids = rule.actions?.assignUserToGroups?.groupIds || [];
@@ -74,7 +73,7 @@ function formatWithGroupIndex(
   const groupNameMap = groupIndex.nameById;
 
   // Target ids with no group behind them: a set difference over rows already in
-  // hand, suppressed wholesale unless the group walk finished (D-061).
+  // hand, suppressed wholesale unless the group walk finished.
   // `findRulesWithMissingTargets` owns that gate.
   const missingTargetsByRule = new Map<string, string[]>(
     findRulesWithMissingTargets(
@@ -113,13 +112,13 @@ function formatWithGroupIndex(
 /**
  * Join raw Okta rules into the {@link OrgRulesPayload}.
  *
- * @param rows - Validated raw rules in Okta's shape — the snapshot's `rules`
+ * @param rows - Validated raw rules in Okta's shape: the snapshot's `rules`
  *   collection (zod-parsed by the background walk on write) or a panel walk's
  *   validated pages.
  * @param groupIndex - The snapshot's group index. Present, every rule carries
  *   `groupNames`, `allGroupNamesMap` and (when the group walk finished)
  *   `missingGroupIds`; an empty index is legitimate and labels ids as
- *   themselves. Absent, rules are formatted bare — for callers that read only
+ *   themselves. Absent, rules are formatted bare, for callers that read only
  *   ids and expressions, such as membership analysis.
  * @param currentGroupId - Marks `affectsCurrentGroup`. Omit for an org-wide
  *   payload: baking one group's flag into a shared payload is wrong for every

@@ -1,24 +1,20 @@
 /**
  * @module sidepanel/hooks/useHomeSearch
- * @description Home's jump bar while the panel can reach Okta, and nothing while
- * it cannot.
+ * @description Home's jump bar while the panel can reach Okta, and nothing while it cannot.
  *
- * The search is drawn while Home is live, and while the panel is still finding
- * its Okta tab (so the common open does not shift once the tab is found). With no
- * Okta tab, the session signed out or the tab not answering, it is not drawn:
- * every search it could run would fail, and the panel top already says why, once
- * ({@link module:sidepanel/components/panelTop/ConnectionBanner}).
- *
- * When it goes:
- * - the query goes with it, and any search still in flight is dropped, so a
- *   recovery never brings back answers from before the session ended;
- * - focus that was in it moves to Home's selected kind, rather than falling to
+ * @remarks
+ * - The search is drawn while Home is live, and while the panel is still finding its Okta tab
+ *   (so the common open does not shift once the tab is found). With no Okta tab, the session
+ *   signed out or the tab not answering, it is not drawn: every search it could run would fail,
+ *   and the panel top already says why, once
+ *   ({@link module:sidepanel/components/panelTop/ConnectionBanner}).
+ * - When it goes, the query goes with it and any search still in flight is dropped, so a
+ *   recovery never brings back answers from before the session ended.
+ * - When it goes, focus that was in it moves to Home's selected kind, rather than falling to
  *   the page.
- *
- * Focus on open: the search takes it when Home opens on screen with the search
- * drawn, and the selected kind takes it when Home opens with no search. Either
- * happens once, at mount. The search's later remount on recovery does not take
- * focus: the reader did not ask for it.
+ * - Focus on open: the search takes it when Home opens on screen with the search drawn, and the
+ *   selected kind takes it when Home opens with no search. Either happens once, at mount.
+ * - The search's later remount on recovery does not take focus.
  */
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FocusEvent } from 'react';
 import type { ConnectionStatus } from './useOktaTabContext';

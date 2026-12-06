@@ -1,26 +1,23 @@
 /**
  * @module sidepanel/components/apps/profiles/assignmentProfiles
- * @description The assignment-profile analysis: for one app, which individually
- * assigned users hold a profile a group assignment already gives them, or would
- * give them if they joined one group.
+ * @description The assignment-profile analysis: for one app, which individually assigned users
+ * hold a profile a group assignment already gives them, or would give them if they joined one
+ * group.
  *
- * Pure — no React, no I/O. Input is one completed scan
- * ({@link AssignmentScanData}); output is clusters, the self-check, and one
- * typed outcome per direct user.
- *
- * **The model, and the check on it.** {@link resolveGroupProfile} models how
- * Okta resolves the app profile of a user reached through several groups:
- * per attribute, the value from the highest-priority group (lowest
- * `priority`) that sets it; for an array set to *Combine values across
- * groups*, the union; where no group sets it, the user's Okta→App mapping
- * default (or absent, when unmapped). Okta documents priority and union but not
- * every corner (a blank in a higher-priority group), so the model is checked
- * against what Okta actually holds: the observed profiles of the **group-
- * assigned** users. Any disagreement withholds every group-alignment verdict
- * for the app, with the count as the reason — clusters still stand, because
- * they are read, not modelled.
- *
- * Values are **PII** — render, never log.
+ * @remarks
+ * - Pure, with no React and no I/O. Input is one completed scan ({@link AssignmentScanData});
+ *   output is clusters, the self-check, and one typed outcome per direct user.
+ * - {@link resolveGroupProfile} models how Okta resolves the app profile of a user reached
+ *   through several groups. Per attribute it takes the value from the highest-priority group
+ *   (lowest `priority`) that sets it. For an array set to *Combine values across groups* it
+ *   takes the union. Where no group sets the attribute it takes the user's Okta to App mapping
+ *   default, or absent when unmapped.
+ * - Okta documents priority and union but not every corner (a blank in a higher-priority
+ *   group), so the model is checked against what Okta actually holds: the observed profiles of
+ *   the group-assigned users.
+ * - Any disagreement withholds every group-alignment verdict for the app, with the count as the
+ *   reason. Clusters still stand, because they are read, not modelled.
+ * - Values are PII: render, never log.
  */
 
 import type { GroupType } from '@/shared/types';
@@ -128,7 +125,7 @@ export function resolveGroupProfile(
 /** What a group set gives where the user's value differs. */
 export type GroupSide =
   | { readonly kind: 'value'; readonly value: CanonicalValue }
-  /** The user's mapping default — no group in the set sets the attribute. */
+  /** The user's mapping default: no group in the set sets the attribute. */
   | { readonly kind: 'mapping-default' };
 
 /** One attribute on which a user's profile and a group set's differ. */
@@ -256,12 +253,12 @@ export interface NearMatch {
 /**
  * Where one directly assigned user stands.
  *
- * - `redundant` — already in assigned groups that resolve to exactly their
- *   profile: converting the assignment changes nothing.
- * - `one-group-away` — joining any one of `fits` would resolve to exactly it.
- * - `near` — no exact fit; each match differs on one attribute.
- * - `no-fit` — nothing within one attribute.
- * - `withheld` — an attribute that decides it could not be compared.
+ * - `redundant`: already in assigned groups that resolve to exactly their
+ *   profile, so converting the assignment changes nothing.
+ * - `one-group-away`: joining any one of `fits` would resolve to exactly it.
+ * - `near`: no exact fit; each match differs on one attribute.
+ * - `no-fit`: nothing within one attribute.
+ * - `withheld`: an attribute that decides it could not be compared.
  */
 export type DirectUserOutcome =
   | { readonly kind: 'redundant'; readonly groupIds: readonly string[] }
@@ -415,9 +412,8 @@ function splitMappings(
 /**
  * Analyse one completed scan.
  *
- * @param data - The scan; a partial scan must never reach here — a fit claim
- * needs every membership read.
- * @param options - See {@link AnalyzeOptions}.
+ * @param data - The scan. A partial scan must never reach here, because a fit claim needs every
+ * membership read.
  * @returns Clusters (always), the self-check, and the alignment verdicts.
  */
 export function analyzeAssignmentProfiles(
@@ -484,7 +480,7 @@ export function analyzeAssignmentProfiles(
 }
 
 /**
- * The users each group fits exactly — the *One group away* section, one entry
+ * The users each group fits exactly, for the *One group away* section: one entry
  * per fitting group. A user who fits two groups is under both.
  */
 export function fitsByGroup(

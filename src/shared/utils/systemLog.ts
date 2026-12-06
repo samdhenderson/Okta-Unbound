@@ -1,7 +1,7 @@
 /**
  * @module shared/utils/systemLog
- * @description Facts about Okta's System Log that more than one surface states:
- * the app page's Activity read asks for its window, and Home's task list names it.
+ * @description Facts about Okta's System Log that more than one surface states. The app
+ * page's Activity read asks for its window, and Home's task list names it.
  */
 
 /**

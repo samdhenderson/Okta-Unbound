@@ -29,11 +29,7 @@ interface RowPanelsProps {
   membership?: SentenceMembership;
 }
 
-/**
- * The row's open panel.
- *
- * @param props - See {@link RowPanelsProps}.
- */
+/** The row's open panel. */
 const RowPanels: React.FC<RowPanelsProps> = ({ row, control, menu, membership }) => {
   const { editing } = useSentence();
   const { panel } = control;

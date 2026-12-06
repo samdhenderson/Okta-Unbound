@@ -365,7 +365,7 @@ describe('sync meta', () => {
     expect(meta.complete).toBe(false);
   });
 
-  it('overwrites a failing walk’s status rather than leaving it stale (D-068)', async () => {
+  it('overwrites a failing walk’s status rather than leaving it stale', async () => {
     // A 403-curtailed walk records its status alongside the rest of the outcome.
     await orgSnapshotStore.patchMeta('groups', ORIGIN, { complete: false, status: 403 });
     expect((await orgSnapshotStore.getMeta('groups', ORIGIN)).status).toBe(403);

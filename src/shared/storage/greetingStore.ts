@@ -1,14 +1,14 @@
 /**
  * @module shared/storage/greetingStore
- * @description Whether the first-run show — the panel top's intro — has played.
+ * @description Whether the first-run show (the panel top's intro) has played.
  *
- * One boolean under one `chrome.storage.local` key, written when the intro ends or
- * is skipped (ADR-0012: once, then never again unless asked). The ⌘K "Replay the
- * welcome" command clears it. The key and this module's name date from when the
- * show ended in Home's typed greeting (retired 2026-11-28); they are kept so a
- * reader who has seen the show is not shown it again. Separate from
- * {@link module:shared/storage/welcomeStore}, which records an explicit choice
- * about the guide invitation rather than something the panel did.
+ * @remarks
+ * - One boolean under one `chrome.storage.local` key. It is written when the intro ends or is
+ *   skipped, once, and not again unless asked.
+ * - The ⌘K "Replay the welcome" command clears it.
+ * - The key is kept so a reader who has seen the show is not shown it again.
+ * - This is separate from `shared/storage/welcomeStore`, which records an explicit choice
+ *   about the guide invitation rather than something the panel did.
  */
 import { createLogger } from '../utils/logger';
 
@@ -23,7 +23,7 @@ export async function readGreetingPlayed(): Promise<boolean> {
     const stored = await chrome.storage.local.get(GREETING_PLAYED_STORAGE_KEY);
     return stored[GREETING_PLAYED_STORAGE_KEY] === true;
   } catch {
-    // Throws: chrome.storage.local failures only. Fixed string only (D-187).
+    // Throws: chrome.storage.local failures only. Fixed string only.
     log.error('Failed to read greeting flag');
     return false;
   }
@@ -34,7 +34,7 @@ export async function markGreetingPlayed(): Promise<void> {
   try {
     await chrome.storage.local.set({ [GREETING_PLAYED_STORAGE_KEY]: true });
   } catch {
-    // Throws: chrome.storage.local failures only. Fixed string only (D-187).
+    // Throws: chrome.storage.local failures only. Fixed string only.
     log.error('Failed to write greeting flag');
   }
 }
@@ -44,7 +44,7 @@ export async function resetGreetingPlayed(): Promise<void> {
   try {
     await chrome.storage.local.remove(GREETING_PLAYED_STORAGE_KEY);
   } catch {
-    // Throws: chrome.storage.local failures only. Fixed string only (D-187).
+    // Throws: chrome.storage.local failures only. Fixed string only.
     log.error('Failed to clear greeting flag');
   }
 }

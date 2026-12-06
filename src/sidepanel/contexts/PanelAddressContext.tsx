@@ -1,23 +1,20 @@
 /**
  * @module sidepanel/contexts/PanelAddressContext
- * @description Where the reader is browsing — the **active** tab's view-stack
- * entry, published for the panel's global chrome to read.
+ * @description Where the reader is browsing: the active tab's view-stack entry, published for the
+ * panel's global chrome to read.
  *
- * Every tab stays mounted, so every tab's `PageHeader` is alive at once; only
- * the active one may speak. {@link usePublishAddress} publishes while its
- * caller is active and withdraws on deactivate or unmount, so a hidden tab
- * never leaves a stale entry behind. A withdrawal only clears the entry its own
- * publisher wrote: when one tab deactivates as another activates, the order the
- * two effects run in cannot erase the incoming entry.
- *
- * The publisher and the reader sit on two contexts. A publisher reads only the
- * stable setter, so publishing never re-renders the publisher — which is what
- * lets it publish after every render without looping.
- *
- * Absence is a first-class answer: without a provider (a story, a unit test)
- * publishing is a no-op and {@link usePanelAddress} returns `null`.
- *
- * Nothing in this module logs the ids it carries.
+ * @remarks
+ * - Every tab stays mounted, so every tab's `PageHeader` is alive at once and only the active one
+ *   may speak. {@link usePublishAddress} publishes while its caller is active and withdraws on
+ *   deactivate or unmount, so a hidden tab never leaves a stale entry behind.
+ * - A withdrawal only clears the entry its own publisher wrote. When one tab deactivates as
+ *   another activates, the order the two effects run in cannot erase the incoming entry.
+ * - The publisher and the reader sit on two contexts. A publisher reads only the stable setter, so
+ *   publishing never re-renders the publisher, which is what lets it publish after every render
+ *   without looping.
+ * - Absence is a first-class answer: without a provider (a story, a unit test) publishing is a
+ *   no-op and {@link usePanelAddress} returns `null`.
+ * - Nothing in this module logs the ids it carries.
  */
 import React, { createContext, useContext, useEffect, useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -26,7 +23,7 @@ import type { OktaAdminTarget } from '../../shared/utils/oktaUrl';
 
 /** One crumb between a section's root and the view on screen. */
 export interface PanelAddressCrumb {
-  /** Visible label — the view-stack crumb's own label. */
+  /** Visible label: the view-stack crumb's own label. */
   label: string;
   /** Pops back to this crumb. */
   onSelect?: () => void;
@@ -47,7 +44,7 @@ export interface PanelAddress {
   name?: string;
   /**
    * The label of the pushed view on screen, when the rung is below the section
-   * root — the view stack's own crumb label. Names a pushed rung that describes
+   * root: the view stack's own crumb label. Names a pushed rung that describes
    * no entity (`Compare users`, `Duplicate rules`), and stands in for
    * {@link PanelAddress.name} until the entity has loaded. Absent at the root.
    */
@@ -63,13 +60,14 @@ export interface PanelAddress {
   /** Pops straight to the section root; absent at the root. */
   popToRoot?: () => void;
   /**
-   * The rung's identity inside its tab — the view stack's crumb keys, root first.
-   * Absent for a tab with no stack, whose one place is the section. With {@link PanelAddress.tabId} it names the
-   * place the panel is at, which is what the panel's history records.
+   * The rung's identity inside its tab: the view stack's crumb keys, root first.
+   * Absent for a tab with no stack, whose one place is the section. With
+   * {@link PanelAddress.tabId} it names the place the panel is at, which is what the panel's
+   * history records.
    */
   place?: string;
   /**
-   * Puts this exact rung back from anywhere — the panel's Back. Absent for a tab
+   * Puts this exact rung back from anywhere: the panel's Back. Absent for a tab
    * with no stack, where going back is going to the section.
    */
   restore?: () => void;

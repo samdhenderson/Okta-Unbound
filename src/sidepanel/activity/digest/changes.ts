@@ -1,20 +1,22 @@
 /**
  * @module sidepanel/activity/digest/changes
- * @description Changes folded by what the events share, over everything read —
- * not by whether they sit next to each other in the list. First match wins:
+ * @description Changes folded by what the events share, over everything read, not by whether
+ * they sit next to each other in the list. It is pure and display-only.
  *
- * 1. **Request** — two or more events with one `transaction.id`: one Okta
- *    request. Exact. A `JOB` transaction is an import or background job.
- * 2. **Rule** — two or more events of one type driven by one group rule
- *    (`triggeredByGroupRuleId`) on one local day.
- * 3. **Sync** — two or more profile updates by Okta itself (no rule, no person)
- *    on one local day: profile refreshes at sign-in or from a directory.
- * 4. **Repeat** — three or more events of one type by one attributed actor with
- *    one outcome and reason, on one local day ("Profile push failed ×6").
+ * @remarks
+ * - Folds are tried in this order and the first match wins.
+ * - **Request**: two or more events with one `transaction.id`, which is one Okta request. This
+ *   is exact. A `JOB` transaction is an import or background job.
+ * - **Rule**: two or more events of one type driven by one group rule
+ *   (`triggeredByGroupRuleId`) on one local day.
+ * - **Sync**: two or more profile updates by Okta itself (no rule, no person) on one local
+ *   day: profile refreshes at sign-in or from a directory.
+ * - **Repeat**: three or more events of one type by one attributed actor with one outcome and
+ *   reason, on one local day ("Profile push failed ×6").
+ * - A fold's count is the events read, never an estimate of a job's size, and a fold never
+ *   claims one event caused another, only that they shared a request, a rule or a day.
  *
- * Pure and display-only: a fold's count is the events read, never an estimate
- * of a job's size, and a fold never claims one event caused another — only that
- * they shared a request, a rule or a day.
+ * @see docs/activity.md
  */
 import {
   actorKey,

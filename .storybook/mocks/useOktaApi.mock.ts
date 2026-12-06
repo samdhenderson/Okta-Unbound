@@ -124,7 +124,7 @@ export function makeUseOktaApiValue(overrides: UseOktaApiValue = {}): UseOktaApi
       },
     ),
     // Audit attribution. `null` is the honest default — a story has no signed-in
-    // admin — and callers must never substitute a placeholder identity (D-013b).
+    // admin — and callers must never substitute a placeholder identity.
     getCurrentUser: asyncFn(null),
 
     // Group operations
@@ -151,9 +151,9 @@ export function makeUseOktaApiValue(overrides: UseOktaApiValue = {}): UseOktaApi
     executeBulkOperation: asyncFn(),
     searchGroups: asyncFn([]),
     getGroupById: asyncFn(null),
-    // One membership, one call, asked only when a reader presses "Prove it"
-    // (ADR-0031). `null` means "no proof was obtained", which the UI renders as
-    // unproven — never as "assigned directly" (ADR-0020).
+    // One membership, one call, asked only when a reader presses "Prove it".
+    // `null` means "no proof was obtained", which the UI renders as
+    // unproven — never as "assigned directly".
     getMembershipRuleProof: asyncFn(null),
 
     // User operations
@@ -176,7 +176,7 @@ export function makeUseOktaApiValue(overrides: UseOktaApiValue = {}): UseOktaApi
     // what `getUserById`'s six-field projection deliberately is not.
     getUserRaw: asyncFn(null),
     // A qualification subject — the whole user plus their complete group list
-    // as one two-leg plan (ADR-0010). The benign default is the user-not-found
+    // as one two-leg plan. The benign default is the user-not-found
     // leg, so a story that wants a verdict overrides it with `{ ok: true, … }`.
     loadQualificationSubject: asyncFn({ ok: false, reason: 'user-not-found' }),
     // The extension's one profile write. Three-state by design: an 'unknown'
@@ -184,14 +184,14 @@ export function makeUseOktaApiValue(overrides: UseOktaApiValue = {}): UseOktaApi
     updateUserProfile: asyncFn({ outcome: 'saved' }),
 
     // App inventory operations (read-only: Apps tab + app Overview enrichment)
-    // `AppLookup`, not a nullable app (D-007a): `missing` is the neutral default
+    // `AppLookup`, not a nullable app: `missing` is the neutral default
     // — Okta positively answering "no such app" — and is what the previous
     // `null` meant to every caller.
     getAppById: asyncFn({ kind: 'missing' }),
     getAppAssignmentCounts: asyncFn(null),
     // Fallback for naming an app's granting group when the `expand=user/{id}`
     // embed named none. Linear in app count, so it is gated behind an explicit
-    // per-row action rather than a list load (ADR-0031).
+    // per-row action rather than a list load.
     getAppGroupAssignments: asyncFn([]),
 
     // SAML trace (Explorer's SAML pane). The benign default is "that app has no

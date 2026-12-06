@@ -1,12 +1,13 @@
 /**
  * @module sidepanel/components/shared/dragGuard
- * @description The one rule every native drag in a row of fields obeys: a drag
- * that starts inside a text field is a text selection, not a move.
+ * @description The one rule every native drag in a row of fields obeys: a drag that starts
+ * inside a text field is a text selection, not a move.
  *
- * A `draggable` row holding an `Input` otherwise steals the reader's
- * click-and-drag-to-select and drags the whole row instead. `DragHandle` applies
- * it to its own `dragstart`; a caller that makes a whole row draggable applies
- * {@link guardDragStart} to the row's.
+ * @remarks
+ * - A `draggable` row holding an `Input` would otherwise take the reader's click-and-drag
+ *   selection and drag the whole row.
+ * - `DragHandle` applies the guard to its own `dragstart`. A caller that makes a whole row
+ *   draggable applies `guardDragStart` to the row.
  */
 import type React from 'react';
 

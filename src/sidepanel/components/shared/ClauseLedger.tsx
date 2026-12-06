@@ -1,16 +1,15 @@
 /**
  * @module sidepanel/components/shared/ClauseLedger
- * @description Explains a rule condition against one user as a tree —
- * `explainRuleExpression`'s `tree` projection rendered with its `&&`/`||`
- * structure intact, so nested alternatives keep their grouping.
+ * @description Explains a rule condition against one user as a tree: `explainRuleExpression`'s
+ * `tree` projection rendered with its `&&`/`||` structure intact, so nested alternatives keep
+ * their grouping.
  *
- * A clause the evaluator could not resolve renders neutrally with a
- * plain-language reason, never the `danger` treatment reserved for a clause that
- * resolved to `false`; the raw view likewise prints the reason rather than
- * rounding "cannot tell" to `false`.
- *
- * `expression` and every value the tree carries are untrusted tenant data,
- * rendered through React's escaping only; this module logs nothing.
+ * @remarks
+ * - A clause the evaluator could not resolve renders neutrally with a plain-language reason,
+ *   never the `danger` treatment reserved for a clause that resolved to `false`. The raw view
+ *   likewise prints the reason rather than rounding "cannot tell" to `false`.
+ * - `expression` and every value the tree carries are untrusted tenant data, rendered through
+ *   React's escaping only. This module logs nothing.
  */
 import React from 'react';
 import StableWidth from './StableWidth';
@@ -27,21 +26,24 @@ import type { OktaUser } from '../../../shared/types';
 /** Props for {@link ClauseLedger}. */
 export interface ClauseLedgerProps {
   /**
-   * The rule's condition expression — untrusted Okta rule text. Callers read it
+   * The rule's condition expression, untrusted Okta rule text. Callers read it
    * as `rule.conditionExpression || rule.conditions?.expression?.value || ''`.
    */
   expression: string;
   /** The user the condition is explained against. Their profile values drive every leaf. */
   user: OktaUser;
   /**
-   * The user's **complete** group list — turns every `isMemberOf*` clause from a
+   * The user's **complete** group list. It turns every `isMemberOf*` clause from a
    * neutral "not evaluated" into a real pass/fail. Omit it rather than passing a
-   * subset; see {@link UseClauseLedgerOptions.groupContext}.
+   * subset; see `UseClauseLedgerOptions.groupContext`.
    */
   groupContext?: RuleGroupContext;
   /** Cap on the clause rows / tree leaves. Defaults to the explainer's own default. */
   maxClauses?: number;
-  /** Names group ids the {@link groupContext} cannot. Feeds a two-source merge in {@link UseClauseLedgerOptions.resolveGroupName}. */
+  /**
+   * Names group ids the `groupContext` cannot. Feeds a two-source merge in
+   * `UseClauseLedgerOptions.resolveGroupName`.
+   */
   resolveGroupName?: GroupNameResolver;
   /** Initial state of the raw/tree toggle. Defaults to `false` (tree view). */
   defaultShowRaw?: boolean;

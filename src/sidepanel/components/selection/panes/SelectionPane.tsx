@@ -1,40 +1,26 @@
 /**
  * @module sidepanel/components/selection/panes/SelectionPane
- * @description The Selection rung's **Selection** pane — the roster of what is
- * currently ticked, one `DetailSection` per **non-empty** kind in a stable
- * declared order, each with its entries and a partition-scoped `Clear`.
+ * @description The Selection rung's **Selection** pane: the roster of what is currently
+ * ticked, one `DetailSection` per **non-empty** kind in a stable declared order, each with
+ * its entries and a partition-scoped `Clear`.
  *
- * An empty kind never appears: the basket's own `counts` already omits it, and
- * this pane does not reintroduce the zero (`docs/claims.md`, "absent is not
- * zero").
+ * @remarks
+ * - An empty kind never appears: the basket's own `counts` already omits it, and this pane
+ *   does not reintroduce the zero.
+ * - `Clear` empties that whole partition and nothing re-ticks it, so it has no more of an
+ *   undo than `Clear all`. It goes through the same confirm `Modal` shape as
+ *   `SelectionActionBar`'s `Clear all`, naming the partition and its size. The confirm is
+ *   owned here because its object is one section's data, not the page.
+ * - A `convert` verb (*Add these groups' members to the user selection*) shapes the
+ *   selection rather than Okta, so it sits beside the list it changes rather than in
+ *   Actions. Every converter is additive by construction: the verb contract hands it
+ *   `addMany` and nothing else, so no converter can untick its own source.
+ * - The converter strip is omitted when nothing in it can run, rather than standing empty
+ *   above the roster. A verb with no object is not shown.
+ * - A section's title always states the real partition count; under an active query the
+ *   section adds `Showing 3 of 12.` beneath it.
  *
- * ## Clearing a partition asks first
- *
- * `Clear` empties that whole partition and nothing re-ticks it for you — a
- * 1,200-person cohort assembled over twenty minutes is gone on one press, with
- * no more of an undo than `Clear all` has. So it goes through the same confirm
- * `Modal` shape as `SelectionActionBar`'s `Clear all`, naming the partition and
- * its size rather than the whole basket. The confirm is owned here because its
- * object is one section's data, not the page.
- *
- * ## Converters sit with the roster they edit
- *
- * A `convert` verb — *Add these groups' members to the user selection* — shapes
- * the selection rather than Okta, so it belongs beside the list it changes
- * rather than in Actions among the verbs that spend requests on the org. Every
- * converter is additive by construction: the verb contract hands it `addMany`
- * and nothing else, so no converter can untick its own source.
- *
- * The converter strip is **omitted** when nothing in it can run, rather than
- * standing empty above the roster — an unavailable verb has no object, and a
- * verb with no object is not shown (`docs/claims.md`).
- *
- * ## Counts that stay true under a filter
- *
- * A section's title always states the **real** partition count; under an active
- * query the section adds `Showing 3 of 12.` beneath it. A title that quietly
- * became a filtered count would be the confidently-wrong number
- * `docs/claims.md` forbids.
+ * @see docs/claims.md
  */
 import React, { useState } from 'react';
 import {
@@ -55,7 +41,7 @@ import type { BasketVerb } from '../../../selection/verbs/types';
 import type { SelectionBasket, SelectionKind } from '../../../selection/selectionStore';
 
 /**
- * The pane's section order — people-shaped kinds lead, matching
+ * The pane's section order: people-shaped kinds lead, matching
  * `SelectionSummaryButton`'s `KIND_ORDER` so the chrome's breakdown and this
  * roster never disagree about which kind reads first.
  */
@@ -85,8 +71,6 @@ export interface SelectionPaneProps {
 /**
  * The roster of the selection basket: one section per non-empty kind, a remove
  * control per entry, and a confirmed per-partition `Clear`.
- *
- * @param props - See {@link SelectionPaneProps}.
  */
 const SelectionPane: React.FC<SelectionPaneProps> = ({
   basket,

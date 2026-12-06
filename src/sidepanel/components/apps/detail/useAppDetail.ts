@@ -1,17 +1,15 @@
 /**
  * @module sidepanel/components/apps/detail/useAppDetail
- * @description Everything the app detail rung reads on open, held by the Apps
- * tab rather than by the rung: the header's facts and the Access pane share
- * these reads, and the header is the tab's.
+ * @description Everything the app detail rung reads on open, held by the Apps tab rather than
+ * by the rung.
  *
- * Opening an app spends, at most:
- *
- * - **0 requests** for the Access answer when the org snapshot walked the app's
- *   group assignments; otherwise one per 200 assigned groups.
- * - **1 request** for the signing certificate, on an app with a signing key.
- *
- * *Count people* (one request per 200 people) runs only when asked. Every read
- * waits on the tab being visible, and a cached answer is served first.
+ * @remarks
+ * - The header's facts and the Access pane share these reads, and the header is the tab's.
+ * - Opening an app spends, at most: 0 requests for the Access answer when the org snapshot
+ *   walked the app's group assignments (otherwise one per 200 assigned groups), and 1 request
+ *   for the signing certificate, on an app with a signing key.
+ * - *Count people* (one request per 200 people) runs only when asked.
+ * - Every read waits on the tab being visible, and a cached answer is served first.
  */
 import { useCallback, useMemo } from 'react';
 import { cacheKeys, TTL_LONG } from '../../../cache/keys';
@@ -30,7 +28,7 @@ import { useAppAccess, type UseAppAccessResult } from './useAppAccess';
 import { useAppRead } from './useAppRead';
 import { usePeopleCount, type UsePeopleCountResult } from './usePeopleCount';
 
-/** The reads this hook issues — a slice of the `useOktaApi` facade. */
+/** The reads this hook issues: a slice of the `useOktaApi` facade. */
 export type AppDetailApi = Pick<
   ReturnType<typeof useOktaApi>,
   'listAppGroupAssignments' | 'getAppSigningKeys' | 'countAppAssignmentScopes'
@@ -65,8 +63,6 @@ export interface UseAppDetailResult {
 
 /**
  * Hold the open app's reads.
- *
- * @param options - See {@link UseAppDetailOptions}.
  */
 export function useAppDetail({
   app,

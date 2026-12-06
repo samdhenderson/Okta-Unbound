@@ -1,19 +1,18 @@
 /**
  * @module sidepanel/selection/verbs/ruleTargetsOutcome
- * @description The sentences a rule-target edit (and its undo) states: the
- * confirm's per-group lines, the running stage's step labels, and what the
- * results say happened.
+ * @description The sentences a rule-target edit (and its undo) states: the confirm's per-group
+ * lines, the running stage's step labels, and what the results say happened.
  *
- * Pure. Every function here reads a **code** — a {@link RuleTargetWriteResult},
- * an {@link UndoOutcome}, a step status — and returns copy. Nothing reads a
- * sentence back, so the copy can be rewritten without moving a gate
- * (`docs/claims.md`).
+ * @remarks
+ * - Pure. Every function here reads a code (a {@link RuleTargetWriteResult}, an
+ *   {@link UndoOutcome}, a step status) and returns copy. Nothing reads a sentence back, so the
+ *   copy can be rewritten without moving a gate (`docs/claims.md`).
+ * - An unconfirmed write is said as unconfirmed, never as failed. A save Okta did not confirm may
+ *   have landed, and a reader told it was rejected would retry something that is already there.
+ * - The member-consequence lines come from `shared/rules/ruleTargetFacts`, which holds both
+ *   variants of every fact still pending verification.
  *
- * An unconfirmed write is said as unconfirmed, never as failed: a save Okta did
- * not confirm may have landed, and a reader told it was rejected would retry
- * something that is already there. The member-consequence lines come from
- * `shared/rules/ruleTargetFacts`, which holds both variants of every fact still
- * pending verification.
+ * @see docs/rule-builder.md
  */
 import { pluralize, type NounForms } from '@/shared/utils/plural';
 import { diffGroupIds, type BlockReason, type TargetEditStep } from '@/shared/rules/ruleTargets';
@@ -34,10 +33,10 @@ const SECOND: NounForms = { one: 'second', other: 'seconds' };
  * A next step the results may offer. A code; the label lives in
  * {@link FOLLOW_UP_COPY}.
  *
- * - `undo` — run the edit again with the previous list.
- * - `resume` — turn the rule back on after a resume that did not land.
- * - `review` — reload the rule and look at what it holds now.
- * - `back-to-edit` — close the results; the staged change is still in the card.
+ * - `undo`: run the edit again with the previous list.
+ * - `resume`: turn the rule back on after a resume that did not land.
+ * - `review`: reload the rule and look at what it holds now.
+ * - `back-to-edit`: close the results; the staged change is still in the card.
  */
 export type RuleTargetFollowUpKind = 'undo' | 'resume' | 'review' | 'back-to-edit';
 
@@ -95,7 +94,7 @@ export function joinNames(ids: readonly string[], names: Readonly<Record<string,
 
 /**
  * One line per group the change adds or removes, each with what it does to
- * people — additions first, the order the reader staged them in the card.
+ * people. Additions come first, in the order the reader staged them in the card.
  *
  * @param fromIds - The groups the rule has.
  * @param toIds - The groups it will have.
@@ -118,7 +117,7 @@ export function changeLines(
  *
  * @param now - The rule as just read.
  * @param expected - The groups (and name) the reader was working from.
- * @param leftPhrase - How the expected count is introduced — *Your edit left* for
+ * @param leftPhrase - How the expected count is introduced: *Your edit left* for
  *   an undo, *This view loaded* for an edit.
  * @param names - Display names by id.
  */
@@ -151,7 +150,7 @@ export function driftLines(
  *
  * @param step - Which write.
  * @param status - Where it stands.
- * @param ruleId - The rule's id — identifiers and counts only.
+ * @param ruleId - The rule's id. Identifiers and counts only.
  * @param groupCount - How many target groups the save sends.
  */
 export function stepLabel(
@@ -236,7 +235,6 @@ export interface DescribeTargetWriteInput {
  * What an edit's results say.
  *
  * @param result - What the executor reported.
- * @param input - See {@link DescribeTargetWriteInput}.
  */
 export function describeTargetWrite(
   result: RuleTargetWriteResult,
@@ -352,7 +350,7 @@ export function describeTargetWrite(
  *
  * @param outcome - What `useUndoAction.undo` reported.
  * @param ruleName - The rule's name.
- * @param expected - The groups (and name) the edit left — what the undo expected to find.
+ * @param expected - The groups (and name) the edit left: what the undo expected to find.
  * @param names - Display names by id.
  */
 export function describeTargetUndo(

@@ -1,13 +1,15 @@
 /**
  * @module guide/GuideApp
- * @description The guide's root: reads the hash, renders that chapter in the shell.
+ * @description The guide's root. Reads the hash and renders that chapter in the shell.
  *
- * Changing chapter scrolls the page to the top, since a reader who clicked
- * "Next" at the bottom of one chapter expects to start at the top of the next.
+ * @remarks
+ * - Changing chapter scrolls the page to the top, since a reader who clicks "Next" at the
+ *   bottom of a chapter expects to start the next one at its top.
+ * - Section stepping is installed here because this is the one place that sees every
+ *   chapter and owns the scroll on a chapter change. That is the moment the stepping's
+ *   gesture lock has to be cleared.
  *
- * It is also where the section stepping is installed, because it is the one place
- * that sees every chapter and already owns the scroll on a chapter change, which
- * is the moment the stepping's gesture lock has to be cleared.
+ * @see docs/guide.md
  */
 import React, { Suspense, useEffect } from 'react';
 import { CHAPTER_COMPONENTS } from './chapters/index';

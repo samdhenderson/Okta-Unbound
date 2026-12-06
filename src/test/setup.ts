@@ -1,3 +1,14 @@
+/**
+ * @module test/setup
+ * @description Global Vitest setup: the Testing Library matchers, per-test cleanup, and a
+ * stubbed `chrome` API and `fetch`.
+ *
+ * @remarks
+ * - Runs before each test file. After every test it resets the module-level entity and
+ *   current-user caches, so cached data never suppresses a fetch in the next test.
+ *
+ * @see docs/testing.md
+ */
 import '@testing-library/jest-dom';
 import { afterEach, vi } from 'vitest';
 import { cleanup, configure } from '@testing-library/react';

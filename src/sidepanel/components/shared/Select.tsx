@@ -1,16 +1,17 @@
 /**
  * @module sidepanel/components/shared/Select
- * @description Controlled native `<select>` dropdown built from an options array, with label + error state.
+ * @description A controlled native `<select>` dropdown built from an options array, with a
+ * label and an error state. Use it over a raw `<select>`; for free text use `Input`.
  *
- * `onChange` receives the chosen option value (not the event). Use over a raw
- * `<select>`; for free text use `Input`.
+ * @remarks
+ * - `onChange` receives the chosen option value, not the event.
+ * - The browser's own arrow is turned off (`appearance-none`) and replaced with the registry's
+ *   `chevron-down`, inset from the border. Chrome draws its native arrow flush against the
+ *   padding, and the native box does not follow the padding the way an `<input>` does.
+ * - Turning the native arrow off is what lets {@link SelectProps.size} use the same scale as
+ *   `Input`'s, so a `Select` and an `Input` of one size are the same height side by side.
  *
- * The browser's own arrow is turned off (`appearance-none`) and replaced with the
- * registry's `chevron-down`, inset from the border. Chrome draws its native arrow
- * flush against the padding, and that native box also does not follow the padding
- * the way an `<input>` does. Turning it off is what lets {@link SelectProps.size}
- * use the same scale as `Input`'s, so a `Select` and an `Input` of one size are the
- * same height when they sit side by side.
+ * @see docs/components.md
  */
 import React from 'react';
 import Icon from './Icon';

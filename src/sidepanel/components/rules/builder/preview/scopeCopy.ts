@@ -1,13 +1,16 @@
 /**
  * @module sidepanel/components/rules/builder/preview/scopeCopy
- * @description Every sentence the group-scoped preview puts on screen: the
- * offer, the group's size and holding mode, the walk's progress and ending, and
- * the re-read an edit can need. Keyed by codes and counts; nothing branches on a
- * string here (`docs/claims.md`).
+ * @description Every sentence the group-scoped preview puts on screen: the offer, the
+ * group's size and holding mode, the walk's progress and ending, and the re-read an edit can
+ * need.
  *
- * Every count is said as a count of the group, by name, and org-wide totals are
- * named as withheld with their reason. Group names are tenant data, rendered by
- * React.
+ * @remarks
+ * - Keyed by codes and counts. Nothing branches on a string here.
+ * - Every count is said as a count of the group, by name, and org-wide totals are named as
+ *   withheld with their reason.
+ * - Group names are tenant data, rendered by React.
+ *
+ * @see docs/claims.md
  */
 import { pluralize } from '../../../../../shared/utils/plural';
 import { OKTA_PAGE_SIZE } from '../../../../../shared/utils/oktaPagination';

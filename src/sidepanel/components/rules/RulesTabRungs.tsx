@@ -1,16 +1,14 @@
 /**
  * @module sidepanel/components/rules/RulesTabRungs
- * @description The Rules tab's pushed rungs — the **Duplicates** rung, the condition
- * **builder** (`RuleBuilderRung`) and a rule's detail rung — and the `RuleImpactModal` both lifecycle
- * gates open.
+ * @description The Rules tab's pushed rungs (the **Duplicates** rung, the condition **builder**
+ * (`RuleBuilderRung`) and a rule's detail rung) and the `RuleImpactModal` both lifecycle gates open.
  *
- * Each rung is a **sibling** of the list rather than its replacement, which is what
- * lets the list keep its scroll offset, filter and reveal window while a rung is on
- * screen. The stack itself is `useRulesTabNav`'s; this renders what it says is up.
- *
- * Owns the rule strip's disclosure tier and its one armed confirm, reset whenever the
- * rung changes, and the impact preview (`useRuleImpact`) that gates deactivation
- * (Feature B).
+ * @remarks
+ * - Each rung is a sibling of the list rather than its replacement, so the list keeps its scroll
+ *   offset, filter and reveal window while a rung is on screen.
+ * - The stack itself is `useRulesTabNav`'s. This renders what it says is up.
+ * - It owns the rule strip's disclosure tier and its one armed confirm, reset whenever the rung
+ *   changes, and the impact preview (`useRuleImpact`) that gates deactivation.
  */
 import React, { lazy, Suspense, useCallback, useState } from 'react';
 import RuleImpactModal from '../RuleImpactModal';
@@ -99,11 +97,7 @@ const toRuleImpactInput = (rule: FormattedRule): RuleImpactInput => ({
   groupNames: rule.groupNames,
 });
 
-/**
- * The Rules tab's pushed rungs and impact modal.
- *
- * @param props - See {@link RulesTabRungsProps}.
- */
+/** The Rules tab's pushed rungs and impact modal. */
 const RulesTabRungs: React.FC<RulesTabRungsProps> = ({
   openRule,
   onDuplicates,
@@ -191,7 +185,7 @@ const RulesTabRungs: React.FC<RulesTabRungsProps> = ({
 
   // Activation is confirm-gated because it is asymmetric: Okta's rule engine only ever
   // adds, so activating writes memberships into every target group and pausing the rule
-  // again removes none of them (D-052). Deactivation keeps `RuleImpactModal` as its
+  // again removes none of them. Deactivation keeps `RuleImpactModal` as its
   // confirm — a dialog that names who is affected beats a sentence describing it.
   const handleConfirmActivate = () => {
     const ruleId = openRule?.id;

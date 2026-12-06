@@ -1,12 +1,14 @@
 /**
  * @module sidepanel/components/entityActivity/EntityActivitySection
- * @description One entity's Activity tab, wired: its System Log read, the
- * pivot stack investigations open over it, and rule names from the org
- * snapshot. The User, Group and App rungs mount this with their own scope and
- * copy; everything below it is shared.
+ * @description One entity's Activity tab, wired: its System Log read, the pivot stack
+ * investigations open over it, and rule names from the org snapshot. The User, Group and
+ * App rungs mount this with their own scope and copy. Everything below it is shared.
  *
- * Reads go through `useOktaApi` (the scheduler path). Events stay in this
- * component's memory and are discarded when it unmounts.
+ * @remarks
+ * - Reads go through `useOktaApi`, which is the scheduler path.
+ * - Events stay in this component's memory and are discarded when it unmounts.
+ *
+ * @see docs/activity.md
  */
 import React from 'react';
 import EntityActivityPane from './EntityActivityPane';

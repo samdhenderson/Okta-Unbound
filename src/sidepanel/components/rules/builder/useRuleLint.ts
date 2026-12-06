@@ -4,23 +4,23 @@
  * ({@link useRuleLintContext}) and the findings for the text as it settles
  * ({@link useRuleLint}).
  *
- * The context is assembled from what the panel already holds — the rung's schema
- * query, the tab's loaded rules, the org snapshot's groups — and fetches nothing.
- * The groups ride along **only when the snapshot's groups walk completed**: a
- * name-based reference's count, and the pin fix built from it, are exact only over
- * every group the name could match, so a partial list is withheld rather than
- * passed (`docs/claims.md`). A field the context lacks makes its lints silent,
- * never clean.
+ * @remarks
+ * - The context is assembled from what the panel already holds (the rung's schema query,
+ *   the tab's loaded rules, the org snapshot's groups) and fetches nothing. A field the
+ *   context lacks makes its lints silent, never clean.
+ * - The groups ride along only when the snapshot's groups walk completed. A name-based
+ *   reference's count, and the pin fix built from it, are exact only over every group the
+ *   name could match, so a partial list is withheld rather than passed.
+ * - The preview's held users ride along once a preview or scan has them
+ *   (`useBuilderPreview`'s `population`), for the data-backed lints: case variants and
+ *   zero matches. They are counted, never read for.
+ * - A finished preview's candidates answer only for the text that read them: an edit drops
+ *   them until the preview runs again, while a held scan answers each settled text afresh.
+ * - The text is linted once it has been still for the debounce (250 ms). Findings carry
+ *   spans into the text they were computed from, so a span or fix is only applied while
+ *   that text is still the editor's ({@link RuleLint.current}).
  *
- * The preview's held users ride along too, once a preview or scan has them
- * (`useBuilderPreview`'s `population`), for the data-backed lints: case variants
- * and zero matches. They are counted, never read for, and a finished preview's
- * candidates answer only for the text that read them — an edit drops them until
- * the preview runs again, while a held scan answers each settled text afresh.
- *
- * The text is linted once it has been still for {@link LINT_DEBOUNCE_MS}. Findings
- * carry spans into the text they were computed from, so a span or fix is only
- * applied while that text is still the editor's ({@link RuleLint.current}).
+ * @see docs/claims.md
  */
 import { useCallback, useMemo } from 'react';
 import { createDoc } from '../../../../shared/rules/builder/document';
@@ -42,7 +42,7 @@ const LINT_DEBOUNCE_MS = 250;
 
 /**
  * Codes the list does not show. An empty editor is a starting state, not a
- * fault — the footer already says `Empty` — so it gets no row.
+ * fault (the footer already says `Empty`), so it gets no row.
  */
 const UNLISTED_CODES: ReadonlySet<Finding['code']> = new Set(['empty']);
 

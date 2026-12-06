@@ -1,16 +1,17 @@
 /**
  * @module sidepanel/components/shared/SpreadBar
- * @description A distribution as a single segmented bar: shares drawn to scale,
- * with the paint decided by the caller.
+ * @description A distribution as a single segmented bar: shares drawn to scale, with the paint
+ * decided by the caller.
  *
- * This component owns the geometry and nothing else — **which colour a segment
- * takes is always the caller's decision**, because callers answer that question
- * differently (a sequential ramp by row order for attribute values, a lookup by
- * bucket name for MFA enrollment).
+ * @remarks
+ * - It owns the geometry and nothing else. Which colour a segment takes is always the caller's
+ *   decision, because callers answer that differently (a sequential ramp by row order for
+ *   attribute values, a lookup by bucket name for MFA enrollment).
+ * - The bar is `aria-hidden`: it states proportions with no labels, and its segment tooltips are
+ *   pointer-only. A caller that renders it must state the same distribution in words somewhere
+ *   a screen reader reaches.
  *
- * The bar is `aria-hidden`: it states proportions with no labels, and its segment
- * tooltips are pointer-only. A caller that renders it **must** state the same
- * distribution in words somewhere a screen reader reaches.
+ * @see docs/components.md
  */
 import React from 'react';
 
@@ -18,7 +19,7 @@ import React from 'react';
 export interface SpreadBarSegment {
   /** React key, unique within the bar. */
   key: string;
-  /** Pointer tooltip — the caller's wording, since only it knows the units. */
+  /** Pointer tooltip, in the caller's wording since only it knows the units. */
   title: string;
   /** The segment's share. Drawn through `flex-grow`, so any consistent unit works. */
   count: number;
@@ -30,7 +31,7 @@ export interface SpreadBarSegment {
 export interface SpreadBarProps {
   /** The segments to draw, in order. Renders nothing when empty. */
   segments: readonly SpreadBarSegment[];
-  /** Layout classes only — never colour. */
+  /** Layout classes only, never colour. */
   className?: string;
 }
 

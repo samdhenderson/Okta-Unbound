@@ -1,17 +1,17 @@
 /**
  * @module sidepanel/components/rules/RuleTargetRow
- * @description One target group in the rule card's edit mode: kept, staged to
- * add, or staged to remove — and the controls that change which.
+ * @description One target group in the rule card's edit mode: kept, staged to add, or staged to
+ * remove, and the controls that change which.
  *
- * The box is `ListRow`'s, toned for a staged change (`added` / `removed`), so
- * the fill and border are the primitive's and never repainted here. A tone is
- * paint only; the `Added` / `Removed` badge is what says it, and a removed row
- * strikes through its name (`data-row-primary`) while its badge, consequence
- * line and **Undo** stay legible.
- *
- * Added and removed rows carry what the change does to people, from
- * `shared/rules/ruleTargetFacts` — the removal line holds both pending-fact
- * variants and picks one from the constant.
+ * @remarks
+ * - The box is `ListRow`'s, toned for a staged change (`added` / `removed`), so the fill and border
+ *   are the primitive's and never repainted here.
+ * - A tone is paint only. The `Added` / `Removed` badge is what says it, and a removed row strikes
+ *   through its name (`data-row-primary`) while its badge, consequence line and **Undo** stay
+ *   legible.
+ * - Added and removed rows carry what the change does to people, from
+ *   `shared/rules/ruleTargetFacts`. The removal line holds both pending-fact variants and picks one
+ *   from the constant.
  */
 import React from 'react';
 import { Badge, Button, IconButton, ListRow } from '../shared';
@@ -30,8 +30,7 @@ export interface RuleTargetRowProps {
   /** Put a staged removal back. */
   onRestore: (groupId: string) => void;
   /**
-   * Move this group to another rule. Omitted, the control is absent — the move
-   * flow is not wired yet, and a control with nothing behind it is not shipped.
+   * Move this group to another rule. Omitted, the control is absent.
    */
   onMove?: (group: TargetGroup) => void;
 }
@@ -42,11 +41,7 @@ function displayName(group: TargetGroup): string {
   return group.missing ? 'Group no longer exists' : 'Group name not loaded';
 }
 
-/**
- * One target-group row in edit mode.
- *
- * @param props - See {@link RuleTargetRowProps}.
- */
+/** One target-group row in edit mode. */
 const RuleTargetRow: React.FC<RuleTargetRowProps> = ({
   group,
   change,

@@ -1,31 +1,20 @@
 /**
  * @module shared/rules/builder/sentence/operators
- * @description The sentence lens's operators: what each means, which operand
- * types offer it, how it is read off a tree node, and the EL it writes.
+ * @description The sentence lens's operators: what each means, which operand types offer it,
+ * how it is read off a tree node, and the EL it writes.
  *
- * | Operator | Classic EL written |
- * | --- | --- |
- * | `is` / `isNot` / `gt` / `gte` / `lt` / `lte` | `L == R`, `!=`, `>`, `>=`, `<`, `<=` |
- * | `oneOf` | `Arrays.contains({"a", "b"}, L)` |
- * | `contains` / `startsWith` / `endsWith` | `String.stringContains(L, R)` / `String.startsWith` / `String.endsWith` |
- * | `includes` / `isEmpty` | `Arrays.contains(L, R)` / `Arrays.isEmpty(L)` |
- * | `isSet` / `isNotSet` | `L != null` / `L == null` |
- * | `isTrue` / `isFalse` | `L == true` / `L == false` |
- * | `notOneOf`, `notContains`, … `isNotEmpty` | `!` before the positive call |
- *
- * **Reading is tolerant; writing is canonical.** A comparison reads with the
- * subject on either side (`"x" == user.a`, `null == user.a`, `5 < user.n`
- * reads `gt`), and the side is recorded so a rewrite keeps it. `!` around an
- * equality reads as the other equality — `!(a == b)` is `isNot`, flagged
- * `negatedVia: 'not'` — because `!=` is exactly the negation of `==`. `!`
- * around an ordering (`!(a > b)`) is not read as its opposite: the two are
- * not equivalent for every operand type, so it stays a `none` group of one.
- * `!` around a positive test call reads as its negative operator.
- *
- * `L != true` is `isNot` with `true` on the right, never `isFalse`: a user
- * with no value matches the first and not the second.
- *
- * The writers, keyed by dialect, are `sentence/operatorWriters`.
+ * @remarks
+ * - Reading is tolerant; writing is canonical. A comparison reads with the subject on either
+ *   side (`"x" == user.a`, `null == user.a`, `5 < user.n` reads `gt`), and the side is
+ *   recorded so a rewrite keeps it.
+ * - `!` around an equality reads as the other equality: `!(a == b)` is `isNot`, flagged
+ *   `negatedVia: 'not'`, because `!=` is exactly the negation of `==`.
+ * - `!` around an ordering (`!(a > b)`) is not read as its opposite: the two are not
+ *   equivalent for every operand type, so it stays a `none` group of one.
+ * - `!` around a positive test call reads as its negative operator.
+ * - `L != true` is `isNot` with `true` on the right, never `isFalse`: a user with no value
+ *   matches the first and not the second.
+ * - The writers, keyed by dialect, are `sentence/operatorWriters`.
  */
 
 import type { ComparisonOperator } from '../../clauseShape';
@@ -45,7 +34,19 @@ export interface OperatorSpec {
   readonly calls?: CatalogName;
 }
 
-/** Every operator, by id. */
+/**
+ * Every operator, by id. The Classic EL each writes:
+ *
+ * | Operator | Classic EL written |
+ * | --- | --- |
+ * | `is` / `isNot` / `gt` / `gte` / `lt` / `lte` | `L == R`, `!=`, `>`, `>=`, `<`, `<=` |
+ * | `oneOf` | `Arrays.contains({"a", "b"}, L)` |
+ * | `contains` / `startsWith` / `endsWith` | `String.stringContains(L, R)` / `String.startsWith` / `String.endsWith` |
+ * | `includes` / `isEmpty` | `Arrays.contains(L, R)` / `Arrays.isEmpty(L)` |
+ * | `isSet` / `isNotSet` | `L != null` / `L == null` |
+ * | `isTrue` / `isFalse` | `L == true` / `L == false` |
+ * | `notOneOf`, `notContains`, … `isNotEmpty` | `!` before the positive call |
+ */
 export const OPERATORS: Readonly<Record<OperatorId, OperatorSpec>> = {
   is: { takesRight: 'value', inverse: 'isNot' },
   isNot: { takesRight: 'value', inverse: 'is' },
@@ -72,7 +73,7 @@ export const OPERATORS: Readonly<Record<OperatorId, OperatorSpec>> = {
 };
 
 /**
- * The operators each operand type offers, in display order — the first is the
+ * The operators each operand type offers, in display order. The first is the
  * one a condition resets to when its subject changes to that type.
  */
 export const OPERATORS_BY_TYPE: Readonly<Record<OperandType, readonly OperatorId[]>> = {
@@ -224,7 +225,7 @@ function readCall(node: CallNode, at: NodePath): OperatorReading | undefined {
 
 /**
  * A row read as a condition: a comparison, a test call, or a `!` around
- * either that has an exact negation (see the module notes).
+ * either that has an exact negation (see the module remarks).
  *
  * @param node - The row's node.
  * @returns The reading, or `undefined` when the row is not a condition.

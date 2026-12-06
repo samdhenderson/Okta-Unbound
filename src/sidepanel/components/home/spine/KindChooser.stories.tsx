@@ -41,7 +41,7 @@ const meta = {
           'flow under the row, search field focused. Before typing it offers the Okta tab’s ' +
           'entity and pins of the kind, reading nothing; typing searches with the jump bar’s ' +
           'searchers and three-character floor. An empty result says the search returned ' +
-          'nothing, never that nothing matches (D-213).',
+          'nothing, never that nothing matches.',
       },
     },
   },

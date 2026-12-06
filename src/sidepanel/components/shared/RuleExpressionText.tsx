@@ -1,21 +1,22 @@
 /**
  * @module sidepanel/components/shared/RuleExpressionText
- * @description Rule-condition text with its group-id literals resolved to named
- * badges — `isMemberOfAnyGroup("00gFAKE1")` reads as the group, not an opaque id.
- * Pure: no I/O, no logging.
+ * @description Rule-condition text with its group-id literals resolved to named badges:
+ * `isMemberOfAnyGroup("00gFAKE1")` reads as the group, not an opaque id. Pure: no I/O, no
+ * logging.
  *
- * It resolves nothing it was not given: names come from the caller's
- * `resolveGroupName`, and an id with no known name keeps its raw quoted form. The
- * tokeniser does not guess which literal is a group id — it offers every string
- * literal to the resolver and badges only what comes back named, which is why
- * `user.department == "Engineering"` prints as itself.
+ * @remarks
+ * - It resolves nothing it was not given. Names come from the caller's `resolveGroupName`, and
+ *   an id with no known name keeps its raw quoted form.
+ * - The tokeniser does not guess which literal is a group id. It offers every string literal to
+ *   the resolver and badges only what comes back named, which is why
+ *   `user.department == "Engineering"` prints as itself.
+ * - The type treatment is fixed. What varies is `tone`, `className` takes layout and spacing
+ *   only, and there is no size prop.
+ * - Expression text and group names are untrusted tenant data. The text is split, never parsed
+ *   into markup: every piece renders as escaped React text and each badge takes its id and name
+ *   as props, so no HTML is built from tenant input.
  *
- * The type treatment is fixed here, not passed in. What varies is `tone`;
- * `className` takes layout and spacing only, and there is no size prop.
- *
- * Expression text and group names are untrusted tenant data. The text is split,
- * never parsed into markup: every piece renders as escaped React text and each
- * badge takes its id and name as props, so no HTML is built from tenant input.
+ * @see docs/rule-builder.md
  */
 import React, { useMemo } from 'react';
 import EntityLink from './EntityLink';
@@ -36,8 +37,8 @@ export type RuleExpressionTone = 'default' | 'subdued';
 /** Props for {@link RuleExpressionText}. */
 export interface RuleExpressionTextProps {
   /**
-   * The condition text to render — a clause's reconstructed `expressionText`.
-   * **Untrusted:** rendered escaped, never logged.
+   * The condition text to render: a clause's reconstructed `expressionText`.
+   * Untrusted: rendered escaped, never logged.
    */
   text: string;
   /**
@@ -48,7 +49,7 @@ export interface RuleExpressionTextProps {
   /** The reading role. Defaults to `'default'`. */
   tone?: RuleExpressionTone;
   /**
-   * Layout and spacing only — `min-w-0`, `flex-1`, a margin. Type size, family,
+   * Layout and spacing only (`min-w-0`, `flex-1`, a margin). Type size, family,
    * wrapping and colour are not overridable; pass {@link tone} instead.
    */
   className?: string;
@@ -62,7 +63,7 @@ type ExpressionSegment =
 /** The fixed type treatment. `block` so the wrapping rules apply in every host. */
 const BASE_CLASSES = 'block font-mono text-xs break-words whitespace-pre-wrap';
 
-/** Colour per reading role — the only axis a host may pick. */
+/** Colour per reading role; the only axis a host may pick. */
 const toneClasses: Record<RuleExpressionTone, string> = {
   default: 'text-neutral-900',
   subdued: 'text-neutral-700',
@@ -148,7 +149,7 @@ const RuleExpressionText: React.FC<RuleExpressionTextProps> = ({
             name={segment.name}
             copyId
             // The id is no longer on screen, and two groups in one condition can
-            // share a display name, so the copy control names the id (I-009).
+            // share a display name, so the copy control names the id.
             copyIdLabel={`Copy group id ${segment.id}`}
             className="align-middle"
           />

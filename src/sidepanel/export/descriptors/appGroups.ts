@@ -1,12 +1,13 @@
 /**
  * @module sidepanel/export/descriptors/appGroups
- * @description The App Groups export descriptor — groups assigned to a chosen app.
+ * @description The App Groups export descriptor: the groups assigned to a chosen app.
  *
- * A `search-to-select` descriptor: the admin first picks an app (resolved by the
- * Export tab via `deps.searchApps`, since its context `label` matches `/app/i`),
- * then the engine lists that app's assigned groups. Rows are app-group assignments,
- * validated with the shared lenient `oktaAppGroupSchema`, with a small base column
- * catalog of its own.
+ * @remarks
+ * - A `search-to-select` descriptor. The admin first picks an app, which the Export tab
+ *   resolves through `deps.searchApps` because its context `label` matches `/app/i`. The
+ *   engine then lists that app's assigned groups.
+ * - Rows are app-group assignments, validated with the shared lenient `oktaAppGroupSchema`.
+ *   The descriptor has a small base column catalog of its own.
  */
 
 import { formatDateForCSV } from '@/shared/utils/csvUtils';

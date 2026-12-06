@@ -1,15 +1,16 @@
 /**
  * @module sidepanel/components/panelTop/PanelTopChrome
- * @description The panel top, connected: {@link PanelTop}'s slots filled from the
- * panel's live state.
+ * @description The panel top, connected: `PanelTop`'s slots filled from the panel's live state.
  *
- * A container. {@link module:sidepanel/components/panelTop/usePanelTopChrome}
- * derives the path, the session, the Okta context, the Menu glyph and the offer;
- * {@link module:sidepanel/components/panelTop/useLaunchpadChrome} builds the
- * launchpad's contents; `usePanelBack` is the panel's history. This file wires
- * them into the layout. It sits inside the shell's providers (scheduler, org
- * snapshot, panel address, panel history), which `App`'s own body sits above —
- * which is why it is a component of its own.
+ * @remarks
+ * - A container. `usePanelTopChrome` derives the path, the session, the Okta context, the Menu
+ *   glyph and the offer, `useLaunchpadChrome` builds the launchpad's contents, and
+ *   `usePanelBack` is the panel's history. This file wires them into the layout.
+ * - It sits inside the shell's providers (scheduler, org snapshot, panel address, panel
+ *   history). `App`'s own body sits above those providers, which is why this is a component of
+ *   its own.
+ *
+ * @see docs/page-shell.md
  */
 import React, { useCallback, useEffect, useRef } from 'react';
 import SelectionSummary from '../../selection/SelectionSummary';
@@ -27,7 +28,7 @@ import { useLaunchpadChrome } from './useLaunchpadChrome';
 import type { UseLaunchpadResult } from './useLaunchpad';
 import type { PanelTopIntroPhase } from './usePanelTopMark';
 
-/** Props for {@link PanelTopChrome}. */
+/** Props for the connected panel top. */
 export interface PanelTopChromeProps {
   /** The panel's one page-context engine. */
   page: OktaPageContext;
@@ -45,9 +46,9 @@ export interface PanelTopChromeProps {
   onRefresh: () => void;
   /** What Refresh acts on, in the reader's words; `null` when no rung claimed it. */
   refreshSubjectName: string | null | undefined;
-  /** Reload the Okta tab — the banner's action when the tab is unreachable. */
+  /** Reload the Okta tab: the banner's action when the tab is unreachable. */
   onReconnect: () => void;
-  /** Reload the Okta tab and bring it to the front — Sign in after a 401. */
+  /** Reload the Okta tab and bring it to the front: Sign in after a 401. */
   onSignIn: () => void;
   /** Open the selection basket's section. */
   onOpenSelection: () => void;
@@ -59,7 +60,7 @@ export interface PanelTopChromeProps {
   launchpad: UseLaunchpadResult;
   /** The first-run intro's phase, from the shell's `usePanelTopIntro`. */
   introPhase: PanelTopIntroPhase;
-  /** Finish the intro at once — a tap on the chrome. */
+  /** Finish the intro at once, on a tap on the chrome. */
   onSkipIntro: () => void;
 }
 
@@ -76,7 +77,7 @@ function useBackFocusFallback(hasBack: boolean, trigger: React.RefObject<HTMLEle
   }, [hasBack, trigger]);
 }
 
-/** The connected panel top — see the module description. */
+/** The connected panel top. */
 const PanelTopChrome: React.FC<PanelTopChromeProps> = ({
   page,
   targetTabId,

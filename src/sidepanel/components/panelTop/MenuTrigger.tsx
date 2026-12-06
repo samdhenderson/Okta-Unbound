@@ -1,25 +1,25 @@
 /**
  * @module sidepanel/components/panelTop/MenuTrigger
- * @description The panel top's Menu button: the launchpad's trigger, and the door
- * to every section.
+ * @description The panel top's Menu button: the launchpad's trigger, and the door to every
+ * section.
  *
- * The top of the launchpad's spine ({@link module:sidepanel/components/panelTop/LaunchpadSpine}),
- * which draws the box around it: this is the face — the Unbound mark and a
- * chevron, glyph only at every width, so it reads as a control rather than a logo.
- * Its accessible name is "Menu"; its tooltip adds the chord for this keyboard
- * (`Menu (⌘K)` on macOS, `Menu (Ctrl+K)` elsewhere). `aria-haspopup="menu"`,
- * `aria-expanded` and `aria-controls` say what it opens. While the menu is open
- * its chevron points up and it is the menu's close control — there is no other.
+ * @remarks
+ * - It is the top of the launchpad's spine (`LaunchpadSpine`), which draws the box around it.
+ *   This is the face: the Unbound mark and a chevron, glyph only at every width, so it reads
+ *   as a control rather than a logo.
+ * - Its accessible name is "Menu". Its tooltip adds the chord for this keyboard (`Menu (⌘K)` on
+ *   macOS, `Menu (Ctrl+K)` elsewhere). `aria-haspopup="menu"`, `aria-expanded` and
+ *   `aria-controls` say what it opens. While the menu is open its chevron points up and it is
+ *   the menu's close control; there is no other.
+ * - The glyph says nothing about the Okta tab, which the chrome bar's Okta context states in
+ *   words. It rests as the U, turns primary and lifts while the menu is open, and plays the
+ *   first-run intro (`usePanelTopMark`).
+ * - Motion is withheld under reduced motion and an ancestor's `data-motion="off"`: the engine
+ *   snaps to the still form of each formation.
+ * - Hover is not open. It opens only on click, Enter, Space, Down or the chord, and a hover
+ *   washes the spine's box.
  *
- * The glyph says nothing about the Okta tab: the chrome bar's Okta context states
- * that in words. It rests as the U, turns primary and lifts while the menu is
- * open, and plays the first-run intro
- * ({@link module:sidepanel/components/panelTop/usePanelTopMark}). Motion is
- * withheld under reduced motion and an ancestor's `data-motion="off"`: the engine
- * snaps to the still form of each formation.
- *
- * **Hover is not open.** It opens only on click, Enter, Space, Down or the chord; a
- * hover washes the spine's box.
+ * @see docs/page-shell.md
  */
 import React, { useCallback, useState } from 'react';
 import { IconButton, KeyMark, stillFormation } from '../shared';
@@ -34,7 +34,7 @@ const COLOR_CLASS: Record<PanelTopMarkColor, string> = {
   primary: 'text-primary',
 };
 
-/** Props for {@link MenuTrigger}. */
+/** Props for the Menu button. */
 export interface MenuTriggerProps {
   /** The resolved glyph state. */
   mark: PanelTopMarkState;
@@ -44,14 +44,14 @@ export interface MenuTriggerProps {
   controls?: string;
   /** Callback ref, so closing the menu can hand focus back here. */
   triggerRef?: (element: HTMLElement | null) => void;
-  /** Click and keyboard handlers from `useLaunchpad` — nothing opens on hover. */
+  /** Click and keyboard handlers from `useLaunchpad`. Nothing opens on hover. */
   handlers: {
     onClick: () => void;
     onKeyDown: (event: React.KeyboardEvent) => void;
   };
 }
 
-/** The launchpad's trigger — see the module description. */
+/** The launchpad's trigger. */
 const MenuTrigger: React.FC<MenuTriggerProps> = ({
   mark,
   expanded,

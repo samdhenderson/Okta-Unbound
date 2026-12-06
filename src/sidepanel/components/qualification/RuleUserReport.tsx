@@ -1,17 +1,17 @@
 /**
  * @module sidepanel/components/qualification/RuleUserReport
- * @description One rule × one user: the qualification headline, then the
- * evidence for it — the rule's status when inactive, how the rule excludes the
- * user when it does, the clause ledger, and one row per target group saying
- * whether the user already holds it.
+ * @description One rule × one user: the qualification headline, then the evidence for it. The
+ * evidence is the rule's status when inactive, how the rule excludes the user when it does,
+ * the clause ledger, and one row per target group saying whether the user already holds it.
  *
- * The ledger's own chip is the **condition** line of evidence; the headline
- * above it is the **qualification**. They legitimately differ — a condition
- * that matches under an exclusion, or on an inactive rule — and neither is
- * rewritten to agree with the other (`docs/claims.md`).
+ * @remarks
+ * - The ledger's own chip is the condition line of evidence; the headline above it is the
+ *   qualification. They legitimately differ, for a condition that matches under an exclusion
+ *   or on an inactive rule, and neither is rewritten to agree with the other
+ *   (`docs/claims.md`).
+ * - `compact` folds the ledger into a disclosure, for a list of these inside a group report.
  *
- * `compact` folds the ledger into a disclosure, for a list of these inside a
- * group report.
+ * @see docs/claims.md
  */
 import React from 'react';
 import type {
@@ -107,11 +107,7 @@ const Evidence: React.FC<
     />
   );
 
-/**
- * One rule's qualification verdict for one user, with its evidence.
- *
- * @param props - See {@link RuleUserReportProps}.
- */
+/** One rule's qualification verdict for one user, with its evidence. */
 const RuleUserReport: React.FC<RuleUserReportProps> = ({
   verdict,
   user,

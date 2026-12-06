@@ -1,18 +1,17 @@
 /**
  * @module sidepanel/components/rules/useRuleTargetMove
- * @description Wires a target group's **Move to another rule…** to the
- * destination picker and the move verbs, on the rule card's own run.
+ * @description Wires a target group's **Move to another rule…** to the destination picker
+ * and the move verbs, on the rule card's own run.
  *
- * The picker is filled in memory from the rules the tab already loaded
- * (`shared/rules/moveDestinations`) and sends no request. Choosing a
- * destination starts `moveRuleTargetVerb` on the run `useRuleTargetRun` owns,
- * so the move confirms, runs and reports through the same `VerbRunner` as an
- * edit — and a rule the move left paused raises the same banner.
- *
- * The move is offered only where it can finish: the card can edit (a tab, a
- * reload and a resume are wired), the host passed the loaded rules, and the
- * rule has a group to spare — a rule needs at least one target group, so its
- * last one cannot move off it.
+ * @remarks
+ * - The picker is filled in memory from the rules the tab already loaded
+ *   (`shared/rules/moveDestinations`) and sends no request.
+ * - Choosing a destination starts `moveRuleTargetVerb` on the run `useRuleTargetRun` owns,
+ *   so the move confirms, runs and reports through the same `VerbRunner` as an edit, and a
+ *   rule the move left paused raises the same banner.
+ * - The move is offered only where it can finish: the card can edit (a tab, a reload and a
+ *   resume are wired), the host passed the loaded rules, and the rule has a group to spare.
+ *   A rule needs at least one target group, so its last one cannot move off it.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormattedRule } from '../../../shared/types';
@@ -30,7 +29,7 @@ import type { RuleMovePickerProps } from './RuleMovePicker';
 
 /** Options for {@link useRuleTargetMove}. */
 export interface UseRuleTargetMoveOptions {
-  /** The rule on screen — the move's source. */
+  /** The rule on screen, the move's source. */
   rule: FormattedRule;
   /** Every rule the tab has loaded. Omitted, no move is offered. */
   rules?: readonly FormattedRule[];

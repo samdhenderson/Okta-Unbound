@@ -1,15 +1,18 @@
 /**
  * @module sidepanel/components/rules/builder/preview/RulePreviewBody
- * @description The body of the builder's "Who this catches" section, as a
- * pure render of {@link BuilderPreviewView}: every state the preview can be in,
- * then the one-hop impact and the pinned test user.
+ * @description The body of the builder's "Who this catches" section, as a pure render of
+ * {@link BuilderPreviewView}: every state the preview can be in, then the one-hop impact and
+ * the pinned test user.
  *
- * The four states (`docs/ux-guidelines.md`): gated idle (`armed`, `needs-scope`
- * with its group picker, `stale-attributes` with its re-read — each with the
- * quote and the button that spends it), loading (`running` — progress, a row
- * skeleton, Cancel), error (`failed` — a danger alert with Retry), and loaded
- * (`done`; a group-scoped outcome says whose counts they are). `idle` and
- * `withheld` say why nothing is on offer.
+ * @remarks
+ * - Gated idle: `armed`, `needs-scope` (with its group picker) and `stale-attributes` (with
+ *   its re-read), each with the quote and the button that spends it.
+ * - Loading: `running` shows progress, a row skeleton and Cancel.
+ * - Error: `failed` shows a danger alert with Retry.
+ * - Loaded: `done`; a group-scoped outcome says whose counts they are.
+ * - `idle` and `withheld` say why nothing is on offer.
+ *
+ * @see docs/ux-guidelines.md
  */
 import React from 'react';
 import { AlertMessage, Button, Eyebrow, Skeleton, type GroupNameResolver } from '../../../shared';
@@ -179,8 +182,6 @@ const PreviewState: React.FC<
 
 /**
  * The preview section's body.
- *
- * @param props - See {@link RulePreviewBodyProps}.
  */
 const RulePreviewBody: React.FC<RulePreviewBodyProps> = ({
   impact,

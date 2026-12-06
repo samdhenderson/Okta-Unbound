@@ -2,30 +2,27 @@
  * @module sidepanel/components/groups/GroupListItemSignal
  * @description The one-line signal region of a group row: source meter, member count, facts.
  *
- * The numbers live *inside* the state encoding rather than beside it. The line
- * carries, in order:
- *
- * 1. the compact member-source meter — rendered **only** when a breakdown has
- *    already been computed elsewhere (see
- *    {@link module:sidepanel/cache/memberSourceCache}); never fetched here. Its
- *    56px bar draws one segment per attributing rule, capped at
- *    {@link module:sidepanel/components/groups/groupSourceSummary.COMPACT_RULE_SEGMENTS}
- *    named rules with the tail aggregated, and a `min-w-0.5` floor so a
- *    one-member segment is still a visible sliver rather than nothing,
- * 2. the exact member count, which Okta returns free with `?expand=stats` —
- *    omitted, not zeroed, when the response carried no stats,
- * 3. what the source split says, or an honest "not analyzed",
- * 4. the exact rule and push facts, with "fed by" and "used in" kept apart.
- *
- * The bar is decorative (`aria-hidden`): every number it encodes is printed as
- * text alongside it, so nothing is available only as colour.
+ * @remarks
+ * - The line carries, in order: the compact member-source meter, the exact member count, what
+ *   the source split says (or "not analyzed"), and the exact rule and push facts, with "fed
+ *   by" and "used in" kept apart.
+ * - The meter renders only when a breakdown has already been computed elsewhere (see
+ *   {@link module:sidepanel/cache/memberSourceCache}). It is never fetched here.
+ * - The 56px bar draws one segment per attributing rule, capped at
+ *   {@link module:sidepanel/components/groups/groupSourceSummary.COMPACT_RULE_SEGMENTS}
+ *   named rules with the tail aggregated. A `min-w-0.5` floor keeps a one-member segment a
+ *   visible sliver.
+ * - The member count is the exact figure Okta returns free with `?expand=stats`. It is
+ *   omitted, not zeroed, when the response carried no stats.
+ * - The bar is decorative (`aria-hidden`): every number it encodes is printed as text
+ *   alongside it, so nothing is available only as colour.
  */
 import React from 'react';
 import type { GroupRowModel } from './groupSourceSummary';
 
 /** Props for {@link GroupListItemSignal}. */
 interface GroupListItemSignalProps {
-  /** The derived row model — see {@link module:sidepanel/components/groups/groupSourceSummary}. */
+  /** The derived row model, from {@link module:sidepanel/components/groups/groupSourceSummary}. */
   model: GroupRowModel;
 }
 

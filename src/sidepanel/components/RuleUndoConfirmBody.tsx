@@ -1,18 +1,18 @@
 /**
  * @module sidepanel/components/RuleUndoConfirmBody
- * @description The two rule confirm bodies of `AuditLogUndoModal`: what an undo
- * of a rule target-group edit ({@link RuleTargetsConfirmBody}) or a rule
- * condition edit ({@link RuleConditionConfirmBody}) will write back.
+ * @description The two rule confirm bodies of `AuditLogUndoModal`: what an undo of a rule
+ * target-group edit ({@link RuleTargetsConfirmBody}) or a rule condition edit
+ * ({@link RuleConditionConfirmBody}) will write back.
  *
- * A target-group edit is stated as counts and the previous name, since the
- * history holds group ids, not names. A condition edit shows the definition
- * going back — name, groups and expression — through `RuleDefinitionChange`,
- * and states what happens to memberships through the
- * `conditionEditRemovesNonMatching` fact's copy, which asserts once that fact is
- * verified and names the absence while it is pending.
- *
- * Security: rule names and expressions are tenant data rendered through React's
- * escaping. Nothing here logs.
+ * @remarks
+ * - A target-group edit is stated as counts and the previous name, since the history holds
+ *   group ids, not names.
+ * - A condition edit shows the definition going back (name, groups and expression) through
+ *   `RuleDefinitionChange`, and states what happens to memberships through the
+ *   `conditionEditRemovesNonMatching` fact's copy, which asserts once that fact is verified and
+ *   names the absence while it is pending.
+ * - Rule names and expressions are tenant data rendered through React's escaping. Nothing here
+ *   logs.
  */
 import React from 'react';
 import type {

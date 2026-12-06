@@ -6,14 +6,16 @@
  * then and today; and where the list can tick, Select mode ticks it into the
  * panel-wide selection.
  *
- * The columns are glyphs for the eye (`●` held, `○` not, `●→○` / `○→●` changed
- * by the selected moment), keyed once above the list, and hidden from a screen
- * reader, which hears the row's sentence instead. A change made here leads the
- * line as a `Badge` word, never as a row tone: a tone on a row means a staged
- * change about to be written.
+ * @remarks
+ * - The columns are glyphs for the eye (`●` held, `○` not, `●→○` / `○→●` changed by the
+ *   selected moment), keyed once above the list, and hidden from a screen reader, which hears
+ *   the row's sentence instead.
+ * - A change made here leads the line as a `Badge` word, never as a row tone: a tone on a row
+ *   means a staged change about to be written.
+ * - The primary line follows the row contract (`text-sm font-semibold text-neutral-900`)
+ *   through `EntityLink`'s `md` size.
  *
- * The primary line follows the row contract (`text-sm font-semibold
- * text-neutral-900`, `docs/component-primitives.md`) through `EntityLink`'s `md` size.
+ * @see docs/component-primitives.md
  */
 import React from 'react';
 import { Badge, EntityLink, ListRow } from '../shared';

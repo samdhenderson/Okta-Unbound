@@ -1,12 +1,15 @@
 /**
  * @module sidepanel/activity/activityItems
- * @description System Log events shaped for an Activity pane: each event stated
- * from the page's point of view and attributed, then folded into stories and
- * grouped by local day, newest first.
+ * @description System Log events shaped for an Activity pane: each event stated from the
+ * page's point of view and attributed, then folded into stories and grouped by local day,
+ * newest first. It is pure.
  *
- * Pure. The folds themselves live in `digest/changes` (`toChangeEntries`): they
- * group by what events share — a request, an import job, a rule, a day — not by
- * whether they happen to sit next to each other in the list.
+ * @remarks
+ * - The folds themselves live in `digest/changes` (`toChangeEntries`). They group by what
+ *   events share (a request, an import job, a rule, a day), not by whether they sit next to
+ *   each other in the list.
+ *
+ * @see docs/activity.md
  */
 import type { SystemLogEvent } from '../../shared/schemas/okta';
 import { attributeActor, type ActorAttribution, type AttributionContext } from './actorAttribution';
@@ -97,7 +100,7 @@ export type ActivityEntry =
   | { type: 'event'; item: ActivityItem }
   | {
       type: 'story';
-      /** The newest event's id — a stable key. */
+      /** The newest event's id, a stable key. */
       id: string;
       /** Why these events fold. */
       basis: StoryBasis;
@@ -106,7 +109,7 @@ export type ActivityEntry =
     };
 
 /**
- * The actor identity a fold holds constant: class, actor id, and — for a rule —
+ * The actor identity a fold holds constant: class, actor id, and, for a rule,
  * the rule id.
  *
  * @param item - An item.
@@ -120,7 +123,7 @@ export function actorKey(item: ActivityItem): string {
 
 /** A day's entries. */
 export interface ActivityDay {
-  /** `YYYY-MM-DD` in local time — a stable key. */
+  /** `YYYY-MM-DD` in local time, a stable key. */
   key: string;
   /** When the day's newest entry happened, for its heading. */
   published: string;
@@ -198,7 +201,7 @@ function sharedRef(items: readonly ActivityItem[], type: EntityRef['type']): Ent
 
 /**
  * A story's headline: what its events did, counted. The count is the events
- * read in the fold — never an estimate of a job's size.
+ * read in the fold, never an estimate of a job's size.
  *
  * @param story - A story entry.
  * @param viewpoint - Whose page the headline is written for.

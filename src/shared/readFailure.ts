@@ -1,14 +1,16 @@
 /**
  * @module shared/readFailure
- * @description Why a read failed, as a typed reason code derived once from
- * structural evidence: the HTTP status a failure carried, or the type of the error
- * a read threw.
+ * @description Why a read failed, as a typed reason code derived once from structural
+ * evidence: the HTTP status a failure carried, or the type of the error a read threw.
  *
- * `docs/claims.md`: a correctness decision never reads a string written for a
- * human. A surface showing a failed read decides what to say, and whether to offer
- * a retry, from a {@link ReadFailure} — never from `err.message`, which can carry
- * Okta's own error text. The sentences live beside the component that renders them
- * (`sidepanel/components/shared/readFailureText`); this module holds codes only.
+ * @remarks
+ * - A correctness decision never reads a string written for a human. A surface showing a
+ *   failed read decides what to say, and whether to offer a retry, from a {@link ReadFailure}.
+ *   It never reads `err.message`, which can carry Okta's own error text.
+ * - The sentences live beside the component that renders them
+ *   (`sidepanel/components/shared/readFailureText`). This module holds codes only.
+ *
+ * @see docs/claims.md
  */
 
 import { ZodError } from 'zod';
@@ -20,18 +22,18 @@ import { OktaResponseShapeError } from './schemas/okta';
 /**
  * Why a read failed. One code per thing an admin can act on differently.
  *
- * - `rate-limited` — Okta answered 429 after the scheduler's own retries.
- * - `transport` — no HTTP response arrived (`NO_HTTP_STATUS`).
- * - `server` — Okta answered 5xx; `status` names which.
- * - `refused` — any other 4xx, which an identical retry gets again; `status` names which.
- * - `not-found` — 404: Okta has no record with that id.
- * - `forbidden` — 403: the signed-in admin role may not read it.
- * - `unreadable` — Okta answered, and the answer failed the zod boundary.
- * - `session-expired` — 401: the Okta session ended. The shell says so, once.
- * - `no-tab` — no Okta tab to send the read through. The shell says so, once.
- * - `cancelled` — the admin cancelled the operation the read belonged to.
- * - `unreported` — the read threw without a status or a typed error, so no
- *   reason is known. Named, never guessed.
+ * - `rate-limited`: Okta answered 429 after the scheduler's own retries.
+ * - `transport`: no HTTP response arrived (`NO_HTTP_STATUS`).
+ * - `server`: Okta answered 5xx. `status` names which.
+ * - `refused`: any other 4xx, which an identical retry gets again. `status` names which.
+ * - `not-found`: 404. Okta has no record with that id.
+ * - `forbidden`: 403. The signed-in admin role may not read it.
+ * - `unreadable`: Okta answered, and the answer failed the zod boundary.
+ * - `session-expired`: 401. The Okta session ended. The shell says so, once.
+ * - `no-tab`: no Okta tab to send the read through. The shell says so, once.
+ * - `cancelled`: the admin cancelled the operation the read belonged to.
+ * - `unreported`: the read threw without a status or a typed error, so no reason is
+ *   known. Named, never guessed.
  */
 export type ReadFailure =
   | { readonly code: 'rate-limited' }
@@ -98,14 +100,14 @@ export function readFailureOf(failure: unknown): ReadFailure {
 }
 
 /**
- * Can retrying the same read change the answer?
- *
- * `forbidden`, `not-found`, `refused` and `unreadable` are answers Okta gives the
- * same way twice, so a retry button for them is a verb with no effect, and is
- * omitted. `session-expired` and `no-tab` are the shell's to recover, not a pane's.
+ * Whether retrying the same read can change the answer.
  *
  * @param failure - The failure to classify.
  * @returns `true` when a pane should offer its own reload.
+ * @remarks
+ * - `forbidden`, `not-found`, `refused` and `unreadable` give the same answer twice, so a
+ *   retry button for them would do nothing. They are not retryable.
+ * - `session-expired` and `no-tab` are the shell's to recover, not a pane's.
  */
 export function isRetryable(failure: ReadFailure): boolean {
   switch (failure.code) {
@@ -121,14 +123,14 @@ export function isRetryable(failure: ReadFailure): boolean {
 }
 
 /**
- * Throw the failure a settled request result carries, as an {@link OktaRequestError}
- * with its status, so a caller further up keeps the evidence.
- *
- * `result.error` is deliberately not carried: it can be Okta's `errorSummary`, and
- * an error's message reaches a log line whenever a caller logs the error.
+ * Build the error a settled request result carries, as an {@link OktaRequestError} with its
+ * status, so a caller further up keeps the evidence.
  *
  * @param result - A failed result.
- * @param context - What was being done, app-authored, for the log line.
+ * @param context - App-authored description of the operation. This function does not read it.
+ * @returns The error for the caller to throw.
+ * @remarks `result.error` is deliberately not carried. It can be Okta's `errorSummary`, and
+ *   an error's message reaches a log line whenever a caller logs the error.
  */
 export function failedRequestError(
   result: { status?: number; error?: string },

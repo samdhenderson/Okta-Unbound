@@ -2,20 +2,16 @@
  * @module sidepanel/components/groups/GroupsListPanel
  * @description The windowed groups list plus its mode-specific empty states.
  *
- * Renders one {@link GroupListItem} per visible filtered group inside a shared
- * `ScrollableList` in `scrolls={false}` mode, so the rows scroll the panel's one
- * scroller and the strip above can dock. Only the first `visibleCount` rows are
- * mounted, growing via a "Load more" footer and an IntersectionObserver
- * sentinel, so a 5000-group org does not mount 5000 rich rows at once.
- *
- * Rows are keyed by `group.id` inside a `.rise-in-stagger` wrapper, so paging in
- * the next batch only appends nodes — the rows already on screen do not replay
- * their entrance.
- *
- * Above the rows sits the rung's {@link ListCountRow}: the numbers as prose, and
- * `Select all` / `Deselect all` trailing on the same row. Those two controls
- * used to live in the strip's selection register; here they stand beside the
- * figure they act on, and the strip is left holding verbs.
+ * @remarks
+ * - Renders one {@link GroupListItem} per visible filtered group inside a shared
+ *   `ScrollableList` in `scrolls={false}` mode, so the rows scroll the panel's one scroller
+ *   and the strip above can dock.
+ * - Only the first `visibleCount` rows are mounted, growing via a "Load more" footer and an
+ *   IntersectionObserver sentinel, so a 5000-group org does not mount 5000 rich rows at once.
+ * - Rows are keyed by `group.id` inside a `.rise-in-stagger` wrapper, so paging in the next
+ *   batch only appends nodes and the rows already on screen do not replay their entrance.
+ * - Above the rows sits the rung's {@link ListCountRow}: the numbers as prose, with
+ *   `Select all` / `Deselect all` trailing on the same row.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useStaggerReveal } from '../../hooks/useStaggerReveal';
@@ -38,29 +34,27 @@ interface GroupsListPanelProps {
   liveSearchQuery: string;
   /** Whether a live search is in flight (suppresses the "no results" state). */
   isLiveSearching: boolean;
-  /** groups.length > 0 — gates the cached-mode empty state. */
+  /** `groups.length > 0`; gates the cached-mode empty state. */
   hasGroups: boolean;
-  /** Active-filter count — gates the "Clear Filters" empty-state action. */
+  /** Active-filter count; gates the "Clear Filters" empty-state action. */
   activeFilterCount: number;
   /** Groups to render after filtering/sorting. */
   filteredGroups: GroupSummary[];
   /** Ids of the currently selected groups. */
   selectedGroupIds: Set<string>;
   /**
-   * How many groups are selected — the `· N selected` half of the line above
+   * How many groups are selected: the `· N selected` half of the line above
    * the list, omitted when zero. Separate from
    * {@link GroupsListPanelProps.selectedGroupIds}, which is what each row checks
-   * itself against. This line is the rung's only statement of the count — the
-   * strip's verbs deliberately carry none, so the two can never disagree.
+   * itself against. This line is the rung's only statement of the count, since
+   * the strip's verbs carry none.
    */
   selectedCount: number;
   /** Toggles selection for a group id. */
   onToggleSelect: (groupId: string) => void;
   /**
    * Ticks every group the current filter matches, adding to what is ticked
-   * elsewhere. Wired to *Select all shown* on the count row above the rows — the
-   * control sits beside the figure it acts on rather than in the strip's
-   * selection register.
+   * elsewhere. Wired to *Select all shown* on the count row above the rows.
    */
   onSelectShown: () => void;
   /** Unticks the groups the current filter matches; groups ticked elsewhere stay. */
@@ -75,7 +69,7 @@ interface GroupsListPanelProps {
   onOpenDetail?: (group: GroupSummary) => void;
   /**
    * Runs the (paid) member-source analysis for a group, offered per row while no
-   * breakdown is cached. Rows never analyze on their own — see
+   * breakdown is cached. Rows never analyze on their own; see
    * {@link sidepanel/components/groups/GroupListItem}.
    */
   onAnalyzeSource?: (group: GroupSummary) => void;

@@ -1,10 +1,12 @@
 /**
  * @module sidepanel/hooks/useEntitySelection
- * @description Generic checkbox-selection state for any id-bearing entity list.
+ * @description Checkbox selection for any list of id-bearing entities. A section
+ * wraps it in a thin typed hook of its own.
  *
- * Selection is stored as a set of ids and resolved against the full entity list,
- * so picks survive filtering and live/cached mode switches. Each section wraps it
- * in a thin typed hook.
+ * @remarks
+ * - Selection is stored as ids and resolved against the full entity list, so picks
+ *   survive filtering and live/cached mode switches.
+ * - Do not scope the selection to a filtered list. Hidden picks must stay selected.
  */
 
 import { useState, useMemo, useCallback } from 'react';

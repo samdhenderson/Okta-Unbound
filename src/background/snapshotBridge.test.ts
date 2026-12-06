@@ -2,7 +2,7 @@
  * @module background/snapshotBridge.test
  * @description Unit tests for the scheduler-backed {@link createSchedulerPageRequest}
  * transport, focused on what a walk's page result carries — in particular that the
- * header bag is relayed on both the success and failure arms (D-087).
+ * header bag is relayed on both the success and failure arms.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { ApiScheduler } from '../shared/scheduler/apiScheduler';
@@ -57,7 +57,7 @@ describe('createSchedulerPageRequest', () => {
     });
   });
 
-  it('relays the failure arm’s headers too, so a 429’s reset survives the hop (D-087)', async () => {
+  it('relays the failure arm’s headers too, so a 429’s reset survives the hop', async () => {
     const scheduler = schedulerReturning({
       success: false,
       error: 'Too many requests',

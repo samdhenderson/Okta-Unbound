@@ -1,24 +1,23 @@
 /**
  * @module shared/rules/builder/tree/print
- * @description Canonical printing for the expression tree: any
- * {@link DraftNode} back to expression text, proved by parse-back.
+ * @description Canonical printing for the expression tree: any {@link DraftNode} back to
+ * expression text, proved by parse-back.
  *
- * Text is the editor's source of truth, so a print is only as good as its
- * parse-back. Every print is therefore **proved before it is returned**: the
- * text is parsed with the evaluator's own parser, projected onto the same
- * surface, and matched against the draft (`matchesDraft`); unless they match
- * the print is refused `no-round-trip`. Shapes known not to print are refused
- * earlier with a specific code.
+ * @remarks
+ * - Text is the editor's source of truth, so every print is proved before it is returned.
+ *   The text is parsed with the evaluator's own parser, projected onto the same surface, and
+ *   matched against the draft (`matchesDraft`). Unless they match, the print is refused
+ *   `no-round-trip`. Shapes known not to print are refused earlier with a specific code.
+ * - The canonical form uses symbolic operators (`&&`, `||`, `==`, `!=`, `<`, `+`, ...) and
+ *   `!` for negation, with `", "` between arguments.
+ * - A list prints in braces (`{"a", "b"}`, Okta's list literal). A string prints in double
+ *   quotes (single when it holds a double quote). An attribute prints as `source.path`
+ *   where the path is an identifier and `source["path"]` where it is not.
+ * - Parentheses go only where precedence needs them (`tree/precedence`). A `text` draft is
+ *   written exactly as given.
+ * - Inputs are untrusted tenant values; nothing here logs them.
  *
- * The canonical form: symbolic operators (`&&`, `||`, `==`, `!=`, `<`, `+`, …),
- * `!` for negation, `", "` between arguments, a list in braces (`{"a", "b"}`,
- * Okta's list literal), a string in double quotes (single
- * when it holds a double quote), `source.path` where the path is an
- * identifier and `source["path"]` where it is not. Parentheses go only where
- * precedence needs them (`tree/precedence`). A `text` draft is written exactly
- * as given.
- *
- * Inputs are untrusted tenant values; nothing here logs them.
+ * @see docs/rule-expression.md
  */
 
 import {
@@ -40,18 +39,18 @@ import type { AttributeTypeLookup, CallCriterion } from './types';
 /**
  * Why a draft has no canonical text. A non-sensitive constant, safe to branch on.
  *
- * - `both-quotes` — a string holds both `"` and `'`; Okta documents no spelling for it.
- * - `non-finite` — `NaN` or an infinity.
- * - `negative-zero` — `-0`, which would print `0` and read back as `+0`.
- * - `group-too-small` — a group of fewer than two children, which has no text
- *   of its own.
- * - `concat-too-small` — a concatenation of fewer than two parts, which has no
- *   text of its own.
- * - `bad-callee` — a callee that is not `name` or `Namespace.name`.
- * - `source-not-offered` — an attribute of a source the surface does not offer.
- * - `unknown-internal-property` — an internal property the surface does not declare.
- * - `text-unparseable` — a `text` draft that does not parse.
- * - `no-round-trip` — the printed text did not parse back to the draft.
+ * - `both-quotes`: a string holds both `"` and `'`; Okta documents no spelling for it.
+ * - `non-finite`: `NaN` or an infinity.
+ * - `negative-zero`: `-0`, which would print `0` and read back as `+0`.
+ * - `group-too-small`: a group of fewer than two children, which has no text of its own.
+ * - `concat-too-small`: a concatenation of fewer than two parts, which has no text of its
+ *   own.
+ * - `bad-callee`: a callee that is not `name` or `Namespace.name`.
+ * - `source-not-offered`: an attribute of a source the surface does not offer.
+ * - `unknown-internal-property`: an internal property the surface does not declare.
+ * - `text-unparseable`: a `text` draft that does not parse.
+ * - `no-dialect-spelling`: the draft has no spelling in the surface's dialect.
+ * - `no-round-trip`: the printed text did not parse back to the draft.
  */
 export type TreePrintRefusal =
   | LiteralRefusal
@@ -298,7 +297,7 @@ function draftText(draft: DraftNode, spec: SurfaceSpec): TreePrintResult {
  * @param schema - Attribute types, for the parse-back: an Identity Engine
  *   `contains` re-reads by its receiver's type.
  * @returns The text, which parses and projects back to a node matching
- *   `draft` — or why there is none.
+ *   `draft`, or why there is none.
  */
 export function printNode(
   draft: DraftNode,

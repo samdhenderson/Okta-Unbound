@@ -70,10 +70,10 @@ describe('selectedGroupMembershipsDescriptor', () => {
 });
 
 /**
- * An id is untrusted input (D-167): one holding `/` must stay a single encoded
+ * An id is untrusted input: one holding `/` must stay a single encoded
  * segment, or it addresses a different endpoint than the export names.
  */
-describe('hostile ids reach the request as one encoded segment (D-167)', () => {
+describe('hostile ids reach the request as one encoded segment', () => {
   it('encodes the chosen and the ticked group id', () => {
     const hostile = 'x/lifecycle/deactivate';
     expect(buildExportEndpoint(groupMembershipsDescriptor, { contextId: hostile })).toBe(

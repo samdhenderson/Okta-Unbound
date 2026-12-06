@@ -1,12 +1,15 @@
 /**
  * @module shared/rules/builder/sentence/summary
- * @description A row or a value as short plain data — what a folded group
- * previews and a status message names ("Moved “title is “VP”” into …"). No
- * paths and no copy: the UI words a summary through `sentenceCopy`, and a
- * summary stays true after the edit that produced it moves every path.
+ * @description A row or a value as short plain data. A folded group previews it, and a status
+ * message names it ("Moved “title is “VP”” into …").
  *
- * Literal values and attribute keys are untrusted tenant text: render
- * escaped, never log.
+ * @remarks
+ * - A summary has no paths and no copy. The UI words it through `sentenceCopy`, and it stays
+ *   true after the edit that produced it moves every path.
+ * - Literal values and attribute keys are untrusted tenant text. Render them escaped, and
+ *   never log them.
+ *
+ * @see docs/rule-builder.md
  */
 
 import type { CatalogName, SourceId } from '../../dialect/catalog';
@@ -58,12 +61,7 @@ export type RowSummary =
   | { readonly kind: 'value'; readonly value: ValueSummary }
   | { readonly kind: 'kept'; readonly reason: IslandReason };
 
-/**
- * A value as a {@link ValueSummary}.
- *
- * @param value - A sentence value.
- * @returns Its summary.
- */
+/** A value as a {@link ValueSummary}. */
 export function summarizeValue(value: SentenceValue): ValueSummary {
   switch (value.kind) {
     case 'attribute':
@@ -91,12 +89,7 @@ export function summarizeValue(value: SentenceValue): ValueSummary {
   }
 }
 
-/**
- * A row as a {@link RowSummary}.
- *
- * @param item - A sentence row or group.
- * @returns Its summary.
- */
+/** A row as a {@link RowSummary}. */
 export function summarizeRow(item: SentenceItem): RowSummary {
   switch (item.kind) {
     case 'condition': {

@@ -1,56 +1,28 @@
 /**
  * @module sidepanel/components/groups/GroupListItem
- * @description One compact, scannable row in the groups list.
+ * @description One compact, scannable row in the groups list, built around one question:
+ * where do this group's members come from?
  *
- * Rebuilt around a single question — *where do this group's members come from?* —
- * so the row encodes state instead of listing badges. Its anatomy:
- *
- * ```
- * [✓] Engineering                      Okta        [⚡] [↗]
- *     All engineering staff
- *     ▓▓▓▓▓░░  128 members  Rule-managed 96 · Manual 32  Fed by 2 rules
- * ```
- *
- * - **Identity line** — the Okta description, falling back to the group id when
- *   it is blank (they frequently are), so the line never renders empty.
- * - **State encoding** — the member-source meter, which is also where the member
- *   count now lives; there is no separate metrics strip.
- * - **One action: the row opens the group** (`View group details`). Nothing
- *   expands in place — the inline preview and its chevron are gone, and what the
- *   preview showed (id, timestamps, push) is the detail rung's header and Access
- *   pane (`docs/component-primitives.md`, ADR-0024). The two section controls on the row
- *   (Analyze, Open in Okta) name themselves.
- * - **Progressive controls.** The action icons are revealed on hover, on
- *   `:focus-within` (so keyboard users see them), and permanently on touch
+ * @remarks
+ * - The identity line is the Okta description, falling back to the group id when the
+ *   description is blank, so the line never renders empty.
+ * - State is encoded by the member-source meter, which is also where the member count lives.
+ *   The meter renders only from a breakdown already banked in
+ *   {@link module:sidepanel/cache/memberSourceCache}, read through
+ *   {@link module:sidepanel/hooks/useCachedMemberSource}, which has no API access.
+ *   Computing one costs `ceil(N/200)` member requests, so the row offers an explicit
+ *   "analyze" action that hands the job to the detail view.
+ * - The row's one action is opening the group (`View group details`). Nothing expands in
+ *   place. The two section controls on the row are Analyze and Open in Okta.
+ * - The action icons are revealed on hover, on `:focus-within`, and permanently on touch
  *   devices, which have no hover.
- * - **Ticking is Select mode's.** The row passes `ListRow` a `selection`, and the
- *   shared row draws the mark: collapsed at rest, open in Select mode (when a tap
- *   anywhere on the row ticks it instead of opening the group), and always shown
- *   while ticked, or a pick would vanish while scrolling.
+ * - Ticking belongs to Select mode. The row passes `ListRow` a `selection`, and the shared
+ *   row draws the mark: collapsed at rest, open in Select mode (a tap anywhere on the row
+ *   then ticks it instead of opening the group), and always shown while ticked.
+ * - The card around the row is the shared {@link module:sidepanel/components/shared/ListRow}
+ *   with no `body`: an entity row never expands.
  *
- * The card around all of that — border, radius, hover, `compact` padding and the
- * selected/highlighted state — is the shared
- * {@link module:sidepanel/components/shared/ListRow}, with no `body`: an entity
- * row never expands (`docs/component-primitives.md`).
- *
- * The meter renders only from a breakdown that has **already** been computed and
- * banked in {@link module:sidepanel/cache/memberSourceCache} — the row reads it
- * through {@link module:sidepanel/hooks/useCachedMemberSource}, which has no API
- * access at all. Computing one costs `ceil(N/200)` member requests, so a list of
- * rows must never do it on its own; the row instead offers an explicit "analyze"
- * action that hands the job to the detail view.
- *
- * **Intent prefetch.** A pointer resting on the row body, or focus landing on it,
- * calls `onPrefetchMembers` (through `StretchedButton`'s `onIntent`), so the detail
- * view's member list can be in the cache before the click. Only for a group whose
- * stated member count fits one page ({@link OKTA_PAGE_SIZE}): one request bought on
- * a hover, never a walk. A count of 0 does not qualify — the row cannot tell an
- * empty group from one whose count Okta did not state.
- *
- * **Default shallow compare, deliberately — no custom comparator** (`D-045`).
- * `group` objects come from the groups list with stable per-id identity, so the
- * shallow compare skips unaffected rows exactly as effectively as a hand-written
- * field list, and cannot drift when the row grows a field.
+ * @see docs/component-primitives.md
  */
 import React, { useCallback, useMemo, memo } from 'react';
 import { IconButton, ListRow, StretchedButton } from '../shared';
@@ -67,14 +39,14 @@ import { OKTA_PAGE_SIZE } from '../../../shared/utils/oktaPagination';
 interface GroupListItemProps {
   /** The group to render. */
   group: GroupSummary;
-  /** Whether this row is ticked — a ticked row shows its selection mark unconditionally. */
+  /** Whether this row is ticked. A ticked row shows its selection mark unconditionally. */
   selected: boolean;
   /** Toggles selection for this group's id. */
   onToggleSelect: (groupId: string) => void;
   /** Okta origin, enabling the "Open in Okta" deep link when present. */
   oktaOrigin?: string;
   /**
-   * Opens this group's detail rung — the row's one action. When omitted the row
+   * Opens this group's detail rung, the row's one action. When omitted the row
    * body is inert (no overlay button).
    */
   onOpenDetail?: (group: GroupSummary) => void;
@@ -85,10 +57,11 @@ interface GroupListItemProps {
    */
   onAnalyzeSource?: (group: GroupSummary) => void;
   /**
-   * Warms the member cache the detail view reads, on a dwell over the row body.
-   * Called only for a group whose member count is stated and fits one page, so a
-   * hover costs one request at most. Omit it — as a hidden tab must — and the row
-   * reads no intent.
+   * Warms the member cache the detail view reads, when a pointer rests on the row body
+   * or focus lands on it (through `StretchedButton`'s `onIntent`). Called only for a
+   * group whose member count is stated and fits one page ({@link OKTA_PAGE_SIZE}), so a
+   * hover costs one request at most and never a walk. Omit it, as a hidden tab must,
+   * and the row reads no intent.
    */
   onPrefetchMembers?: (group: GroupSummary) => void;
 }
@@ -102,7 +75,15 @@ function fitsOnePage(memberCount: number | null): boolean {
   return memberCount !== null && memberCount > 0 && memberCount <= OKTA_PAGE_SIZE;
 }
 
-/** Memoised compact row for one group in the groups list. */
+/**
+ * Memoised compact row for one group in the groups list.
+ *
+ * @remarks
+ * It uses the default shallow compare, with no custom comparator. `group` objects come
+ * from the groups list with stable per-id identity, so the shallow compare skips
+ * unaffected rows exactly as effectively as a hand-written field list, and cannot drift
+ * when the row grows a field.
+ */
 const GroupListItem: React.FC<GroupListItemProps> = memo(
   ({
     group,
@@ -172,8 +153,7 @@ const GroupListItem: React.FC<GroupListItemProps> = memo(
             {/*
               `title` carries the untruncated name for the visual reader when
               `truncate` clips it; the accessibility tree already has it from the
-              visible text. Omitted rather than `""` when the name is empty
-              (`I-011`).
+              visible text. Omitted rather than `""` when the name is empty.
             */}
             <h3
               id={nameId}

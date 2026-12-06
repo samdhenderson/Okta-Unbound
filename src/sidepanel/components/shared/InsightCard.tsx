@@ -1,18 +1,17 @@
 /**
  * @module sidepanel/components/shared/InsightCard
- * @description The anatomy every card on an insights surface shares: a name, the
- * badges saying why it ranks where it does, a headline that reads without a click,
- * and one disclosure holding the detail.
+ * @description The anatomy every card on an insights surface shares: a name, the badges saying
+ * why it ranks where it does, a headline that reads without a click, and one disclosure holding
+ * the detail.
  *
- * Severity is carried by order and by badges, never by giving a flagged card a
- * different shape. Badges render in both stages, so a collapsed card still shows
- * why it ranks where it does.
- *
- * The header is covered by a {@link StretchedButton} carrying `aria-expanded` and
- * `aria-controls`; the overlay is scoped to the header, not the whole card, so a
- * click inside the opened body does not collapse it. The body stays mounted and
- * `inert` while collapsed, so folding a card resets nothing. The control's name
- * carries its subject, since a surface renders a grid of these.
+ * @remarks
+ * - Severity is carried by order and by badges, never by giving a flagged card a different shape.
+ *   Badges render in both stages, so a collapsed card still shows why it ranks where it does.
+ * - The header is covered by a {@link StretchedButton} carrying `aria-expanded` and
+ *   `aria-controls`. The overlay is scoped to the header, not the whole card, so a click inside
+ *   the opened body does not collapse it.
+ * - The body stays mounted and `inert` while collapsed, so folding a card resets nothing. The
+ *   control's name carries its subject, since a surface renders a grid of these.
  */
 import React, { useId, useState } from 'react';
 import ListRow from './ListRow';
@@ -22,7 +21,7 @@ import Icon from './Icon';
 /** Props for {@link InsightCard}. */
 export interface InsightCardProps {
   /**
-   * The card's name, as a node — a `<code>` for an attribute key, plain text for
+   * The card's name, as a node: a `<code>` for an attribute key, plain text for
    * a report. Given the `titleId` so the disclosure can point at it.
    */
   title: (titleId: string) => React.ReactNode;
@@ -32,17 +31,17 @@ export interface InsightCardProps {
    */
   subject: string;
   /**
-   * What the disclosure reveals, as a noun phrase — `"value breakdown"`,
+   * What the disclosure reveals, as a noun phrase: `"value breakdown"`,
    * `"factor list"`. Composed into "Show the {revealName} for {subject}".
    */
   revealName: string;
   /**
    * Why this card ranks where it does. Rendered in every stage, collapsed included.
-   * Omit when nothing is flagged — that renders as no strip, not an empty one.
+   * Omit when nothing is flagged: that renders as no strip, not an empty one.
    */
   badges?: React.ReactNode;
   /**
-   * The always-visible summary under the badges — a spread bar, a count line, or
+   * The always-visible summary under the badges: a spread bar, a count line, or
    * both. This is what a collapsed card is read for.
    */
   headline?: React.ReactNode;
@@ -68,8 +67,6 @@ export interface InsightCardProps {
  *   <ValueList rows={summary.rows} />
  * </InsightCard>
  * ```
- *
- * @param props - See {@link InsightCardProps}.
  */
 const InsightCard: React.FC<InsightCardProps> = ({
   title,

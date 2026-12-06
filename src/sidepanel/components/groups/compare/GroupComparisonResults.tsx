@@ -3,18 +3,21 @@
  * @description A finished group comparison: the two totals, each group's unique
  * and shared members, and, for three or more groups, the pairwise overlap matrix.
  *
- * Pure render over a {@link GroupComparisonResult}. Every figure is one the
- * comparison computed from every group's complete member list, so nothing here is
- * an estimate and no cell stands in for a read that did not happen. The file is
- * the answer's **Download CSV**, in the section's own action slot: its object is
- * this table, not the rung (`docs/action-bars.md`).
+ * @remarks
+ * - Pure render over a {@link GroupComparisonResult}. Every figure is one the comparison
+ *   computed from every group's complete member list, so nothing here is an estimate and no
+ *   cell stands in for a read that did not happen.
+ * - **Download CSV** sits in the section's own action slot, because its object is this table,
+ *   not the rung.
+ *
+ * @see docs/action-bars.md
  */
 import React from 'react';
 import { Button, DetailSection } from '../../shared';
 import type { GroupComparisonResult } from '../../../../shared/types';
 import { pluralNoun } from '../../../../shared/utils/plural';
 
-/** Text tone per group, by position — the same one in the breakdown and the matrix. */
+/** Text tone per group, by position: the same one in the breakdown and the matrix. */
 const TONES = [
   'text-primary-text',
   'text-warning-text',

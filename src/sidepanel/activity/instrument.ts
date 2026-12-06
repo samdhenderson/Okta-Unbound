@@ -1,12 +1,14 @@
 /**
  * @module sidepanel/activity/instrument
- * @description The model behind the Activity instrument: lanes of marks on one
- * clock, a playhead, and where the playhead can jump to.
+ * @description The model behind the Activity instrument: lanes of marks on one clock, a
+ * playhead, and where the playhead can jump to.
  *
- * Every view draws its own lanes from facts (a device's check-ins, sign-ins,
- * access changes, a rule's adds and removes); the instrument only places them
- * and moves the playhead. Pure: times are epoch milliseconds, and nothing here
- * reads the clock.
+ * @remarks
+ * - Every view draws its own lanes from facts (a device's check-ins, sign-ins, access changes,
+ *   a rule's adds and removes). The instrument only places them and moves the playhead.
+ * - Pure: times are epoch milliseconds, and nothing here reads the clock.
+ *
+ * @see docs/activity.md
  */
 import {
   formatHour,

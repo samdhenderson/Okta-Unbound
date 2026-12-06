@@ -1,8 +1,13 @@
 /**
  * @module content/groupHandlers
- * @description Resolves the current page's group via a URL/DOM/API fallback chain.
- * Network calls route through `content/apiRequest`; Okta responses are
- * zod-validated at the boundary.
+ * @description Resolves the current page's group ID and name by trying the URL, then the
+ * DOM, then the API.
+ *
+ * @remarks
+ * - Network calls route through `content/apiRequest`, and Okta responses are zod-validated
+ *   at the boundary.
+ *
+ * @see docs/architecture.md
  */
 
 import type { MessageResponse, GroupInfo } from '../shared/types';
@@ -54,7 +59,7 @@ export async function handleGetGroupInfo(): Promise<MessageResponse<GroupInfo>> 
           log.debug('Fetched groupName from API', { found: Boolean(groupName) });
         }
       } catch {
-        // Throws: handleMakeApiRequest and parseOkta; its message can echo Okta field values. Fixed string only (D-187).
+        // Throws: handleMakeApiRequest and parseOkta; its message can echo Okta field values. Fixed string only.
         log.warn('Failed to fetch group name from API');
       }
     }
@@ -73,7 +78,7 @@ export async function handleGetGroupInfo(): Promise<MessageResponse<GroupInfo>> 
       data: result,
     };
   } catch (error) {
-    // Throws: page extraction, plus the group read already caught above; no Okta text reaches here. Fixed string only (D-187).
+    // Throws: page extraction, plus the group read already caught above; no Okta text reaches here. Fixed string only.
     log.error('getGroupInfo error');
     return {
       success: false,

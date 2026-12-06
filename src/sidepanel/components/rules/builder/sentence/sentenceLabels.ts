@@ -1,13 +1,16 @@
 /**
  * @module sidepanel/components/rules/builder/sentence/sentenceLabels
- * @description The sentence editor's interface words: the root line per
- * surface, the ⋯ menus and their disabled reasons, the pickers, the inline
- * warnings, the kept-as-written reasons, the folded tile and the breadcrumb.
- * The lens's own status and refusal sentences live in `sentenceCopy`.
+ * @description The sentence editor's interface words: the root line per surface, the ⋯ menus
+ * and their disabled reasons, the pickers, the inline warnings, the kept-as-written reasons,
+ * the folded tile and the breadcrumb.
  *
- * Every string asserts or withholds (`docs/claims.md`). Tenant text (an
- * attribute key, a typed value, a group name) is passed in and rendered by
- * React as text; nothing here builds markup.
+ * @remarks
+ * - The lens's own status and refusal sentences live in `sentenceCopy`.
+ * - Every string asserts or withholds.
+ * - Tenant text (an attribute key, a typed value, a group name) is passed in and rendered by
+ *   React as text. Nothing here builds markup.
+ *
+ * @see docs/claims.md
  */
 import type { SourceId, Surface } from '../../../../../shared/rules/dialect/catalog';
 import type { SentenceRefusal } from '../../../../../shared/rules/builder/sentence/editKit';
@@ -86,8 +89,7 @@ export const ROW_WARNING = {
 } as const;
 
 /**
- * Why text is kept as written, after "Kept as written." — the island reasons
- * worded for the row.
+ * Why text is kept as written, after "Kept as written": the island reasons worded for the row.
  */
 export const KEPT_REASON_TEXT: Record<IslandReason, string> = {
   unparseable: 'This text does not parse, so Visual has nothing to show.',

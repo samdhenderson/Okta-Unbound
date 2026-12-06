@@ -1,26 +1,24 @@
 /**
  * @module sidepanel/components/users/ProfileDisplayDragGhost
- * @description The label that follows the pointer while an attribute or a
- * section is being dragged in customize mode.
+ * @description The label that follows the pointer while an attribute or a section is being
+ * dragged in customize mode.
  *
- * It follows the pointer 12px clear of the cursor via a `transform`, not
- * `left`/`top`, so the follow is a composited move. It stays translucent so the
- * drop indicator underneath — which answers "where will this land" — stays
- * readable, and `aria-hidden` because the live region already says the position.
- *
- * **It portals to `document.body`**: `position: fixed` resolves against the
- * nearest transformed ancestor, and the pane sits inside the shell's view stack,
- * which transforms on every push and pop. It does not use the shell's modal
- * layer, which is reserved for `Modal` overlays.
- *
- * The label is a tenant-authored name; nothing here logs it.
+ * @remarks
+ * - It sits 12px clear of the cursor and moves with a `transform`, not `left`/`top`, so the
+ *   follow is a composited move.
+ * - It is translucent so the drop indicator underneath stays readable, and `aria-hidden`
+ *   because the live region already announces the position.
+ * - It portals to `document.body`: `position: fixed` resolves against the nearest transformed
+ *   ancestor, and the pane sits inside the shell's view stack, which transforms on every push
+ *   and pop. It does not use the shell's modal layer, which is reserved for `Modal` overlays.
+ * - The label is a tenant-authored name; nothing here logs it.
  */
 import React from 'react';
 import { createPortal } from 'react-dom';
 
 /** Props for {@link ProfileDisplayDragGhost}. */
 export interface ProfileDisplayDragGhostProps {
-  /** What is being dragged — an attribute's label or a category's name. */
+  /** What is being dragged: an attribute's label or a category's name. */
   label: string;
   /** Client X of the pointer. */
   x: number;

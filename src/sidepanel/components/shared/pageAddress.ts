@@ -3,9 +3,12 @@
  * @description Projects what a `PageHeader` already knows about its rung into the
  * {@link sidepanel/contexts/PanelAddressContext.PanelAddress} it publishes.
  *
- * Pure: the header passes its own props in, and the projection decides nothing a
- * tab did not already decide — the section label comes from `TAB_DEFS`, the
- * entity facts from the tab's identity descriptor, the trail from its view stack.
+ * @remarks
+ * - Pure: the header passes its own props in, and the projection decides nothing a tab did not
+ *   already decide. The section label comes from `TAB_DEFS`, the entity facts from the tab's
+ *   identity descriptor, the trail from its view stack.
+ *
+ * @see docs/page-shell.md
  */
 import { TAB_DEFS, type TabType } from '../../tabs';
 import type { PanelAddress } from '../../contexts/PanelAddressContext';
@@ -17,7 +20,7 @@ export interface PageAddressCrumb {
   label: string;
   /** Navigates back to this crumb; absent on the current one. */
   onSelect?: () => void;
-  /** The crumb's stable key — the rung's identity in the stack. */
+  /** The crumb's stable key: the rung's identity in the stack. */
   key?: string;
   /** On the current crumb: puts the stack back as it is now (the panel's Back). */
   restore?: () => void;
@@ -41,7 +44,6 @@ export interface PageAddressInput {
  * The address a header publishes, or `null` when its tab has no section in
  * `TAB_DEFS` (a flagged-off section is unreachable, so it has nothing to say).
  *
- * @param input - See {@link PageAddressInput}.
  */
 export function pageAddress({
   tabId,

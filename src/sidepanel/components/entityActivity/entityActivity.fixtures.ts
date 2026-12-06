@@ -1,10 +1,14 @@
 /**
  * @module sidepanel/components/entityActivity/entityActivity.fixtures
  * @description Fake System Log events for the Activity stories and tests: one
- * user's and one group's recent activity, covering every attribution class —
+ * user's and one group's recent activity, covering every attribution class:
  * a person, the user themself, Okta Workflows, a group rule burst, an API token,
- * Okta itself, and this panel's own write. Every name, id, address and IP is
- * invented (example.com, 203.0.113.x, 00uFAKE…).
+ * Okta itself, and this panel's own write.
+ *
+ * @remarks
+ * - Every name, id, address and IP is invented (example.com, 203.0.113.x, 00uFAKE…).
+ *
+ * @see docs/activity.md
  */
 import type { EntityActivityState, ReadActivity } from './useEntityActivity';
 import type { SystemLogEvent } from '../../../shared/schemas/okta';
@@ -292,7 +296,7 @@ export function readyState(
 
 /**
  * A `readActivity` that answers one page of `events` and ends there, as a
- * window read to its start would — for stories and tests that wire a pane.
+ * window read to its start would, for stories and tests that wire a pane.
  *
  * @param events - The page's events, newest first.
  */

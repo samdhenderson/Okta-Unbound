@@ -6,7 +6,10 @@
  * people refused while not assigned today. Every row is a person, opening their
  * page and tickable into the selection.
  *
- * "Not seen opening it" is stated against that stretch, never as "never used".
+ * @remarks
+ * - "Not seen opening it" is stated against that stretch, never as "never used".
+ *
+ * @see docs/activity.md
  */
 import { APP_SIGN_INS_LIMIT } from '../../../activity/activityReadPlan';
 import { hasVsUses, type Assignee, type PersonUse } from '../../../activity/digest/appUse';

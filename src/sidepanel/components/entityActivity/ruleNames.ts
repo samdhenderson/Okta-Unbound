@@ -1,8 +1,12 @@
 /**
  * @module sidepanel/components/entityActivity/ruleNames
- * @description Group-rule names for the Activity panes, read from the org
- * snapshot the background already holds — zero requests. A rule the snapshot
- * does not hold is linked by id with its name stated as not loaded.
+ * @description Group-rule names for the Activity panes, read from the org snapshot the
+ * background already holds. It makes zero requests.
+ *
+ * @remarks
+ * - A rule the snapshot does not hold is linked by id, with its name stated as not loaded.
+ *
+ * @see docs/activity.md
  */
 import { createContext, useContext, useMemo } from 'react';
 import { useOrgSnapshot } from '../../cache/useOrgSnapshot';

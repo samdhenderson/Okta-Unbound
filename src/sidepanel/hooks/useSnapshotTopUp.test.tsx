@@ -20,7 +20,7 @@ interface StubOptions {
   isReading?: boolean;
   complete?: boolean;
   ruleStatuses?: Array<'ACTIVE' | 'INACTIVE'>;
-  /** HTTP status of the collection's last sync attempt (D-068). */
+  /** HTTP status of the collection's last sync attempt. */
   status?: number | null;
   /** Overrides applied to the rules handle only, so one collection can lag. */
   rulesOver?: Partial<StubOptions>;

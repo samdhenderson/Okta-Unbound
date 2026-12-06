@@ -1,11 +1,14 @@
 /**
  * @module test/factories/sentenceCorpus
- * @description The sentence lens's corpus property harness: every parseable
- * rule-corpus fixture read as a sentence, and the checks every intent's
- * result must pass — every patch inside the region the intent edits, the
- * result parses, and (for a meaning-preserving intent) the evaluator answers
- * every fixture user as it did for the original. A test file using it mocks
- * the logger itself: the evaluator logs a reason code per unevaluable answer.
+ * @description The sentence lens's corpus property harness: every parseable rule-corpus fixture
+ * read as a sentence, and the checks every intent's result must pass.
+ *
+ * @remarks
+ * - Every patch must sit inside the region the intent edits, and the result must parse.
+ * - For a meaning-preserving intent, the evaluator must answer every fixture user as it did for
+ *   the original.
+ * - A test file using it mocks the logger itself: the evaluator logs a reason code per
+ *   unevaluable answer.
  */
 
 import { expect } from 'vitest';

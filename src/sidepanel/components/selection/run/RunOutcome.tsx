@@ -1,14 +1,17 @@
 /**
  * @module sidepanel/components/selection/run/RunOutcome
- * @description What a settled run did, and what the reader can do next — the
- * one rendering of an outcome, whether its own dialog shows it or the activity
- * bar does after that dialog moved on.
+ * @description What a settled run did, and what the reader can do next: the one rendering
+ * of an outcome, whether its own dialog shows it or the activity bar does after that dialog
+ * moved on.
  *
- * The summary states the counts; {@link OutcomeMisses} lists every item that was
- * not changed, grouped by its typed reason; the CSV holds one row per item. The
- * only retry is **Retry N not sent**, and only for items the reader's own stop
- * left unsent — never a write Okta may have applied, never one it will refuse
- * the same way again.
+ * @remarks
+ * - The summary states the counts; {@link OutcomeMisses} lists every item that was not
+ *   changed, grouped by its typed reason; the CSV holds one row per item.
+ * - The only retry is **Retry N not sent**, and only for items the reader's own stop left
+ *   unsent: never a write Okta may have applied, never one it will refuse the same way
+ *   again.
+ *
+ * @see docs/selection-verbs.md
  */
 import React from 'react';
 import { Button } from '../../shared';
@@ -37,8 +40,6 @@ export interface RunOutcomeBodyProps {
 /**
  * The outcome's body: summary, further lines, the grouped misses, and the CSV's
  * row count.
- *
- * @param props - See {@link RunOutcomeBodyProps}.
  */
 export const RunOutcomeBody: React.FC<RunOutcomeBodyProps> = ({ outcome, error }) => {
   const detail = error ? undefined : outcome?.detail;
@@ -70,7 +71,7 @@ export interface RunOutcomeActionsProps {
   /** A thrown client error. A run that threw offers no follow-up. */
   error: string | null;
   /**
-   * Start a verb in the run's own dialog. Absent when that dialog has moved on —
+   * Start a verb in the run's own dialog. Absent when that dialog has moved on:
    * the follow-ups and the retry are then withheld, because there is nowhere for
    * them to run.
    */
@@ -81,9 +82,7 @@ export interface RunOutcomeActionsProps {
 
 /**
  * The outcome's control strip: the CSV, the declared follow-ups, **Retry N not
- * sent**, and Close — with one primary.
- *
- * @param props - See {@link RunOutcomeActionsProps}.
+ * sent**, and Close, with one primary.
  */
 export const RunOutcomeActions: React.FC<RunOutcomeActionsProps> = ({
   outcome,

@@ -1,19 +1,23 @@
 /**
  * @module sidepanel/components/rules/builder/useConditionMode
- * @description Which editor the Condition section shows — expression blocks or text —
- * and the hand-offs between them.
+ * @description Which editor the Condition section shows, expression blocks or text, and the
+ * hand-offs between them.
  *
- * The mode lives in the tab's draft store (`RuleDrafts.modeOf`), so it survives the
- * rung unmounting. Both editors edit the one source text, so switching never
- * touches the text. What crosses over is a selection: an island's **Edit as text**
- * and a lint finding's location both land in the text editor with their span
- * selected, switching to it first when visual mode is showing.
+ * @remarks
+ * - The mode lives in the tab's draft store (`RuleDrafts.modeOf`), so it survives the rung
+ *   unmounting.
+ * - Both editors edit the one source text, so switching never touches the text. What crosses
+ *   over is a selection: an island's **Edit as text** and a lint finding's location both land
+ *   in the text editor with their span selected, switching to it first when visual mode is
+ *   showing.
+ * - Visual mode shows only text that parses. While the text is `invalid`,
+ *   {@link ConditionMode.setMode} refuses `visual`; the gate is here, not in the tab strip.
+ * - The hook holds, in memory and per draft, the last text that parsed.
+ *   {@link ConditionMode.restoreLastParsed} writes it back as one undo entry.
+ * - {@link ConditionMode.focus} lands in whichever editor is showing: the text field, or
+ *   visual mode's first block.
  *
- * Visual mode shows only text that parses: while the text is `invalid`, {@link ConditionMode.setMode}
- * refuses `visual` (the gate is here, not in the tab strip). The hook also holds, in
- * memory and per draft, the last text that parsed, which {@link ConditionMode.restoreLastParsed}
- * writes back as one undo entry. {@link ConditionMode.focus}
- * lands in whichever editor is showing — the text field, or visual mode's first block.
+ * @see docs/rule-builder.md
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { RuleDraftKey, RuleDraftMode, RuleDrafts } from './useRuleDrafts';
@@ -26,11 +30,11 @@ export interface UseConditionModeOptions {
   drafts: RuleDrafts;
   /** Which draft this rung edits. */
   draftKey: RuleDraftKey;
-  /** Focus the text editor and select `[start, end)` — the suggestions hook's `selectRange`. */
+  /** Focus the text editor and select `[start, end)`; the suggestions hook's `selectRange`. */
   selectRange: (start: number, end: number) => void;
   /** Replace the text and put the caret at `caret` in the text editor. */
   edit: (next: string, caret: number) => void;
-  /** Replace the text with no caret to place — the builder's setter. */
+  /** Replace the text with no caret to place; the builder's setter. */
   setSource: (next: string) => void;
   /** The draft text. */
   source: string;
@@ -57,7 +61,7 @@ export interface ConditionMode {
   /** A whole-text edit (a lint fix): the caret is placed only where there is a text editor. */
   edit: (next: string, caret: number) => void;
   /**
-   * Focus the editor showing: the text field, or visual mode's first block — else
+   * Focus the editor showing: the text field, or visual mode's first block, else
    * its first control (an empty group's **Add condition**, an island's **Edit as text**).
    */
   focus: () => void;

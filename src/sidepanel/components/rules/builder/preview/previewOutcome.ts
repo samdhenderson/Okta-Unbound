@@ -1,21 +1,20 @@
 /**
  * @module sidepanel/components/rules/builder/preview/previewOutcome
- * @description One shape for a finished rule preview, whichever path produced
- * it: the armed preview (`useRulePreview`, a user search or the referenced
- * rosters) or the reader-picked group scope (`useGroupScopedPreview`).
+ * @description One shape for a finished rule preview, whichever path produced it: the armed
+ * preview (`useRulePreview`, a user search or the referenced rosters) or the reader-picked
+ * group scope (`useGroupScopedPreview`).
  *
- * The section renders a {@link PreviewOutcome} and nothing else, so the two
- * paths cannot drift into saying different things about the same count.
+ * @remarks
+ * - The section renders a {@link PreviewOutcome} and nothing else, so the two paths cannot
+ *   drift into saying different things about the same count.
+ * - A withheld count names its real cause. The step-down core withholds every population
+ *   count as `population-incomplete`, both when the candidate walk was partial and when an
+ *   excluded group's roster was not read whole. {@link causeOf} re-labels the second as
+ *   `exclusions-not-read` before any copy sees it, and a partial candidate walk caused by a
+ *   group name passing the preview's group cap as `group-names-over-cap`.
+ * - Pure: no I/O, no logging, no copy. Users are tenant PII.
  *
- * **A withheld count names its real cause.** The step-down core withholds every
- * population count as `population-incomplete` both when the candidate walk was
- * partial and when an excluded group's roster was not read whole. Those are
- * different facts, so {@link causeOf} re-labels the second as
- * `exclusions-not-read` before any copy sees it — and a partial candidate walk
- * caused by a group name passing the preview's group cap as
- * `group-names-over-cap`.
- *
- * Pure: no I/O, no logging, no copy. Users are tenant PII.
+ * @see docs/rule-builder.md
  */
 import type { FormattedRule, OktaUser } from '../../../../../shared/types';
 import type { RuleConditionFacts } from '../../../../../shared/rules/ruleConditionFacts';
@@ -272,8 +271,6 @@ export interface ScopeOutcomeInput {
  * only when its whole roster is held (the scope group itself counts); otherwise
  * `members-not-read`. Leavers always withhold as `rule-credit-not-read`: the
  * walk does not read which rule added each member.
- *
- * @param input - See {@link ScopeOutcomeInput}.
  */
 export function outcomeFromScope({
   rows,

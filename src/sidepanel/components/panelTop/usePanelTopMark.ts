@@ -2,26 +2,20 @@
  * @module sidepanel/components/panelTop/usePanelTopMark
  * @description The Menu button's glyph, as a pure priority table.
  *
- * The glyph is the Unbound mark on the button that opens the launchpad. It says
- * nothing about the Okta tab — the Okta context in the chrome bar states that in
- * words (`resolveOktaContext`). It has three jobs: rest, show the menu is open, and
- * play the first-run intro. Resolved top-down, first row wins:
+ * @remarks
+ * - The glyph is the Unbound mark on the button that opens the launchpad. It says nothing
+ *   about the Okta tab: the Okta context in the chrome bar states that in words
+ *   (`resolveOktaContext`).
+ * - It has three jobs: rest, show the menu is open, and play the first-run intro. The table
+ *   is on {@link resolvePanelTopMark}.
+ * - Moves between `u` and any ring formation run the engine's scripted U↔ring tween, so the
+ *   intro ends on the ring→U wave at `reveal`.
  *
- * | # | Condition              | Formation          | Colour        |
- * |---|------------------------|--------------------|---------------|
- * | 1 | Intro absorb           | ring `roll`, fast, raised | `primary` |
- * | 2 | Intro spread & gather  | ring `bloom`       | `primary`     |
- * | 3 | Intro pre              | ring `logo`        | `primary`     |
- * | 4 | Menu open              | `u`, raised        | `primary`     |
- * | 5 | Intro reveal           | `u` (the wave)     | `primary`     |
- * | 6 | Rest                   | `u`                | `neutral-900` |
- *
- * Moves between `u` and any ring formation run the engine's scripted U↔ring tween;
- * the intro therefore ends on the ring→U wave at `reveal`.
+ * @see docs/page-shell.md
  */
 import { useMemo } from 'react';
 
-/** The glyph's formations — a subset of the key-mark engine's. */
+/** The glyph's formations, a subset of the key-mark engine's. */
 export type PanelTopMarkFormation = 'u' | 'logo' | 'bloom' | 'roll';
 /** The colour token the glyph is drawn in; resolve with `var(--color-<token>)`. */
 export type PanelTopMarkColor = 'neutral-900' | 'primary';
@@ -54,9 +48,19 @@ export interface PanelTopMarkState {
 }
 
 /**
- * Resolve the glyph's state — pure, so every row is testable without rendering.
+ * Resolve the glyph's state from the menu and the intro. Resolved top-down, first row wins:
  *
- * @param input - See {@link PanelTopMarkInput}.
+ * | # | Condition              | Formation                 | Colour        |
+ * |---|------------------------|---------------------------|---------------|
+ * | 1 | Intro absorb           | ring `roll`, fast, raised | `primary`     |
+ * | 2 | Intro spread & gather  | ring `bloom`              | `primary`     |
+ * | 3 | Intro pre              | ring `logo`               | `primary`     |
+ * | 4 | Menu open              | `u`, raised               | `primary`     |
+ * | 5 | Intro reveal           | `u` (the wave)            | `primary`     |
+ * | 6 | Rest                   | `u`                       | `neutral-900` |
+ *
+ * @remarks
+ * Pure, so every row is testable without rendering.
  */
 export function resolvePanelTopMark({
   menuOpen,

@@ -1,20 +1,20 @@
 /**
  * @module sidepanel/export/fromSelection
- * @description Pure helpers for the `from-selection` scoping mode: turning the
- * ticked basket into the requests an export must make, and folding their
- * outcomes back into rows.
+ * @description Pure helpers for the `from-selection` scoping mode: turning the ticked basket
+ * into the requests an export must make, and folding their outcomes back into rows.
  *
- * Nothing here fetches. The engine owns the rate-limited scheduler path
- * (`coreApi.runOperation` / the paginating endpoint walk) and hands each
- * per-tick outcome back to {@link collectSelectionRows}, which is the single
- * place the "exactly what was ticked" guarantee is enforced: every ticked entity
- * becomes exactly one request, a request that came back missing is **counted**
- * as {@link SelectionRowsResult.missing} rather than quietly dropped, and no row
- * is invented for an entity nobody ticked.
+ * @remarks
+ * - Nothing here fetches. The engine owns the rate-limited scheduler path
+ *   (`coreApi.runOperation` / the paginating endpoint walk) and hands each per-tick outcome
+ *   back to {@link collectSelectionRows}.
+ * - {@link collectSelectionRows} is the single place the "exactly what was ticked"
+ *   guarantee is enforced: every ticked entity becomes exactly one request, a request that
+ *   came back missing is counted as {@link SelectionRowsResult.missing} rather than
+ *   quietly dropped, and no row is invented for an entity nobody ticked.
+ * - This module logs nothing and reads no display strings.
+ * - The scoping contract is `FromSelectionContext` in `export/types`.
  *
- * This module logs nothing and reads no display strings.
- *
- * @see {@link module:sidepanel/export/types.FromSelectionContext} for the contract.
+ * @see docs/selection-verbs.md
  */
 
 import { parseOktaList } from '@/shared/schemas/okta';
@@ -36,7 +36,7 @@ export interface SelectionRequest {
  * What one issued {@link SelectionRequest} came back with.
  *
  * `missing` is the deliberate third state: an entity that 404s was ticked and
- * cannot be exported, which is a fact the reader is owed — not a row silently
+ * cannot be exported, which is a fact the reader is owed, not a row silently
  * absent from the file.
  */
 export type SelectionOutcome<Row> =
@@ -102,7 +102,7 @@ export function selectionRefsFor<Row>(
 /**
  * Whether this export exists at all right now.
  *
- * A `from-selection` export with an empty partition is **absent** — there is no
+ * A `from-selection` export with an empty partition is **absent**: there is no
  * disabled control and no empty CSV, because an export of nothing is not an
  * export (`docs/claims.md`). Every other scoping mode is always available.
  *

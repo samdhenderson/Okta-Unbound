@@ -1,18 +1,18 @@
 /**
  * @module sidepanel/components/shared/listNavigation
- * @description Pure arrow-key arithmetic for a composite list whose disabled
- * entries stay visible — `Popover`'s options and `Menu`'s items.
+ * @description Pure arrow-key arithmetic for a composite list whose disabled entries stay
+ * visible: `Popover`'s options and `Menu`'s items.
  *
- * A list is described by one flag per entry, `true` when that entry is disabled.
- * Sections and dividers are the caller's to flatten away first: an index here is
- * an index into the flat run of options or items. The step functions skip the
- * entries flagged `true` and return `-1` when none is enabled.
+ * @remarks
+ * - A list is described by one flag per entry, `true` when that entry is disabled. Sections and
+ *   dividers are the caller's to flatten away first: an index here is an index into the flat
+ *   run of options or items.
+ * - The step functions skip the entries flagged `true` and return `-1` when none is enabled.
+ * - A disabled entry stays focusable. The two composites navigate with {@link reachable}, a
+ *   list with nothing flagged, so the arrows land on every entry. They use the real flags only
+ *   for {@link firstEnabled}, where focus starts, and for refusing to run a disabled entry.
  *
- * A disabled entry stays **focusable** (`docs/ux-guidelines.md`: a control that
- * stands down with a reason is still reachable, so its reason can be read). The
- * two composites therefore navigate with {@link reachable} — a list with nothing
- * flagged — so the arrows land on every entry, and use the real flags only for
- * {@link firstEnabled}, where focus starts, and for refusing to run a disabled entry.
+ * @see docs/ux-guidelines.md
  */
 
 /**

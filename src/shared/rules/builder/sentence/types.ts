@@ -1,18 +1,17 @@
 /**
  * @module shared/rules/builder/sentence/types
- * @description The sentence lens's shapes: an expression tree read as
- * sentences — "users who match all of: department is “Sales”, title starts
- * with “VP”" — for the redesigned rule builder.
+ * @description The sentence lens's shapes: an expression tree read as sentences, such as
+ * "users who match all of: department is “Sales”, title starts with “VP”".
  *
- * The lens is **a view, not a second model**. Every element is read off a
- * projected {@link TreeNode} and carries the {@link NodePath} it came from, so
- * the UI hands an intent back by path and the intent (`sentence/intents`)
- * compiles to the existing tree edits — text patches, so bytes no edit touches
- * never change. Every field is a code or tenant data, never copy: the words are
- * the UI's (`sentenceCopy`), keyed by these codes.
- *
- * Every string a value carries (a literal, an attribute path) is untrusted
- * tenant text: render escaped, never log.
+ * @remarks
+ * - The lens is a view, not a second model. Every element is read off a projected
+ *   {@link TreeNode} and carries the {@link NodePath} it came from, so the UI hands an intent
+ *   back by path and the intent (the `sentence/*Intents` modules) compiles to the existing
+ *   tree edits. Those return text patches, so bytes no edit touches never change.
+ * - Every field is a code or tenant data, never copy: the words are the UI's
+ *   (`sentenceCopy`), keyed by these codes.
+ * - Every string a value carries (a literal, an attribute path) is untrusted tenant text:
+ *   render escaped, never log.
  */
 
 import type { CatalogName, SourceId } from '../../dialect/catalog';
@@ -60,7 +59,7 @@ export type OperatorId =
   | 'isNotEmpty';
 
 /**
- * A function step's id (`sentence/steps`): the named ones the handoff draws as
+ * A function step's id (`sentence/steps`): the named ones drawn as
  * chips (`lowerCase`, `partAfter`, `item`, …), and one per other catalog
  * function whose first parameter is its subject (`replace`, `substring`, …).
  */
@@ -142,7 +141,7 @@ export type SentenceValue =
       readonly separator?: SentenceValue;
     }
   | {
-      /** `first ?: then` — first, unless it is null or empty text. */
+      /** `first ?: then`: first, unless it is null or empty text. */
       readonly kind: 'fallback';
       readonly path: NodePath;
       readonly first: SentenceValue;
@@ -191,9 +190,9 @@ export interface SentenceCall {
 /**
  * How a group-membership row names its groups:
  *
- * - `ids` — `isMemberOfGroup` / `isMemberOfAnyGroup`, by Okta group id;
- * - `name` — `isMemberOfGroupName`; `anyName` — `isMemberOfAnyGroupName`;
- * - `nameStartsWith`, `nameContains`, `nameRegex` — the name-pattern functions.
+ * - `ids`: `isMemberOfGroup` / `isMemberOfAnyGroup`, by Okta group id;
+ * - `name`: `isMemberOfGroupName`; `anyName`: `isMemberOfAnyGroupName`;
+ * - `nameStartsWith`, `nameContains`, `nameRegex`: the name-pattern functions.
  */
 export type MembershipBy =
   'ids' | 'name' | 'anyName' | 'nameStartsWith' | 'nameContains' | 'nameRegex';
@@ -203,7 +202,7 @@ export interface SentenceCondition {
   readonly kind: 'condition';
   /** The row: the comparison or test, or the `!` around it. */
   readonly path: NodePath;
-  /** The comparison or test call itself — `path` without its `!`. */
+  /** The comparison or test call itself: `path` without its `!`. */
   readonly test: NodePath;
   readonly operator: OperatorId;
   readonly subject: SentenceValue;
@@ -212,7 +211,7 @@ export interface SentenceCondition {
   /** Which side of a comparison the subject is written on (`"x" == user.a` is `right`). */
   readonly subjectSide: 'left' | 'right';
   /**
-   * `not` when the operator is read through a `!` around its inverse —
+   * `not` when the operator is read through a `!` around its inverse:
    * `!(a == b)` reads `isNot`. Absent when the text is the operator's own form.
    */
   readonly negatedVia?: 'not';
@@ -232,13 +231,13 @@ export interface SentenceMembership {
   readonly by: MembershipBy;
   /** The group ids, for `ids`. **Untrusted.** */
   readonly groupIds?: readonly string[];
-  /** The names or patterns, for every other kind — one, or several for `anyName`. */
+  /** The names or patterns, for every other kind: one, or several for `anyName`. */
   readonly names?: readonly SentenceValue[];
   readonly negated: boolean;
 }
 
 /**
- * Any other boolean call — shown generically, so nothing editable becomes
+ * Any other boolean call, shown generically so nothing editable becomes
  * kept. A `!` around one is a `none` group of one.
  */
 export interface SentenceFunction {
@@ -265,10 +264,10 @@ export interface SentenceKept {
 /**
  * A group of rows joined by one mode.
  *
- * - `all` / `any` — an `&&` / `||` group (or the implicit root wrapper);
- * - `none` — a `!` around an `||` group: none of its children; or a `!`
+ * - `all` / `any`: an `&&` / `||` group (or the implicit root wrapper);
+ * - `none`: a `!` around an `||` group: none of its children; or a `!`
  *   around anything else with no inverse operator: none of [that one thing].
- *   `!(a && b)` is therefore none of [all of [a, b]] — "not both" — never
+ *   `!(a && b)` is therefore none of [all of [a, b]] ("not both"), never
  *   none of [a, b], which would be "neither".
  */
 export interface SentenceGroup {
@@ -278,7 +277,7 @@ export interface SentenceGroup {
   readonly mode: GroupMode;
   readonly children: readonly SentenceItem[];
   /**
-   * The tree group holding {@link children}, when there is one — for `all` and
+   * The tree group holding {@link children}, when there is one: for `all` and
    * `any` the group itself, for a `none` over an `||` group that group.
    * Absent for a group of one lone child (a `!` around one thing, a ternary's
    * test that is not a group): it has no connective until a second is added.

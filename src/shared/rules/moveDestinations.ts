@@ -1,16 +1,16 @@
 /**
  * @module shared/rules/moveDestinations
- * @description Which already-loaded rules can take a target group moved off
- * another rule — and, for the rest, the reason each is not offered.
+ * @description Which already-loaded rules can take a target group moved off another rule,
+ * and the reason each of the rest is not offered.
  *
- * Pure and in memory: the move's destination step filters the rules the Rules
- * tab already holds and sends no request. Every rule the picker leaves out is
- * counted under the reason it was left out, so the picker can say what it is not
- * offering rather than letting a short list read as the whole org.
- *
- * These are early answers from the loaded copy. The move's preflight re-reads
- * both rules and plans each write with `planTargetEdit`, which repeats every
- * check against what Okta holds then.
+ * @remarks
+ * - Pure and in memory. The move's destination step filters the rules the Rules tab already
+ *   holds, and sends no request.
+ * - Every rule the picker leaves out is counted under its reason. The picker can then say
+ *   what it is not offering, rather than letting a short list read as the whole org.
+ * - These answers come from the loaded copy. The move's preflight re-reads both rules and
+ *   plans each write with `planTargetEdit`, which repeats every check against what Okta holds
+ *   at that time.
  */
 import type { FormattedRule } from '../types';
 import { MAX_RULE_TARGETS } from './ruleTargets';
@@ -18,9 +18,9 @@ import { MAX_RULE_TARGETS } from './ruleTargets';
 /**
  * Why a loaded rule is not offered as a destination.
  *
- * - `has-group` — it already adds to the group, so the move would add nothing.
- * - `broken`    — Okta reports it `INVALID` and accepts no edit to its targets.
- * - `full`      — it already holds {@link MAX_RULE_TARGETS} target groups.
+ * - `has-group`: it already adds to the group, so the move would add nothing.
+ * - `broken`: Okta reports it `INVALID` and accepts no edit to its targets.
+ * - `full`: it already holds {@link MAX_RULE_TARGETS} target groups.
  */
 export type MoveExclusion = 'has-group' | 'broken' | 'full';
 
@@ -36,7 +36,7 @@ export interface MoveDestinations {
  * Why `rule` cannot take `groupId`, or `null` when it can.
  *
  * Checked in this order, so a rule that is both Broken and full is counted once,
- * as Broken — the reason that would outlast fixing the other.
+ * as Broken: the reason that would outlast fixing the other.
  */
 function exclusionOf(rule: FormattedRule, groupId: string): MoveExclusion | null {
   if (rule.status === 'INVALID') return 'broken';

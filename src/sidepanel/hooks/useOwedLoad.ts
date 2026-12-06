@@ -3,14 +3,14 @@
  * @description Run work once per distinct input, deferring it while the surface that
  * needs it is not ready.
  *
- * Tabs stay mounted, so "only fetch while visible" is not enough: `if (!isActive) return`
- * drops a load whose input changed while the tab was hidden, and an `[isActive]`
- * dependency turns every revisit into a refetch. The correct shape is a latch — remember
- * which input was last acted on, and act again only when the input differs.
- *
- * The latch is on an identity the caller composes, not on a cache key: `useAppsData`
- * latches on `(tab, origin)` while caching on `origin` alone, so two Chrome tabs on one
- * org share an inventory.
+ * @remarks
+ * - Tabs stay mounted, so "only fetch while visible" is not enough: `if (!isActive) return`
+ *   drops a load whose input changed while the tab was hidden, and an `[isActive]`
+ *   dependency turns every revisit into a refetch. The correct shape is a latch: remember
+ *   which input was last acted on, and act again only when the input differs.
+ * - The latch is on an identity the caller composes, not on a cache key. `useAppsData`
+ *   latches on `(tab, origin)` while caching on `origin` alone, so two Chrome tabs on one
+ *   org share an inventory.
  */
 import { useEffect, useRef } from 'react';
 
@@ -30,7 +30,7 @@ export type OwedIdentity = string | number | null | undefined;
  * out of every caller's `ready` expression.
  *
  * `run` is read through a ref, so an inline closure is fine and does not re-trigger.
- * `identity` is the only thing that causes a second run — if another value should too,
+ * `identity` is the only thing that causes a second run. If another value should too,
  * it belongs *in* the identity.
  *
  * @param ready - Whether the work may run now, typically a tab's `isActive`.

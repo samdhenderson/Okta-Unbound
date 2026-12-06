@@ -1,12 +1,15 @@
 /**
  * @module sidepanel/components/rules/builder/sentence/RowNotes
- * @description What is said under a row: the refusal of an edit made on it
- * (dismissable; focus returns to the row), the lint findings whose span lies
- * in it — each with its fix as a link — the unknown-attribute warning with
- * **Choose another attribute**, and the note on how an unset attribute reads.
+ * @description What is said under a row: the refusal of an edit made on it, the lint findings
+ * whose span lies in it, the unknown-attribute warning, and the note on how an unset
+ * attribute reads.
  *
- * An `unknown-attribute` finding on the row's subject says what the warning
- * says, so its fix joins the warning's line instead of a second line.
+ * @remarks
+ * - The refusal is dismissable, and focus returns to the row.
+ * - Each lint finding carries its fix as a link.
+ * - The unknown-attribute warning offers **Choose another attribute**.
+ * - An `unknown-attribute` finding on the row's subject says what the warning says, so its
+ *   fix joins the warning's line instead of a second line.
  */
 import React from 'react';
 import { AlertMessage, TextLink } from '../../../shared';
@@ -61,11 +64,7 @@ const NoteLine: React.FC<{ severity: LintSeverity; children: React.ReactNode }> 
   </p>
 );
 
-/**
- * The notes under a row.
- *
- * @param props - See {@link RowNotesProps}.
- */
+/** The notes under a row. */
 const RowNotes: React.FC<RowNotesProps> = ({ item, onChooseSubject }) => {
   const { editing, lint } = useSentence();
   const { notice } = editing;

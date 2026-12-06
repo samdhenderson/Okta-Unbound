@@ -1,24 +1,21 @@
 /**
  * @module sidepanel/hooks/useOperationResultBus
  * @description One `onResult` channel for a rung that owns a single
- * {@link module:sidepanel/hooks/useOktaApi.useOktaApi} client.
+ * {@link module:sidepanel/hooks/useOktaApi.useOktaApi} client, so more than one surface can
+ * listen to the client's operation results.
  *
- * `useOktaApi` takes exactly one `onResult`, and memoises every operation it
- * returns on that callback's identity. A rung that mounts one client but has
- * more than one surface interested in operation results therefore cannot hand
- * each surface its own callback, and must not mount a second client to give it
- * one — a second client is a second `wrapOperation` island, and the
- * ActivityBar's single cancel control could then target the wrong operation.
- *
- * This bus is the seam: the rung hands {@link OperationResultBus.onResult} to
- * its one client, and each interested surface subscribes. The handler identity
- * never changes, so the client's memoisation is preserved whatever the
- * listeners do.
- *
- * Listeners are notified in subscription order and are not filtered — the
- * channel carries *every* operation the client runs. A surface that wants only
- * its own operation's results subscribes for the length of that run rather than
- * for the length of its own life.
+ * @remarks
+ * - `useOktaApi` takes exactly one `onResult` and memoises every operation it returns on that
+ *   callback's identity. A rung with several interested surfaces therefore cannot hand each its
+ *   own callback, and must not mount a second client to give it one: a second client is a second
+ *   `wrapOperation` island, and the ActivityBar's single cancel control could then target the
+ *   wrong operation.
+ * - The rung hands {@link OperationResultBus.onResult} to its one client, and each interested
+ *   surface subscribes. The handler identity never changes, so the client's memoisation is
+ *   preserved whatever the listeners do.
+ * - Listeners are notified in subscription order and are not filtered: the channel carries every
+ *   operation the client runs. A surface that wants only its own operation's results subscribes
+ *   for the length of that run rather than for the length of its own life.
  */
 import { useCallback, useRef } from 'react';
 import type { OperationResult } from './useOktaApi/types';
@@ -30,7 +27,7 @@ export type OperationResultListener = (result: OperationResult) => void;
 export interface OperationResultBus {
   /**
    * The rung's `onResult`, for its one `useOktaApi` call. Stable for the life
-   * of the rung — `useOktaApi` lists it in the deps of the memo that builds
+   * of the rung; `useOktaApi` lists it in the deps of the memo that builds
    * every operation it returns.
    */
   onResult: OperationResultListener;

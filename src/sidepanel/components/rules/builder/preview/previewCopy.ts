@@ -1,12 +1,16 @@
 /**
  * @module sidepanel/components/rules/builder/preview/previewCopy
- * @description Every sentence the rule builder's preview puts on screen, keyed by
- * reason codes. Nothing branches on a string here (`docs/claims.md`): the gates
- * read the codes, so any sentence can be rewritten without moving one.
+ * @description Every sentence the rule builder's preview puts on screen, keyed by reason
+ * codes.
  *
- * Voice: a count is stated flat, or its absence is named with the cause. No
- * qualifier, no estimate, no question mark. `previewCopy.test.ts` holds every
- * code to a non-empty sentence free of hedge words.
+ * @remarks
+ * - Nothing branches on a string here: the gates read the codes, so any sentence can be
+ *   rewritten without moving one.
+ * - A count is stated flat, or its absence is named with the cause. No qualifier, no
+ *   estimate, no question mark.
+ * - `previewCopy.test.ts` holds every code to a non-empty sentence free of hedge words.
+ *
+ * @see docs/claims.md
  */
 import type { RuleUnevaluableReason } from '../../../../../shared/ruleEvaluator';
 import { unevaluableReasonText } from '../../../../../shared/rules/unevaluableReasonText';
@@ -163,8 +167,8 @@ export function needsScopeText(reason: CandidateWithheldReason): string {
  * The step-down's opening line: what was evaluated, and whether it was all of it.
  *
  * @param coverage - What was evaluated.
- * @param matches - The matches count when known, which a group scope states in
- *   the same sentence.
+ * @param matches - The matches count when known, which a group scope states in the same
+ *   sentence.
  */
 export function checkedLine(coverage: PreviewCoverage, matches: number | null = null): string {
   if (coverage.scope !== null) return scopeCheckedLine(coverage.scope, coverage.checked, matches);
@@ -205,7 +209,10 @@ export function progressText(
   return `Reading: ${legsDone} of ${legsTotal} reads done, ${pluralize(rowsRead, 'row')} so far.`;
 }
 
-/** The changed list's heading. `null` when there is nothing to list and the total says so. */
+/**
+ * The changed list's heading. A known total of zero reads "No one joins or leaves a target
+ * group."
+ */
 export function changedHeading(
   shown: number,
   total: { state: 'known'; n: number } | { state: 'withheld'; reason: ChangedWithheldReason },

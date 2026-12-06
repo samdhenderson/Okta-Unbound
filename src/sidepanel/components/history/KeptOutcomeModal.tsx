@@ -2,15 +2,14 @@
  * @module sidepanel/components/history/KeptOutcomeModal
  * @description A finished run's outcome, reopened from its History row.
  *
- * History keeps the outcome as ids and typed reason codes only
- * (`UndoAction.outcome`). Names come from what the run's own entries already
- * hold — each entry's group name, and the people Okta confirmed — and an id with
- * no name there is shown as the id, in mono, never dressed up as a name. The
- * misses render through the same {@link OutcomeMisses} the run dialog uses, so a
- * reason reads the same in both places.
- *
- * No retry is offered here: a retry runs in the dialog that started the run,
- * where its own preflight and confirm are; History is the record.
+ * @remarks
+ * - History keeps the outcome as ids and typed reason codes only (`UndoAction.outcome`).
+ * - Names come from what the run's own entries already hold: each entry's group name, and the
+ *   people Okta confirmed. An id with no name there is shown as the id, in mono, never as a name.
+ * - The misses render through the same {@link OutcomeMisses} the run dialog uses, so a reason
+ *   reads the same in both places.
+ * - No retry is offered here. A retry runs in the dialog that started the run, where its own
+ *   preflight and confirm are. History is the record.
  */
 import React from 'react';
 import { Button, Modal } from '../shared';
@@ -20,7 +19,7 @@ import type { VerbMiss } from '../../selection/verbs/types';
 
 /** Props for {@link KeptOutcomeModal}. */
 export interface KeptOutcomeModalProps {
-  /** The run's entries, newest first — the newest carries the outcome. `null` closes. */
+  /** The run's entries, newest first. The newest carries the outcome. `null` closes. */
   actions: readonly UndoAction[] | null;
   /** Close it. */
   onClose: () => void;
@@ -48,11 +47,7 @@ function namesOf(actions: readonly UndoAction[]): Map<string, string> {
   return names;
 }
 
-/**
- * The kept outcome of one History run.
- *
- * @param props - See {@link KeptOutcomeModalProps}.
- */
+/** The kept outcome of one History run. */
 const KeptOutcomeModal: React.FC<KeptOutcomeModalProps> = ({ actions, onClose }) => {
   const outcome = actions?.[0]?.outcome;
   const names = actions ? namesOf(actions) : new Map<string, string>();

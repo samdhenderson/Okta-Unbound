@@ -1,38 +1,31 @@
 /**
  * @module sidepanel/components/home/spine/taskRegistry
- * @description What Home lists, by kind: every task row's words, its order, and
- * what one press does. Pure — no React, no I/O — so the list is tested whole and
- * the components only render it.
+ * @description What Home lists, by kind: every task row's words, its order, and what one press
+ * does. Pure (no React, no I/O), so the list is tested whole and the components only render it.
  *
- * **A task is not a feature.** A task is something an admin wants done; a
- * feature is something the app can do, recorded with its status in
- * `docs/features.md`. A task row names the outcome and leads to the feature
- * that does it, the most direct one where several could. This module is "Home's
- * feature list" (`docs/home-feature-list.md`): the task rows that point at
- * features.
+ * @remarks
+ * - A task is not a feature. A task is something an admin wants done, and a feature is
+ *   something the app can do, recorded with its status in `docs/features.md`. A task row names
+ *   the outcome and leads to the feature that does it, the most direct one where several could.
+ *   This module is "Home's feature list": the task rows that point at features.
+ * - A row ships only if one press does something true today. Each press is a
+ *   {@link TaskAction}: a `NavigationIntent` the shell already handles, or a chooser (one pick,
+ *   or two in place for a task between two entities) and then a `NavigationIntent` for what was
+ *   chosen. A row whose destination needs an entry point the panel does not have (Export,
+ *   History, the Rules list's duplicates view) is not here at all.
+ * - A row lands on the feature itself, with a page's verb already under way and both entities
+ *   of a two-entity task already chosen. It stops short only at the feature's own confirm.
+ * - With a user or group in use as Home's subject ({@link SubjectRef}), every row of the
+ *   subject's own kind takes its name. On the other kinds only the rows that involve that kind
+ *   take it, and the caller lists them first under "With <name>" ({@link TaskListView.cross}).
+ * - Costs are worked out, never written down. A row that walks a group's roster states what the
+ *   walk reads (the roster alone, since the page's other arrival reads depend on the cache),
+ *   from the member count read when the group was pulled in and the page size the walk uses.
+ *   With no count it says how the page decides instead.
+ * - Availability is a property of the action ({@link isAvailable}): a row whose destination
+ *   this build cannot open is omitted rather than shown disabled.
  *
- * **A row ships only if one press does something true today.** Each row's press
- * is a {@link TaskAction}: a `NavigationIntent` the shell already handles, or
- * a chooser — one pick, or two in place for a task between two entities — and
- * then a `NavigationIntent` for what was chosen. A row whose destination needs an entry point the panel does not have
- * (Export, History, the Rules list's duplicates view) is not here at all. A row
- * lands on the feature itself — a page's verb already under way, both entities
- * of a two-entity task already chosen — and stops short only at the feature's
- * own confirm (`docs/home-feature-list.md`, "All the way to the feature").
- *
- * **The subject.** With a user or group in use as Home's subject
- * ({@link SubjectRef}), every row of the subject's own kind takes its name; on
- * the other kinds only the rows that involve that kind take it, and the caller
- * lists them first under "With <name>" ({@link TaskListView.cross}).
- *
- * **Costs are worked out, never written down.** A row that walks a group's
- * roster states what the walk reads — the roster alone, since the page's other
- * arrival reads depend on the cache — from the member count read when the group
- * was pulled in and the page size the walk uses; with no count it says how the
- * page decides instead.
- *
- * Availability is a property of the action ({@link isAvailable}): a row whose
- * destination this build cannot open is omitted rather than shown disabled.
+ * @see docs/home-feature-list.md
  */
 import type {
   EntityType,
@@ -153,7 +146,7 @@ export interface TaskRowView {
   detail: string;
   /** What a press does. */
   action: TaskAction;
-  /** Whether the row carries the subject's name — its own kind's rows, and the "With" rows. */
+  /** Whether the row carries the subject's name: its own kind's rows, and the "With" rows. */
   named: boolean;
 }
 
@@ -189,7 +182,7 @@ interface TaskDef {
   group?: (subject: SubjectRef, facts: TaskFacts) => Variant;
 }
 
-/** `Ada Lovelace’s` — the possessive every subject label uses. */
+/** `Ada Lovelace’s`: the possessive every subject label uses. */
 const poss = (name: string): string => `${name}’s`;
 
 const go = (intent: NavigationIntent): TaskAction => ({ kind: 'navigate', intent });

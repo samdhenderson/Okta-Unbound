@@ -1,15 +1,16 @@
 /**
  * @module sidepanel/components/selection/panes/ReportsPane
- * @description The Selection rung's **Reports** pane — the read-only questions
- * a selection can be asked, rendered from the verb registry.
+ * @description The Selection rung's **Reports** pane: the read-only questions a selection
+ * can be asked, rendered from the verb registry.
  *
- * Like {@link module:sidepanel/components/selection/panes/ActionsPane}, the
- * seat is held before it is filled: a pane that named nothing and vanished
- * would move the strip under the reader every time a report landed.
+ * @remarks
+ * - The pane always renders, empty or not, for the same reason as the Actions pane: a
+ *   pane that vanished would move the strip under the reader.
+ * - A report answers as a CSV, not as a table on screen. A 400px pane cannot hold a wide
+ *   table honestly, and a truncated preview would state something about a set the reader
+ *   cannot see (`docs/claims.md`).
  *
- * A report answers in a CSV rather than a table on screen. A 400px pane cannot
- * hold a wide table honestly, and a truncated preview is a claim about a set the
- * reader cannot see (`docs/claims.md`).
+ * @see docs/selection-verbs.md
  */
 import React from 'react';
 import VerbList from './VerbList';
@@ -28,11 +29,7 @@ export interface ReportsPaneProps {
   onRun: (verb: BasketVerb) => void;
 }
 
-/**
- * The Reports pane.
- *
- * @param props - See {@link ReportsPaneProps}.
- */
+/** The Reports pane. */
 const ReportsPane: React.FC<ReportsPaneProps> = ({ verbs, basket, counts, onRun }) => (
   <div role="tabpanel" aria-label="Reports">
     <VerbList

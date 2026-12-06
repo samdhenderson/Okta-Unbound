@@ -1,11 +1,12 @@
 /**
  * @module sidepanel/export/columns/userColumns
- * @description Shared user schema + column catalog reused by the Users and Group
+ * @description The shared user schema and column catalog, reused by the Users and Group
  * Memberships descriptors.
  *
- * The schema is lenient: only `id` is required, so a real user row is never
- * dropped for lacking a name or carrying an org-custom status. Accessors stay
- * null-safe against the optional fields.
+ * @remarks
+ * - The schema is lenient. Only `id` is required, so a real user row is never dropped for
+ *   lacking a name or carrying an org-custom status.
+ * - Accessors stay null-safe against the optional fields.
  */
 
 import { z } from 'zod';

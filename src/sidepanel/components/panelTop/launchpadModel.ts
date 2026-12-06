@@ -1,11 +1,14 @@
 /**
  * @module sidepanel/components/panelTop/launchpadModel
- * @description The shapes the launchpad renders, shared by its presentational
- * pieces and the hooks that feed them.
+ * @description The shapes the launchpad renders, shared by its presentational pieces and the
+ * hooks that feed them.
  *
- * Every verb the launchpad shows arrives as one of these with its handler
- * attached, so a verb with no wired handler cannot be expressed — it is simply
- * not in the list (`docs/claims.md`, "Absent is not zero").
+ * @remarks
+ * - Every verb arrives as one of these with its handler attached, so a verb with no wired
+ *   handler cannot be expressed. It is simply not in the list (`docs/claims.md`, "Absent is
+ *   not zero").
+ *
+ * @see docs/page-shell.md
  */
 import type { IconType } from '../shared/Icon';
 import type { JumpKind } from '../../hooks/useJumpResolver';
@@ -50,11 +53,11 @@ export interface LaunchpadEntity {
   id: string;
   /** Primary line. */
   name: string;
-  /** Secondary line — a description, an email. Omitted when there is none. */
+  /** Secondary line, such as a description or an email. Omitted when there is none. */
   secondary?: string;
 }
 
-/** `kind:id` — one entity's identity across recents, results and the Okta tab. */
+/** `kind:id`: one entity's identity across recents, results and the Okta tab. */
 export type LaunchpadEntityKey = `${JumpKind}:${string}`;
 
 /** The identity key for an entity. */
@@ -80,10 +83,10 @@ export type LaunchpadResultItem =
  * a capped read, so a full page cannot be read as the whole population
  * (`docs/claims.md`, "A page is not a total").
  *
- * - `none` — no figure (the Recent list, which is not an answer to the query).
- * - `all` — the sources returned less than a page, so these are every match.
- * - `first` — a source returned a full page; these are the first `n` rows and
- *   nothing is said about the rest.
+ * - `none`: no figure (the Recent list, which is not an answer to the query).
+ * - `all`: the sources returned less than a page, so these are every match.
+ * - `first`: a source returned a full page; these are the first `n` rows and nothing is said
+ *   about the rest.
  */
 export type LaunchpadGroupCount =
   { kind: 'none' } | { kind: 'all'; n: number } | { kind: 'first'; n: number };
@@ -94,7 +97,7 @@ export interface LaunchpadResultGroup {
   id: JumpKind | 'recent' | 'panel';
   /** Eyebrow text. */
   label: string;
-  /** The rows, already ordered. Never empty — an empty group is omitted. */
+  /** The rows, already ordered. Never empty: an empty group is omitted. */
   items: ReadonlyArray<LaunchpadResultItem>;
   /** What the right edge of the eyebrow states. */
   count: LaunchpadGroupCount;
@@ -103,28 +106,28 @@ export interface LaunchpadResultGroup {
 /**
  * Where search stands, for the line under the results.
  *
- * - `idle` — the box is empty; Recent shows.
- * - `below-floor` — fewer characters than the org search acts on.
- * - `id-ready` — the box holds an Okta id, which resolves on Enter. Never
- *   "nothing matches": an id has not been looked up until then.
- * - `searching` — the org search is in flight.
- * - `settled` — the search has answered (possibly with nothing).
- * - `error` — the search failed.
+ * - `idle`: the box is empty; Recent shows.
+ * - `below-floor`: fewer characters than the org search acts on.
+ * - `id-ready`: the box holds an Okta id, which resolves on Enter. Never "nothing matches":
+ *   an id has not been looked up until then.
+ * - `searching`: the org search is in flight.
+ * - `settled`: the search has answered (possibly with nothing).
+ * - `error`: the search failed.
  */
 export type LaunchpadSearchStatus =
   'idle' | 'below-floor' | 'id-ready' | 'searching' | 'settled' | 'error';
 
 /**
- * The session the launchpad's head describes. The colour of the session line
- * is chosen from this, never from the line's text.
+ * The session the launchpad's head describes. The colour of the session line is chosen from
+ * this, never from the line's text.
  */
 export type LaunchpadSessionKind = 'live' | 'readonly' | 'expiring' | 'lost' | 'none';
 
 /**
- * **Go to**: every section, Selection included. The selection count reaches
- * Selection only while something is ticked; Go to is how saved Collections are
- * reached with nothing ticked (an empty selection opens on Collections). Read by
- * the panel and by the user guide's frames, so the two list the same sections.
+ * **Go to**: every section, Selection included. The selection count reaches Selection only
+ * while something is ticked; Go to is how saved Collections are reached with nothing ticked
+ * (an empty selection opens on Collections). Read by the panel and by the user guide's
+ * frames, so the two list the same sections.
  */
 export const LAUNCHPAD_SECTIONS: ReadonlyArray<LaunchpadSection> = TAB_DEFS;
 

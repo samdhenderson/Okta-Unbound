@@ -1,37 +1,33 @@
 /**
  * @module sidepanel/components/apps/detail/appAccess
- * @description The app detail rung's Access answer, built without a request:
- * which groups an app is assigned to, in priority order, what fills each of
- * them, which app attributes each sets — and the health checks that read across
- * them.
+ * @description The app detail rung's Access answer, built without a request: which groups an app
+ * is assigned to in priority order, what fills each of them, which app attributes each sets, and
+ * the health checks that read across them.
  *
- * Pure: assignments, groups, rules and apps in, plain data out. No JSX, no
- * copy. Every finding is a reason code with the ids and values it names, and
- * the prose is rendered from it in {@link module:sidepanel/components/apps/detail/appAccessText},
- * so the wording can change without moving a check (`docs/claims.md`).
+ * @remarks
+ * - Pure: assignments, groups, rules and apps in, plain data out. No JSX, no copy, no logging.
+ *   Group names, rule names, rule expressions and attribute values are tenant data, carried as
+ *   values and never interpreted.
+ * - Every finding is a reason code with the ids and values it names. The prose is rendered from
+ *   it in {@link module:sidepanel/components/apps/detail/appAccessText}, so the wording can
+ *   change without moving a check.
+ * - `memberCount: null` is an unread count, never an empty group. The empty-group check fires on
+ *   a known `0` only.
+ * - A group no rule targets is filled directly: its members were added by an admin, the API, or
+ *   a workflow. The model says exactly that, never "by hand".
+ * - `individualCount` `undefined` means the walk has not run. That check is reported as pending,
+ *   never as passed.
+ * - No priority winner is named where Okta did not report every setter's priority, or for an
+ *   array attribute, whose groups Okta may combine rather than rank.
  *
- * What it will not claim:
- *
- * - A **member count** it was not given. `memberCount: null` is an unread
- *   count, never an empty group; the empty-group check fires on a known `0` only.
- * - That a group is **filled only by hand**. A group no rule targets has its
- *   members added directly — by an admin, the API, or a workflow — and the model
- *   says exactly that, never "by hand".
- * - **Individual assignments** before they were counted. `individualCount`
- *   `undefined` means the walk has not run, and that check is reported as
- *   pending, never as passed.
- * - A **priority winner** where Okta did not report every setter's priority,
- *   or for an array attribute, whose groups Okta may combine rather than rank.
- *
- * Group names, rule names, rule expressions and attribute values are tenant
- * data: carried as values, never interpreted, and this module logs nothing.
+ * @see docs/claims.md
  */
 import type { GroupRuleStatus, GroupType, OktaGroupRule } from '../../../../shared/types';
 import type { OktaAppGroupAssignment, OktaAppListItem } from '../../../../shared/schemas/okta';
 import type { RawOktaGroup } from '../../groups/groupSummary';
 import { expressionText } from '../../../../shared/ruleUtils';
 
-/** The Okta `name` of the Active Directory app — the app type key, not a label. */
+/** The Okta `name` of the Active Directory app: the app type key, not a label. */
 export const ACTIVE_DIRECTORY_APP_NAME = 'active_directory';
 
 /** One rule that adds people to a group. */
@@ -49,15 +45,15 @@ export interface AccessRule {
 /**
  * What decides a group's membership.
  *
- * - `rules` — at least one group rule targets the group. Members may also have
+ * - `rules`: at least one group rule targets the group. Members may also have
  *   been added directly; the model does not claim otherwise.
- * - `direct` — an Okta group no rule targets: every member was added directly.
- * - `directory` — an app group mastered by Active Directory.
- * - `app` — an app group filled by another application (chained provisioning).
+ * - `direct`: an Okta group no rule targets. Every member was added directly.
+ * - `directory`: an app group mastered by Active Directory.
+ * - `app`: an app group filled by another application (chained provisioning).
  *   `appLabel` is `null` when the snapshot does not hold that app.
- * - `own-app` — an app group sourced from this same app.
- * - `built-in` — Okta's built-in group (Everyone).
- * - `unknown` — the group is not in the org snapshot, so nothing is known about it.
+ * - `own-app`: an app group sourced from this same app.
+ * - `built-in`: Okta's built-in group (Everyone).
+ * - `unknown`: the group is not in the org snapshot, so nothing is known about it.
  */
 export type GroupFill =
   | { kind: 'rules'; rules: AccessRule[] }
@@ -72,7 +68,7 @@ export type GroupFill =
 export interface AppAttribute {
   /** The app profile property name. Tenant data. */
   key: string;
-  /** The value the assignment sets — any JSON value Okta returned, never `null`. */
+  /** The value the assignment sets: any JSON value Okta returned, never `null`. */
   value: unknown;
 }
 
@@ -86,12 +82,12 @@ export interface AccessGroupRow {
   type: GroupType | null;
   /** Members, from `expand=stats`; `null` is unread, never zero. */
   memberCount: number | null;
-  /** The assignment's `priority` as Okta reported it — lower wins — or `null`. */
+  /** The assignment's `priority` as Okta reported it (lower wins), or `null`. */
   priority: number | null;
   /**
    * The group's position in priority order, 1 first, among the groups whose
-   * priority Okta reported — groups with equal priority share a rank; `null`
-   * for a group without one.
+   * priority Okta reported. Groups with equal priority share a rank. `null`
+   * for a group without a priority.
    */
   rank: number | null;
   /** What fills the group. */
@@ -113,13 +109,13 @@ export interface AttributeSetter {
 /**
  * A health check that found something, as a reason code plus what it names.
  *
- * - `empty-group` — an assigned group with a known zero members.
- * - `rules-not-active` — every rule targeting the group is `INACTIVE` or
+ * - `empty-group`: an assigned group with a known zero members.
+ * - `rules-not-active`: every rule targeting the group is `INACTIVE` or
  *   `INVALID`, so no rule adds anyone to it now.
- * - `filled-by-app` — the group is filled by another application.
- * - `individual-alongside-groups` — people hold individual assignments on an app
+ * - `filled-by-app`: the group is filled by another application.
+ * - `individual-alongside-groups`: people hold individual assignments on an app
  *   that is also assigned to groups.
- * - `attribute-priority` — one attribute set to different values by different
+ * - `attribute-priority`: one attribute set to different values by different
  *   groups. `winnerGroupId` is `null` when a setter's priority was not reported,
  *   or when the highest priority is shared.
  */
@@ -149,9 +145,9 @@ export type AccessFinding =
 /**
  * Where the individual-assignment check stands.
  *
- * - `pending` — the assigned users have not been counted, so the check has not run.
- * - `ran` — it ran; a positive count is a finding in {@link AppAccessModel.findings}.
- * - `not-applicable` — no group is assigned, so there is nothing to sit alongside.
+ * - `pending`: the assigned users have not been counted, so the check has not run.
+ * - `ran`: it ran. A positive count is a finding in {@link AppAccessModel.findings}.
+ * - `not-applicable`: no group is assigned, so there is nothing to sit alongside.
  */
 export type IndividualCheckState = 'pending' | 'ran' | 'not-applicable';
 
@@ -187,13 +183,13 @@ export interface AppAccessModel {
 export interface AppAccessInput {
   /** The app being described. */
   appId: string;
-  /** Its group assignments — from the snapshot or the live walk; the same shape either way. */
+  /** Its group assignments, from the snapshot or the live walk (the same shape either way). */
   assignments: readonly OktaAppGroupAssignment[];
   /** Every group in the org snapshot, by id. */
   groupsById: ReadonlyMap<string, RawOktaGroup>;
   /** Every group rule in the org snapshot. */
   rules: readonly OktaGroupRule[];
-  /** Every app in the org snapshot, by id — to name the app that fills an app group. */
+  /** Every app in the org snapshot, by id, to name the app that fills an app group. */
   appsById: ReadonlyMap<string, OktaAppListItem>;
   /**
    * People holding an individual (`scope: USER`) assignment, once counted;
@@ -328,7 +324,6 @@ function attributeFindings(rows: AccessGroupRow[]): AccessFinding[] {
 /**
  * Build the Access answer for one app.
  *
- * @param input - See {@link AppAccessInput}.
  * @returns The ordered group tree, the findings and the tally. Zero requests.
  *
  * @example

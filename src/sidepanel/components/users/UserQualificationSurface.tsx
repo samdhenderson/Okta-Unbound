@@ -1,14 +1,17 @@
 /**
  * @module sidepanel/components/users/UserQualificationSurface
- * @description The user rung's answer to *Check rule* / *Check group*: a
- * `DetailSection` between the strip and the panes, holding a
- * {@link RuleUserReport} or {@link GroupUserReport} over the rung's own user,
- * with its own Clear. A rung-level verb's answer sits at rung level — a group
- * the user is *not* in does not belong inside the list of groups they are in.
+ * @description The user rung's answer to *Check rule* and *Check group*: a `DetailSection`
+ * between the strip and the panes. It holds a `RuleUserReport` or `GroupUserReport` over the
+ * rung's own user, with its own Clear.
  *
- * Present only while a check is in scope; `pending` states the input still
- * loading and never a verdict, and `unavailable` states why a forwarded group
- * could not be assessed.
+ * @remarks
+ * - A rung-level verb's answer sits at rung level. A group the user is *not* in does not
+ *   belong inside the list of groups they are in.
+ * - The section is present only while a check is in scope. `pending` states that the input
+ *   is still loading, never a verdict. `unavailable` states why a forwarded group could not
+ *   be assessed.
+ *
+ * @see docs/claims.md
  */
 import React from 'react';
 import { Button, DetailSection, LoadingSpinner, type GroupNameResolver } from '../shared';
@@ -20,7 +23,7 @@ import type { UserQualificationCheck } from '../../hooks/useUserQualification';
 
 /** Props for {@link UserQualificationSurface}. */
 export interface UserQualificationSurfaceProps {
-  /** Never `none` here — the caller mounts this only while a check is in scope. */
+  /** Never `none` here. The caller mounts this only while a check is in scope. */
   check: UserQualificationCheck;
   user: OktaUser;
   /** The complete membership list the verdict was computed over. */

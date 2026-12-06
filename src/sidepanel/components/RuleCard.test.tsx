@@ -1,7 +1,7 @@
 /**
- * Regression cover for `RuleCard`'s memoisation (`D-039`), and for the row's one job.
+ * Regression cover for `RuleCard`'s memoisation, and for the row's one job.
  *
- * The async shape that produced `D-039` still holds: `fetchGroupRulesRequest`
+ * The async shape that made the memoisation necessary still holds: `fetchGroupRulesRequest`
  * formats a rule from the org snapshot, so a rule can be painted and then handed
  * a fuller version of itself moments later. The card's expanded-body assertions
  * live in `rules/RuleDetailView.test.tsx`, which owns that body now.
@@ -81,8 +81,8 @@ describe('RuleCard', () => {
   });
 
   // `INVALID` is Okta reporting that a rule stopped being evaluable, typically
-  // because a group it names was deleted — distinct from an inactive rule (`D-085`).
-  describe('a broken (INVALID) rule (D-085)', () => {
+  // because a group it names was deleted — distinct from an inactive rule.
+  describe('a broken (INVALID) rule', () => {
     it('is marked Broken, not as a second flavour of Inactive', () => {
       renderCard({ rule: { ...initial, status: 'INVALID' } });
 

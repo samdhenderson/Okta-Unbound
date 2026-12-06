@@ -4,20 +4,19 @@
  * parameter catalog that suggests as you type and stays out of the way when you
  * do not want it.
  *
- * Every decision about *what* to offer is `apiCatalog/suggest`, a pure function
- * of the text and the caret. This file owns only the parts that need a DOM:
- * focus, keys, ARIA, and putting the caret back where an accepted row wants it.
+ * @remarks
+ * - Every decision about *what* to offer is `apiCatalog/suggest`, a pure function of the
+ *   text and the caret. This file owns only the parts that need a DOM: focus, keys, ARIA,
+ *   and putting the caret back where an accepted row wants it.
+ * - Focus never leaves the field. The active row is pointed at with
+ *   `aria-activedescendant` rather than focused, because accepting a suggestion here edits
+ *   text the reader goes on typing, and the suggester's entire input is the caret
+ *   position. Roving focus would move focus out of the input on every arrow press and
+ *   destroy the state the list is derived from.
+ * - Headings are `<li role="presentation">` inside the listbox, so a heading can never
+ *   become the active descendant and the active index stays plain arithmetic over the rows.
  *
- * **Focus never leaves the field.** The active row is pointed at with
- * `aria-activedescendant` rather than focused, because accepting a suggestion
- * here edits text the reader goes on typing, and the suggester's entire input is
- * the caret position. Roving focus — right for a list whose rows navigate away
- * when activated — would move focus out of the input on every arrow press and
- * destroy the state the list is derived from.
- *
- * Headings are `<li role="presentation">` inside the listbox, so a heading can
- * never become the active descendant and the active index stays plain arithmetic
- * over the rows.
+ * @see docs/api-explorer.md
  */
 import React from 'react';
 import { Input } from '../shared';
@@ -73,11 +72,7 @@ const MODE_ANNOUNCEMENT: Readonly<Record<SuggestMode, string>> = {
   hole: 'Suggesting ids for this part of the path',
 };
 
-/**
- * The Explorer's path field.
- *
- * @param props - See {@link PathComboboxProps}.
- */
+/** The Explorer's path field. */
 const PathCombobox: React.FC<PathComboboxProps> = ({
   value,
   onChange,

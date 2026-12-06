@@ -32,7 +32,7 @@ import { groupMembersBasket } from '../../cohortBasket';
 
 /**
  * An in-memory `chrome.storage.local`, so the runs below write a real history
- * the D-183 tests can read back.
+ * the undo-history tests can read back.
  */
 const storage = chrome.storage.local as unknown as {
   get: ReturnType<typeof vi.fn>;
@@ -529,12 +529,12 @@ describe('a removal run that does not finish cleanly', () => {
 });
 
 /**
- * D-183: the history gets one bulk entry per group, not one per membership. The
+ * The history gets one bulk entry per group, not one per membership. The
  * real `undoManager` runs here against the in-memory `chrome.storage.local` set
  * up at the top of the file; the mocked membership primitives write nothing
  * themselves, so every entry counted below was written by the verb.
  */
-describe('undo history from a selection run (D-183)', () => {
+describe('undo history from a selection run', () => {
   it('lands M entries for an N×M add run, not N×M', async () => {
     const userIds = ['00u1', '00u2', '00u3'];
     const basket = basketOf(userIds, ['00g1', '00g2']);

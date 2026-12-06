@@ -1,11 +1,13 @@
 /**
  * @module guide/links
- * @description The guide's outbound links. There are two destinations, GitHub
- * and the Chrome Web Store listing, and every address comes from `package.json`
- * through `shared/githubLinks` and `shared/storeLinks`, so the guide has no
- * address of its own to go stale.
+ * @description The guide's outbound links: GitHub and the Chrome Web Store listing.
  *
- * The store link is shown only by the hosted build (`guide/host.ts`).
+ * @remarks
+ * - Every address comes from `package.json` through `shared/githubLinks` and
+ *   `shared/storeLinks`, so the guide has no address of its own to go stale.
+ * - The store link is shown only by the hosted build (`guide/host.ts`).
+ *
+ * @see docs/guide.md
  */
 import { newIssueUrl } from '../shared/githubLinks';
 import type { ChapterDef } from './chapters';

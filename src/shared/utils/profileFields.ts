@@ -1,12 +1,15 @@
 /**
  * @module shared/utils/profileFields
- * @description Okta user-profile field partitioning for the Users tab.
+ * @description Splits an Okta user profile into the standard fields the Users tab renders
+ * explicitly and the custom attributes, and drops the security-sensitive keys.
  *
- * Splits a user's profile into the standard fields the UI renders explicitly and
- * the remaining "custom attributes", filtering out {@link EXCLUDED_PROFILE_FIELDS}
- * — security/recovery-question keys that must never be surfaced. Any consumer
- * rendering custom attributes **must** route through
- * {@link getCustomProfileFields} so that filter is applied.
+ * @remarks
+ * - Any consumer that renders custom attributes must go through {@link getCustomProfileFields},
+ *   which applies the security filter.
+ * - The excluded keys (security and recovery questions and answers, passwords, credentials)
+ *   are never rendered.
+ *
+ * @see docs/security.md
  */
 
 /** Security-sensitive profile field names that must never be rendered in the UI. */
@@ -23,8 +26,8 @@ export const EXCLUDED_PROFILE_FIELDS = new Set([
 
 /**
  * Profile keys the Users tab already renders in dedicated sections (Account,
- * Organization, Contact, Preferences, identity header). Anything not in this set
- * — and not excluded — is treated as a custom attribute.
+ * Organization, Contact, Preferences, identity header). Anything not in this set,
+ * and not excluded, is treated as a custom attribute.
  */
 export const STANDARD_PROFILE_FIELDS = new Set([
   'login',
@@ -56,10 +59,8 @@ export const STANDARD_PROFILE_FIELDS = new Set([
 /**
  * Whether a profile key is {@link EXCLUDED_PROFILE_FIELDS security-sensitive} and
  * must never be surfaced in the UI. Matches both the raw and lower-cased key.
- * Single source of truth for the exclusion so every consumer (custom-attributes
+ * Single source of truth for the exclusion, so every consumer (custom attributes
  * and the "All attributes" view) stays in sync.
- *
- * @param key - The profile attribute name.
  */
 export function isExcludedProfileField(key: string): boolean {
   return EXCLUDED_PROFILE_FIELDS.has(key) || EXCLUDED_PROFILE_FIELDS.has(key.toLowerCase());

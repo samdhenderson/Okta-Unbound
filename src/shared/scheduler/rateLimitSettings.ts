@@ -1,21 +1,20 @@
 /**
  * @module shared/scheduler/rateLimitSettings
- * @description The org's own rate-limit warning threshold, and the arithmetic
- * that turns it into the scheduler's cooldown trigger.
+ * @description The org's own rate-limit warning threshold, and the arithmetic that turns it
+ * into the scheduler's cooldown trigger.
  *
- * Okta orgs publish the percentage of a rate limit at which they have asked to
- * be warned — 90 by default for Workforce, 60 for CIAM. The endpoint is `GET
- * /api/v1/rate-limit-settings/warning-threshold`, whose body is
- * `{"warningThreshold": <int>}`.
+ * @remarks
+ * - Okta orgs publish the percentage of a rate limit at which they have asked to be warned:
+ *   90 by default for Workforce, 60 for CIAM. The endpoint is
+ *   `GET /api/v1/rate-limit-settings/warning-threshold`, whose body is
+ *   `{"warningThreshold": <int>}`.
+ * - Reading it is best-effort. Rate Limit Settings is a Super Admin surface, so a narrower
+ *   role gets a 403, a normal outcome and not an error to surface.
+ * - Every unusable answer (403, 404, 401, a body that does not validate, a percentage outside
+ *   the plausible band) leaves `DEFAULT_CONFIG.minRemainingThreshold` where it was.
  *
- * **Reading it is best-effort.** Rate Limit Settings is a Super Admin surface,
- * so a narrower role gets a 403 — a normal outcome, not an error to surface.
- * Every unusable answer (403, 404, 401, a body that does not validate, a
- * percentage outside the plausible band) leaves
- * `DEFAULT_CONFIG.minRemainingThreshold` where it was.
- *
- * @see `ApiScheduler.setMinRemainingThreshold`
  * @see {@link https://developer.okta.com/docs/api/openapi/okta-management/management/tag/RateLimitSettings/ | Okta Rate Limit Settings API}
+ * @see docs/scheduler.md
  */
 
 import { z } from 'zod';

@@ -1,62 +1,34 @@
 /**
  * @module sidepanel/selection/verbs/definitions/membership
- * @description The two combination verbs — the ones that spend a basket of
- * **users** against a basket of **groups**.
+ * @description The two combination verbs, which spend a basket of users against a basket of
+ * groups: {@link addUsersToGroups} and {@link removeUsersFromGroups}.
  *
- * Both need `['user', 'group']`, so neither appears until both partitions hold
- * something. That is the whole gating story: there is no cross-kind section and
- * no strip that recomposes itself as rows are ticked
- * ({@link module:sidepanel/selection/verbs/types}).
+ * @remarks
+ * - Both need `['user', 'group']`, so neither appears until both partitions hold something.
+ *   There is no cross-kind section and no strip that recomposes itself as rows are ticked
+ *   ({@link module:sidepanel/selection/verbs/types}).
+ * - Both read before they offer to write. Add resolves each ticked id to an Okta user, because a
+ *   basket entry carries only `kind`, `id` and `name` and a membership write is recorded against
+ *   a real account. The quoted write count is resolved users × groups, and an id the org no
+ *   longer answers for is named and left out. Remove walks each ticked group's membership to
+ *   split the removals by source.
+ * - Removing a member Okta added by a group rule writes that user onto the rule's exclusion
+ *   list, server-side. `hooks/useOktaApi/ruleWrites` has no rule update call, so this app cannot
+ *   clear an exclusion list it caused. The preflight says so only when a rule-fed removal is in
+ *   the run (`docs/claims.md`).
+ * - A member's source is read off the membership listing the app already issues:
+ *   `expand=group-rules` embeds each member's feeding rules, and {@link readEmbeddedGroupRules}
+ *   reads it as `rules`, `no-rules` or `unknown`. That costs no extra requests, and `unknown` is
+ *   reported as absent, not folded into "manual".
+ * - Neither verb is undoable; `hooks/useUndoAction` declares as much for
+ *   `BULK_ADD_USERS_TO_GROUP` and `BULK_REMOVE_USERS_FROM_GROUP`. Each verb declares the entry it
+ *   records (`write.records`), and the confirm states the reversibility line once, so the
+ *   preflight lines never restate it.
+ * - Both write one bulk history entry per group, listing the users Okta confirmed, so an N×M run
+ *   does not hit the history's 50-entry cap. Each verb passes `skipUndoLog` to the membership
+ *   primitive, which keeps the cache invalidation a hand-rolled write would lose.
  *
- * ## Why both of them read before they offer to write
- *
- * {@link addUsersToGroups} needs the ticked users themselves: a basket entry
- * carries `kind`, `id`, `name` and nothing else, and a membership write is
- * recorded against a real account. So the preflight resolves each ticked id to
- * an Okta user, and the write count it quotes is *resolved* users × groups
- * rather than ticked users × groups — an id the org no longer answers for is
- * named and left out instead of being counted into a total the run cannot reach.
- *
- * {@link removeUsersFromGroups} reads for a harder reason. Removing a member
- * Okta added **by a group rule** does not merely remove them: Okta writes that
- * user onto the rule's **exclusion list**, server-side, so that the rule does
- * not put them straight back. The removal sticks, and the rule no longer
- * describes its own membership. Which of these removals are rule-fed is not a
- * fact the basket holds, so the preflight walks each ticked group's membership
- * and splits them.
- *
- * ## The exclusion list is a one-way door from here
- *
- * `hooks/useOktaApi/ruleWrites` can create, delete, activate and deactivate a
- * rule. There is **no rule update call**, so an exclusion list this app caused
- * to be written cannot be cleared by this app. The preflight says that outright
- * whenever a rule-fed removal is in the run, and says nothing of the sort when
- * every removal is manual — the sentence is driven by the measured split, never
- * shown as boilerplate (`docs/claims.md`).
- *
- * ## Attribution comes from Okta, not from a second opinion
- *
- * A member's source is read off the membership listing this app already issues:
- * `expand=group-rules` embeds each member's feeding rules, and
- * {@link readEmbeddedGroupRules} reads it three-valued — `rules`, `no-rules`,
- * `unknown`. Attribution therefore costs **no extra requests**, and `unknown`
- * is reported as the absence it is rather than being folded into "manual".
- *
- * ## Audit entries, not undo
- *
- * Neither verb is undoable, and `hooks/useUndoAction` already declares as much
- * for both `BULK_ADD_USERS_TO_GROUP` and `BULK_REMOVE_USERS_FROM_GROUP`:
- * putting everyone back is a new run with its own cost and confirmation, not a
- * restore. Each verb declares the entry it records (`write.records`), and the
- * confirm states the reversibility line for it — once, beside the control — so
- * the preflight lines never restate it, and no outcome here implies otherwise.
- *
- * Both still write the history: **one bulk entry per group**, listing the users
- * Okta confirmed, rather than one entry per membership. An N×M run would
- * otherwise land N×M entries against the history's 50-entry cap and evict every
- * unrelated action a reader might still want to undo. Each verb passes
- * `skipUndoLog` to the membership primitive, which keeps the cache invalidation
- * a hand-rolled write would lose.
+ * @see docs/selection-verbs.md
  */
 import { pluralize, type NounForms } from '@/shared/utils/plural';
 import { readEmbeddedGroupRules } from '@/shared/membership/memberRuleAttribution';
@@ -112,8 +84,8 @@ function isAddPayload(value: unknown): value is AddPayload {
  *
  * One `PUT /api/v1/groups/{groupId}/users/{userId}` per pair, so the run is
  * users × groups writes and the same number of requests. A membership a user
- * already holds is written again and left as it was — Okta's PUT is idempotent —
- * which is why the quote does not claim each write creates a membership.
+ * already holds is written again and left as it was, because Okta's PUT is idempotent.
+ * That is why the quote does not claim each write creates a membership.
  */
 export const addUsersToGroups: BasketVerb = {
   id: 'add-users-to-groups',
@@ -301,7 +273,7 @@ function removalConfirm(
  *
  * The removals Okta attributes to a group rule are **not** symmetrical with the
  * manual ones: each writes its user onto that rule's exclusion list, which this
- * app has no call to clear. See the module header.
+ * app has no call to clear.
  */
 export const removeUsersFromGroups: BasketVerb = {
   id: 'remove-users-from-groups',
@@ -313,8 +285,8 @@ export const removeUsersFromGroups: BasketVerb = {
 
   /**
    * What the **preflight** costs: one membership walk per ticked group, and
-   * nothing else. Which ticked users are actually members — and which of those
-   * memberships a rule feeds — is what that walk is for.
+   * nothing else. The walk finds which ticked users are actually members and which of those
+   * memberships a rule feeds.
    */
   cost(basket: SelectionBasket): VerbCost {
     return {

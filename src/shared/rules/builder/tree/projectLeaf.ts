@@ -1,13 +1,15 @@
 /**
  * @module shared/rules/builder/tree/projectLeaf
- * @description Projection of the value-shaped nodes of a spanned parse —
- * attribute reads, calls, literals and lists — into tree nodes, for
- * `projectTree`.
+ * @description Projects the value-shaped nodes of a spanned parse (attribute reads, calls,
+ * literals and lists) into tree nodes, for `projectTree`.
  *
- * Recognition is exact or an island: a shape the surface does not know is
- * kept as written with a reason code, never approximated. Attribute types come
- * from the supplied schema lookup and call types from the catalog; neither is
- * ever guessed.
+ * @remarks
+ * - Recognition is exact or an island: a shape the surface does not know is kept as written
+ *   with a reason code, never approximated.
+ * - Attribute types come from the supplied schema lookup and call types from the catalog;
+ *   neither is ever guessed.
+ *
+ * @see docs/rule-expression.md
  */
 
 import type jsep from 'jsep';
@@ -49,7 +51,7 @@ export interface ProjectionContext {
   readonly types?: AttributeTypeLookup;
 }
 
-/** Project a child node — the dispatcher in `project.ts`, passed in to keep imports acyclic. */
+/** Projects a child node: the dispatcher in `project.ts`, passed in to keep imports acyclic. */
 export type ProjectChild = (node: SpannedExpression) => TreeNode;
 
 /** A spanned node's extent, parentheses included. */
@@ -219,9 +221,8 @@ function literalType(value: unknown): TreeType {
 }
 
 /**
- * A scalar literal — or, for a minus applied directly to a number literal, the
- * negative number as one literal (`-5`), which the evaluator also reads as a
- * number.
+ * A scalar literal. A minus applied directly to a number literal gives the negative number
+ * as one literal (`-5`), which the evaluator also reads as a number.
  *
  * @param node - A `Literal`, or a unary minus over one.
  * @param ctx - The projection context.
@@ -275,10 +276,10 @@ export function projectList(node: SpannedExpression, project: ProjectChild): Tre
 }
 
 /**
- * An index read — `user.roles[0]`, `{"a", "b"}[1]` — or `undefined` when the
- * member is not one: its key must be a number literal and its object not a
- * bare identifier (`user[0]` reads a source by position, which no rule does —
- * {@link projectMember} islands it). The evaluator draws the same line.
+ * An index read (`user.roles[0]`, `{"a", "b"}[1]`), or `undefined` when the member is not
+ * one. Its key must be a number literal and its object not a bare identifier (`user[0]`
+ * reads a source by position, which no rule does, so {@link projectMember} islands it). The
+ * evaluator draws the same line.
  *
  * Its type is the list's item type when the list is a literal whose items all
  * share one known type; otherwise nothing pins it.

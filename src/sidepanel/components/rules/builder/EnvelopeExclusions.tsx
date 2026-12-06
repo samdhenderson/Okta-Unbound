@@ -1,13 +1,14 @@
 /**
  * @module sidepanel/components/rules/builder/EnvelopeExclusions
  * @description The envelope's **Except** field: how many users the rule excludes
- * (`conditions.people.users.exclude` on the rule as Okta holds it), a **Review**
- * toggle that lists them, and a warning once the count nears Okta's per-rule limit.
+ * (`conditions.people.users.exclude` on the rule as Okta holds it), a **Review** toggle
+ * that lists them, and a warning once the count nears Okta's per-rule limit.
  *
- * Read-only: exclusions are edited in Okta, not here. A user is named only from data
- * the panel already holds (the user open in the Okta tab); every other row is its id,
- * which still opens the user. A list that was not loaded says so — it never reads as
- * "no one".
+ * @remarks
+ * - Read-only: exclusions are edited in Okta, not here.
+ * - A user is named only from data the panel already holds (the user open in the Okta
+ *   tab). Every other row is its id, which still opens the user.
+ * - A list that was not loaded says so. It never reads as "no one".
  */
 import React, { useId, useState } from 'react';
 import { Button, EntityLink, Eyebrow } from '../../shared';
@@ -32,11 +33,7 @@ export interface EnvelopeExclusionsProps {
   resolveUserName?: (userId: string) => string | undefined;
 }
 
-/**
- * The **Except** field.
- *
- * @param props - See {@link EnvelopeExclusionsProps}.
- */
+/** The **Except** field. */
 const EnvelopeExclusions: React.FC<EnvelopeExclusionsProps> = ({ userIds, resolveUserName }) => {
   const [open, setOpen] = useState(false);
   const listId = useId();

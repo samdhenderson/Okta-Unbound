@@ -3,21 +3,19 @@
  * @description The decoded assertion as a tree you can fold, rather than as two
  * hundred lines of indented text.
  *
- * `JsonViewer`'s tree is not reusable here and was not made to be: `JsonNode`,
- * `redactJson` and `inferShape` are all keyed to the JSON object model, and an
- * element with attributes and mixed text has no shape in it. This is the XML
- * equivalent and nothing more.
+ * @remarks
+ * - `JsonViewer`'s tree is not reusable here: `JsonNode`, `redactJson` and `inferShape` are
+ *   all keyed to the JSON object model, and an element with attributes and mixed text has
+ *   no shape in it.
+ * - The node's disclosure is a raw `<button>` under the `docs/components.md` §3 exception:
+ *   `Button` is a centred CTA, `IconButton` is icon-only, and `CollapsibleSection` is a
+ *   bordered card per section, so a tree of those nests cards inside cards. Each node
+ *   carries `type="button"` and `aria-expanded`.
+ * - Every string on screen (element names, attribute names, attribute values, text) comes
+ *   out of a document an identity provider wrote. All of it is rendered as React text
+ *   nodes, with no `dangerouslySetInnerHTML`.
  *
- * The node's disclosure is a raw `<button>` under the `docs/components.md` §3
- * exception: `Button` is a centred CTA, `IconButton` is icon-only, and
- * `CollapsibleSection` is a bordered card per section — a tree of those nests cards
- * inside cards. Each node carries `type="button"` and `aria-expanded`, which is the
- * whole contract a disclosure owes.
- *
- * Every string on screen — element names, attribute names, attribute values, text
- * — comes out of a document an identity provider wrote. All of it is rendered as
- * React text nodes. There is no `dangerouslySetInnerHTML` here and there will not
- * be one (`docs/security.md`).
+ * @see docs/security.md
  */
 import React from 'react';
 import Icon from '../shared/Icon';
@@ -110,11 +108,7 @@ const TreeNode: React.FC<{ element: Element; depth: number; openDepth: number }>
   );
 };
 
-/**
- * Render a parsed assertion as a foldable tree.
- *
- * @param props - See {@link SamlXmlTreeProps}.
- */
+/** Render a parsed assertion as a foldable tree. */
 const SamlXmlTree: React.FC<SamlXmlTreeProps> = ({
   element,
   defaultOpenDepth = DEFAULT_OPEN_DEPTH,

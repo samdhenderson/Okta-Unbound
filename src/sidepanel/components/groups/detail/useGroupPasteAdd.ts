@@ -1,21 +1,21 @@
 /**
  * @module sidepanel/components/groups/detail/useGroupPasteAdd
- * @description Adds the people a pasted list resolved to, through the house run
- * flow: the existing `add-users-to-groups` verb, its measuring preflight and its
- * confirm, over a basket of exactly this group and those people.
+ * @description Adds the people a pasted list resolved to, through the house run flow: the
+ * `add-users-to-groups` verb, its measuring preflight and its confirm, over a basket of exactly
+ * this group and those people.
  *
- * The basket is a value (`cohortBasket.groupMembersBasket`), never a write to the
- * reader's selection, so adding a pasted list neither reads nor disturbs what
- * they have ticked anywhere. The verb is imported by name and runs unchanged —
- * the preflight re-reads each person (one request each, quoted by the runner
- * before it confirms), the run writes one membership per person, and the history
- * entry is the verb's own.
+ * @remarks
+ * - The basket is a value (`cohortBasket.groupMembersBasket`), never a write to the reader's
+ *   selection, so adding a pasted list neither reads nor disturbs what they have ticked.
+ * - The verb is imported by name and runs unchanged. The preflight re-reads each person (one
+ *   request each, quoted by the runner before it confirms), the run writes one membership per
+ *   person, and the history entry is the verb's own.
+ * - The roster follows what Okta confirmed, not what was asked for. The client handed to the
+ *   verb records each membership write that succeeded, and only those people are folded into
+ *   the Members list once the run reaches its results. That is measured evidence from the
+ *   write itself, so no outcome sentence is read to decide it (`docs/claims.md`).
  *
- * The roster follows what Okta confirmed, not what was asked for: the client the
- * verb is handed records each membership write that succeeded, and those people
- * — and only those — are folded into the Members list once the run reaches its
- * results. That is measured evidence from the write itself, so no outcome
- * sentence is read to decide it (`docs/claims.md`).
+ * @see docs/selection-verbs.md
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { GroupSummary, OktaUser } from '../../../../shared/types';
@@ -30,7 +30,7 @@ import { useVerbRun, type VerbRun } from '../../selection/run/useVerbRun';
 export interface UseGroupPasteAddOptions {
   /** The group the people are added to. */
   group: Pick<GroupSummary, 'id' | 'name'>;
-  /** The rung's one Okta client — shared, never a second instance. */
+  /** The rung's one Okta client, shared and never a second instance. */
   api: VerbApi;
   /** The connected org's origin, or `null`/absent when no tab is connected. */
   oktaOrigin?: string | null;

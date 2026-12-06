@@ -1,23 +1,25 @@
 /**
  * @module shared/rules/ruleConditionFacts
- * @description What Okta does when a group rule's **condition** is written or
- * evaluated — the facts the rule builder (`docs/rule-builder.md`) states or
- * withholds, as typed constants so copy branches on a fact, never on a sentence.
+ * @description What Okta does when a group rule's condition is written or evaluated: the
+ * facts the rule builder states or withholds, as typed constants so copy branches on a fact,
+ * never on a sentence.
  *
- * The sibling of `ruleTargetFacts.ts`, with one difference: these answers are
- * not all booleans (a status set, a length, an error shape), so each fact
- * carries a `state` that is either `pending` or `verified` with its value. A
- * pending fact keeps the feature it gates withheld, and its copy names the
- * absence. Every copy variant lives here, so recording a verified answer is a
- * one-value change and no sentence moves.
+ * @remarks
+ * - It is the sibling of `ruleTargetFacts.ts`, with one difference: these answers are not
+ *   all booleans (a status set, a length, an error shape), so each fact carries a `state`
+ *   that is either `pending` or `verified` with its value.
+ * - A pending fact keeps the feature it gates withheld, and its copy names the absence.
+ *   Every copy variant lives here, so recording a verified answer is a one-value change and
+ *   no sentence moves.
+ * - Only a live-org check by the maintainer moves a fact to `verified`. To record one, run
+ *   its `howToVerify` steps in a test org and set `state` to
+ *   `{ status: 'verified', value, verifiedOn: 'YYYY-MM-DD' }`.
+ * - A claim from the design handoff or a support article is context in `question`, not a
+ *   verification. One exception stands: `defaultStatusScope` was recorded on the
+ *   maintainer's instruction from Okta's support article, with no live check; its `question`
+ *   says so.
  *
- * **Only a live-org check by the maintainer moves a fact to `verified`.** To record one,
- * run its `howToVerify` steps in a test org and set `state` to
- * `{ status: 'verified', value, verifiedOn: 'YYYY-MM-DD' }`. A claim from the
- * design handoff or a support article is context in `question`, not a
- * verification. One exception stands: `defaultStatusScope` was recorded on
- * the maintainer's instruction from Okta's support article, with no live check; its
- * `question` says so.
+ * @see docs/rule-builder.md
  */
 
 import type { UserStatus } from '../types';
@@ -115,8 +117,8 @@ export type UndocumentedFunction = keyof typeof UNDOCUMENTED_FUNCTION_FACTS;
 const PENDING = { status: 'pending' } as const;
 
 /**
- * The facts the rule builder rests on. All but `defaultStatusScope` are pending: see the module header for
- * how one becomes verified.
+ * The facts the rule builder rests on. All but `defaultStatusScope` are pending; see the
+ * module remarks for how one becomes verified.
  */
 export const RULE_CONDITION_FACTS: RuleConditionFacts = {
   conditionEditRemovesNonMatching: {
@@ -406,7 +408,7 @@ export function nonMatchingConsequence(
 
 /**
  * The membership line on a confirm that saves a **new** condition when no count
- * of leavers was predicted — no preview was run, or the removal fact names a
+ * of leavers was predicted: no preview was run, or the removal fact names a
  * behaviour the preview does not count. With a predicted count, use
  * {@link nonMatchingConsequence}.
  *
@@ -428,7 +430,7 @@ export function conditionEditConsequence(facts: RuleConditionFacts = RULE_CONDIT
 
 /**
  * The membership line on a confirm that writes a rule's **previous** condition
- * back — the undo of a condition edit. It speaks of the people the rule added
+ * back, the undo of a condition edit. It speaks of the people the rule added
  * under the condition being replaced, since those are the ones a restore could
  * drop.
  *

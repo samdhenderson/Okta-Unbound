@@ -1,20 +1,17 @@
 /**
  * @module sidepanel/components/rules/RuleDetailView
- * @description The rule detail rung: one rule's condition, the attributes it
- * reads, the groups it feeds, its conflicts and its provenance — under the
- * rung's own `ActionBar`.
+ * @description The rule detail rung: one rule's condition, the attributes it reads, the groups it
+ * feeds, its conflicts and its provenance, under the rung's own `ActionBar`.
  *
- * A `DetailSection` **stack**, not tabbed panes: the tabbed shape is for a rung
- * answering several questions about one entity, and a rule has one condition and
- * three facts about it, all already in hand.
- *
- * **It fetches nothing on arrival.** Everything here is on the `FormattedRule`
- * the list was rendering, which is what lets `RulesTab` push the rung straight
- * from a row with no loading state. Requests happen only when asked for: a
- * user evaluated against the rule, or a target-group edit
- * (`RuleTargetsEditor`) searched, reviewed and saved through the house
- * `VerbRunner` — or a target group moved to another loaded rule
- * (`RuleMovePicker`, `useRuleTargetMove`) through that same runner.
+ * @remarks
+ * - It is a `DetailSection` stack, not tabbed panes: a rule has one condition and three facts
+ *   about it, all already in hand.
+ * - It fetches nothing on arrival. Everything here is on the `FormattedRule` the list was
+ *   rendering, so `RulesTab` pushes the rung straight from a row with no loading state.
+ * - Requests happen only when asked for: a user evaluated against the rule, a target-group edit
+ *   (`RuleTargetsEditor`) searched, reviewed and saved through the house `VerbRunner`, or a target
+ *   group moved to another loaded rule (`RuleMovePicker`, `useRuleTargetMove`) through that same
+ *   runner.
  */
 import React, { useMemo } from 'react';
 import { AlertMessage, DetailSection, type GroupNameResolver } from '../shared';
@@ -53,7 +50,7 @@ export interface RuleDetailViewProps {
    * `null` (the default) offers no *Check user* verb at all.
    */
   targetTabId?: number | null;
-  /** Whether the tab is visible — gates the picker's search. Defaults to `true`. */
+  /** Whether the tab is visible. Gates the picker's search. Defaults to `true`. */
   isActive?: boolean;
   /** Whether the strip's disclosure tier is open. */
   tierOpen: boolean;
@@ -65,7 +62,7 @@ export interface RuleDetailViewProps {
   onRequestActivate: () => void;
   onCancelActivate: () => void;
   onConfirmActivate: () => void;
-  /** Request deactivation — opens `RuleImpactModal`, which is this verb's confirm. */
+  /** Request deactivation. Opens `RuleImpactModal`, which is this verb's confirm. */
   onRequestDeactivate: () => void;
   /**
    * Reload the rules after a target-group write, so the rung states what Okta
@@ -76,7 +73,7 @@ export interface RuleDetailViewProps {
   /** Resume (activate) a rule an edit left paused. Required for **Edit groups**. */
   onResumeRule?: (ruleId: string) => void;
   /**
-   * Every rule the tab has loaded — the destinations a target group can move
+   * Every rule the tab has loaded: the destinations a target group can move
    * to, filtered in memory. Omitted, the edit rows offer no move.
    */
   rules?: readonly FormattedRule[];
@@ -91,7 +88,7 @@ export interface RuleDetailViewProps {
   onDiscardConditionDraft?: () => void;
   /** Defaults to `true`; pass `false` in a story, where there is nothing to scroll. */
   sticky?: boolean;
-  /** A link's destination on this rule — a verb to land on arrival (`useRuleArrival`). */
+  /** A link's destination on this rule: a verb to land on arrival (`useRuleArrival`). */
   arrival?: RuleArrival | null;
   /** Called once {@link RuleDetailViewProps.arrival} has landed or been withheld. */
   onArrivalSpent?: () => void;
@@ -100,11 +97,9 @@ export interface RuleDetailViewProps {
 /**
  * The rule detail rung.
  *
- * The header is not here — `RulesTab` keeps one `PageHeader` and feeds it
- * {@link ruleIdentity} — so this opens on the strip and then on its first real
- * section, and never repeats the rule's name, status, id or counts.
- *
- * @param props - See {@link RuleDetailViewProps}.
+ * The header is not here: `RulesTab` keeps one `PageHeader` and feeds it {@link ruleIdentity}. This
+ * opens on the strip and then on its first real section, and never repeats the rule's name, status,
+ * id or counts.
  */
 const RuleDetailView: React.FC<RuleDetailViewProps> = ({
   rule,
@@ -143,7 +138,7 @@ const RuleDetailView: React.FC<RuleDetailViewProps> = ({
   );
 
   // A subject chosen ad hoc for this rule — the rung fetches nothing about
-  // people until asked, and drops it on a rule change (ADR-0010).
+  // people until asked, and drops it on a rule change.
   const check = useRuleUserCheck({ rule, targetTabId, enabled: isActive });
 
   // The *Then add to groups* draft, and the run that saves it. `RulesTab` keys

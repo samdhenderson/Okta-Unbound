@@ -1,22 +1,18 @@
 /**
  * @module sidepanel/components/users/comparison/CauseWorklist
- * @description The comparison's access differences, grouped by what an admin would DO about them.
+ * @description The comparison's access differences, grouped by what an admin would do about them.
  *
- * A pure view over `accessCause`: it renders {@link AccessCause} rows grouped by
- * {@link AccessRemedy}, and owns the copy the classifier does not carry (that
- * module emits codes, never sentences). No I/O, no logging.
- *
- * `cannot-determine` gets its own visible group even at one row, in the
- * **neutral** palette — not `danger` (nothing resolved to false) and not
- * `warning` (nothing is known to be wrong). It is never folded into another
- * remedy.
- *
- * Three empty states, never conflated: `causes` absent is "not computed",
- * `causes` empty is "computed, nothing to explain", and a remedy group with zero
- * rows is simply not rendered.
- *
- * Group names, rule names and resolved values are untrusted tenant data and PII:
- * rendered through React's escaping, never logged.
+ * @remarks
+ * - A pure view over `accessCause`: it renders {@link AccessCause} rows grouped by
+ *   {@link AccessRemedy} and owns the copy the classifier does not carry, since that module emits
+ *   codes, never sentences. No I/O, no logging.
+ * - `cannot-determine` gets its own visible group even at one row, in the **neutral** palette:
+ *   not `danger` (nothing resolved to false) and not `warning` (nothing is known to be wrong). It
+ *   is never folded into another remedy.
+ * - Three empty states stay distinct. `causes` absent is "not computed", `causes` empty is
+ *   "computed, nothing to explain", and a remedy group with zero rows is not rendered.
+ * - Group names, rule names and resolved values are untrusted tenant data and PII: render them
+ *   through React's escaping, and never log them.
  */
 import React from 'react';
 import Icon, { type IconType } from '../../shared/Icon';
@@ -27,7 +23,7 @@ import type { ClauseGroupReference } from '../../../../shared/rules/explainExpre
 
 /** How one {@link AccessRemedy} is presented. Colour never carries the meaning alone. */
 interface RemedyPresentation {
-  /** The visible group heading — the action, not the cause. */
+  /** The visible group heading: the action, not the cause. */
   readonly heading: string;
   /** One line telling an admin what closing this group involves. */
   readonly description: string;
@@ -107,13 +103,13 @@ const remedyPresentation: Record<AccessRemedy, RemedyPresentation> = {
 /** Props for {@link CauseWorklist}. */
 interface CauseWorklistProps {
   /**
-   * Access differences classified by remedy. **Absent means "not computed"** —
+   * Access differences classified by remedy. **Absent means "not computed"**:
    * which is rendered differently from an empty array ("computed, none found").
    */
   causes?: readonly AccessCause[];
-  /** Display name for the context user — the one who LACKS the access. */
+  /** Display name for the context user: the one who LACKS the access. */
   contextName: string;
-  /** Display name for the compared user — the one who HAS it. */
+  /** Display name for the compared user: the one who HAS it. */
   comparedName: string;
   /**
    * Opens the full clause checklist for one cause (the group's rule condition
@@ -122,12 +118,12 @@ interface CauseWorklistProps {
    */
   onViewClauses?: (cause: AccessCause) => void;
   /**
-   * Optional per-prerequisite-group action, forwarded to every row — the "Add"
+   * Optional per-prerequisite-group action, forwarded to every row: the "Add"
    * that grants a group a failing `isMemberOf*` clause asks for. See
    * {@link CauseWorklistRow}.
    */
   renderGroupAction?: (reference: ClauseGroupReference) => React.ReactNode;
-  /** Optional per-blocking-group action — a group the user must leave. */
+  /** Optional per-blocking-group action: a group the user must leave. */
   renderBlockingGroupAction?: (reference: ClauseGroupReference) => React.ReactNode;
   /** Turns a group id embedded in a rule condition into its name. */
   resolveGroupName?: (groupId: string) => string | undefined;
@@ -191,7 +187,7 @@ const CauseWorklist: React.FC<CauseWorklistProps> = ({
   </section>
 );
 
-/** A neutral panel note — used for both "not computed" and "nothing found". */
+/** A neutral panel note: used for both "not computed" and "nothing found". */
 const WorklistNote: React.FC<{ title: string; body: string }> = ({ title, body }) => (
   <div className="mt-3 rounded-md border border-neutral-200 bg-neutral-50 p-(--sp-card)">
     <p className="text-sm font-medium text-neutral-900">{title}</p>
@@ -203,7 +199,7 @@ const WorklistNote: React.FC<{ title: string; body: string }> = ({ title, body }
 interface RemedyGroupProps {
   /** The remedy every row in this group shares. */
   remedy: AccessRemedy;
-  /** The rows, in classifier order. Never empty — `groupCausesByRemedy` drops empties. */
+  /** The rows, in classifier order. Never empty: `groupCausesByRemedy` drops empties. */
   causes: readonly AccessCause[];
   /** Forwarded to each row's clause-checklist jump. */
   onViewClauses?: (cause: AccessCause) => void;

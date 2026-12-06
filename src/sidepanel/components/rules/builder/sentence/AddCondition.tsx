@@ -1,10 +1,15 @@
 /**
  * @module sidepanel/components/rules/builder/sentence/AddCondition
- * @description A group's last item: "+ Add condition", and the picker it opens
- * in flow below it (`addOptions`): an attribute adds a condition with the
- * operator its type starts with; a group adds a membership row; a name test
- * adds a membership by name; a test or "Group: none of…" starts a row with no
- * subject yet. It is also where a dragged row drops to land at the group's end.
+ * @description A group's last item: "+ Add condition", and the picker it opens in flow
+ * below it (`addOptions`).
+ *
+ * @remarks
+ * - An attribute adds a condition with the operator its type starts with; a group adds a
+ *   membership row; a name test adds a membership by name; a test or "Group: none of…"
+ *   starts a row with no subject yet.
+ * - It is also where a dragged row drops to land at the group's end.
+ *
+ * @see docs/rule-builder.md
  */
 import React, { useId, useRef, useState } from 'react';
 import { Popover, Tabs, TextLink } from '../../../shared';
@@ -33,8 +38,6 @@ interface AddConditionProps {
 
 /**
  * "+ Add condition" and its picker.
- *
- * @param props - See {@link AddConditionProps}.
  */
 const AddCondition: React.FC<AddConditionProps> = ({ group }) => {
   const { editing, actions, choices, offer, searchGroups, rememberGroup, drag } = useSentence();

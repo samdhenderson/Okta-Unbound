@@ -33,10 +33,10 @@ describe('appGroupsDescriptor', () => {
 });
 
 /**
- * An id is untrusted input (D-167): one holding `/` must stay a single encoded
+ * An id is untrusted input: one holding `/` must stay a single encoded
  * segment, or it addresses a different endpoint than the export names.
  */
-describe('hostile ids reach the request as one encoded segment (D-167)', () => {
+describe('hostile ids reach the request as one encoded segment', () => {
   it('encodes the chosen app id', () => {
     expect(buildExportEndpoint(appGroupsDescriptor, { contextId: 'x/lifecycle/deactivate' })).toBe(
       '/api/v1/apps/x%2Flifecycle%2Fdeactivate/groups?limit=200',

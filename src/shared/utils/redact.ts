@@ -1,18 +1,19 @@
 /**
  * @module shared/utils/redact
- * @description Pattern-based redaction of PII and Okta entity identifiers from arbitrary JSON.
+ * @description Pattern-based redaction of PII and Okta entity identifiers from arbitrary JSON,
+ * for the API Explorer's response viewer. For every string leaf of a parsed value it swaps the
+ * live org's hostname, email addresses, phone numbers and Okta-id-shaped substrings for stable
+ * placeholders (`<EMAIL>`, `<GROUP_ID>`, …), so a response can be copied out without live-org
+ * data.
  *
- * Built for the API Explorer's response viewer: walks a parsed JSON value and, for
- * every string leaf, swaps the live org's own hostname, email addresses, phone
- * numbers, and Okta-ID-shaped substrings for stable placeholders (`<EMAIL>`,
- * `<GROUP_ID>`, …) so a response can be copied out of the extension without
- * carrying live-org data with it.
+ * @remarks
+ * - A value is redacted for its shape, never for the key it sits under, which catches
+ *   identifiers that turn up unpredictably in `_links` and `_embedded`.
+ * - It does not catch unstructured PII with no matching pattern, such as a bare city or
+ *   person name. It is a "safe enough to paste" tool, not a compliance-grade DLP system.
+ * - Numbers, booleans and `null` are left untouched.
  *
- * Pattern-based, not field-name-based: a value is redacted for its *shape*,
- * never for the key it sits under, which catches the identifiers that turn up
- * unpredictably in `_links`/`_embedded`. It does **not** catch unstructured PII
- * with no matching pattern (a bare city or person name) — an accepted limitation
- * for a "safe enough to paste" tool, not a compliance-grade DLP system.
+ * @see docs/api-explorer.md
  */
 
 /** One redaction pass over a JSON value, plus how many substitutions it made. */
@@ -27,7 +28,7 @@ const EMAIL_RE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 /**
  * Matches a phone number that carries a separator (space/dash/dot, or a leading
  * `+`) between digit groups. Deliberately does not match a bare unseparated digit
- * run — that would false-positive on counts, timestamps, and numeric ids.
+ * run, which would false-positive on counts, timestamps, and numeric ids.
  */
 const PHONE_RE = /(?:\+\d{1,3}[\s.-]?)?\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b/g;
 
@@ -47,7 +48,7 @@ const KNOWN_OKTA_ID_PREFIXES: ReadonlyArray<readonly [prefix: string, label: str
 
 /**
  * Matches a known-prefix Okta id; capture group 1 is the prefix. The 17-char
- * fixed body (not a range) reflects Okta's actual generated-id length — every
+ * fixed body (not a range) reflects Okta's actual generated-id length. Every
  * known prefix here is 3 characters, so the full match is exactly 20 characters,
  * same as a real Okta id.
  */
@@ -59,7 +60,7 @@ const KNOWN_ID_RE = new RegExp(
 /**
  * Fallback for an Okta-id-shaped token whose prefix isn't in
  * {@link KNOWN_OKTA_ID_PREFIXES}: a 3-character lowercase-start prefix plus
- * exactly 17 alphanumerics — 20 total, Okta's real generated-id length rather
+ * exactly 17 alphanumerics (20 total), Okta's real generated-id length rather
  * than an open-ended minimum. An unrelated 20-char lowercase-start token can
  * still be relabelled; that residual risk is accepted.
  */
@@ -86,7 +87,7 @@ function extractHostname(oktaOrigin: string): string | null {
 
 /**
  * Redact one string value, in order: org hostname, email, phone, known Okta id
- * prefixes, then the generic id fallback. Order matters — email before phone so
+ * prefixes, then the generic id fallback. Order matters: email before phone so
  * a phone-shaped digit run inside an email local-part is claimed by the email
  * match, and known ids before the fallback so a recognised prefix keeps its
  * specific label.

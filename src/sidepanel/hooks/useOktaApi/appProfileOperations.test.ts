@@ -147,7 +147,7 @@ describe('prepareAssignmentScan', () => {
     });
   });
 
-  // Retargeted from `cache/appAssignmentsSharing.test.tsx` (ADR-0024): the app list
+  // Retargeted from `cache/appAssignmentsSharing.test.tsx`: the app list
   // row no longer reads the counts — it opens the rung instead — so the preflight is
   // the entry's one writer, and the entry's shape is pinned against it here.
   it('stores the counts themselves under the shared key, not a wrapper', async () => {

@@ -1,16 +1,20 @@
 /**
  * @module sidepanel/contexts/OrgEntityIndexContext
- * @description The panel's single mount of the org snapshot index — one owner for
- * the four `useOrgSnapshot` reads and four `snapshotUpdated` listeners that
- * {@link module:sidepanel/hooks/useOrgEntityIndex} opens. Two hooks reading the
- * same collection would open two IndexedDB reads and two broadcast listeners for
- * one answer (`I-033`), so `useOrgEntityIndexSource` is called here and nowhere
- * else.
+ * @description The panel's single mount of the org snapshot index. This one owner holds the
+ * four `useOrgSnapshot` reads and the four `snapshotUpdated` listeners that the
+ * `sidepanel/hooks/useOrgEntityIndex` hook opens.
  *
- * `enabled` is the union of the index's readers, not `true`: tabs stay mounted, so
- * being mounted says nothing about whether anyone is looking. The store is still
- * read and broadcasts still tracked when it is `false` — what it gates is the
- * sync, which is org-wide Okta traffic.
+ * @remarks
+ * - `useOrgEntityIndexSource` is called here and nowhere else. Two hooks reading the same
+ *   collection would open two IndexedDB reads and two broadcast listeners for one answer.
+ * - Mount it once, at the shell, above both the tab panels and the launchpad. They are
+ *   siblings, so no lower node can serve both.
+ * - `enabled` is the union of the index's readers, not `true`. Tabs stay mounted, so being
+ *   mounted says nothing about whether anyone is looking. The store is still read and
+ *   broadcasts still tracked when `enabled` is `false`. What it gates is the sync, which is
+ *   org-wide Okta traffic.
+ *
+ * @see docs/state-management.md
  */
 import React, { createContext, useContext, type ReactNode } from 'react';
 import {
@@ -32,11 +36,7 @@ export interface OrgEntityIndexProviderProps extends UseOrgEntityIndexSourceOpti
   children: ReactNode;
 }
 
-/**
- * Mount the org snapshot index once and publish it. Belongs at the shell, above
- * both the tab panels and the launchpad — they are siblings, so no lower node can
- * serve both.
- */
+/** Mount the org snapshot index once and publish it to the subtree. */
 export const OrgEntityIndexProvider: React.FC<OrgEntityIndexProviderProps> = ({
   oktaOrigin,
   targetTabId,
@@ -62,10 +62,10 @@ export const useOrgEntityIndex = (): OrgEntityIndex => {
 };
 
 /**
- * Read the index where a host may legitimately have none — a rung that also
- * renders in unit tests and stories without the shell. `undefined` means "no
- * snapshot here", and the caller must render what the index would answer as a
- * named absence, never as an empty list and never by fetching instead.
+ * Read the index where a host may legitimately have none: a rung that also renders in unit
+ * tests and stories without the shell. `undefined` means "no snapshot here". The caller must
+ * render what the index would answer as a named absence, never as an empty list and never by
+ * fetching instead.
  */
 export const useOrgEntityIndexIfMounted = (): OrgEntityIndex | undefined =>
   useContext(OrgEntityIndexContext);

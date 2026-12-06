@@ -1,14 +1,18 @@
 /**
  * @module sidepanel/components/rules/builder/SuggestionList
  * @description The condition editor's completion listbox: profile attributes and
- * dialect functions for the identifier at the caret, rendered in flow beneath the
- * editor.
+ * dialect functions for the identifier at the caret.
  *
- * In flow rather than an overlay, as `SearchDropdown` renders its results, so a
- * host with its own scroller never clips it. The field owns focus and points at
- * the active row with `aria-activedescendant`, so rows are never focusable and
- * carry no interactive children; each row is a shared `ListRow` (`as="li"`,
- * `role="option"`) with the palette's `PaletteRowBody` for its interior. A polite status line says how many rows are offered.
+ * @remarks
+ * - Renders in flow beneath the editor, not as an overlay, so a host with its own
+ *   scroller never clips it.
+ * - The field owns focus and points at the active row with `aria-activedescendant`, so
+ *   rows are never focusable and carry no interactive children.
+ * - Each row is a shared `ListRow` (`as="li"`, `role="option"`) with the palette's
+ *   `PaletteRowBody` for its interior.
+ * - A polite status line says how many rows are offered.
+ *
+ * @see docs/rule-builder.md
  */
 import React, { useEffect } from 'react';
 import type { IconType } from '../../shared/Icon';
@@ -41,8 +45,6 @@ const KIND_ICON: Readonly<Record<SuggestionKind, IconType>> = {
 
 /**
  * The completion listbox beneath the condition editor.
- *
- * @param props - See {@link SuggestionListProps}.
  */
 const SuggestionList: React.FC<SuggestionListProps> = ({
   id,

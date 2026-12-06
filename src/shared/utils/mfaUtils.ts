@@ -1,8 +1,11 @@
 /**
  * @module shared/utils/mfaUtils
- * @description Pure helpers for classifying Okta MFA factors into factual,
- * human-friendly labels. No risk/strength scoring — the goal is simply to
- * record and filter by what each member has enrolled.
+ * @description Pure helpers for classifying Okta MFA factors into factual, human-friendly
+ * labels.
+ *
+ * @remarks
+ * - There is no risk or strength scoring. The goal is to record and filter by what each
+ *   member has enrolled.
  */
 
 import type { OktaFactor, MemberMfaResult } from '../types';

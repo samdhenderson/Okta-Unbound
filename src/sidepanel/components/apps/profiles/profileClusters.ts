@@ -1,15 +1,15 @@
 /**
  * @module sidepanel/components/apps/profiles/profileClusters
- * @description Group an app's direct assignments by configuration: **exact**
- * clusters (every compared attribute equal) and **near** clusters (exact
- * clusters that differ on one attribute only).
+ * @description Group an app's direct assignments by configuration: **exact** clusters (every
+ * compared attribute equal) and **near** clusters (exact clusters that differ on one attribute
+ * only).
  *
- * A mapped attribute whose value follows the user's mapping clusters as
- * "follows the mapping", not as its value — two users whose `email` is each
- * their own mapped email hold the same configuration. Any other mapped value
- * (differs, or unchecked) clusters by the value itself.
- *
- * Pure: no React, no I/O. Values are **PII** — render, never log.
+ * @remarks
+ * - A mapped attribute whose value follows the user's mapping clusters as "follows the
+ *   mapping", not as its value: two users whose `email` is each their own mapped email hold the
+ *   same configuration. Any other mapped value (differs, or unchecked) clusters by the value
+ *   itself.
+ * - Pure: no React, no I/O. Values are PII: render, never log.
  */
 
 import type { ComparableAttribute } from '@/shared/appProfiles/appUserSchema';
@@ -24,7 +24,7 @@ export type ClusterCell =
 
 /** Users whose compared attributes are all equal. */
 export interface ExactCluster {
-  /** Canonical {@link signature} — stable across scans of the same data. */
+  /** Canonical {@link signature}, stable across scans of the same data. */
   readonly signature: string;
   /** The shared configuration, per compared attribute. */
   readonly cells: ReadonlyMap<string, ClusterCell>;
@@ -104,7 +104,7 @@ export function exactClusters(
 
 /**
  * Near clusters: for each attribute, the exact clusters equal on every other
- * attribute. Linear in clusters × attributes — never a pairwise scan.
+ * attribute. Linear in clusters × attributes, never a pairwise scan.
  */
 export function nearClusters(
   clusters: readonly ExactCluster[],

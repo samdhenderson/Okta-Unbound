@@ -1,33 +1,26 @@
 /**
  * @module shared/scheduler/plan
- * @description The scheduler's ledger of work that has been *declared* but not
- * yet spent.
+ * @description The scheduler's ledger of work that has been declared but not yet spent. A
+ * caller about to spend a lot of budget declares its {@link PlanLeg}s up front, and the
+ * scheduler attributes settled requests back to them.
  *
- * A caller about to spend a lot of budget declares its {@link PlanLeg}s up
- * front — which bucket each spends against, and how many requests it expects —
- * and the scheduler attributes settled requests back to those legs. The
- * difference is what the bar shows as *planned*.
+ * @remarks
+ * - A leg names the bucket it spends against and how many requests it expects. The difference
+ *   between expected and settled is what the bar shows as planned.
+ * - Estimates are typed by confidence. `exact` is derivable (`items.length`,
+ *   `ceil(total/200)`), `atLeast` is a walk mid-flight, and `unknown` is a leg that cannot be
+ *   sized. The bar renders all three differently, so a guess never reads as a fact.
+ * - {@link PlanRegistry.refine} raises an `atLeast` as `Link` headers promise more pages, and
+ *   settles it to `exact`.
+ * - Estimates are advisory. No estimate gates a request. An undeclared request still runs and
+ *   still counts in its bucket, and has no operation row.
+ * - One declared field does gate: a leg's {@link PlanLeg.maxPerMinute} pace cap. It holds back
+ *   only the declaring plan's own requests, and only in the leg's bucket. The scheduler records
+ *   each dispatch ({@link PlanRegistry.recordDispatch}) and asks
+ *   {@link PlanRegistry.pacedUntil} before dispatching the next.
+ * - `ApiScheduler` owns the single registry instance and feeds it on settle.
  *
- * Three properties make the ledger trustworthy:
- *
- * - **Estimates are typed by confidence.** `exact` is derivable
- *   (`items.length`, `ceil(total/200)`); `atLeast` is a walk mid-flight;
- *   `unknown` is a leg that cannot be sized. The bar renders all three
- *   differently, so a guess never reads as a fact.
- * - **Estimates are refined.** {@link PlanRegistry.refine} raises an `atLeast`
- *   as `Link` headers promise more pages, and settles it to `exact`.
- * - **Estimates are advisory.** No estimate gates a request. An undeclared
- *   request still runs and still counts in its bucket; it has no operation row.
- *   A wrong estimate degrades the display, never a feature.
- *
- * One declared field does gate: a leg's {@link PlanLeg.maxPerMinute} pace cap.
- * It only ever holds back the declaring plan's own requests, and only in the
- * leg's bucket — a courtesy an operation extends to everyone else sharing a
- * low org-wide budget (`/api/v1/apps`). The scheduler records each dispatch
- * ({@link PlanRegistry.recordDispatch}) and asks {@link PlanRegistry.pacedUntil}
- * before dispatching the next.
- *
- * @see `ApiScheduler` — owns the single registry instance and feeds it on settle.
+ * @see docs/scheduler.md
  */
 
 import { createLogger } from '../utils/logger';
@@ -54,7 +47,7 @@ export interface PlanLeg {
    * pass an endpoint and let {@link PlanRegistry} bucket it.
    */
   bucket: string;
-  /** HTTP method, for display only — a leg of DELETEs reads differently. */
+  /** HTTP method, for display only. A leg of DELETEs reads differently. */
   method: string;
   /** Expected size. */
   estimate: PlanEstimate;
@@ -92,7 +85,7 @@ export interface PlanLegSummary {
   id: string;
   bucket: string;
   method: string;
-  /** `null` when the estimate is `unknown` — the bar shows "?" rather than a zero. */
+  /** `null` when the estimate is `unknown`; the bar shows "?" rather than a zero. */
   estimated: number | null;
   spent: number;
   /** `max(0, estimated - spent)`, or `null` for an unknown estimate. */
@@ -218,7 +211,7 @@ function shareStrictestPace(legs: PlanLeg[]): void {
  * The scheduler's plan ledger.
  *
  * Owned by a single `ApiScheduler`; not safe for concurrent mutation across
- * instances. Every mutator is total — an unknown plan id or leg id is a no-op
+ * instances. Every mutator is total: an unknown plan id or leg id is a no-op
  * rather than a throw, because the declaring side is a separate process that
  * can always be one message behind (a `refine` arriving after a `cancel`, say).
  */
@@ -285,8 +278,8 @@ export class PlanRegistry {
   }
 
   /**
-   * Update a leg's estimate mid-flight — how an `atLeast` grows as pages land
-   * and settles to `exact` when the walk ends.
+   * Update a leg's estimate mid-flight. An `atLeast` grows as pages land and
+   * settles to `exact` when the walk ends.
    *
    * Only legs of an `active` plan can be refined. The leg is addressed by
    * bucket rather than id, because the pagination loop knows the URL it is
@@ -312,11 +305,11 @@ export class PlanRegistry {
    * Charge one settled request against a plan.
    *
    * Called from the scheduler's single settle path, so `spent` counts real
-   * traffic and nothing else. A coalesced GET is charged once — to the leader —
+   * traffic and nothing else. A coalesced GET is charged once, to the leader,
    * because that is how many requests Okta actually saw.
    *
    * The leg is chosen by bucket. A request whose bucket no leg declared is
-   * still charged — an extra leg is appended with an `unknown` estimate, so an
+   * still charged: an extra leg is appended with an `unknown` estimate, so an
    * under-declared operation shows up rather than losing requests. Bounded by
    * {@link MAX_LEGS_PER_PLAN}.
    *
@@ -364,7 +357,7 @@ export class PlanRegistry {
   }
 
   /**
-   * Record that one of this plan's requests has just been dispatched — at
+   * Record that one of this plan's requests has just been dispatched. This runs at
    * dispatch rather than settle, so requests already in flight count against
    * the cap and cannot overshoot it. A retried request dispatches again and
    * counts again, as Okta counts it.
@@ -433,7 +426,7 @@ export class PlanRegistry {
 
   /**
    * Requests still expected against one bucket, summed across every active
-   * plan — the "planned" segment the Activity Bar draws beyond the queued one.
+   * plan: the "planned" segment the Activity Bar draws beyond the queued one.
    * Legs with an `unknown` estimate contribute nothing.
    */
   plannedForBucket(bucket: string): number {
@@ -490,8 +483,8 @@ export class PlanRegistry {
   }
 
   /**
-   * Drop plans that have gone quiet for {@link PLAN_STALE_MS} — the ordinary
-   * case being a side panel closed mid-operation, which never sends `complete`.
+   * Drop plans that have gone quiet for {@link PLAN_STALE_MS}. The ordinary
+   * case is a side panel closed mid-operation, which never sends `complete`.
    */
   reap(now: number = Date.now()): void {
     for (const [planId, touched] of [...this.touchedAt.entries()]) {

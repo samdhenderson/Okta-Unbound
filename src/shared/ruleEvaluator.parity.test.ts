@@ -142,7 +142,7 @@ const OUTCOME_CASES: readonly OutcomeCase[] = [
   },
   {
     // An attribute this profile does not carry *is* `null` — the only way Okta
-    // reports "no value" (ADR-0004) — so it compares rather than declining. The
+    // reports "no value" — so it compares rather than declining. The
     // `user.status` row below guards the other half: a top-level field resolves
     // off the user root, not the profile.
     name: 'absent attribute compares equal to null',
@@ -234,12 +234,12 @@ const OUTCOME_CASES: readonly OutcomeCase[] = [
     expected: 'match',
   },
   {
-    name: '! over a non-boolean attribute is unevaluable (D-188)',
+    name: '! over a non-boolean attribute is unevaluable',
     expression: '!user.department',
     expected: 'unevaluable',
   },
   {
-    name: '! over a missing value throws in Okta, which does not match the user (ADR-0004 §4)',
+    name: '! over a missing value throws in Okta, which does not match the user',
     expression: '!user.costCenter',
     expected: 'no-match',
   },
@@ -1327,7 +1327,7 @@ const REGEX_CASES: readonly RegexCase[] = [
     expected: 'match',
   },
   {
-    name: 'a regex escape in the rule text reaches the pattern intact (D-175)',
+    name: 'a regex escape in the rule text reaches the pattern intact',
     expression: 'isMemberOfGroupNameRegex("SecOps-\\w+")',
     expected: 'match',
   },
@@ -1363,7 +1363,7 @@ const REGEX_CASES: readonly RegexCase[] = [
   },
   {
     name: 'a backreference is declined',
-    // `\1` in the rule text: Okta reads a backslash in a string literally (D-175),
+    // `\1` in the rule text: Okta reads a backslash in a string literally,
     // so the pattern holds a backreference. `\\1` would be a literal backslash.
     expression: 'isMemberOfGroupNameRegex("(Sec)\\1")',
     expected: 'unevaluable',

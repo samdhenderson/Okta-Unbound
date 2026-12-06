@@ -1,13 +1,15 @@
 /**
  * @module sidepanel/components/panelTop/panelTopAddress
- * @description Turns the published {@link PanelAddress} into what the path line
- * draws, and names the place it describes.
+ * @description Turns the published {@link PanelAddress} into what the path line draws, and
+ * names the place it describes.
  *
- * Pure: the active tab already decided everything — its section label, its
- * trail, its entity. This only picks the path line's vocabulary out of it:
- * the section label goes back to the root, each intermediate crumb goes back
- * to its own level, and the name is the entity's or, on a pushed rung with no
- * entity, the view's own label.
+ * @remarks
+ * - Pure. The active tab has already decided its section label, its trail and its entity. This
+ *   module only picks the path line's vocabulary out of them.
+ * - The section label goes back to the root. Each intermediate crumb goes back to its own level.
+ * - The name is the entity's. On a pushed rung with no entity, it is the view's own label.
+ *
+ * @see docs/page-shell.md
  */
 import type { PanelAddress } from '../../contexts/PanelAddressContext';
 import type { PathCrumb } from './PathLine';
@@ -54,7 +56,7 @@ export function addressKeyOf(address: PanelTopAddress, activeTab: TabType): stri
   return `${activeTab}:${address.id ?? address.name ?? ''}`;
 }
 
-/** The kind of entity a section's detail rung opens — sections with no detail rung have none. */
+/** The kind of entity a section's detail rung opens. Sections with no detail rung have none. */
 const DETAIL_KIND: Partial<Record<TabType, WorkingSetKind>> = {
   groups: 'group',
   users: 'user',
@@ -63,7 +65,7 @@ const DETAIL_KIND: Partial<Record<TabType, WorkingSetKind>> = {
 };
 
 /**
- * The entity the panel shows — kind, id and name — or `null` at a section root or
+ * The entity the panel shows (kind, id and name), or `null` at a section root or
  * on a pushed rung that describes no entity.
  *
  * @param address - The published address, or `null`.

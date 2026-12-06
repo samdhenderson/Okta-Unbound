@@ -1,8 +1,10 @@
 /**
  * @module sidepanel/components/rules/builder/preview/usePreviewImpact
- * @description The preview's one-hop impact, read from the panel's org snapshot
- * index. Zero requests: it never syncs and never fetches; a collection that has
- * not finished a walk is stated as such by {@link buildImpact}.
+ * @description The preview's one-hop impact, read from the panel's org snapshot index.
+ *
+ * @remarks
+ * - Zero requests. It never syncs and never fetches.
+ * - A collection that has not finished a walk is stated as such by {@link buildImpact}.
  */
 import { useMemo } from 'react';
 import { useOrgEntityIndexIfMounted } from '../../../../contexts/OrgEntityIndexContext';

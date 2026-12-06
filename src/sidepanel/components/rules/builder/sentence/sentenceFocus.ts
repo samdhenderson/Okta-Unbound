@@ -1,14 +1,16 @@
 /**
  * @module sidepanel/components/rules/builder/sentence/sentenceFocus
- * @description Where focus belongs after a sentence edit, worked out against
- * the patched text's fresh reading — so a row that moved, was duplicated or
- * was added keeps the keyboard user's place, and a deleted row hands focus to
- * the row that took its place or the one above.
+ * @description Where focus belongs after a sentence edit, worked out against the patched
+ * text's fresh reading. A row that moved, was duplicated or was added keeps the keyboard user's
+ * place, and a deleted row hands focus to the row that took its place or the one above.
  *
- * A row that moved (or a copy) is found by its text: the move's insertion
- * patch carries the row's text verbatim (`tree/relocateEdits`), so its offset
- * in the new text is where the patch landed plus where the text sits inside
- * it. The row whose span or inner span starts there is the one.
+ * @remarks
+ * - A row that moved, or a copy, is found by its text. The move's insertion patch carries the
+ *   row's text verbatim (`tree/relocateEdits`), so the row's offset in the new text is where
+ *   the patch landed plus where the text sits inside it. The row whose span or inner span
+ *   starts there is the one.
+ *
+ * @see docs/rule-builder.md
  */
 import {
   allPlaced,
@@ -39,7 +41,7 @@ function rowPresent(sentence: Sentence, path: NodePath): boolean {
 }
 
 /**
- * The first of `paths` naming a row, else the root (`[]`) — the empty
+ * The first of `paths` naming a row, else the root (`[]`), which is the empty
  * group's first control.
  *
  * @param paths - Candidates, best first.

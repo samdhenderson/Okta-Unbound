@@ -1,15 +1,15 @@
 /**
  * @module sidepanel/components/apps/detail/useAppArrival
- * @description Where an app's detail rung lands when a deep link opens it, and
- * the one Profiles scan that link may ask for.
+ * @description Where an app's detail rung lands when a deep link opens it, and the one
+ * Profiles scan that link may ask for.
  *
- * An {@link AppArrival} is created by
- * {@link module:sidepanel/components/apps/detail/useAppRung} each time a deep
- * link is consumed; a new object is a new arrival, so the same app opened twice
- * lands twice. {@link useAppDetailPane} holds the rung's open pane and moves it
- * to the arrival's pane. {@link useArrivalScan} spends a requested scan exactly
- * once: it presses the scan offer when the offer is there to press, and drops the
- * request otherwise, leaving the reader on Profiles with whatever the pane shows.
+ * @remarks
+ * - An {@link AppArrival} is created by `useAppRung` each time a deep link is consumed. A new
+ *   object is a new arrival, so the same app opened twice lands twice.
+ * - {@link useAppDetailPane} holds the rung's open pane and moves it to the arrival's pane.
+ * - {@link useArrivalScan} spends a requested scan exactly once. It presses the scan offer when
+ *   the offer is there to press, and drops the request otherwise, leaving the reader on
+ *   Profiles with whatever the pane shows.
  */
 import { useCallback, useEffect, useState } from 'react';
 import type { AppDestination } from '../../../contexts/NavigationContext';
@@ -32,7 +32,7 @@ export interface AppDetailPane {
   selectTab: (tab: AppDetailTab) => void;
   /** Whether an arrival's scan is still owed on this app. */
   scanOwed: boolean;
-  /** Mark the owed scan spent — started or withheld, it is not asked for again. */
+  /** Mark the owed scan spent. Started or withheld, it is not asked for again. */
   spendScan: () => void;
 }
 
@@ -80,7 +80,7 @@ export interface UseArrivalScanOptions {
   owed: boolean;
   /** The Apps tab is visible and the Profiles pane is the one open. */
   ready: boolean;
-  /** Whether an Okta tab is connected — the offer is not pressable without one. */
+  /** Whether an Okta tab is connected. The offer is not pressable without one. */
   connected: boolean;
   /** Where the Profiles pane stands. */
   state: ProfilesState;
@@ -113,8 +113,6 @@ function arrivalScanVerdict(state: ProfilesState): 'start' | 'wait' | 'withhold'
  * Spend an arrival's scan once the Profiles preflight has answered: press the
  * offer if the pane offers it, else drop the request. Waits while the Apps tab
  * is hidden or another pane is open; never runs twice.
- *
- * @param options - See {@link UseArrivalScanOptions}.
  */
 export function useArrivalScan({
   owed,

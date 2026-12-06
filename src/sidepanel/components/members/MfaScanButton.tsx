@@ -1,12 +1,13 @@
 /**
  * @module sidepanel/components/members/MfaScanButton
- * @description Shared trigger button for the group MFA factor scan.
+ * @description The trigger button for the group MFA factor scan. It renders the scan or rescan
+ * button with the right label, loading and disabled state for the current
+ * {@link MfaScanStatus}.
  *
- * Renders the scan/rescan button with the right label, loading, and disabled
- * state for the current {@link MfaScanStatus}. Used both in the filter panel
- * (to enable factor filtering) and in the Composition MFA tab (to populate the
- * breakdown), so the two entry points stay consistent. The large-group
- * confirmation gate is owned by the caller via `onScanClick`.
+ * @remarks
+ * - Used in the filter panel (to enable factor filtering) and in the Composition MFA tab (to
+ *   populate the breakdown), so the two entry points stay consistent.
+ * - The large-group confirmation gate is owned by the caller, through `onScanClick`.
  */
 import React from 'react';
 import type { MemberMfaResult, MfaScanStatus } from '../../../shared/types';
@@ -21,7 +22,7 @@ interface MfaScanButtonProps {
   scanStatus: MfaScanStatus;
   /** Member count; scanning is disabled for an empty group. */
   memberCount: number;
-  /** Start (or confirm) the scan — the caller decides whether to gate large groups. */
+  /** Start (or confirm) the scan. The caller decides whether to gate large groups. */
   onScanClick: () => void;
   /** Button size; defaults to `sm`. */
   size?: 'sm' | 'md';

@@ -4,9 +4,13 @@
  * {@link SchedulerState} and {@link SchedulerMetrics} into the side panel and
  * exposes pause/resume/clear controls.
  *
- * State is fetched once on mount and then kept current purely by the background's
- * `schedulerStateChanged` push messages — there is no polling. Cooldown countdowns
- * tick locally in `useActivityBar` off the absolute `cooldownEndsAt` timestamp.
+ * @remarks
+ * - State is fetched once on mount and then kept current by the background's
+ *   `schedulerStateChanged` push messages. There is no polling.
+ * - Cooldown countdowns tick locally in `useActivityBar` off the absolute
+ *   `cooldownEndsAt` timestamp.
+ *
+ * @see docs/scheduler.md
  */
 
 import React, {
@@ -70,7 +74,7 @@ export const SchedulerProvider: React.FC<{ children: ReactNode }> = ({ children 
         setState(response.state);
       }
     } catch {
-      // Throws: a chrome.runtime.sendMessage to the background (and the state refresh after it); no Okta text. Fixed string only (D-187).
+      // Throws: a chrome.runtime.sendMessage to the background (and the state refresh after it); no Okta text. Fixed string only.
       log.error('Failed to fetch scheduler state');
     }
   }, []);
@@ -85,7 +89,7 @@ export const SchedulerProvider: React.FC<{ children: ReactNode }> = ({ children 
         setMetrics(response.metrics);
       }
     } catch {
-      // Throws: a chrome.runtime.sendMessage to the background (and the state refresh after it); no Okta text. Fixed string only (D-187).
+      // Throws: a chrome.runtime.sendMessage to the background (and the state refresh after it); no Okta text. Fixed string only.
       log.error('Failed to fetch scheduler metrics');
     }
   }, []);
@@ -123,7 +127,7 @@ export const SchedulerProvider: React.FC<{ children: ReactNode }> = ({ children 
       await chrome.runtime.sendMessage({ action: 'pauseScheduler' });
       await refreshState();
     } catch {
-      // Throws: a chrome.runtime.sendMessage to the background (and the state refresh after it); no Okta text. Fixed string only (D-187).
+      // Throws: a chrome.runtime.sendMessage to the background (and the state refresh after it); no Okta text. Fixed string only.
       log.error('Failed to pause scheduler');
     }
   }, [refreshState]);
@@ -133,7 +137,7 @@ export const SchedulerProvider: React.FC<{ children: ReactNode }> = ({ children 
       await chrome.runtime.sendMessage({ action: 'resumeScheduler' });
       await refreshState();
     } catch {
-      // Throws: a chrome.runtime.sendMessage to the background (and the state refresh after it); no Okta text. Fixed string only (D-187).
+      // Throws: a chrome.runtime.sendMessage to the background (and the state refresh after it); no Okta text. Fixed string only.
       log.error('Failed to resume scheduler');
     }
   }, [refreshState]);
@@ -143,7 +147,7 @@ export const SchedulerProvider: React.FC<{ children: ReactNode }> = ({ children 
       await chrome.runtime.sendMessage({ action: 'clearSchedulerQueue' });
       await refreshState();
     } catch {
-      // Throws: a chrome.runtime.sendMessage to the background (and the state refresh after it); no Okta text. Fixed string only (D-187).
+      // Throws: a chrome.runtime.sendMessage to the background (and the state refresh after it); no Okta text. Fixed string only.
       log.error('Failed to clear queue');
     }
   }, [refreshState]);
@@ -158,7 +162,7 @@ export const SchedulerProvider: React.FC<{ children: ReactNode }> = ({ children 
         });
         await refreshState();
       } catch {
-        // Throws: a chrome.runtime.sendMessage to the background (and the state refresh after it); no Okta text. Fixed string only (D-187).
+        // Throws: a chrome.runtime.sendMessage to the background (and the state refresh after it); no Okta text. Fixed string only.
         log.error('Failed to cancel operation');
       }
     },
@@ -201,8 +205,8 @@ export const useScheduler = (): SchedulerContextType => {
 /**
  * The scheduler's published state, or `null` outside a {@link SchedulerProvider}.
  *
- * For a leaf hook that only *reacts* to scheduler state (the after-sign-in reload)
- * and must not make every surface that hosts it — a story, a test, the guide —
+ * For a leaf hook that only reacts to scheduler state (the after-sign-in reload)
+ * and must not make every surface that hosts it (a story, a test, the guide)
  * mount a provider. A caller that drives the scheduler uses {@link useScheduler}.
  */
 export const useSchedulerStateIfMounted = (): SchedulerState | null =>

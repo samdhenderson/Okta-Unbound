@@ -1,20 +1,18 @@
 /**
  * @module sidepanel/components/panelTop/launchpad.reducer
- * @description The launchpad's state machine, as a pure reducer.
+ * @description The launchpad's state machine, as a pure reducer. Timers and focus are side
+ * effects and live in {@link module:sidepanel/components/panelTop/useLaunchpad}.
  *
- * The rules it holds (design handoff, "The mark menu / launchpad"):
- *
- * - The first keystroke enters **search mode**, and search mode is sticky for
- *   the rest of the menu session: clearing the box shows Recent, not the
- *   launchpad. Only closing resets it.
+ * @remarks
+ * - The first keystroke enters search mode, and search mode is sticky for the rest of the menu
+ *   session: clearing the box shows Recent, not the launchpad. Only closing resets it.
  * - Closing always resets the query, search mode and the highlight.
- * - The highlight moves across every result group as one list, clamped at both
- *   ends — never wrapping, never past the last row.
- * - A pointer leaving the chrome may close the menu only when nothing is being
- *   typed: not in search mode, the field unfocused, the query empty.
+ * - The highlight moves across every result group as one list, clamped at both ends. It never
+ *   wraps and never passes the last row.
+ * - A pointer leaving the chrome may close the menu only when nothing is being typed: not in
+ *   search mode, the field unfocused, the query empty.
  *
- * Timers and focus are side effects and live in
- * {@link module:sidepanel/components/panelTop/useLaunchpad}.
+ * @see docs/page-shell.md
  */
 
 /** The launchpad's state. */
@@ -27,13 +25,13 @@ export interface LaunchpadState {
   searching: boolean;
   /** Index of the highlighted result across all groups. Clamped on read too. */
   highlight: number;
-  /** Whether the search field has focus — one of the three hover-close blockers. */
+  /** Whether the search field has focus. One of the three hover-close blockers. */
   inputFocused: boolean;
   /**
-   * Bumped by an open that should move focus into the menu: the caret into the
-   * search field (Enter or Space on the Menu button, ⌘K or Ctrl+K), or the section
-   * on screen in the spine (Down on the Menu button). The hook moves focus to
-   * {@link LaunchpadState.focusTarget} when it changes.
+   * Bumped by an open that should move focus into the menu: the caret into the search field
+   * (Enter or Space on the Menu button, ⌘K or Ctrl+K), or the section on screen in the spine
+   * (Down on the Menu button). The hook moves focus to {@link LaunchpadState.focusTarget} when
+   * it changes.
    */
   focusToken: number;
   /** Where the last bump of {@link LaunchpadState.focusToken} asked focus to go. */
@@ -71,8 +69,6 @@ export function clampHighlight(index: number, count: number): number {
 /**
  * The launchpad reducer.
  *
- * @param state - Current state.
- * @param action - What happened.
  * @returns The next state; the same object when nothing changed.
  */
 export function launchpadReducer(state: LaunchpadState, action: LaunchpadAction): LaunchpadState {
@@ -120,8 +116,8 @@ export function launchpadReducer(state: LaunchpadState, action: LaunchpadAction)
 }
 
 /**
- * Whether a pointer leaving the chrome may start the close timer: the menu is
- * open and nobody is typing in it.
+ * Whether a pointer leaving the chrome may start the close timer: the menu is open and nobody
+ * is typing in it.
  */
 export function mayCloseOnLeave(state: LaunchpadState): boolean {
   return state.open && !state.searching && !state.inputFocused && state.query === '';

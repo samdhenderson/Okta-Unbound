@@ -1,9 +1,8 @@
 /**
  * @module sidepanel/hooks/useComparisonApps
- * @description Loads and holds the app-assignment side of the user-comparison view.
- *
- * Fetches both users' app lists whenever the compared user changes, and exposes
- * them plus a loading flag.
+ * @description Loads and holds the app-assignment side of the user-comparison view. It fetches
+ * both users' app lists whenever the compared user changes, and exposes them plus a loading
+ * flag.
  */
 
 import { useState, useEffect, useCallback } from 'react';
@@ -54,8 +53,8 @@ interface UseComparisonAppsReturn {
  * together every time `comparedUser` changes (they are not cached or keyed by the
  * context user), guarded by a `cancelled` flag so a stale run cannot write state.
  *
- * `getUserApps` never rejects — it resolves with whatever pages it collected plus
- * a `complete` flag — so there is no `.catch` here. A short walk surfaces as
+ * `getUserApps` never rejects: it resolves with whatever pages it collected plus
+ * a `complete` flag, so there is no `.catch` here. A short walk surfaces as
  * {@link UseComparisonAppsReturn.appsIncomplete} rather than as an empty list that
  * would read as "0 apps". The HTTP status is logged at the boundary.
  */

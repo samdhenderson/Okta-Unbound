@@ -2,11 +2,12 @@
  * @module sidepanel/hooks/useUnpinUndo
  * @description Unpin from Home with a short way back.
  *
- * The pin is released at once — the rail, the working set and every other
- * surface see it gone — and for {@link UNDO_WINDOW_MS} the card offers Undo,
- * which puts the same entry back at the position it held. Nothing is deferred
- * or held in flight, so closing the panel mid-window loses nothing but the
- * offer.
+ * @remarks
+ * - The pin is released at once (the rail, the working set and every other surface see it
+ *   gone), and for {@link UNDO_WINDOW_MS} the card offers Undo, which puts the same entry back
+ *   at the position it held.
+ * - Nothing is deferred or held in flight, so closing the panel mid-window loses nothing but
+ *   the offer.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { WorkingSetRef } from '../../shared/storage/workingSetStore';

@@ -1,14 +1,15 @@
 /**
  * @module shared/rules/builder/lint/tree
- * @description What the tree-driven lints share: the surface the lint checks
- * against, the typed expression tree for a document (projected once per
- * document and schema), an iterative walk over it, and the way back from a tree
- * node to the parse node it was read from.
+ * @description What the tree-driven lints share: the surface the lint checks against, the typed
+ * expression tree for a document (projected once per document and schema), an iterative walk
+ * over it, and the way back from a tree node to the parse node it was read from.
  *
- * Types come from the tree's own inference (`builder/tree/project`): the
- * catalog's signatures, the schema and the literals, `unknown` when nothing
- * pins one. A lint reading a type treats `unknown` as silence, never as a
- * mismatch.
+ * @remarks
+ * - Types come from the tree's own inference (`builder/tree/project`): the catalog's
+ *   signatures, the schema and the literals, `unknown` when nothing pins one. A lint reading a
+ *   type treats `unknown` as silence, never as a mismatch.
+ *
+ * @see docs/rule-builder.md
  */
 
 import type { OktaUserProfileSchema } from '../../../schemas/okta';
@@ -84,7 +85,7 @@ export interface LocatedNode {
 }
 
 /**
- * Every parse node keyed by its own span (parentheses excluded) — the span a
+ * Every parse node keyed by its own span (parentheses excluded), the span a
  * tree node carries as `inner`. Where two nodes share a span, the outer one is
  * kept.
  *

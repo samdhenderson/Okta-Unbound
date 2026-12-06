@@ -1,8 +1,10 @@
 /**
  * @module sidepanel/components/rules/builder/sentence/FunctionArguments
- * @description A function call's arguments as labelled slots — "Text",
- * "Search for" — each a value's tokens, so a call nests to any depth. Shown
- * inline on a function row, and in a function chip's picker.
+ * @description A function call's arguments as labelled slots, such as "Text" and "Search for",
+ * each a value's tokens, so a call nests to any depth.
+ *
+ * @remarks
+ * - Shown inline on a function row, and in a function chip's picker.
  */
 import React from 'react';
 import { sentenceTypeOf } from '../../../../../shared/rules/builder/sentence/steps';
@@ -24,11 +26,7 @@ interface FunctionArgumentsProps {
   control: RowPanelControl;
 }
 
-/**
- * A call's labelled arguments.
- *
- * @param props - See {@link FunctionArgumentsProps}.
- */
+/** A call's labelled arguments. */
 const FunctionArguments: React.FC<FunctionArgumentsProps> = ({ call, row, control }) => {
   const params = paramsOf(call) ?? [];
   return (

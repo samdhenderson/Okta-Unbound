@@ -2,19 +2,17 @@
  * @module sidepanel/components/members/MemberSourceFilterBar
  * @description The membership-source meter, as a filter control.
  *
- * The bar gives proportion at a glance; one {@link FilterPill} per segment
- * narrows the list. Pills rather than a clickable bar because at the 360px floor
- * a one-member segment is a 4px sliver, which is not a hit target. The bar is
- * `aria-hidden` — every number it encodes is printed on the pills.
- *
- * This is the **whole** readout on the Members tab, so everything
- * `MemberSourceMeter`'s legend carries survives here: each bucket's label, its
- * percentage, and how many rules the aggregated tail folded in. That last one is
- * a line of text under the pills, not a `title`: a fact nobody can read without
- * hovering is not stated.
- *
- * The tail's members are resolved by the caller, not here —
- * {@link MemberExplorer} unions the `rule:<id>` sets the meter did not show.
+ * @remarks
+ * - The bar gives proportion at a glance and one `FilterPill` per segment narrows the list.
+ *   Pills rather than a clickable bar, because at the 360px floor a one-member segment is a
+ *   4px sliver, which is not a hit target.
+ * - The bar is `aria-hidden`. Every number it encodes is printed on the pills.
+ * - This is the whole readout on the Members tab, so everything `MemberSourceMeter`'s legend
+ *   carries survives here: each bucket's label, its percentage, and how many rules the
+ *   aggregated tail folded in. That last one is a line of text under the pills, not a
+ *   `title`, because a fact nobody can read without hovering is not stated.
+ * - The tail's members are resolved by the caller, not here: `useMemberCohort` unions the
+ *   `rule:<id>` sets the meter did not show.
  */
 import React from 'react';
 import FilterPill from '../shared/FilterPill';
@@ -29,7 +27,7 @@ export interface MemberSourceFilterBarProps {
   activeKeys: ReadonlySet<string>;
   /** Toggle one bucket's filter. */
   onToggle: (key: string, label: string) => void;
-  /** Drop every source filter — the "All" pill. */
+  /** Drop every source filter: the "All" pill. */
   onClearAll: () => void;
   /** Total analyzed members, shown on the "All" pill. */
   total: number;

@@ -1,16 +1,17 @@
 /**
  * @module guide/shell/Band
- * @description A section of a chapter that is words alone.
+ * @description A section of a chapter that is words alone: a heading and its prose, with no
+ * frame.
  *
- * The same contract as `Scene` minus the panel: a heading, a place in the
- * contents, and one screen to itself. Everything a chapter says is under a
- * heading a reader can jump to, whether or not there is a frame beside it, so
- * a band and a scene register with the same registry and read the same way in
- * the dock.
+ * @remarks
+ * - The same contract as `Scene` minus the panel: a heading, a place in the contents, and
+ *   one screen to itself. A band and a scene register with the same registry and read the
+ *   same way in the dock.
+ * - Use it where there is nothing to show, such as how to open the panel, what is in the
+ *   guide, or an invitation to file an issue. Prose that leads into a feature is not a
+ *   band; it is that scene's `intro`.
  *
- * Use it where there is nothing to show: how to open the panel, what is in
- * the guide, an invitation to file an issue. Prose that leads into a feature
- * is not this; it is that scene's `intro`.
+ * @see docs/guide.md
  */
 import React, { useCallback, useState } from 'react';
 import { useRevealOnView } from './useRevealOnView';

@@ -2,13 +2,14 @@
  * @module guide/shell/InstallCta
  * @description The hosted guide's one offer: a way to get the extension.
  *
- * An anchor rather than a `Button`, because this leaves the page and every
- * outbound link in the product is an anchor (`shell/FeedbackLink`). The address
- * and the attributes come from `guide/links`, never from here.
+ * @remarks
+ * - The offer is an anchor, not a `Button`, because it leaves the page, and every outbound
+ *   link in the product is an anchor (`shell/FeedbackLink`). The address and attributes
+ *   come from `guide/links`, never from here.
+ * - The component does not know which build it is in. Its two call sites (`shell/Dock`,
+ *   `chapters/welcome`) decide that from `guide/host`, so a story can render it either way.
  *
- * The component knows nothing about which build it is in: its two call sites
- * (`shell/Dock`, `chapters/welcome`) decide that from `guide/host`, so a story
- * can render it either way and axe can see it.
+ * @see docs/guide.md
  */
 import React from 'react';
 import Icon from '../../sidepanel/components/shared/Icon';

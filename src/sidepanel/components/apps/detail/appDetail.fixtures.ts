@@ -1,12 +1,13 @@
 /**
  * @module sidepanel/components/apps/detail/appDetail.fixtures
- * @description Fake data for the app detail rung's stories: one app, a handful
- * of groups, rules and assignments, and the Access model built from them by the
- * real {@link module:sidepanel/components/apps/detail/appAccess} builder — so a
- * story draws what the pane would draw, not a hand-written model.
+ * @description Fake data for the app detail rung's stories: one app, a handful of groups, rules
+ * and assignments, and the Access model built from them.
  *
- * Every id, name and address is a placeholder (`0oaFAKE…`, `00gFAKE…`,
- * example.com). No real org data.
+ * @remarks
+ * - The model comes from the real {@link module:sidepanel/components/apps/detail/appAccess}
+ *   builder, so a story draws what the pane would draw, not a hand-written model.
+ * - Every id, name and address is a placeholder (`0oaFAKE…`, `00gFAKE…`, example.com). No real
+ *   org data.
  */
 import type { OktaGroupRule } from '../../../../shared/types';
 import type { OktaAppGroupAssignment, OktaAppListItem } from '../../../../shared/schemas/okta';

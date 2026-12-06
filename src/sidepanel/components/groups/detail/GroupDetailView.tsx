@@ -3,68 +3,32 @@
  * @description The Group Detail view pushed onto the Groups tab's view stack:
  * where a group's members come from, and what depends on it.
  *
- * A `Tabs` shell splits the body into four panes, none gated behind another —
- * Members ({@link GroupMembersSection}), the one a group lands on, Access
- * ({@link GroupAccessSection} + {@link GroupPushSection}), Rules
- * ({@link GroupRulesSection}) and Insights ({@link GroupInsightsPane}).
- * `activeTab` is page-local state, not sub-navigation.
- *
- * Rendered as a **sibling** of the hidden, still-mounted groups list, so the
- * list's filters, selection, loaded window and row expansion survive the round
- * trip ({@link sidepanel/hooks/useViewStack.useViewStack}).
- *
- * This is the container half: it owns the read-only loads (`useGroupSource`,
- * `useGroupRuleReferences`, `useGroupAccessGrants`, `useMemberMfaScan`) and
- * hands their state to pure sections. It also owns the mutating surfaces —
- * export, add member, the More tier's bulk deprovisioned cleanup, its
- * filter-scoped bulk profile write, and per-member add/remove. *Create feeding
- * rule* hands off to the Rules tab's builder ({@link useFeedingRuleHandoff}).
- *
- * It owns the Members pane's {@link useMemberCohort} rather than letting the
- * explorer hold it, because the strip above the tabs offers a verb scoped to
- * exactly what that pane's filters selected, and a strip cannot read state held
- * inside the pane below it.
- *
- * The rung's own `useOktaApi` client is the one this view mounts itself. It is
- * handed to every hook that writes through a tracked operation — the members
- * section's remove, the bulk cleanup, the cohort verb. A second client for such
- * a write would be a second `wrapOperation` island, and the ActivityBar's one
- * cancel control could then target the wrong operation. One client takes one
- * `onResult`, so operation messages are fanned out through
- * {@link sidepanel/hooks/useOperationResultBus.useOperationResultBus}.
- *
- * That invariant governs those operation paths only. It does **not** mean the
- * rung runs on one client. Four hooks mounted here each call `useOktaApi`
- * themselves, and none of them runs a `runOperation` task, so none is an
- * operation island the ActivityBar could mis-target:
- *
- * - `useGroupSource` — the feeding-rules read and the member walk, both
- *   cache-backed plain reads. It passes no `onResult`; its outcome is its own
- *   `rulesStatus`/`memberStatus`/`rulesFailure`/`memberFailure`.
- * - `useGroupRuleReferences` — one org-wide rules listing through
- *   `ensureGroupRulesLoaded`, read-only, reported through its own `status`.
- * - `useGroupAccessGrants` — the app-assignment and admin-role reads through
- *   `makeApiRequest`, read-only, each axis with its own status.
- * - `useAddGroupMember` — a single `PUT` through `makeApiRequest`, not a
- *   `runOperation` task; a failure reaches the caller's own `onResult`, not the
- *   operation result bus.
- *
- * None of those four files states why it holds its own client; the exemption is
- * a lifecycle one, and moving them onto the rung's client is `D-154b`.
- *
- * Four more hooks reached from this view also mount a client of their own, each
- * read in its own file. One is an operation path, so the invariant above does not
- * hold for it: `useMemberMfaScan` runs `scanGroupMfa` as a `runOperation` on its
- * own client and drives the activity bar itself — a second operation island beside
- * the rung's. The other three are reads: `useGroupNameResolver` (`getGroupById`,
- * with its own `oktaOrigin`), `useGroupComparison` (holds none itself; it delegates
- * to `useGroupLiveSearch`, which mounts one and states no reason for it) and
- * `useDebouncedUserSearch` (`makeApiRequest`, reached here through
- * `useAddGroupMember`'s search).
- *
- * There is one `useAddGroupMember` instance, held here; it routes its `onAdded`
- * through `membersSection.onMemberAdded`, so the cache-write and `resummarize`
- * logic exists once.
+ * @remarks
+ * - A `Tabs` shell splits the body into panes, none gated behind another: Members
+ *   ({@link GroupMembersSection}), the one a group lands on, Access
+ *   ({@link GroupAccessSection} + {@link GroupPushSection}), Rules
+ *   ({@link GroupRulesSection}), Insights ({@link GroupInsightsPane}) and Activity.
+ *   `activeTab` is page-local state, not sub-navigation.
+ * - Rendered as a **sibling** of the hidden, still-mounted groups list, so the list's
+ *   filters, selection, loaded window and row expansion survive the round trip
+ *   ({@link sidepanel/hooks/useViewStack.useViewStack}).
+ * - This is the container half: it owns the read-only loads (`useGroupSource`,
+ *   `useGroupRuleReferences`, `useGroupAccessGrants`, `useMemberMfaScan`) and hands their
+ *   state to pure sections. It also owns the mutating surfaces: export, add member, the
+ *   More tier's bulk deprovisioned cleanup, its filter-scoped bulk profile write, and
+ *   per-member add/remove. *Create feeding rule* hands off to the Rules tab's builder
+ *   ({@link useFeedingRuleHandoff}).
+ * - It owns the Members pane's {@link useMemberCohort} rather than letting the explorer hold
+ *   it, because the strip above the tabs offers a verb scoped to exactly what that pane's
+ *   filters selected, and a strip cannot read state held inside the pane below it.
+ * - The rung's own `useOktaApi` client, mounted here, is handed to every hook that writes
+ *   through a tracked operation: the members section's remove, the bulk cleanup, the cohort
+ *   verb. A second client for such a write would be a second `wrapOperation` island, and the
+ *   ActivityBar's one cancel control could then target the wrong operation. One client takes
+ *   one `onResult`, so operation messages are fanned out through
+ *   {@link sidepanel/hooks/useOperationResultBus.useOperationResultBus}.
+ * - That invariant governs operation paths only; other hooks reached from this view mount a
+ *   client of their own; see the remarks on {@link GroupDetailView}.
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import GroupMembersSection from './GroupMembersSection';
@@ -119,7 +83,7 @@ import EntityActivitySection from '../../entityActivity/EntityActivitySection';
 import GroupFlowPicture from '../../entityActivity/groupFlow/GroupFlowPicture';
 import { AUTO_LOAD_MEMBER_CAP } from './memberLoadBudget';
 
-/** Tab strip for the body — every pane one tap away, none gated behind another. */
+/** Tab strip for the body: every pane one tap away, none gated behind another. */
 const GROUP_DETAIL_TABS: TabItem[] = [
   { key: 'members', label: 'Members' },
   { key: 'access', label: 'Access' },
@@ -149,26 +113,26 @@ interface GroupDetailViewProps {
    *
    * Naming `'members'` additionally runs the gated member-source analysis once
    * per group, even over the auto-load budget; a plain drill-in loads the
-   * roster only within it. No other pane reads anything — `'insights'` leaves its MFA scan
+   * roster only within it. No other pane reads anything: `'insights'` leaves its MFA scan
    * armed and un-run, since that walk is per-member and nothing may spend it
    * unasked.
    */
   initialPane?: GroupDetailTab;
   /**
    * With {@link GroupDetailViewProps.initialPane} `'members'`, a filter the
-   * Members pane arrives with — the same seam the Insights → Members jump uses,
+   * Members pane arrives with, the same seam the Insights → Members jump uses,
    * so a forwarded answer and an in-page jump land identically.
    */
   initialMemberFilter?: MemberFilter;
   /**
-   * An arrival at one Insights section — today MFA coverage: the pane opens
+   * An arrival at one Insights section (today MFA coverage): the pane opens
    * there, the section opens and scrolls into view, and once the roster the
    * rung auto-loads is in hand the scan's confirm is showing. The roster is
    * never read beyond `AUTO_LOAD_MEMBER_CAP`, and the scan never runs.
    *
    * Identified by **object reference**: each navigation hands a fresh object,
    * spent on first sight, so re-navigating with the same destination lands
-   * again — including on the rung already open.
+   * again, including on the rung already open.
    */
   sectionArrival?: InsightsSectionArrival | null;
   /**
@@ -184,8 +148,8 @@ interface GroupDetailViewProps {
    */
   onExportGroup?: (groupId: string, groupName: string) => void;
   /**
-   * Push the comparison rung for these groups — this one and the one its picker
-   * chose. The tab owns the rung (ADR-0024); this view only names the operands.
+   * Push the comparison rung for these groups: this one and the one its picker
+   * chose. The tab owns the rung; this view only names the operands.
    */
   onCompareGroups: (groups: GroupSummary[]) => void;
 }
@@ -197,9 +161,34 @@ interface GroupDetailViewProps {
  * and attribute health, a gated MFA scan, and the group's own reference facts
  * (Insights tab). Its identity is the header's job. Export and membership
  * writes (the action bar's Add-member modal, and per-member add/remove) are
- * its only mutations; everything else here still just reads — including the
+ * its only mutations; everything else here still just reads, including the
  * group comparison: a picker names the second operand ({@link useGroupComparison})
  * and the tab pushes the same comparison rung the list's Compare does.
+ *
+ * @remarks
+ * The rung does not run on one client. Four hooks mounted here each call `useOktaApi`
+ * themselves, and none of them runs a `runOperation` task, so none is an operation island
+ * the ActivityBar could mis-target:
+ * - `useGroupSource`: the feeding-rules read and the member walk, both cache-backed plain
+ *   reads. It passes no `onResult`; its outcome is its own
+ *   `rulesStatus`/`memberStatus`/`rulesFailure`/`memberFailure`.
+ * - `useGroupRuleReferences`: one org-wide rules listing through `ensureGroupRulesLoaded`,
+ *   read-only, reported through its own `status`.
+ * - `useGroupAccessGrants`: the app-assignment and admin-role reads through
+ *   `makeApiRequest`, read-only, each axis with its own status.
+ * - `useAddGroupMember`: a single `PUT` through `makeApiRequest`, not a `runOperation` task.
+ *   A failure reaches the caller's own `onResult`, not the operation result bus. There is
+ *   one instance, held here; it routes its `onAdded` through
+ *   `membersSection.onMemberAdded`, so the cache-write and `resummarize` logic exists once.
+ *
+ * Four more hooks reached from this view also mount a client of their own. One is an
+ * operation path, so the invariant above does not hold for it: `useMemberMfaScan` runs
+ * `scanGroupMfa` as a `runOperation` on its own client and drives the activity bar itself,
+ * a second operation island beside the rung's. The other three are reads:
+ * `useGroupNameResolver` (`getGroupById`, with its own `oktaOrigin`), `useGroupComparison`
+ * (holds none itself; it delegates to `useGroupLiveSearch`, which mounts one) and
+ * `useDebouncedUserSearch` (`makeApiRequest`, reached here through `useAddGroupMember`'s
+ * search).
  */
 const GroupDetailView: React.FC<GroupDetailViewProps> = ({
   group,
@@ -365,7 +354,7 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
   // tab, which may be on a different entity, so "Refresh this group" would be
   // ambiguous. The name reaches the tooltip and accessible name only.
   useRefreshSubject(group.name, refreshRung, isActive);
-  // Reads the 401 interrupted reload once when the session is back (ADR-0028).
+  // Reads the 401 interrupted reload once when the session is back.
   useReloadAfterSignIn(source.rulesFailure, source.refreshRules, isActive);
   useReloadAfterSignIn(source.memberFailure, source.analyzeMembers, isActive);
   // The bulk cleanup runs on the shared write flow: measure, confirm, running,
@@ -536,7 +525,7 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
   });
 
   // A subject chosen ad hoc for this group — fetched whole, dropped on a group
-  // change; the feeding rules are the rung's own (ADR-0010).
+  // change; the feeding rules are the rung's own.
   const userCheck = useGroupUserCheck({
     group,
     feedingRules: source.feedingRules,

@@ -1,18 +1,18 @@
 /**
  * @module sidepanel/components/home/spine/TaskSpine
- * @description Spine: Home's one container of tasks. The kinds run down its
- * left edge as a vertical tablist (the shared `Tabs`, `spine` variant); the
- * chosen kind's rows fill the body, which is the `tabpanel` its tab labels.
+ * @description Spine: Home's one container of tasks. The kinds run down its left edge as a
+ * vertical tablist (the shared `Tabs`, `spine` variant), and the chosen kind's rows fill the
+ * body, which is the `tabpanel` its tab labels.
  *
- * With a subject of another kind in use, the rows that take its name come first
- * under "With <name>", then the kind's own rows under its name. A row that opens
- * a chooser shows it in flow, directly below the row. The spine's foot holds
- * whatever the caller puts there — the Okta tab's chip — and takes no layout of
- * its own.
- *
- * Presentational: which rows exist and what they do come from
- * {@link module:sidepanel/components/home/spine/taskRegistry}; the caller decides
- * what a press does.
+ * @remarks
+ * - With a subject of another kind in use, the rows that take its name come first under "With
+ *   <name>", then the kind's own rows under its name.
+ * - A row that opens a chooser shows it in flow, directly below the row.
+ * - The spine's foot holds whatever the caller puts there (the Okta tab's chip) and takes no
+ *   layout of its own.
+ * - Presentational. Which rows exist and what they do come from
+ *   {@link module:sidepanel/components/home/spine/taskRegistry}, and the caller decides what a
+ *   press does.
  */
 import React, { useId } from 'react';
 import Tabs, { type TabItem } from '../../shared/Tabs';
@@ -27,7 +27,7 @@ import {
   type TaskRowView,
 } from './taskRegistry';
 
-/** Each kind's glyph on the spine — the jump bar's glyph for the same kind. */
+/** Each kind's glyph on the spine: the jump bar's glyph for the same kind. */
 const KIND_GLYPH = {
   users: 'user',
   groups: 'users',

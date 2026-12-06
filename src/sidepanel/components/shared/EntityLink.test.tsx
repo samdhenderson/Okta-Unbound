@@ -70,8 +70,8 @@ describe('EntityLink copyId', () => {
 
   // Two entities can share a display name. The copy control folds the id into its
   // accessible name; the chip does not, because that would read ~20 opaque
-  // characters on every row of every list. The residual ambiguity is filed as `D-107`.
-  it('disambiguates the copy control when two entities share a name (I-009)', () => {
+  // characters on every row of every list.
+  it('disambiguates the copy control when two entities share a name', () => {
     render(
       <NavigationProvider handlers={{ group: vi.fn() }}>
         <EntityLink type="group" id="00gFAKEGROUP0001" name="Engineering" copyId />
@@ -127,7 +127,7 @@ describe('EntityLink copyId', () => {
   });
 });
 
-/* I-017: omitting `name` is the one way to say "known only by an id", and the id
+/* Omitting `name` is the one way to say "known only by an id", and the id
    still opens the entity. */
 describe('EntityLink with an id and no name', () => {
   it('states the absence rather than putting the id where a name goes', () => {
@@ -178,7 +178,7 @@ describe('EntityLink with an id and no name', () => {
   });
 
   // With no name to tell two unresolved references apart, the id carries that job
-  // here — outside the scope of D-107.
+  // here.
   it('keeps two unresolved references on one screen distinguishable', () => {
     render(
       <NavigationProvider handlers={{ group: vi.fn() }}>

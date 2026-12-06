@@ -1,10 +1,10 @@
 /**
  * @module sidepanel/components/rules/RulesAlerts
- * @description The Rules tab's alert stack: the tab's error banner and the
- * actor-unavailable notice, driven entirely by props so a story can reach both.
+ * @description The Rules tab's alert stack: the tab's error banner and the actor-unavailable
+ * notice, driven entirely by props so a story can reach both.
  *
- * Renders a fragment, so the alerts sit in the rung's own flow exactly where the
- * two inline `AlertMessage`s used to.
+ * @remarks
+ * - It renders a fragment, so the alerts sit in the rung's own flow.
  */
 import React from 'react';
 import AlertMessage, { type AlertMessageData } from '../shared/AlertMessage';
@@ -30,11 +30,7 @@ export interface RulesAlertsProps {
   onDismissActorNotice: () => void;
 }
 
-/**
- * The error banner and the actor notice, each shown only when it has content.
- *
- * @param props - See {@link RulesAlertsProps}.
- */
+/** The error banner and the actor notice, each shown only when it has content. */
 const RulesAlerts: React.FC<RulesAlertsProps> = ({
   error,
   onDismissError,

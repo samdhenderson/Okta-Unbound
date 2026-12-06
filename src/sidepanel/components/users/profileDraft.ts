@@ -1,20 +1,17 @@
 /**
  * @module sidepanel/components/users/profileDraft
- * @description Turns the strings a form control produces back into the types the
- * org's schema declares, works out which attributes actually changed, and
- * validates the ones that did.
+ * @description Turns the strings a form control produces back into the types the org's schema
+ * declares, works out which attributes changed, and validates the ones that did.
  *
- * No React and no I/O. Both editing surfaces hold their draft as a flat
- * `Record<attributeName, string>`, since every control this panel renders produces
- * a string, and this module is the boundary back to an Okta profile patch.
- *
- * The dirty check compares {@link toDisplay} of the coerced draft with
- * {@link toDisplay} of the saved value. Comparing raw values would make `5` and
- * `'5'` a change.
- *
- * Empty means "clear it": an emptied `number` or `checkbox` coerces to
- * `undefined`, never to `0` or `false`. A `required` attribute emptied that way is
- * caught by {@link validateDraft}.
+ * @remarks
+ * - No React and no I/O.
+ * - Both editing surfaces hold their draft as a flat `Record<attributeName, string>`, since every
+ *   control this panel renders produces a string. This module is the boundary back to an Okta
+ *   profile patch.
+ * - The dirty check compares {@link toDisplay} of the coerced draft with {@link toDisplay} of the
+ *   saved value. Comparing raw values would make `5` and `'5'` a change.
+ * - Empty means "clear it": an emptied `number` or `checkbox` coerces to `undefined`, never to `0`
+ *   or `false`. A `required` attribute emptied that way is caught by {@link validateDraft}.
  */
 import { toDisplay } from './profileAttributes';
 import type { AttributeDescriptor } from './profileAttributes';
@@ -23,7 +20,7 @@ import type { AttributeEditability, EditControl } from './profileEditability';
 
 /** One attribute whose draft differs from the value currently saved in Okta. */
 export interface DraftChange {
-  /** The attribute's Okta name — the key of both the draft and the profile patch. */
+  /** The attribute's Okta name: the key of both the draft and the profile patch. */
   readonly name: string;
   /** Its human label, for a confirmation list that must not read as JSON. */
   readonly label: string;
@@ -31,10 +28,10 @@ export interface DraftChange {
   readonly beforeDisplay: string;
   /** The drafted value, stringified the same way. `''` when it is being cleared. */
   readonly afterDisplay: string;
-  /** The drafted value in the schema's own type — what is sent to Okta. */
+  /** The drafted value in the schema's own type: what is sent to Okta. */
   readonly afterRaw: unknown;
   /**
-   * `true` only for `login` — the one change that alters how the user signs in, so
+   * `true` only for `login`: the one change that alters how the user signs in, so
    * a confirmation step can call it out separately.
    */
   readonly changesSignIn: boolean;
@@ -58,7 +55,7 @@ const NUMERIC = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
  *
  * @param raw - Exactly what the control produced, untrimmed.
  * @returns The coerced value, or a message naming what is wrong with the text. An
- *   empty `number` or `checkbox` yields `undefined` — the attribute is being
+ *   empty `number` or `checkbox` yields `undefined`: the attribute is being
  *   cleared. `text` and `select` pass their string through unchanged, `''`
  *   included, since an empty string is a legitimate value for a string attribute.
  */
@@ -132,10 +129,10 @@ export function draftDiff(
  * Client-side validation of the in-flight draft. Shallow by design: only text that
  * is not a number and a required attribute left empty. Pattern, length and
  * uniqueness are Okta's to enforce. A draft for a locked attribute is ignored, not
- * reported — there is no control beside which to show the message.
+ * reported: there is no control beside which to show the message.
  *
  * @param editability - Verdicts from `attributeEditability`, keyed by Okta
- *   attribute name — the same key the draft uses.
+ *   attribute name: the same key the draft uses.
  * @returns Attribute name → message. Empty when the draft is ready to save.
  */
 export function validateDraft(

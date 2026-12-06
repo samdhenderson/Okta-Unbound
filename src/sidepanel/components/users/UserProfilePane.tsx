@@ -1,38 +1,28 @@
 /**
  * @module sidepanel/components/users/UserProfilePane
- * @description The Profile pane of the user detail rung: every attribute of the
- * user's profile, in the admin's own categories and order, with the rules that
- * read them marked.
+ * @description The Profile pane of the user detail rung: every attribute of the user's profile,
+ * in the admin's own categories and order, with the rules that read them marked.
  *
- * Attributes are the evidence group rules read to grant access, so a `{n} rules`
- * chip sits beside any value a currently granting rule consults
- * (`profileRuleReads`), and the header counts "read by rules that grant access"
- * beside the plain attribute count.
- *
- * That whole axis withholds when `ruleReads` is `undefined` — nothing consulted
- * the rules — rather than rendering the `0` and the empty filter result an empty
- * map would give: no chips, no count in the header, and the `Used by rules` pill
- * stood down — focusable still, carrying the reason as its accessible
- * description.
- *
- * It renders and holds no configuration: `attributes` and `config` arrive as
- * props, and the save confirmation is mounted by
- * {@link module:sidepanel/components/users/UserDetailPanel} — `Save` only calls
- * {@link ProfileEditControls.onSave}.
- *
- * Display customization renders `ProfileDisplayEditor` **here, in place of the
- * section list**. The editor owns a local draft and hands the **whole** config
- * back through {@link ProfileDisplayCustomizeControls.onCommit} on Done. That
- * makes value-editing and display-customizing mutually exclusive, since both take
- * over the same rows.
- *
- * The pane is editable when the rung hands it {@link UserProfilePaneProps.edit}
- * and {@link UserProfilePaneProps.cells}; the draft, diff and write live in
- * {@link module:sidepanel/hooks/useProfileEdit}. Grouping lives in
- * `profileAttributeBlocks`, so this file holds state and chrome only.
- *
- * Filter text and pill are local state: panes are hidden rather than unmounted, so
- * a filter typed here survives a trip to another pane and back.
+ * @remarks
+ * - Attributes are the evidence group rules read to grant access, so a `{n} rules` chip sits
+ *   beside any value a currently granting rule consults (`profileRuleReads`), and the header
+ *   counts "read by rules that grant access" beside the plain attribute count.
+ * - That whole axis withholds when `ruleReads` is `undefined` (nothing consulted the rules)
+ *   rather than rendering the `0` and the empty filter result an empty map would give. There are
+ *   no chips and no count in the header, and the `Used by rules` pill is stood down: focusable
+ *   still, carrying the reason as its accessible description.
+ * - It renders and holds no configuration: `attributes` and `config` arrive as props, and the
+ *   save confirmation is mounted by {@link module:sidepanel/components/users/UserDetailPanel}.
+ *   `Save` only calls {@link ProfileEditControls.onSave}. The pane is editable when the rung
+ *   hands it {@link UserProfilePaneProps.edit} and {@link UserProfilePaneProps.cells}; the draft,
+ *   diff and write live in {@link module:sidepanel/hooks/useProfileEdit}.
+ * - Display customization renders `ProfileDisplayEditor` here, in place of the section list. The
+ *   editor owns a local draft and hands the whole config back through
+ *   {@link ProfileDisplayCustomizeControls.onCommit} on Done. That makes value-editing and
+ *   display-customizing mutually exclusive, since both take over the same rows.
+ * - Grouping lives in `profileAttributeBlocks`, so this file holds state and chrome only.
+ * - Filter text and pill are local state. Panes are hidden rather than unmounted, so a filter
+ *   typed here survives a trip to another pane and back.
  */
 import React, { useMemo, useState } from 'react';
 import { Badge, EmptyState, Eyebrow, FilterPill, IconButton, Input, Skeleton } from '../shared';
@@ -52,7 +42,7 @@ import type { AttributeEditCell } from '../../hooks/useProfileEdit';
 /** Props for {@link UserProfilePane}. */
 export interface UserProfilePaneProps {
   /**
-   * Every attribute of this user's profile from `allProfileAttributes` — empty
+   * Every attribute of this user's profile from `allProfileAttributes`, empty
    * ones included, already filtered for security-sensitive keys.
    */
   attributes: readonly AttributeDescriptor[];
@@ -62,7 +52,7 @@ export interface UserProfilePaneProps {
    * Attribute Okta name → the names of the rules that read it *and* currently
    * grant this user access. Attributes absent from the map carry no chip.
    *
-   * `undefined` means **no rule was consulted** — the org rule inventory or this
+   * `undefined` means **no rule was consulted**: the org rule inventory or this
    * user's memberships never arrived. The pane then renders no chips, drops the
    * rule-read count from its header and stands the `Used by rules` pill down, rather
    * than showing the `0`/empty list an empty map would produce.
@@ -70,7 +60,7 @@ export interface UserProfilePaneProps {
   ruleReads: ProfileRuleReads | undefined;
   /**
    * The display-customization mode flag and verbs. Absent renders no gear and
-   * no editor — a surface that does not offer customization at all.
+   * no editor, as on a surface that does not offer customization at all.
    */
   customize?: ProfileDisplayCustomizeControls;
   /** Render placeholders instead of the list while the profile/schema loads. */
@@ -113,7 +103,7 @@ const UserProfilePane: React.FC<UserProfilePaneProps> = ({
 
   /**
    * Whether the rules were consulted at all. With no map there is nothing to
-   * filter *by*, so the pill stands down and its state is ignored — a filter that
+   * filter *by*, so the pill stands down and its state is ignored, since a filter that
    * silently matched nothing would read as "no attribute is read by a rule".
    * Derived rather than reset into state, so the pill comes back pressed if the
    * admin had it on when the inventory finally lands.
@@ -124,7 +114,7 @@ const UserProfilePane: React.FC<UserProfilePaneProps> = ({
   /**
    * Entering customize mode drops the `Used by rules` pill: an editor scoped to
    * the attributes some rule reads could not file the rest. The text filter is
-   * carried in, where it is a *find* — the editor honours it and disables its drag
+   * carried in, where it is a *find*: the editor honours it and disables its drag
    * handles while it is set.
    */
   const beginCustomizing = (): void => {
