@@ -6,8 +6,8 @@
  * @remarks
  * - Logs the caught error through the shared logger, then shows the fallback.
  * - Try Again clears the error and renders the children again.
- * - Reload Extension calls `window.location.reload()`, which reloads the panel page.
- *   It does not reload the extension.
+ * - The reload button calls `window.location.reload()`, which reloads the page the boundary
+ *   is on: the panel, or the hosted guide, which passes its own `reloadLabel`.
  *
  * @see docs/ux-guidelines.md
  */
@@ -20,6 +20,8 @@ const log = createLogger('ErrorBoundary');
 interface Props {
   /** Subtree to render and guard against uncaught errors. */
   children: ReactNode;
+  /** The reload button's label. The guide is a web page, so it passes its own. */
+  reloadLabel?: string;
 }
 
 interface State {
@@ -33,7 +35,7 @@ interface State {
 
 /**
  * Class-based error boundary that renders a fallback UI when its children throw,
- * and lets the user reset the boundary or reload the extension to recover.
+ * and lets the user reset the boundary or reload the page to recover.
  */
 class ErrorBoundary extends Component<Props, State> {
   public state: State = {
@@ -119,7 +121,7 @@ class ErrorBoundary extends Component<Props, State> {
 
                   onClick={() => window.location.reload()}
                 >
-                  Reload Extension
+                  {this.props.reloadLabel ?? 'Reload panel'}
                 </Button>
               </div>
             </div>

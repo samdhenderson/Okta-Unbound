@@ -17,7 +17,7 @@ import './guide.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <ErrorBoundary>
+    <ErrorBoundary reloadLabel="Reload page">
       <GuideApp />
     </ErrorBoundary>
   </React.StrictMode>,

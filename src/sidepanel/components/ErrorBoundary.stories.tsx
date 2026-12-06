@@ -25,12 +25,13 @@ const meta = {
     docs: {
       description: {
         component:
-          'Top-level React error boundary for the side panel. Children pass through normally; when a descendant throws during render it logs via the shared logger and shows a recoverable fallback with expandable details, "Try Again" and "Reload Extension".',
+          'Top-level React error boundary for the side panel. Children pass through normally; when a descendant throws during render it logs via the shared logger and shows a recoverable fallback with expandable details, "Try Again" and a reload button ("Reload panel" unless `reloadLabel` says otherwise).',
       },
     },
   },
   argTypes: {
     children: { description: 'Subtree to render and guard against uncaught errors.' },
+    reloadLabel: { description: 'The reload button label. Defaults to "Reload panel".' },
   },
   args: {
     children: <Healthy />,
