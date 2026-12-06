@@ -386,16 +386,14 @@ export function discoverAttributeBreakdowns(
 /**
  * Evaluate whether an MFA result matches a given mfa-dimension filter value.
  * Supported values: 'none', 'multiple', 'enrolled', 'has:<label>', 'missing:<label>'.
- * @param result - The member's scan result, or undefined if unscanned.
+ * @param result - The member's scan result, or undefined when their factors were not read.
  * @param value - The mfa filter value to test against.
  * @returns True when the member satisfies the filter value.
  */
 export function memberMatchesMfaValue(result: MemberMfaResult | undefined, value: string): boolean {
-  if (value.startsWith('missing:')) {
-    // "missing X" is true when the member does not have label X (including unscanned).
-    return !(result?.factorLabels.includes(value.slice(8)) ?? false);
-  }
+  // A member with no result was not read, so no filter value can be said to hold for them.
   if (!result) return false;
+  if (value.startsWith('missing:')) return !result.factorLabels.includes(value.slice(8));
   if (value === 'none') return result.factorCount === 0;
   if (value === 'enrolled') return result.enrolled;
   if (value === 'single') return result.factorCount === 1;

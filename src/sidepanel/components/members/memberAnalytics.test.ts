@@ -194,11 +194,11 @@ describe('memberMatchesMfaValue', () => {
     expect(memberMatchesMfaValue(undefined, 'none')).toBe(false);
   });
 
-  it('handles missing: as negation, including unscanned members', () => {
+  it('handles missing: as negation, and never matches a member who was not read', () => {
     expect(memberMatchesMfaValue(enrolled, 'missing:SMS')).toBe(false); // has it
     expect(memberMatchesMfaValue(enrolled, 'missing:Voice Call')).toBe(true); // lacks it
     expect(memberMatchesMfaValue(none, 'missing:SMS')).toBe(true); // no factors
-    expect(memberMatchesMfaValue(undefined, 'missing:SMS')).toBe(true); // unscanned -> lacks it
+    expect(memberMatchesMfaValue(undefined, 'missing:SMS')).toBe(false); // not read -> unknown
   });
 });
 

@@ -417,7 +417,7 @@ describe('useOktaApi', () => {
       expect(map.get('bob')).toMatchObject({ enrolled: false, factorCount: 0, factorLabels: [] });
     });
 
-    it('tolerates failed factor requests (summarizes as no factors)', async () => {
+    it('tolerates failed factor requests, leaving the unread user out of the result', async () => {
       mockRuntimeSendMessage
         .mockResolvedValueOnce({ success: false, error: 'boom' })
         .mockResolvedValueOnce({
@@ -435,7 +435,7 @@ describe('useOktaApi', () => {
         return result.current.scanGroupMfa(['x', 'y']);
       });
 
-      expect(map.get('x')).toMatchObject({ enrolled: false, factorCount: 0 });
+      expect(map.has('x')).toBe(false);
       expect(map.get('y')).toMatchObject({ enrolled: true, factorLabels: ['Okta Verify Push'] });
     });
   });

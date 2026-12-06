@@ -288,31 +288,33 @@ describe('batchGetUserDetails', () => {
 });
 
 describe('scanGroupMfa', () => {
-  it('summarizes factors per user, treating non-array/failed data as no factors', async () => {
+  it('summarizes factors per user, and gives no entry to a user whose factors were not read', async () => {
     const makeApiRequest = vi.fn(async (endpoint: string): Promise<RequestResult> => {
       if (endpoint.includes('00uFAKE1')) {
         return { success: true, data: [{ factorType: 'sms', status: 'ACTIVE' }] };
       }
       if (endpoint.includes('00uFAKE2')) return { success: true, data: null }; // non-array
+      if (endpoint.includes('00uFAKE4')) return { success: false, status: 500, error: 'down' };
+      if (endpoint.includes('00uFAKE5')) return { success: true, data: [] }; // read, holds none
       throw new Error('factors down'); // 00uFAKE3 → catch
     });
     const core = makeCore({ makeApiRequest });
     const { scanGroupMfa } = createUserOperations(core);
 
-    const map = await scanGroupMfa(['00uFAKE1', '00uFAKE2', '00uFAKE3']);
+    const map = await scanGroupMfa(['00uFAKE1', '00uFAKE2', '00uFAKE3', '00uFAKE4', '00uFAKE5']);
 
     expect(core.runOperation).toHaveBeenCalled();
-    expect([...map.keys()].sort()).toEqual(['00uFAKE1', '00uFAKE2', '00uFAKE3']);
+    // Only the two users Okta answered for with a list are in the result.
+    expect([...map.keys()].sort()).toEqual(['00uFAKE1', '00uFAKE5']);
     expect(makeApiRequest).toHaveBeenCalledWith('/api/v1/users/00uFAKE1/factors', {
       method: 'GET',
       priority: 'low',
       reason: 'MFA scan',
     });
-    // The enrolled user reports at least one factor; the others summarize as none.
     expect(map.get('00uFAKE1')?.enrolled).toBe(true);
     expect(map.get('00uFAKE1')?.factorCount).toBe(1);
-    expect(map.get('00uFAKE2')?.enrolled).toBe(false);
-    expect(map.get('00uFAKE3')?.enrolled).toBe(false);
+    // A user Okta answered for with an empty list is read, and holds none.
+    expect(map.get('00uFAKE5')?.factorCount).toBe(0);
   });
 
   it('reports progress once per user as each read settles, a failed one included', async () => {

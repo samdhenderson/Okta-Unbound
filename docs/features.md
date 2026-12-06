@@ -411,6 +411,7 @@ Every feature not listed here is Shipped. Each entry's **Gaps** say what is miss
 **Where:** Groups tab, group page, Insights pane
 
 - Shows which members of a group have no MFA, after a scan you start. The scan's confirm states its cost: one request per member, nothing changed in Okta.
+- A member whose factors Okta did not return is left out of the counts, and their row reads "Factors not read" where a read member with none reads "No MFA".
 - A link can open Insights at MFA coverage with the confirm showing; the scan never runs from a link.
 
 **Code:** `src/sidepanel/components/groups/detail/GroupMfaCoverageSection.tsx`, `src/sidepanel/components/members/MfaScanButton.tsx`

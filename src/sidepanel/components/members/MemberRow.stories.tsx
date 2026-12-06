@@ -195,6 +195,15 @@ export const NoMfaEnrolled: Story = {
   args: { mfaScanned: true, mfa: noFactorsMfa },
 };
 
+/** MFA scan complete, but this member's factors read failed, so the row names the absence. */
+export const FactorsNotRead: Story = {
+  args: { mfaScanned: true, mfa: undefined },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('Factors not read')).toBeVisible();
+    await expect(canvas.queryByText('No MFA')).not.toBeInTheDocument();
+  },
+};
+
 /** With an org origin, the disclosure offers an Admin Console deep link. */
 export const WithOktaOrigin: Story = {
   args: { oktaOrigin: 'https://example.okta.com', mfaScanned: true, mfa: enrolledMfa },

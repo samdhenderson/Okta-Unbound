@@ -45,7 +45,7 @@ import { browseableAttributes, lifecycleFacts } from './memberFacts';
 interface MemberRowProps {
   /** The member to render. */
   user: OktaUser;
-  /** This member's MFA scan result, if available. */
+  /** This member's MFA scan result. Absent after a scan, their factors were not read. */
   mfa?: MemberMfaResult;
   /** True once an MFA scan has completed, so we can show "No MFA" for 0-factor users. */
   mfaScanned?: boolean;
@@ -200,7 +200,9 @@ const MemberRow: React.FC<MemberRowProps> = ({
           {signIn && <p className="mt-0.5 truncate text-xs text-neutral-500">{signIn}</p>}
           {mfaScanned && (
             <div className="mt-1.5 flex flex-wrap gap-(--sp-inline)">
-              {mfa && mfa.factorLabels.length > 0 ? (
+              {!mfa ? (
+                <Badge variant="neutral">Factors not read</Badge>
+              ) : mfa.factorLabels.length > 0 ? (
                 mfa.factorLabels.map((label) => (
                   <Badge key={label} variant="info">
                     {label}

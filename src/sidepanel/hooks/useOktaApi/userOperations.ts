@@ -280,8 +280,9 @@ export function createUserOperations(coreApi: CoreApi) {
    * @returns Map of userId → {@link MemberMfaResult} (summarized via {@link summarizeFactors}).
    * @remarks Costs one API call per user (`GET /api/v1/users/{id}/factors`), run
    * through {@link CoreApi.runOperation} at `low` priority. Responses are
-   * validated with {@link oktaFactorSchema}: a malformed row is dropped and a
-   * non-array response degrades to zero factors, same as a fetch failure.
+   * validated with {@link oktaFactorSchema}, and a malformed row is dropped. A user whose
+   * read failed, or whose answer was not a list, gets **no entry**: the scan did not read
+   * their factors, which is a different fact from their having none.
    */
   const scanGroupMfa = async (
     userIds: string[],
@@ -304,10 +305,13 @@ export function createUserOperations(coreApi: CoreApi) {
               planId,
             },
           );
-          const rawFactors = response.success ? response.data : [];
+          if (!response.success || !Array.isArray(response.data)) {
+            log.error('Factors not read', { userId, status: response.status });
+            return;
+          }
           const validated = parseOktaList(
             oktaFactorSchema,
-            rawFactors,
+            response.data,
             `GET /api/v1/users/${userId}/factors`,
           );
           // Defaulting an absent sub-field to `''` matches the fallbacks
@@ -326,7 +330,6 @@ export function createUserOperations(coreApi: CoreApi) {
             userId,
             message: error instanceof Error ? error.message : 'unknown',
           });
-          resultMap.set(userId, summarizeFactors(userId, []));
         } finally {
           settled += 1;
           onProgress?.(settled, userIds.length);
