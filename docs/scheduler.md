@@ -36,7 +36,10 @@ never throws for control flow, so callers keep partial results.
 the shared token, and is the only sanctioned way to run a fan-out sized by data (one call per
 user, group or app). A hand-rolled `Promise.all` or `for await` fan-out has no operation row,
 no live counts and no cancel. ESLint refuses `Promise.all` over a `.map()` in the side panel,
-and a fixed handful of reads may be awaited together. A cursor chain (each page's link names the next) that cannot parallelise
+and a fixed handful of reads may be awaited together. The jump bar's search (`useJumpResolver`)
+is that case and carries the rule's one inline disable: it runs one search per entity kind, five
+at most because `JumpKind` has five members, and each search reads the org snapshot or calls the
+API client, which schedules it. A cursor chain (each page's link names the next) that cannot parallelise
 (`getAllGroupMembers`) keeps its loop but still polls the token, and walk-shaped work uses
 `coreApi.withPlan(name, legs, run)` (a plan is the request budget an operation declares
 before spending it).
