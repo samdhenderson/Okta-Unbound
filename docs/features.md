@@ -466,7 +466,6 @@ Every feature not listed here is Shipped. Each entry's **Gaps** say what is miss
 - The page strip has no verb: `AppActionBar` declares none (no activate, assign or unassign is wired).
 - No export is offered from the page; App Users and App Groups exports live in the Export tab only.
 - The "Check user" verb the entity grammar names for an app page is not built.
-- The guide's status registry still says Apps has "not yet a detail page" (`src/guide/status.ts`).
 
 **Code:** `src/sidepanel/components/apps/detail/AppDetailView.tsx`, `src/sidepanel/components/apps/detail/AppActionBar.tsx`
 
@@ -642,7 +641,6 @@ Every feature not listed here is Shipped. Each entry's **Gaps** say what is miss
 **Gaps**
 
 - What a rule checks beyond the expression, and what it then demands (device, factors, session length), is not shown; the guide says so (`src/guide/chapters/policies.tsx`).
-- The guide's status registry still calls Policies "read-only cards" (`src/guide/status.ts`).
 
 **Code:** `src/sidepanel/components/policies/PolicyDetailView.tsx`, `src/sidepanel/components/policies/PolicyRulesList.tsx`
 
@@ -921,7 +919,6 @@ Every feature not listed here is Shipped. Each entry's **Gaps** say what is miss
 **Gaps**
 
 - The panel opens the guide at Welcome or Roadmap only (`GuideEntryChapter`); no screen links to a chapter.
-- The status registry says Apps has no detail page and Rules has none; both have one (`src/guide/status.ts`).
 - The Groups chapter promises rules in the group comparison, which shows counts only (see Compare groups).
 
 **Code:** `src/guide/chapters.ts`, `src/guide/status.ts`

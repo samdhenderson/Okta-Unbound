@@ -59,15 +59,12 @@ export const CHAPTER_STANDING: Readonly<Record<FeatureChapterId, ChapterStanding
   groups: { status: 'shipped' },
   apps: {
     status: 'in-progress',
-    note: 'Apps has a list but not yet a detail page of its own.',
+    note: 'An app has a page of its own for reading who can reach it and through what. That page cannot yet change an assignment or export what it shows.',
   },
-  rules: {
-    status: 'in-progress',
-    note: 'Rules explain themselves and predict impact, but do not yet have a detail page of their own.',
-  },
+  rules: { status: 'shipped' },
   policies: {
     status: 'unresolved',
-    note: 'Policies are read-only cards today. Whether this tab deepens or folds into the others is undecided.',
+    note: 'A policy opens onto a page that reads its rules in evaluation order. What a rule then demands (device, factors, session length) is not shown, and whether this tab deepens or folds into the others is undecided.',
   },
   export: {
     status: 'capped',
