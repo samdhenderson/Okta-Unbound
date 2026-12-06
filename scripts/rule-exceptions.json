@@ -1,21 +1,5 @@
 {
-  "componentsOverMax": {
-    "src/guide/chapters/selection.tsx": 795,
-    "src/sidepanel/components/groups/detail/GroupDetailView.tsx": 788,
-    "src/guide/chapters/rules.tsx": 715,
-    "src/guide/chapters/history.tsx": 713,
-    "src/guide/chapters/parts/userProfile.tsx": 692,
-    "src/sidepanel/App.tsx": 688,
-    "src/guide/chapters/apps.tsx": 683,
-    "src/guide/chapters/groups.tsx": 642,
-    "src/guide/chapters/export.tsx": 628,
-    "src/sidepanel/components/GroupsTab.tsx": 617,
-    "src/sidepanel/components/shared/ActionBar.tsx": 602,
-    "src/sidepanel/components/shared/ListRow.tsx": 602,
-    "src/sidepanel/components/shared/Icon.tsx": 577,
-    "src/guide/chapters/parts/ruleBuilder.tsx": 571,
-    "src/guide/chapters/parts/groupHealth.tsx": 561
-  },
+  "componentsOverMax": {},
   "docWordLimits": {
     "default": 2900,
     "docs/features.md": 5400,

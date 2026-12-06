@@ -24,13 +24,10 @@
  * - {@link GroupDetailView} owns its own mutations (the page-level "Export members" action
  *   and per-member add and remove); neither is shell state.
  */
-import React, { useState, useCallback, useEffect, useRef } from 'react';
+import React, { useState, useCallback } from 'react';
 import PageHeader from './shared/PageHeader';
-import AlertMessage from './shared/AlertMessage';
-import ReadFailureAlert from './shared/ReadFailureAlert';
 import type { ReadFailure } from '../../shared/readFailure';
 import Button from './shared/Button';
-import FilterToggle from './shared/FilterToggle';
 import { groupIdentity } from './groups/groupIdentity';
 import { useOktaApi } from '../hooks/useOktaApi';
 import type { OperationResult } from '../hooks/useOktaApi/types';
@@ -39,92 +36,18 @@ import { useGroupLiveSearch } from '../hooks/useGroupLiveSearch';
 import { useGroupFilters } from '../hooks/useGroupFilters';
 import { useGroupSelection } from '../hooks/useGroupSelection';
 import { useGroupMembersCache } from '../hooks/useGroupMembersCache';
-import { useViewStack } from '../hooks/useViewStack';
-import { useScrollPreservation } from '../hooks/useScrollPreservation';
 import { useRefreshSubject } from '../hooks/useRefreshSubject';
 import { useReloadAfterSignIn } from '../hooks/useReloadAfterSignIn';
-import type { GroupSummary } from '../../shared/types';
-import type { ExportRequest } from './export/ExportTab';
-import GroupComparisonView from './groups/compare/GroupComparisonView';
-import GroupSearchBar from './groups/GroupSearchBar';
 import GroupFilterPanel from './groups/GroupFilterPanel';
 import GroupsListActionBar from './groups/GroupsListActionBar';
 import GroupsListPanel from './groups/GroupsListPanel';
-import GroupDetailView from './groups/detail/GroupDetailView';
-import type { GroupDetailTab, GroupInsightsSection } from './groups/detail/groupDetailTab';
-import type { InsightsSectionArrival } from './groups/detail/useInsightsSectionArrival';
-import type { MemberFilter } from './members/memberAnalytics';
-import { countDisclosedGroupAxes } from './groups/groupFilters';
-import { DRIFT_CHECK_INTERVAL_MS } from '../../shared/snapshot/syncMeta';
-
-interface GroupsTabProps {
-  /** Chrome tab id of the connected Okta tab; API/search actions are disabled when null. */
-  targetTabId: number | null;
-  /** Okta org origin used to build deep links to group admin pages. */
-  oktaOrigin?: string;
-  /** Deep-link to a rule in the Rules tab, from a group's feeding rules. */
-  onNavigateToRule?: (ruleId: string) => void;
-  /** Group id to open in its detail rung, when a group link elsewhere in the panel was followed. */
-  selectedGroupId?: string | null;
-  /**
-   * The detail pane the arrival asked for; omitted, the rung opens on its default
-   * pane. Home's task rows are the callers (`'members'`, `'rules'`, `'access'`,
-   * `'insights'`).
-   */
-  selectedGroupPane?: GroupDetailTab;
-  /**
-   * With {@link GroupsTabProps.selectedGroupPane} `'members'`, the filter the
-   * Members pane arrives already applied: a forwarded answer naming the members
-   * who hold one attribute value.
-   */
-  selectedGroupMemberFilter?: MemberFilter;
-  /**
-   * With {@link GroupsTabProps.selectedGroupPane} `'insights'`, the section the
-   * pane arrives at: open, in view, and readied for its next press (for MFA
-   * coverage: the scan's confirm, never the scan).
-   */
-  selectedGroupSection?: GroupInsightsSection;
-  /** Called once the requested group's rung has been pushed, so the parent can clear the request. */
-  onGroupSelected?: () => void;
-  /**
-   * Opens the Export tab pre-scoped to a group's members: the detail view's
-   * page-level "Export members" action. Optional only so a story or a test can mount
-   * this tab without an Export route; omitting it **omits the action** rather than
-   * disabling it.
-   */
-  onExportGroup?: (groupId: string, groupName: string) => void;
-  /**
-   * Opens the Export tab with a request: the list's *Export list* (scoped to the
-   * filtered ids) and *Export* (the ticked groups). Optional only so a story or a
-   * test can mount this tab without an Export route; omitting it **omits both
-   * verbs** rather than disabling them.
-   */
-  onNavigateToExport?: (request: ExportRequest) => void;
-  /**
-   * Whether this is the selected top-level tab. The tab stays mounted while
-   * hidden, so background work that could reach Okta (the live-search debounce)
-   * is gated on it. Defaults to `true` for standalone use.
-   */
-  isActive?: boolean;
-  /**
-   * The panel's one scroller (`App`'s content region). The rung's list scrolls it
-   * rather than a box of its own, so the offset that has to survive a push into the
-   * detail view lives here. A no-op when omitted.
-   */
-  scrollRootRef?: React.RefObject<HTMLElement | null>;
-}
-
-/** A rung on the Groups tab's view stack: one group, or a comparison of 2–5. */
-type GroupsRung =
-  { kind: 'group'; group: GroupSummary } | { kind: 'compare'; groups: GroupSummary[] };
-
-/** Breadcrumb label for a rung pushed onto the view stack. */
-const groupCrumbLabel = (rung: GroupsRung): string =>
-  rung.kind === 'group' ? rung.group.name : 'Compare';
-
-/** Stable breadcrumb key for a rung pushed onto the view stack. */
-const groupCrumbKey = (rung: GroupsRung): string =>
-  rung.kind === 'group' ? rung.group.id : `compare:${rung.groups.map((g) => g.id).join(',')}`;
+import type { GroupsTabProps } from './groupsTab/GroupsTabProps';
+import { useGroupsTabNavigation } from './groupsTab/useGroupsTabNavigation';
+import { useGroupsActivationTopUp } from './groupsTab/useGroupsActivationTopUp';
+import { useGroupDeepLink } from './groupsTab/useGroupDeepLink';
+import GroupsTabSearchRow from './groupsTab/GroupsTabSearchRow';
+import GroupsTabNotices from './groupsTab/GroupsTabNotices';
+import GroupsTabRungs from './groupsTab/GroupsTabRungs';
 
 /**
  * Renders the Groups tab and orchestrates the group loading/search/selection hooks
@@ -181,42 +104,23 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
   const selection = useGroupSelection(loader.groups);
   const membersCache = useGroupMembersCache(api);
 
-  // Sub-navigation: the list stays mounted (hidden) and the detail view renders as
-  // its sibling, so nothing the list accumulated is lost on the way back.
-  const detailViewRef = useRef<HTMLDivElement>(null);
-  const listRef = useRef<HTMLDivElement>(null);
-  // A stable stand-in for a caller that supplied no scroller, so the hook is never
-  // called conditionally.
-  const noScroller = useRef<HTMLElement | null>(null);
-  // Set when a push was requested *in order to* read one pane: the detail view
-  // opens there rather than on its landing tab, and Members additionally runs its
-  // gated analysis instead of waiting for a second click.
-  const [panePush, setPanePush] = useState<{
-    groupId: string;
-    pane: GroupDetailTab;
-    memberFilter?: MemberFilter;
-    /** A fresh object per navigation, so the rung can tell a second arrival from a re-render. */
-    sectionArrival?: InsightsSectionArrival;
-  } | null>(null);
-  const nav = useViewStack<GroupsRung>({
-    rootLabel: 'Groups',
-    getLabel: groupCrumbLabel,
-    getKey: groupCrumbKey,
-    viewRef: detailViewRef,
-  });
-  // Visible only when this tab is selected *and* no detail view is pushed. The
-  // subject is the panel's shared scroller, which is never `display: none` — the
-  // offset is clamped rather than destroyed, because the pushed detail view is a
-  // different height. `TabPanel`'s preservation of the same node does not collide:
-  // that one transitions on a tab switch, this one on a push or pop.
-  const captureListScroll = useScrollPreservation(
-    scrollRootRef ?? noScroller,
-    isActive && nav.isRoot,
-  );
-
   const { groups, loading, loadAllGroups } = loader;
   const { filteredGroups, activeFilterCount } = filters;
   const { selectedGroupIds, selectedGroups } = selection;
+
+  const {
+    nav,
+    pushView,
+    panePush,
+    setPanePush,
+    detailViewRef,
+    listRef,
+    detailGroup,
+    comparedGroups,
+    handleOpenDetail,
+    handleCompare,
+    handleAnalyzeSource,
+  } = useGroupsTabNavigation({ groups, isActive, scrollRootRef });
 
   const reloadGroups = useCallback(() => {
     void loadAllGroups(true);
@@ -229,133 +133,35 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
   useRefreshSubject('the groups list', reloadGroups, isActive);
   useReloadAfterSignIn(loader.loadFailure, reloadGroups, isActive);
 
-  // Activation top-up. The background syncs on an Okta page load and on its alarm,
-  // but a panel left open across an idle stretch comes back to a list older than the
-  // drift interval. Once per activation, a complete snapshot that old asks for the
-  // cheapest honest sync — unforced, so `nextSyncMode` picks delta, drift check or
-  // nothing. Never while hidden, and never a first load: a list never loaded stays
-  // behind "Load All Groups". Silent: the user did not ask for it, so a failure
-  // raises no banner and clears none. `lastFullWalkAt` does not move on a delta, so this
-  // tab's own last top-up also counts as fresh — one top-up per interval, at most.
   const { complete: snapshotComplete, lastFullWalkAt } = loader;
-  const toppedUpRef = useRef(false);
-  const lastTopUpAtRef = useRef<number | null>(null);
-  useEffect(() => {
-    if (!isActive) {
-      toppedUpRef.current = false;
-      return;
-    }
-    if (toppedUpRef.current || loading || targetTabId === null || !oktaOrigin) return;
-    if (!snapshotComplete || lastFullWalkAt === null) return;
-    const freshAt = Math.max(lastFullWalkAt, lastTopUpAtRef.current ?? 0);
-    const now = Date.now();
-    if (now - freshAt < DRIFT_CHECK_INTERVAL_MS) return;
-    toppedUpRef.current = true;
-    lastTopUpAtRef.current = now;
-    void loadAllGroups(false, { silent: true });
-  }, [isActive, loading, targetTabId, oktaOrigin, snapshotComplete, lastFullWalkAt, loadAllGroups]);
-
-  // Re-resolve the pushed group against the live list so a refresh while drilled in
-  // updates the detail view instead of stranding it on the snapshot that was pushed.
-  const pushedRung = nav.currentEntry;
-  const pushedGroup = pushedRung?.kind === 'group' ? pushedRung.group : undefined;
-  const detailGroup = pushedGroup
-    ? (groups.find((g) => g.id === pushedGroup.id) ?? pushedGroup)
-    : undefined;
-  const comparedGroups = pushedRung?.kind === 'compare' ? pushedRung.groups : undefined;
+  useGroupsActivationTopUp({
+    isActive,
+    loading,
+    targetTabId,
+    oktaOrigin,
+    snapshotComplete,
+    lastFullWalkAt,
+    loadAllGroups,
+  });
 
   // The group's whole description — name, type, member count and deep link — from
   // one pure builder, so the header's facts and the address bar never disagree.
   const identity = detailGroup ? groupIdentity(detailGroup) : undefined;
 
-  const { push: pushView } = nav;
-  const handleOpenDetail = useCallback(
-    (group: GroupSummary) => {
-      // `display: none` destroys the scroll box, so bank scrollTop before the push.
-      captureListScroll();
-      setPanePush(null);
-      pushView({ kind: 'group', group });
-    },
-    [captureListScroll, pushView],
-  );
-
-  // Compare pushes a rung, from the list's 2–5 tick or a group rung's picker. The
-  // groups are the ones named at the press; the list keeps its ticks underneath.
-  const handleCompare = useCallback(
-    (picked: GroupSummary[]) => {
-      if (picked.length < 2 || picked.length > 5) return;
-      captureListScroll();
-      pushView({ kind: 'compare', groups: picked });
-    },
-    [captureListScroll, pushView],
-  );
-
-  // A row's "Analyze member source" action: the analysis costs one paginated
-  // member read, so it runs in the detail view — the one surface that can show
-  // its cost, progress and failure — and banks its result for the row's meter.
-  const handleAnalyzeSource = useCallback(
-    (group: GroupSummary) => {
-      captureListScroll();
-      setPanePush({ groupId: group.id, pane: 'members' });
-      pushView({ kind: 'group', group });
-    },
-    [captureListScroll, pushView],
-  );
-
-  // Deep-link from anywhere in the panel: when a group id arrives, open that group's
-  // detail rung — at the named pane, or the rung's default. A group not in the loaded
-  // list triggers a cached load on demand, then this effect runs again.
-  const navHandledRef = useRef<string | null>(null);
-  const navLoadRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (!selectedGroupId) {
-      navHandledRef.current = null;
-      navLoadRef.current = null;
-      return;
-    }
-    if (navHandledRef.current === selectedGroupId) return;
-    const target = groups.find((g) => g.id === selectedGroupId);
-    if (!target) {
-      // Target isn't in the loaded list. Kick a cached load once so it can appear,
-      // then wait for `groups`/`loading` to update and re-run this effect.
-      if (!loading && navLoadRef.current !== selectedGroupId) {
-        navLoadRef.current = selectedGroupId;
-        setSearchMode('cached');
-        void loadAllGroups();
-      }
-      return;
-    }
-    navHandledRef.current = selectedGroupId;
-
-    // The deep-link contract targets the group's *rung*: pop whatever rung is open
-    // (another group's, say) so the arrival is one level deep, then push.
-    nav.reset();
-    setPanePush(
-      selectedGroupPane
-        ? {
-            groupId: target.id,
-            pane: selectedGroupPane,
-            memberFilter: selectedGroupMemberFilter,
-            sectionArrival:
-              selectedGroupPane === 'insights' && selectedGroupSection
-                ? { section: selectedGroupSection }
-                : undefined,
-          }
-        : null,
-    );
-    pushView({ kind: 'group', group: target });
-    onGroupSelected?.();
-    // Re-running only on id/groups/loading avoids churn from `nav`'s unstable
-    // identity while still reacting when a load completes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
+  useGroupDeepLink({
     selectedGroupId,
     selectedGroupPane,
     selectedGroupMemberFilter,
     selectedGroupSection,
+    onGroupSelected,
     groups,
     loading,
-  ]);
+    loadAllGroups,
+    setSearchMode,
+    nav,
+    pushView,
+    setPanePush,
+  });
 
   // The ticked groups are already in the selection basket, which is what the
   // Selected Groups export reads — every tick, including any the filter hides.
@@ -374,30 +180,16 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
     });
   }, [onNavigateToExport, filteredGroups]);
 
-  // The search field and its filter toggle, built once because they render in two
-  // places: inside the strip's `subRow` in cached mode, and on their own in live
-  // mode, where there is no selection and so no strip to sit in.
   const searchRow = (
-    <div className="flex gap-2">
-      <GroupSearchBar
-        searchMode={searchMode}
-        liveSearchQuery={liveSearch.liveSearchQuery}
-        onLiveSearchQueryChange={liveSearch.setLiveSearchQuery}
-        searchQuery={filters.searchQuery}
-        onSearchQueryChange={filters.setSearchQuery}
-        isLiveSearching={liveSearch.isLiveSearching}
-      />
-
-      {searchMode === 'cached' && (
-        <FilterToggle
-          open={showFilters}
-          // Counts the sort too, as Apps and Rules do (`docs/component-primitives.md`).
-          activeCount={countDisclosedGroupAxes(filters)}
-          onToggle={() => setShowFilters((prev) => !prev)}
-          size="lg"
-        />
-      )}
-    </div>
+    <GroupsTabSearchRow
+      searchMode={searchMode}
+      liveSearchQuery={liveSearch.liveSearchQuery}
+      onLiveSearchQueryChange={liveSearch.setLiveSearchQuery}
+      isLiveSearching={liveSearch.isLiveSearching}
+      filters={filters}
+      showFilters={showFilters}
+      onToggleFilters={() => setShowFilters((prev) => !prev)}
+    />
   );
 
   return (
@@ -495,29 +287,15 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
               />
             )}
 
-            {loader.loadFailure ? (
-              <ReadFailureAlert
-                subject="The groups did not load."
-                failure={loader.loadFailure}
-                onRetry={reloadGroups}
-              />
-            ) : searchFailure && searchFailure.code !== 'no-tab' ? (
-              <ReadFailureAlert
-                subject="The group search did not finish."
-                failure={searchFailure}
-                onRetry={liveSearch.retryLiveSearch}
-                onDismiss={() => setSearchFailure(null)}
-              />
-            ) : (
-              // A failed load or search renders above from its reason code; the
-              // message that came with it can be Okta's own text, so it stays unshown.
-              error && (
-                <AlertMessage
-                  message={{ text: error, type: 'danger' }}
-                  onDismiss={() => setError(null)}
-                />
-              )
-            )}
+            <GroupsTabNotices
+              loadFailure={loader.loadFailure}
+              onRetryLoad={reloadGroups}
+              searchFailure={searchFailure}
+              onRetrySearch={liveSearch.retryLiveSearch}
+              onDismissSearchFailure={() => setSearchFailure(null)}
+              error={error}
+              onDismissError={() => setError(null)}
+            />
           </div>
 
           {/* Scrollable Group List. The skeleton stands in for rows that do not
@@ -557,54 +335,21 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
           />
         </div>
 
-        {/* Pushed detail view — a sibling of the list, never a replacement for it.
-            The animation is decoration only: `useViewStack`'s focus effect runs on
-            this same commit, so focus lands here before the first animated frame. */}
-        {detailGroup && (
-          <div
-            ref={detailViewRef}
-            tabIndex={-1}
-            className={`focus:outline-none ${
-              nav.transition === 'pop' ? 'animate-pop-in' : 'animate-push-in'
-            }`}
-          >
-            <GroupDetailView
-              group={detailGroup}
-              targetTabId={targetTabId}
-              oktaOrigin={oktaOrigin}
-              onNavigateToRule={onNavigateToRule}
-              initialPane={panePush?.groupId === detailGroup.id ? panePush.pane : undefined}
-              initialMemberFilter={
-                panePush?.groupId === detailGroup.id ? panePush.memberFilter : undefined
-              }
-              sectionArrival={
-                panePush?.groupId === detailGroup.id ? panePush.sectionArrival : undefined
-              }
-              isActive={isActive}
-              onExportGroup={onExportGroup}
-              onCompareGroups={handleCompare}
-            />
-          </div>
-        )}
-
-        {/* The pushed comparison rung — a sibling of the list, like the group rung. */}
-        {comparedGroups && (
-          <div
-            ref={detailViewRef}
-            tabIndex={-1}
-            data-testid="group-comparison-view"
-            className={`focus:outline-none ${
-              nav.transition === 'pop' ? 'animate-pop-in' : 'animate-push-in'
-            }`}
-          >
-            <GroupComparisonView
-              groups={comparedGroups}
-              compareGroups={api.compareGroups}
-              memberCache={membersCache.groupMembersCache}
-              isActive={isActive}
-            />
-          </div>
-        )}
+        <GroupsTabRungs
+          targetTabId={targetTabId}
+          oktaOrigin={oktaOrigin}
+          onNavigateToRule={onNavigateToRule}
+          onExportGroup={onExportGroup}
+          detailGroup={detailGroup}
+          comparedGroups={comparedGroups}
+          panePush={panePush}
+          detailViewRef={detailViewRef}
+          transition={nav.transition}
+          isActive={isActive}
+          onCompareGroups={handleCompare}
+          compareGroups={api.compareGroups}
+          memberCache={membersCache.groupMembersCache}
+        />
       </div>
     </div>
   );

@@ -28,34 +28,17 @@
  *
  * @see docs/page-shell.md
  */
-import React, { useState, useEffect, useCallback, useMemo, useRef, lazy } from 'react';
-import PageHeader from './components/shared/PageHeader';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { MODAL_LAYER_ID } from './components/shared/Modal';
-import TabPanel from './components/TabPanel';
 import PanelTopChrome from './components/panelTop/PanelTopChrome';
 import { useLaunchpad } from './components/panelTop/useLaunchpad';
 import { useCommandPalette } from './hooks/useCommandPalette';
 import { useFirstRun } from './hooks/useFirstRun';
 import { usePanelTopIntro } from './components/panelTop/usePanelTopIntro';
-import { migrateLegacyTabId, type TabType } from './tabs';
-import { FEATURE_FLAGS } from './featureFlags';
-import HomeTab from './components/HomeTab';
-import type { ExportRequest } from './components/export';
+import { type TabType } from './tabs';
 import ActivityBar from './components/ActivityBar';
-
-// Code-split the non-default tabs so the initial load only ships the Home tab.
-// Each chunk is fetched on first activation, behind that tab's own Suspense
-// boundary in `TabPanel`. ExportTab is a named export, so it is re-shaped into a
-// default export for React.lazy.
-const RulesTab = lazy(() => import('./components/RulesTab'));
-const UsersTab = lazy(() => import('./components/UsersTab'));
-const GroupsTab = lazy(() => import('./components/GroupsTab'));
-const AppsTab = lazy(() => import('./components/AppsTab'));
-const AuthPoliciesTab = lazy(() => import('./components/AuthPoliciesTab'));
-const ExportTab = lazy(() => import('./components/export').then((m) => ({ default: m.ExportTab })));
-const ApiExplorerTab = lazy(() => import('./components/ApiExplorerTab'));
-const AuditLogViewer = lazy(() => import('./components/AuditLogViewer'));
-const SelectionTab = lazy(() => import('./components/selection/SelectionTab'));
+import { AppTabs } from './app/AppTabs';
+import { useAppNavigation } from './app/useAppNavigation';
 import { useGroupContext } from './hooks/useGroupContext';
 import { useOktaPageContext } from './hooks/useOktaPageContext';
 import { useSessionRecheck } from './hooks/useSessionRecheck';
@@ -63,23 +46,12 @@ import { useAppRefresh } from './hooks/useRefreshSubject';
 import { useEntityHandoff } from './hooks/useEntityHandoff';
 import { selectionStore } from './selection/selectionStore';
 import type { JumpKind } from './hooks/useJumpResolver';
-import type { TabEntity } from './hooks/useHoleCandidates';
 import { SchedulerProvider } from './contexts/SchedulerContext';
-import {
-  NavigationProvider,
-  type AppDestination,
-  type GroupDestination,
-  type RuleDestination,
-  type UserDestination,
-  type UsersReport,
-} from './contexts/NavigationContext';
-import type { RuleBuilderSeed } from './components/rules/builder/ruleBuilderSeed';
+import { NavigationProvider } from './contexts/NavigationContext';
 import { OrgEntityIndexProvider } from './contexts/OrgEntityIndexContext';
 import { PanelAddressProvider } from './contexts/PanelAddressContext';
 import { OktaIntentProvider } from './contexts/OktaIntentContext';
 import { PanelHistoryProvider } from './contexts/PanelHistoryContext';
-/** Storage key under which the last-active tab is persisted in `chrome.storage.local`. */
-const SELECTED_TAB_KEY = 'okta_unbound_selected_tab';
 
 /**
  * Storage keys retired features left behind, removed once on boot.
@@ -94,34 +66,12 @@ const RETIRED_STORAGE_KEYS = ['okta_unbound_pinned_context', 'okta_unbound_group
 /**
  * Root application shell for the Unbound for Okta side panel.
  *
- * Restores the saved tab on mount (migrating retired tab ids such as
- * `dashboard`/`operations`/`undo` to their current equivalents), routes tab
- * changes, and supports cross-tab navigation to a specific rule via
- * `handleNavigateToRule`.
+ * Holds the active tab, wires the page context to the panel top and the tab panels,
+ * and mounts the providers; tab restore and cross-tab navigation live in
+ * `useAppNavigation`.
  */
 const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabType>('home');
-  const [selectedRuleId, setSelectedRuleId] = useState<string | null>(null);
-  // Where inside the selected rule to land; spent with the selection.
-  const [ruleDestination, setRuleDestination] = useState<RuleDestination | undefined>(undefined);
-  const [groupNav, setGroupNav] = useState<({ id: string } & GroupDestination) | null>(null);
-  // A one-shot request to open the Rules tab's builder on a seeded new rule (a group's
-  // Create feeding rule, Home's Build); cleared by the tab once consumed.
-  const [ruleSeed, setRuleSeed] = useState<RuleBuilderSeed | null>(null);
-  // A one-shot request to open a specific user in the Users tab (e.g. from the
-  // a jump into a user); cleared by the tab once consumed.
-  const [userNav, setUserNav] = useState<{ id: string; destination?: UserDestination } | null>(
-    null,
-  );
-  // One-shot requests to open a specific app or policy on its own tab (from the
-  // launchpad's entity search); cleared by the tab once consumed.
-  const [selectedAppId, setSelectedAppId] = useState<string | null>(null);
-  // Where inside the selected app to land; spent with the selection.
-  const [appDestination, setAppDestination] = useState<AppDestination | undefined>(undefined);
-  const [selectedPolicyId, setSelectedPolicyId] = useState<string | null>(null);
-  // A one-shot request to open the Export tab pre-scoped (e.g. from the group
-  // a detail rung's export action); cleared by the tab once consumed.
-  const [exportRequest, setExportRequest] = useState<ExportRequest | null>(null);
   // Tabs that have been activated at least once, and are therefore mounted. Kept
   // as state (not a ref) so first activation triggers the render that mounts the
   // tab; every path that sets `activeTab` funnels through the effect below, so
@@ -196,30 +146,6 @@ const App: React.FC = () => {
     oktaOrigin,
   };
 
-  /**
-   * The live tab's entity, in the one shape a path hole cares about: a kind, an
-   * id, and something to call it. Built here because this is where the page is
-   * detected; the Explorer takes it as a prop rather than detecting it again.
-   */
-  const tabEntity: TabEntity | null =
-    page.pageType === 'group' && page.groupInfo
-      ? { kind: 'group', id: page.groupInfo.groupId, label: page.groupInfo.groupName }
-      : page.pageType === 'user' && page.userInfo
-        ? { kind: 'user', id: page.userInfo.userId, label: page.userInfo.userName }
-        : page.pageType === 'app' && page.appInfo
-          ? {
-              kind: 'app',
-              id: page.appInfo.appId,
-              label: page.appInfo.appLabel ?? page.appInfo.appName,
-            }
-          : page.pageType === 'policy' && page.policyInfo
-            ? {
-                kind: 'policy',
-                id: page.policyInfo.policyId,
-                label: page.policyInfo.policyName ?? page.policyInfo.policyId,
-              }
-            : null;
-
   // Re-probe the context engine. Fired and voided — the hook owns its own error
   // handling and never rejects.
   const refetchPageContext = page.refetch;
@@ -259,120 +185,7 @@ const App: React.FC = () => {
     handleReconnect();
   };
 
-  // Load saved tab preference on mount with legacy migration
-  useEffect(() => {
-    chrome.storage.local.get([SELECTED_TAB_KEY], (result) => {
-      if (result[SELECTED_TAB_KEY]) {
-        const savedTab = result[SELECTED_TAB_KEY] as string;
-        const migratedTab = migrateLegacyTabId(savedTab);
-
-        setActiveTab(migratedTab);
-        if (migratedTab !== savedTab) {
-          chrome.storage.local.set({ [SELECTED_TAB_KEY]: migratedTab });
-        }
-      }
-    });
-  }, []);
-
-  // The panel's Back shows a section, then puts its rung back. Stable, so Back's
-  // handler keeps its identity across renders.
-  const showSection = useCallback((tab: TabType) => {
-    setActiveTab(tab);
-    chrome.storage.local.set({ [SELECTED_TAB_KEY]: tab });
-  }, []);
-
-  const handleTabChange = (tab: TabType, selectedRuleId?: string) => {
-    setActiveTab(tab);
-    chrome.storage.local.set({ [SELECTED_TAB_KEY]: tab });
-
-    if (tab === 'rules' && selectedRuleId) {
-      setSelectedRuleId(selectedRuleId);
-    }
-  };
-
-  // Routes through the same handler every other destination does, so the basket's
-  // section is persisted and restored like any other.
-  const handleOpenSelection = () => {
-    handleTabChange('selection');
-  };
-
-  // The cross-entity jumps, and the seeded new rule. Wrapped in `useCallback` so `navigationHandlers`
-  // below keeps a stable identity — `NavigationProvider` memoizes on it.
-  const handleNavigateToRule = useCallback((ruleId: string, destination?: RuleDestination) => {
-    setSelectedRuleId(ruleId);
-    setRuleDestination(destination);
-    setActiveTab('rules');
-    chrome.storage.local.set({ [SELECTED_TAB_KEY]: 'rules' });
-  }, []);
-
-  const handleDraftRule = useCallback((seed: RuleBuilderSeed) => {
-    setRuleSeed(seed);
-    setActiveTab('rules');
-    chrome.storage.local.set({ [SELECTED_TAB_KEY]: 'rules' });
-  }, []);
-  const clearRuleSeed = useCallback(() => setRuleSeed(null), []);
-
-  const [usersReport, setUsersReport] = useState<UsersReport | null>(null);
-  const handleOpenUsersReport = useCallback((report: UsersReport) => {
-    setUsersReport(report);
-    setActiveTab('users');
-    chrome.storage.local.set({ [SELECTED_TAB_KEY]: 'users' });
-  }, []);
-  const clearUsersReport = useCallback(() => setUsersReport(null), []);
-
-  // A destination's `pane` opens the group *at* a detail rung; a plain link omits
-  // it and lands on the row as before.
-  const handleNavigateToGroup = useCallback((groupId: string, destination?: GroupDestination) => {
-    setGroupNav({ id: groupId, ...destination });
-    setActiveTab('groups');
-    chrome.storage.local.set({ [SELECTED_TAB_KEY]: 'groups' });
-  }, []);
-
-  const handleNavigateToUser = useCallback((userId: string, destination?: UserDestination) => {
-    setUserNav({ id: userId, destination });
-    setActiveTab('users');
-    chrome.storage.local.set({ [SELECTED_TAB_KEY]: 'users' });
-  }, []);
-
-  const handleNavigateToApp = useCallback((appId: string, destination?: AppDestination) => {
-    setSelectedAppId(appId);
-    setAppDestination(destination);
-    setActiveTab('apps');
-    chrome.storage.local.set({ [SELECTED_TAB_KEY]: 'apps' });
-  }, []);
-
-  const handleNavigateToPolicy = useCallback((policyId: string) => {
-    setSelectedPolicyId(policyId);
-    setActiveTab('policies');
-    chrome.storage.local.set({ [SELECTED_TAB_KEY]: 'policies' });
-  }, []);
-
-  /**
-   * What `EntityLink` can reach: every `EntityType` has a handler.
-   *
-   * `apps` and `policies` are flat filtered lists rather than detail rungs, so
-   * navigating to one means arriving with the list filtered to it.
-   */
-  const navigationHandlers = useMemo(
-    () => ({
-      rule: handleNavigateToRule,
-      ruleDraft: handleDraftRule,
-      usersReport: handleOpenUsersReport,
-      group: handleNavigateToGroup,
-      user: handleNavigateToUser,
-      app: handleNavigateToApp,
-      policy: handleNavigateToPolicy,
-    }),
-    [
-      handleNavigateToRule,
-      handleDraftRule,
-      handleOpenUsersReport,
-      handleNavigateToGroup,
-      handleNavigateToUser,
-      handleNavigateToApp,
-      handleNavigateToPolicy,
-    ],
-  );
+  const nav = useAppNavigation(setActiveTab);
 
   /*
     The handoff offer: the live Okta tab is on something the panel can open, so
@@ -381,66 +194,23 @@ const App: React.FC = () => {
     have no entity at all and are filtered inside the hook.
   */
   const canNavigateToKind = useCallback(
-    (kind: JumpKind) => typeof navigationHandlers[kind] === 'function',
-    [navigationHandlers],
+    (kind: JumpKind) => typeof nav.navigationHandlers[kind] === 'function',
+    [nav.navigationHandlers],
   );
   const navigateToKind = useCallback(
-    (kind: JumpKind, id: string) => navigationHandlers[kind]?.(id),
-    [navigationHandlers],
+    (kind: JumpKind, id: string) => nav.navigationHandlers[kind]?.(id),
+    [nav.navigationHandlers],
   );
   const handoff = useEntityHandoff({
     page,
     canNavigateTo: canNavigateToKind,
     navigateTo: navigateToKind,
   });
-
-  // Open the Export tab pre-scoped to a descriptor + context entity (deep-linked
-  // from an entity's page-level export action).
-  const handleNavigateToExport = (request: ExportRequest) => {
-    setExportRequest(request);
-    setActiveTab('export');
-    chrome.storage.local.set({ [SELECTED_TAB_KEY]: 'export' });
-  };
-
-  const handleExportGroup = (groupId: string, groupName: string) =>
-    handleNavigateToExport({
-      descriptorId: 'group-memberships',
-      contextId: groupId,
-      contextLabel: groupName,
-    });
-
-  /**
-   * The Rules rung's *Export rules* verb.
-   *
-   * No context id: the Group Rules descriptor is whole-org and carries
-   * `filter: { kind: 'none' }`, so it fetches its own rows rather than exporting whatever
-   * the Rules tab happens to have loaded. That is why the strip never disables the verb.
-   */
-  const handleExportRules = () => handleNavigateToExport({ descriptorId: 'group-rules' });
-
-  /**
-   * Render one tab panel: nothing until the tab has been activated once, then a
-   * permanently mounted {@link TabPanel}: visibility, its own Suspense boundary,
-   * and its own slice of the shared root scroller's offset all live in there.
-   *
-   * @param tab - The tab this panel hosts.
-   * @param content - Builds the tab's element, given whether it is currently active.
-   */
-  const renderTabPanel = (tab: TabType, content: (isActive: boolean) => React.ReactNode) => {
-    if (!mountedTabs.has(tab)) return null;
-    const isActive = tab === activeTab;
-    return (
-      <TabPanel isActive={isActive} scrollRef={scrollRootRef}>
-        {content(isActive)}
-      </TabPanel>
-    );
-  };
-
   return (
     <SchedulerProvider>
       {/* Publishes the cross-entity jumps above to the whole tree, so an
           `EntityLink` at any depth can navigate without a prop chain. */}
-      <NavigationProvider handlers={navigationHandlers}>
+      <NavigationProvider handlers={nav.navigationHandlers}>
         {/* The panel's one mount of the org snapshot index — Home and the
           launchpad's search are siblings, so only the shell can serve both.
           Export reads this snapshot too and is NOT added to `enabled`: the flag
@@ -458,7 +228,7 @@ const App: React.FC = () => {
             <OktaIntentProvider>
               {/* The panel's Back: a memory-only history of the places the reader
           left, fed by the address above and armed by a gesture inside the shell. */}
-              <PanelHistoryProvider onNavigate={showSection}>
+              <PanelHistoryProvider onNavigate={nav.showSection}>
                 {/* The shell does not scroll: it is a full-height flex column holding the
           top chrome and, below it, the one scroller. The scrollbar therefore starts
           where the content does, rather than claiming ~15px beside the panel top. */}
@@ -474,18 +244,18 @@ const App: React.FC = () => {
                       targetTabId={tabContext.targetTabId ?? null}
                       oktaOrigin={tabContext.oktaOrigin ?? null}
                       activeTab={activeTab}
-                      onSelectSection={handleTabChange}
+                      onSelectSection={nav.handleTabChange}
                       handoff={handoff}
                       onRefresh={handleRefresh}
                       refreshSubjectName={refreshSubjectName}
                       onReconnect={handleReconnect}
                       onSignIn={handleSignIn}
-                      onOpenSelection={handleOpenSelection}
+                      onOpenSelection={nav.handleOpenSelection}
                       onOpenGuide={firstRun.openGuide}
                       onReplayWelcome={() => {
                         intro.replay();
                         firstRun.replay();
-                        handleTabChange('home');
+                        nav.handleTabChange('home');
                       }}
                       launchpad={launchpad}
                       introPhase={intro.phase}
@@ -522,147 +292,15 @@ const App: React.FC = () => {
                       data-testid="app-scroll-root"
                       className="flex flex-col flex-1 min-h-0 overflow-y-auto overscroll-y-none [overflow-anchor:none] pb-[var(--activity-h,36px)] scroll-pb-[var(--activity-h,36px)]"
                     >
-                      {/* Each tab mounts on first activation and is hidden — never unmounted —
-              thereafter, so its local state survives leaving the tab. */}
-                      {renderTabPanel('home', (isActive) => (
-                        <HomeTab
-                          isActive={isActive}
-                          targetTabId={tabContext.targetTabId ?? null}
-                          oktaOrigin={tabContext.oktaOrigin ?? undefined}
-                          tabEntity={tabEntity}
-                          firstRun={firstRun}
-                          connection={page.connectionStatus}
-                        />
-                      ))}
-                      {renderTabPanel('rules', (isActive) => (
-                        <RulesTab
-                          isActive={isActive}
-                          targetTabId={tabContext.targetTabId ?? undefined}
-                          currentGroupId={tabContext.currentGroupId}
-                          oktaOrigin={tabContext.oktaOrigin ?? undefined}
-                          selectedRuleId={selectedRuleId}
-                          selectedRuleDestination={ruleDestination}
-                          onRuleSelected={() => {
-                            setSelectedRuleId(null);
-                            setRuleDestination(undefined);
-                          }}
-                          ruleSeed={ruleSeed}
-                          onRuleSeedOpened={clearRuleSeed}
-                          onNavigateToGroup={handleNavigateToGroup}
-                          onExportRules={handleExportRules}
-                          scrollRootRef={scrollRootRef}
-                          pageUser={page.pageType === 'user' ? page.userInfo : null}
-                        />
-                      ))}
-                      {renderTabPanel('users', (isActive) => (
-                        <UsersTab
-                          isActive={isActive}
-                          // The search rung scrolls this, so the offset that survives a
-                          // push to the report rung lives here.
-                          scrollRootRef={scrollRootRef}
-                          targetTabId={tabContext.targetTabId ?? undefined}
-                          currentGroupId={tabContext.currentGroupId}
-                          selectedUserId={userNav?.id ?? null}
-                          selectedUserDestination={userNav?.destination}
-                          onUserSelected={() => setUserNav(null)}
-                          report={usersReport}
-                          onReportOpened={clearUsersReport}
-                        />
-                      ))}
-                      {renderTabPanel('groups', (isActive) => (
-                        <GroupsTab
-                          isActive={isActive}
-                          // The rung's list scrolls this, not a box of its own, so the
-                          // offset that survives a push into a group's detail view lives
-                          // here.
-                          scrollRootRef={scrollRootRef}
-                          targetTabId={tabContext.targetTabId ?? null}
-                          oktaOrigin={tabContext.oktaOrigin ?? undefined}
-                          onNavigateToRule={handleNavigateToRule}
-                          selectedGroupId={groupNav?.id ?? null}
-                          selectedGroupPane={groupNav?.pane}
-                          selectedGroupMemberFilter={groupNav?.memberFilter}
-                          selectedGroupSection={groupNav?.section}
-                          onGroupSelected={() => setGroupNav(null)}
-                          // The descriptor-driven Export Engine route. Without it the
-                          // drilled-in group's "Export members" greys itself out.
-                          onExportGroup={handleExportGroup}
-                          // The list's two exports forward here too: one export path.
-                          onNavigateToExport={handleNavigateToExport}
-                        />
-                      ))}
-                      {renderTabPanel('apps', (isActive) => (
-                        <AppsTab
-                          isActive={isActive}
-                          // The list scrolls this, so the offset that survives a push
-                          // into an app's detail rung lives here.
-                          scrollRootRef={scrollRootRef}
-                          targetTabId={tabContext.targetTabId ?? null}
-                          oktaOrigin={tabContext.oktaOrigin ?? undefined}
-                          selectedAppId={selectedAppId}
-                          selectedAppDestination={appDestination}
-                          onAppSelected={() => {
-                            setSelectedAppId(null);
-                            setAppDestination(undefined);
-                          }}
-                        />
-                      ))}
-                      {renderTabPanel('policies', (isActive) => (
-                        <AuthPoliciesTab
-                          isActive={isActive}
-                          targetTabId={tabContext.targetTabId ?? undefined}
-                          oktaOrigin={tabContext.oktaOrigin ?? undefined}
-                          selectedPolicyId={selectedPolicyId}
-                          onPolicySelected={() => setSelectedPolicyId(null)}
-                        />
-                      ))}
-                      {renderTabPanel('export', (isActive) => (
-                        <ExportTab
-                          isActive={isActive}
-                          targetTabId={tabContext.targetTabId ?? undefined}
-                          oktaOrigin={tabContext.oktaOrigin ?? undefined}
-                          exportRequest={exportRequest}
-                          onExportRequestConsumed={() => setExportRequest(null)}
-                        />
-                      ))}
-                      {FEATURE_FLAGS.explorer &&
-                        renderTabPanel('explorer', (isActive) => (
-                          <ApiExplorerTab
-                            isActive={isActive}
-                            targetTabId={tabContext.targetTabId ?? null}
-                            oktaOrigin={tabContext.oktaOrigin ?? undefined}
-                            tabEntity={tabEntity}
-                          />
-                        ))}
-                      {renderTabPanel('history', (isActive) => (
-                        <div
-                          className="tab-content active"
-                          style={{ fontFamily: 'var(--font-primary)', padding: 0 }}
-                        >
-                          <PageHeader
-                            title="Audit Log"
-                            subtitle="View history of actions performed"
-                            tabId="history"
-                            isActive={isActive}
-                          />
-                          <div className="max-w-7xl mx-auto px-6 py-6">
-                            <AuditLogViewer
-                              isActive={isActive}
-                              targetTabId={tabContext.targetTabId ?? null}
-                            />
-                          </div>
-                        </div>
-                      ))}
-                      {/* Listed on the spine, and reached from the panel top's Selection
-                count too, because the count is the thing that tells you there
-                is anything here. */}
-                      {renderTabPanel('selection', (isActive) => (
-                        <SelectionTab
-                          isActive={isActive}
-                          oktaOrigin={tabContext.oktaOrigin ?? undefined}
-                          targetTabId={tabContext.targetTabId ?? null}
-                        />
-                      ))}
+                      <AppTabs
+                        activeTab={activeTab}
+                        mountedTabs={mountedTabs}
+                        scrollRootRef={scrollRootRef}
+                        page={page}
+                        tabContext={tabContext}
+                        firstRun={firstRun}
+                        nav={nav}
+                      />
 
                       <ActivityBar />
                     </div>
