@@ -157,10 +157,12 @@ discarded when the browser session ends.
 
 The extension maintains four IndexedDB databases:
 
-**1. `okta-unbound-audit` — the operation audit trail.** One record per
-administrative operation the extension performed (remove users,
-export, activate rule, deactivate rule, edit a rule's target groups, merge rules,
-edit a rule's condition, create a rule). Each record holds the action, the group
+**1. `okta-unbound-audit` — the operation audit trail.** One record for
+each of these operations the extension performs: remove deprovisioned users from a
+group, export, activate rule, deactivate rule, edit a rule's target groups, merge rules,
+edit a rule's condition, create a rule. No other operation writes to it. Adding or
+removing group members from a selection, for example, is recorded in the action
+history above and not here. Each record holds the action, the group
 ID and name, the **email address of the admin who performed it**, the result, the
 list of affected user **IDs** (not their emails), counts, timing, the number of
 API requests made, and any error messages Okta returned. Affected users are

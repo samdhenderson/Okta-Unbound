@@ -188,7 +188,9 @@ rung does this for the bulk profile write over the Members pane's filtered roste
 
 ## Undo, and what a confirm may not say
 
-Most of these writes are audited, not undoable. `NOT_UNDOABLE_TYPE` in
+Most of these writes are recorded in History and cannot be undone from it. None of them writes
+to the audit trail (`shared/storage/auditStore.ts`), which holds rule edits, merges, lifecycle
+changes, exports and cleanup runs only. `NOT_UNDOABLE_TYPE` in
 `shared/reversibility.ts`, read by `hooks/useUndoAction.ts` and the History rows, says so
 with a typed code, and no confirm may imply otherwise. Four action types are undoable
 (`UPDATE_USER_PROFILE`, `BULK_UPDATE_USER_PROFILE`, `UPDATE_RULE_TARGETS`,

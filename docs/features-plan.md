@@ -494,7 +494,7 @@ verb (PR 4).
   Danger confirm: _Their {App} profile does not change yet: the direct assignment
   still holds it. Convert it in the Admin Console afterwards. This can't be undone
   from here._ One PUT per user through `runOperation`, one
-  `BULK_ADD_USERS_TO_GROUP` audit entry naming the confirmed users. A write marks
+  `BULK_ADD_USERS_TO_GROUP` History entry naming the confirmed users. A write marks
   the scan stale: the result stays, every add is withheld until a rescan.
 - **What gets compared.** Every app attribute except:
   - `user-personal` — `scope: SELF`; no group can set it. The only attribute

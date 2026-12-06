@@ -961,6 +961,7 @@ Every feature not listed here is Shipped. Each entry's **Gaps** say what is miss
 **Gaps**
 
 - No surface shows, exports, purges or sets the retention of the trail; History shows the undo history instead, a different store.
+- Nothing else writes to it. A Selection run that adds or removes group members, a profile edit and a user lifecycle change are recorded in History only.
 
 **Code:** `src/shared/storage/auditStore.ts`, `src/background/index.ts`
 
