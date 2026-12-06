@@ -220,9 +220,8 @@ review.
   over a `.map()` in the side panel ([docs/scheduler.md](./docs/scheduler.md)).
 - **Tabs stay mounted,** so gate every fetch, poll and shared listener on
   `isActive` ([docs/state-management.md](./docs/state-management.md)).
-- **A component file aims for 300 lines, may stretch to 400, and may not pass 500.** Push logic into hooks. A file already over 500 is listed in
-  `scripts/rule-exceptions.json`, locked at its line count. It may not grow, and
-  a change that touches it is responsible for splitting it
+- **A component file aims for 300 lines, may stretch to 400, and may not pass 500.** Push logic into hooks.
+  `npm run lint:rules` fails a component over 500
   ([docs/state-management.md](./docs/state-management.md)).
 - **No raw `console.*`.** Use `src/shared/utils/logger.ts`. Never log XSRF tokens,
   request or response bodies, or personal data. Log identifiers and outcomes.

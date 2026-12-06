@@ -79,7 +79,7 @@ jobs:
         run: npm run lint:cited-paths
 
       # House rules ESLint cannot see: component size, raw hex colours, and a
-      # story beside every shared component. Exceptions: scripts/rule-exceptions.json.
+      # story beside every shared component. Doc word limits: scripts/rule-exceptions.json.
       - name: House rules
         run: npm run lint:rules
 

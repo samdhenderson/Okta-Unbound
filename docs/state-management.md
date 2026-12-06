@@ -52,10 +52,7 @@ A component with more than about 8 `useState`s is a smell (a sign of a design pr
 
 **A component file aims for 300 lines, may stretch to 400, and may not pass 500.**
 `npm run lint:rules` fails a component over 500 and reports the ones over 400 (`--list` prints
-them). The files that were already over 500 are listed in `scripts/rule-exceptions.json`, each
-locked at its line count. A locked file may not grow, and a change that touches one is
-responsible for splitting it. When a file drops to 500 or under, the check asks for its entry to
-be removed.
+them). No file is exempt.
 
 Decompose tests-first and incrementally, never as a big-bang rewrite:
 

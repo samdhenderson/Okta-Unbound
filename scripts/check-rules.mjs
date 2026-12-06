@@ -1,12 +1,11 @@
 #!/usr/bin/env node
 /**
  * Checks five house rules that ESLint cannot see. The rules themselves are in
- * CLAUDE.md and CONTRIBUTING.md; the exception list is scripts/rule-exceptions.json.
+ * CLAUDE.md and CONTRIBUTING.md; the doc word limits are in scripts/rule-exceptions.json.
  *
  * 1. Component size. A component file (a `.tsx` under src/, tests and stories
- *    excluded) may not pass 500 lines. A file already over 500 is listed with
- *    its line count and may not grow. 300 is the target, and a file over 400 is
- *    reported without failing.
+ *    excluded) may not pass 500 lines. 300 is the target, and a file over 400
+ *    is reported without failing.
  * 2. Raw hex. No hex colour outside the token and palette files and the
  *    content script, which draws on Okta's page where the tokens do not exist.
  * 3. Shared stories. Every component in components/shared has a story beside it.
@@ -45,15 +44,8 @@ for (const file of tracked) {
 
   if (file.endsWith('.tsx')) {
     const count = text.endsWith('\n') ? lines.length - 1 : lines.length;
-    const locked = exceptions.componentsOverMax[file];
-    if (count > MAX_LINES && locked === undefined) {
+    if (count > MAX_LINES) {
       failures.push(`${file}: ${count} lines. The maximum for a component is ${MAX_LINES}.`);
-    } else if (locked !== undefined && count > locked) {
-      failures.push(
-        `${file}: ${count} lines, locked at ${locked}. It may not grow; split it instead.`,
-      );
-    } else if (locked !== undefined && count <= MAX_LINES) {
-      failures.push(`${file}: now ${count} lines. Remove it from rule-exceptions.json.`);
     }
     if (count > STRETCH_LINES) overStretch.push(`${String(count).padStart(5)}  ${file}`);
   }
@@ -106,12 +98,6 @@ for (const file of docs) {
   }
 }
 
-for (const file of Object.keys(exceptions.componentsOverMax)) {
-  if (!tracked.includes(file)) {
-    failures.push(`${file}: listed in rule-exceptions.json but no longer exists.`);
-  }
-}
-
 if (process.argv.includes('--list')) {
   console.log(
     `Components over ${STRETCH_LINES} lines:\n${overStretch.sort().reverse().join('\n')}`,
@@ -123,6 +109,5 @@ if (failures.length > 0) {
   process.exit(1);
 }
 console.log(
-  `check-rules: ${tracked.length} files pass. ${overStretch.length} components are over ${STRETCH_LINES} lines, ` +
-    `${Object.keys(exceptions.componentsOverMax).length} of them locked over ${MAX_LINES}.`,
+  `check-rules: ${tracked.length} files pass. ${overStretch.length} components are over ${STRETCH_LINES} lines.`,
 );
