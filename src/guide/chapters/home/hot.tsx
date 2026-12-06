@@ -43,10 +43,9 @@ function useHot(n: number) {
 }
 
 /**
- * The framed side of the tie. Goes directly inside a `Marker`, so the shell's
- * dot is its next sibling: when hot, the wrapper rings itself and the dot grows
- * a halo, both on the instant duration. The ring is a shadow, so the element
- * the dot points at stays exactly where it was.
+ * The framed side of the tie. Goes directly inside a `Marker`: when hot, the
+ * wrapper rings itself, on the instant duration. The ring is a shadow, so the
+ * element stays exactly where it was.
  */
 export const HotTarget: React.FC<{ n: number; children: React.ReactNode }> = ({ n, children }) => {
   const { isHot, handlers } = useHot(n);
@@ -54,7 +53,7 @@ export const HotTarget: React.FC<{ n: number; children: React.ReactNode }> = ({ 
     <div
       data-guide-target={n}
       data-hot={isHot || undefined}
-      className="rounded-md ring-primary-highlight ring-offset-1 ring-offset-canvas transition-shadow duration-(--dur-instant) ease-(--ease-standard) data-hot:ring-2 [&+span]:transition-shadow [&+span]:duration-(--dur-instant) [&[data-hot]+span]:ring-4 [&[data-hot]+span]:ring-primary-highlight"
+      className="rounded-md ring-primary-highlight ring-offset-1 ring-offset-canvas transition-shadow duration-(--dur-instant) ease-(--ease-standard) data-hot:ring-2"
       {...handlers}
     >
       {children}

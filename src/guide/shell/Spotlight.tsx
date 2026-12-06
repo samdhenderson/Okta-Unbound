@@ -59,7 +59,9 @@ const Spotlight: React.FC<SpotlightProps> = ({ figure, active }) => {
   // comes on it travels from where it was rather than from the frame's corner.
   // The light is on only while that placement is for the step being read.
   const [placement, setPlacement] = useState<Placement | null>(null);
-  const on = placement !== null && placement.n === active;
+  // A step whose spot has no box right now (the reader closed what held it).
+  const [gone, setGone] = useState<number | null>(null);
+  const on = placement !== null && placement.n === active && gone !== active;
 
   useEffect(() => {
     if (!figure || active === null) return;
@@ -70,6 +72,7 @@ const Spotlight: React.FC<SpotlightProps> = ({ figure, active }) => {
       frame = 0;
       const next = place(figure, spot, active);
       if (next) setPlacement(next);
+      setGone(next ? null : active);
     };
     const schedule = () => {
       if (!frame) frame = window.requestAnimationFrame(measure);

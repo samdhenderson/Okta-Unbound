@@ -5,9 +5,10 @@
  *
  * @remarks
  * - `Scene` and `Band` register themselves on mount (id, title, element). The provider keeps
- *   one `IntersectionObserver` over every registered element, and the section covering the
- *   most of the viewport is the active one.
- * - Below a fifth of the viewport nothing is active, which is the show at the top.
+ *   one `IntersectionObserver` over every registered element, and the scene across the reading
+ *   line is the active one (`readingScene`). Above the first scene nothing is active, which is
+ *   the show at the top.
+ * - At the page's end the last scene is the active one, however short it is.
  * - Nothing here is a correctness decision: it only decides which row in the dock is lit.
  *
  * @see docs/guide.md
@@ -72,48 +73,82 @@ function inDocumentOrder(entries: Map<string, { entry: SceneEntry; element: HTML
 /** Where the reading line sits, as a fraction of the viewport's height. */
 const READING_LINE = 0.35;
 
+/** Slack for a fractional scroll position at the page's end, in pixels. */
+const END_SLACK = 2;
+
+/** Whether a page that scrolls is at the end of its scroll. */
+export function pageAtEnd(scrollY: number, viewport: number, pageHeight: number): boolean {
+  return pageHeight > viewport && scrollY + viewport >= pageHeight - END_SLACK;
+}
+
+/**
+ * The scene being read: the last one whose top has reached the reading line, so
+ * the scene before a gap stays lit through it. Above the first (the show) none
+ * is. At the page's end it is the last scene, which may be too short to ever
+ * reach the line.
+ *
+ * @param scenes - Every scene in document order, with its top in the viewport.
+ */
+export function readingScene(
+  scenes: ReadonlyArray<{ id: string; top: number }>,
+  line: number,
+  atEnd: boolean,
+): string | null {
+  if (atEnd && scenes.length > 0) return scenes[scenes.length - 1].id;
+  let reading: string | null = null;
+  for (const scene of scenes) if (scene.top <= line) reading = scene.id;
+  return reading;
+}
+
 export const SceneRegistryProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const items = useRef(new Map<string, { entry: SceneEntry; element: HTMLElement }>());
   const [scenes, setScenes] = useState<ReadonlyArray<SceneEntry>>([]);
   const [active, setActive] = useState<string | null>(null);
-  const crossing = useRef(new Set<string>());
   const observer = useRef<IntersectionObserver | null>(null);
 
   // One observer for every scene, watching a reading line a third of the way
-  // down the screen. The scene across it is the one being read, however tall
-  // it is: a pinned scene runs to several screens, so how much of it is visible
-  // says nothing. Between two scenes the last one stays lit; above the first
-  // (the show) nothing is.
+  // down the screen: a crossing is when to ask again, and `readingScene` is the
+  // answer. The page's end is asked on scroll, because a last scene too short to
+  // reach the line never crosses it.
   useEffect(() => {
     if (typeof IntersectionObserver !== 'function') return;
-    const io = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          const id = (entry.target as HTMLElement).id;
-          if (entry.isIntersecting) crossing.current.add(id);
-          else crossing.current.delete(id);
-        });
-        const order = [...items.current.values()].sort((a, b) =>
+    let frame = 0;
+    let wasAtEnd = false;
+    const decide = () => {
+      const tops = [...items.current.values()]
+        .sort((a, b) =>
           a.element.compareDocumentPosition(b.element) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
-        );
-        const lit = order.find(({ entry }) => crossing.current.has(entry.id));
-        if (lit) {
-          setActive(lit.entry.id);
-          return;
-        }
-        const first = order[0]?.element;
-        const line = window.innerHeight * READING_LINE;
-        if (!first || first.getBoundingClientRect().top > line) setActive(null);
-      },
-      {
-        rootMargin: `-${READING_LINE * 100}% 0px -${(1 - READING_LINE) * 100 - 1}% 0px`,
-      },
-    );
+        )
+        .map(({ entry, element }) => ({ id: entry.id, top: element.getBoundingClientRect().top }));
+      setActive(readingScene(tops, window.innerHeight * READING_LINE, wasAtEnd));
+    };
+    const readEnd = () => {
+      frame = 0;
+      const atEnd = pageAtEnd(
+        window.scrollY,
+        window.innerHeight,
+        document.documentElement.scrollHeight,
+      );
+      if (atEnd === wasAtEnd) return;
+      wasAtEnd = atEnd;
+      decide();
+    };
+    const schedule = () => {
+      if (!frame) frame = window.requestAnimationFrame(readEnd);
+    };
+    const io = new IntersectionObserver(decide, {
+      rootMargin: `-${READING_LINE * 100}% 0px -${(1 - READING_LINE) * 100 - 1}% 0px`,
+    });
     observer.current = io;
     items.current.forEach(({ element }) => io.observe(element));
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
     return () => {
       io.disconnect();
       observer.current = null;
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      if (frame) window.cancelAnimationFrame(frame);
     };
   }, []);
 
@@ -123,7 +158,6 @@ export const SceneRegistryProvider: React.FC<{ children: React.ReactNode }> = ({
     setScenes(inDocumentOrder(items.current));
     return () => {
       items.current.delete(entry.id);
-      crossing.current.delete(entry.id);
       observer.current?.unobserve(element);
       setScenes(inDocumentOrder(items.current));
     };

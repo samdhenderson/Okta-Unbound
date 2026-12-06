@@ -901,9 +901,8 @@
  * (`Dock.formFromRail`) and nothing fades, or the flight would be invisible
  * exactly where the reader is looking.
  *
- * What the flight cannot carry arrives after it: the title block, the source
- * link and the current chapter's features were never on the canvas, so they
- * rise once the last row is down (`--dur-tell`, the flight, plus its stagger)
+ * What the flight cannot carry arrives after it: the title block and the
+ * source link were never on the canvas, so they rise once the last row is down (`--dur-tell`, the flight, plus its stagger)
  * and the nav assembles around the rows rather than being there to receive
  * them.
  */
@@ -915,8 +914,7 @@
   animation: none;
 }
 
-.guide-dock[data-formed] .guide-dock-chrome,
-.guide-dock[data-formed] .guide-dock-features {
+.guide-dock[data-formed] .guide-dock-chrome {
   animation: var(--animate-rise-in);
   animation-fill-mode: backwards;
   animation-delay: calc(var(--dur-tell) + var(--dur-move));

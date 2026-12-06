@@ -14,9 +14,8 @@
  *   under the frame rule (`docs/guide.md`): nothing here, or anything it imports, reaches the
  *   API, storage, or `chrome`.
  * - The things each legend row describes live inside the launchpad, where a chapter cannot wrap
- *   them in a `Marker`. So this chapter paints its own numbered dots, from a stylesheet scoped to
- *   it: each legend row names a spot on the frame by selector, and the dot lands in the
- *   launchpad's left padding beside that spot, the way `Marker` lands in the stage gutter.
+ *   them in a `Marker`. So each legend row names its spot on the frame by selector, and
+ *   `SpotLayer` lays a `Marker` over it, which the scene's spotlight lights like any other.
  * - The ties light both ways: rest on a legend row, or hover or Tab to the thing it describes,
  *   and both ends light. The tie is pure CSS (`:has()`), and it only ever paints an outline or a
  *   tint. Nothing moves.
@@ -29,6 +28,7 @@ import React from 'react';
 import ChapterPage, { type ShowSpec } from '../shell/ChapterPage';
 import Scene from '../shell/Scene';
 import Assemble from '../show/Assemble';
+import SpotLayer from './launchpad/SpotLayer';
 import GuideSpine from './parts/homeSpine';
 import { GuidePanelTop, PanelTopFrame } from './parts/panelTop';
 import { ENGINEERING, SEARCH_HITS, groupsFor } from './parts/panelTopFixtures';
@@ -109,8 +109,8 @@ const SHOW: ShowSpec = {
 /**
  * One tie between a legend row and a spot on the frame. `hint` names the row
  * (its text is wrapped in `<Hint name>`); `targets` are selectors, relative to
- * the scene, for what the row describes; `dot` is the element that carries the
- * row's number, beside which the dot is painted; `on` is a list of conditions
+ * the scene, for what the row describes; `spot` is the one element the
+ * spotlight lights while the row is read; `on` is a list of conditions
  * on the scene that hold while the reader is on the target, by pointer or by
  * keyboard (default: the target is hovered, or it or something inside it holds
  * visible focus); `when` is an extra condition on the scene, for a target that
@@ -123,7 +123,7 @@ const SHOW: ShowSpec = {
 interface LegendTie {
   hint: string;
   targets: ReadonlyArray<string>;
-  dot: string;
+  spot: string;
   on?: ReadonlyArray<string>;
   when?: string;
 }
@@ -141,10 +141,10 @@ const SPINE = '[role="menu"][aria-label="Go to"]';
 
 /** The first frame: the launchpad as it opens on a group. */
 const LAUNCH_TIES: ReadonlyArray<LegendTie> = [
-  { hint: 'goto', targets: [SPINE], dot: SPINE },
-  { hint: 'actions', targets: [launchGroup(1)], dot: launchGroup(1) },
-  { hint: 'recents', targets: [launchGroup(2)], dot: launchGroup(2) },
-  { hint: 'panel', targets: [launchGroup(3)], dot: launchGroup(3) },
+  { hint: 'goto', targets: [SPINE], spot: SPINE },
+  { hint: 'actions', targets: [launchGroup(1)], spot: launchGroup(1) },
+  { hint: 'recents', targets: [launchGroup(2)], spot: launchGroup(2) },
+  { hint: 'panel', targets: [launchGroup(3)], spot: launchGroup(3) },
 ];
 
 /** A result group: the eyebrowed groups the search view stacks above its status line. */
@@ -152,74 +152,49 @@ const RESULT_GROUP = '[role="menu"] > div > [role="group"][aria-labelledby]';
 
 /** The second frame: the launchpad mid search. */
 const SEARCH_TIES: ReadonlyArray<LegendTie> = [
-  // Every heading lights; the first group carries the number. A heading takes no
-  // focus, so being on one is stated as: a result group is hovered.
+  // Every heading lights; the first is the spot. A heading takes no focus, so
+  // being on one is stated as: a result group is hovered.
   {
     hint: 'heading',
     targets: [`${RESULT_GROUP} > div:first-child`],
-    dot: `${RESULT_GROUP}:first-child`,
+    spot: `${RESULT_GROUP}:first-child > div:first-child`,
     on: [`:has(${RESULT_GROUP}:hover)`],
   },
   // The tag at a row's right edge: the last span in an entity row. Every tag
-  // lights; the first row carries the number. The tag takes no focus, so being
-  // on its row counts as being on it.
+  // lights; the first row's is the spot. The tag takes no focus, so being on
+  // its row counts as being on it.
   {
     hint: 'edge',
     targets: ['[data-entity-key] > span > span:last-child'],
-    dot: `${RESULT_GROUP}:first-child [data-entity-key]`,
+    spot: `${RESULT_GROUP}:first-child [data-entity-key] > span > span:last-child`,
     on: [':has([data-entity-key]:is(:hover, :focus-visible))'],
   },
   // The key line under the results takes no focus either.
   {
     hint: 'keys',
     targets: ['[role="menu"] > div > div:last-child'],
-    dot: '[role="menu"] > div > div:last-child',
+    spot: '[role="menu"] > div > div:last-child',
   },
 ];
 
 const SCENE = '.guide-launchpad-scene';
 const LEGEND_ROW = '.guide-legend > li';
 
-/**
- * The numbered dot, set the way `Marker` sets its own: the same size, colour,
- * type and shadow, so a reader cannot tell this chapter's dots from any other
- * chapter's. It sits in the launchpad's left padding (the mark column), clear
- * of the group it numbers, and takes no space, so nothing in the launchpad
- * moves to make room for it.
- */
-const DOT_STYLE = [
-  'position: absolute',
-  'left: calc(var(--spacing) * -5.5)',
-  'top: 50%',
-  'translate: 0 -50%',
-  'z-index: 10',
-  'display: flex',
-  'align-items: center',
-  'justify-content: center',
-  'width: calc(var(--spacing) * 5)',
-  'height: calc(var(--spacing) * 5)',
-  'border-radius: 9999px',
-  'background-color: var(--color-primary)',
-  'color: var(--color-white)',
-  'font-size: 11px',
-  'font-weight: 600',
-  'line-height: 1',
-  'box-shadow: var(--shadow-dock)',
-  'pointer-events: none',
-].join(';\n  ');
+/** Each row's spot, in legend order, for `SpotLayer`. */
+const spotsOf = (ties: ReadonlyArray<LegendTie>) => ties.map((tie) => tie.spot);
+const LAUNCH_SPOTS = spotsOf(LAUNCH_TIES);
+const SEARCH_SPOTS = spotsOf(SEARCH_TIES);
 
 /**
  * The rules for one scene's ties. A tie is live while the reader rests on its
  * legend row, or on its target, or has tabbed into its target (`:focus-visible`,
- * so a mouse click does not pin a row lit). Live, the target takes an outline,
- * the legend row a tint, and the dot a halo; the dot and its number are always
- * painted. Rows are numbered in legend order: row one is dot one.
+ * so a mouse click does not pin a row lit). Live, the target takes an outline
+ * and the legend row a tint.
  */
 function tieRules(scene: string, ties: ReadonlyArray<LegendTie>): string {
   const root = `${SCENE}[data-scene="${scene}"]`;
   return ties
-    .flatMap(({ hint, targets, dot, on, when = '' }, index) => {
-      const n = index + 1;
+    .flatMap(({ hint, targets, on, when = '' }) => {
       const row = `[data-guide-hint="${hint}"]`;
       const onTarget =
         on ??
@@ -229,18 +204,15 @@ function tieRules(scene: string, ties: ReadonlyArray<LegendTie>): string {
       const live = `${root}${when}:is(${[`:has(${LEGEND_ROW}:hover ${row})`, ...onTarget].join(', ')})`;
       const outlined = targets.map((target) => `${live} ${target}`).join(',\n');
       return [
-        `${root}${when} :is(${dot}) {\n  position: relative;\n}`,
-        `${root}${when} :is(${dot})::before {\n  content: "${n}";\n  ${DOT_STYLE};\n}`,
         `${outlined} {\n  outline: 2px solid var(--color-primary);\n  outline-offset: 2px;\n  border-radius: var(--radius-md, 0.375rem);\n}`,
         `${live} ${LEGEND_ROW}:has(${row}) {\n  background-color: var(--color-primary-light);\n  box-shadow: 0 0 0 6px var(--color-primary-light);\n}`,
-        `${live} :is(${dot})::before {\n  box-shadow: 0 0 0 4px var(--color-primary-light);\n}`,
       ];
     })
     .join('\n');
 }
 
 /**
- * The chapter's own stylesheet: the legend ties and dots above, plus the
+ * The chapter's own stylesheet: the legend ties above, plus the
  * lead-in on a legend row so its tint arrives on the panel's colour beat, and
  * the tint on the row you are resting on, so both ends of a tie light whichever
  * end you pick. The tint is a background and a spread shadow, never padding, so
@@ -269,16 +241,22 @@ const Key: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 
 /**
  * A reader scene's frame: the panel top on Engineering with the launchpad open,
- * on a floor the open launchpad fits inside.
+ * on a floor the open launchpad fits inside, with a marker over each step's spot.
  */
-const LaunchpadFrame: React.FC<{ query?: string; floor: number }> = ({ query, floor }) => (
-  <div style={{ minHeight: floor }}>
-    <GuidePanelTop
-      initial={{ section: 'groups', entity: ENGINEERING }}
-      openOnMount
-      initialQuery={query}
-    />
-  </div>
+const LaunchpadFrame: React.FC<{
+  query?: string;
+  floor: number;
+  spots: ReadonlyArray<string>;
+}> = ({ query, floor, spots }) => (
+  <SpotLayer spots={spots}>
+    <div style={{ minHeight: floor }}>
+      <GuidePanelTop
+        initial={{ section: 'groups', entity: ENGINEERING }}
+        openOnMount
+        initialQuery={query}
+      />
+    </div>
+  </SpotLayer>
 );
 
 const LaunchpadChapter: React.FC = () => (
@@ -331,7 +309,7 @@ const LaunchpadChapter: React.FC = () => (
         ]}
         outro="A rule has no page in the admin console, so on a rule the verbs are Pin alone. At the root of a section there is no page open, so there are no page verbs. Open the user guide brings this page up in a new tab, and Replay the welcome plays the panel top's intro again and takes you to Home, where the invitation to this guide waits above the tasks."
       >
-        <LaunchpadFrame floor={620} />
+        <LaunchpadFrame floor={620} spots={LAUNCH_SPOTS} />
       </Scene>
     </div>
 
@@ -368,7 +346,7 @@ const LaunchpadChapter: React.FC = () => (
         ]}
         outro="Search looks across groups, people, apps, rules and policies at once, and the two panel commands match on the same letters. Below three characters the org search waits, and the launchpad says how many it needs. Paste an Okta id and Enter looks it up directly. While a longer query runs, the rows you already have stay put, so the list never empties mid word."
       >
-        <LaunchpadFrame query={SHOW_QUERY} floor={560} />
+        <LaunchpadFrame query={SHOW_QUERY} floor={560} spots={SEARCH_SPOTS} />
       </Scene>
     </div>
   </ChapterPage>

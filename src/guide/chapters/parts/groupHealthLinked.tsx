@@ -41,9 +41,8 @@ export const CountLine: React.FC<{
 );
 
 /**
- * The element a `Marker` wraps, tagged so `Linked` can find it. Sits directly
- * inside the marker, so the dot is its next sibling and a rule can reach it.
- * The ring colour is set here; `Linked` only switches the ring on.
+ * The element a `Marker` wraps, tagged so `Linked` can find it. The ring colour
+ * is set here; `Linked` only switches the ring on.
  */
 export const Target: React.FC<{ n: number; children: React.ReactNode }> = ({ n, children }) => (
   <div
@@ -58,7 +57,7 @@ export const Target: React.FC<{ n: number; children: React.ReactNode }> = ({ n, 
  * Lights a marker and its legend row together. A row counts as hot when its
  * `Target` is hovered or holds keyboard focus (`:focus-visible`, so a mouse click
  * does not pin a row lit), or when the row itself is hovered; while
- * hot, the row tints, the target rings, and the dot gets a halo. Written once
+ * hot, the row tints and the target rings. Written once
  * per marker number because Tailwind reads class names, not templates; a scene
  * with fewer markers simply never matches the higher rules.
  *
@@ -67,19 +66,15 @@ export const Target: React.FC<{ n: number; children: React.ReactNode }> = ({ n, 
  */
 const LINKED =
   '[&_.guide-legend>li]:rounded-sm [&_.guide-legend>li]:transition-[background-color,box-shadow] [&_.guide-legend>li]:duration-(--dur-instant) [&_.guide-legend>li]:ease-standard ' +
-  '[&_[data-guide-target]+span]:ring-primary-highlight [&_[data-guide-target]+span]:transition-shadow [&_[data-guide-target]+span]:duration-(--dur-instant) ' +
   "[&:has([data-guide-target='1']:hover,[data-guide-target='1']_:focus-visible,.guide-legend>li:nth-child(1):hover)_.guide-legend>li:nth-child(1)]:bg-primary-light " +
   "[&:has([data-guide-target='1']:hover,[data-guide-target='1']_:focus-visible,.guide-legend>li:nth-child(1):hover)_.guide-legend>li:nth-child(1)]:shadow-[0_0_0_6px_var(--color-primary-light)] " +
   "[&:has([data-guide-target='1']:hover,[data-guide-target='1']_:focus-visible,.guide-legend>li:nth-child(1):hover)_[data-guide-target='1']]:ring-2 " +
-  "[&:has([data-guide-target='1']:hover,[data-guide-target='1']_:focus-visible,.guide-legend>li:nth-child(1):hover)_[data-guide-target='1']+span]:ring-4 " +
   "[&:has([data-guide-target='2']:hover,[data-guide-target='2']_:focus-visible,.guide-legend>li:nth-child(2):hover)_.guide-legend>li:nth-child(2)]:bg-primary-light " +
   "[&:has([data-guide-target='2']:hover,[data-guide-target='2']_:focus-visible,.guide-legend>li:nth-child(2):hover)_.guide-legend>li:nth-child(2)]:shadow-[0_0_0_6px_var(--color-primary-light)] " +
   "[&:has([data-guide-target='2']:hover,[data-guide-target='2']_:focus-visible,.guide-legend>li:nth-child(2):hover)_[data-guide-target='2']]:ring-2 " +
-  "[&:has([data-guide-target='2']:hover,[data-guide-target='2']_:focus-visible,.guide-legend>li:nth-child(2):hover)_[data-guide-target='2']+span]:ring-4 " +
   "[&:has([data-guide-target='3']:hover,[data-guide-target='3']_:focus-visible,.guide-legend>li:nth-child(3):hover)_.guide-legend>li:nth-child(3)]:bg-primary-light " +
   "[&:has([data-guide-target='3']:hover,[data-guide-target='3']_:focus-visible,.guide-legend>li:nth-child(3):hover)_.guide-legend>li:nth-child(3)]:shadow-[0_0_0_6px_var(--color-primary-light)] " +
-  "[&:has([data-guide-target='3']:hover,[data-guide-target='3']_:focus-visible,.guide-legend>li:nth-child(3):hover)_[data-guide-target='3']]:ring-2 " +
-  "[&:has([data-guide-target='3']:hover,[data-guide-target='3']_:focus-visible,.guide-legend>li:nth-child(3):hover)_[data-guide-target='3']+span]:ring-4";
+  "[&:has([data-guide-target='3']:hover,[data-guide-target='3']_:focus-visible,.guide-legend>li:nth-child(3):hover)_[data-guide-target='3']]:ring-2";
 
 export const Linked: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <div className={LINKED}>{children}</div>
