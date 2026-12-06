@@ -28,15 +28,17 @@ export function buildGroupComparisonCsv(result: GroupComparisonResult): string {
   ];
   for (const group of result.groups) {
     rows.push([`${group.name} - Total Members`, String(group.memberCount)]);
-    rows.push([`${group.name} - Unique Only`, String(result.uniqueMembers[group.id]?.length ?? 0)]);
+    const unique = result.uniqueMembers[group.id];
+    if (unique) rows.push([`${group.name} - Unique Only`, String(unique.length)]);
   }
-  // Pair rows only when the result carries pair counts: a missing count is left
-  // out of the file, never written as 0.
+  // A count the result does not carry is left out of the file, never written as 0:
+  // the whole pair block when there is no matrix, and any single pair it lacks.
   const overlap = result.pairwiseOverlap;
   if (result.groups.length > 2 && overlap) {
     result.groups.forEach((a, i) => {
       for (const b of result.groups.slice(i + 1)) {
-        rows.push([`${a.name} & ${b.name} - Shared`, String(overlap[a.id][b.id])]);
+        const shared = overlap[a.id]?.[b.id];
+        if (shared !== undefined) rows.push([`${a.name} & ${b.name} - Shared`, String(shared)]);
       }
     });
   }

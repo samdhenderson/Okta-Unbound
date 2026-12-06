@@ -48,4 +48,26 @@ describe('buildGroupComparisonCsv', () => {
     const csv = buildGroupComparisonCsv({ ...threeGroupResult, pairwiseOverlap: undefined });
     expect(csv).not.toContain('- Shared');
   });
+
+  it('leaves out one pair the matrix lacks and keeps the rest', () => {
+    const [a, b, c] = threeGroupResult.groups;
+    const csv = buildGroupComparisonCsv({
+      ...threeGroupResult,
+      pairwiseOverlap: { [a.id]: { [b.id]: 30 }, [b.id]: { [a.id]: 30 } },
+    });
+    expect(csv).toContain(`${a.name} & ${b.name} - Shared,30`);
+    expect(csv).not.toContain(`${a.name} & ${c.name} - Shared`);
+    expect(csv).not.toContain(`${b.name} & ${c.name} - Shared`);
+    expect(csv).not.toContain('undefined');
+  });
+
+  it("leaves out a group's unique-only row when the result has no list for it", () => {
+    const [a, b] = twoGroupResult.groups;
+    const csv = buildGroupComparisonCsv({
+      ...twoGroupResult,
+      uniqueMembers: { [a.id]: twoGroupResult.uniqueMembers[a.id] },
+    });
+    expect(csv).toContain(`${a.name} - Unique Only,`);
+    expect(csv).not.toContain(`${b.name} - Unique Only`);
+  });
 });
