@@ -10,7 +10,9 @@ consumer inherits these semantics without re-implementing them.
 - `role="dialog"` and `aria-modal="true"` (ARIA attributes, which tell a screen reader what an element
   is) on the dialog box, with `aria-labelledby` pointing at the title.
 - **Focus trap.** Focus moves into the modal on open (autofocus the primary action or first
-  field), cycles within it on Tab, and is restored to the trigger on close.
+  field), cycles within it on Tab, and is restored to the trigger on close. The opening
+  focus is taken with `preventScroll`: the overlay is fixed over its host, so there is
+  nothing to scroll to, and a host that scrolls (the guide) keeps its place.
 - **Escape closes**, as do the overlay click and the X button, except for a guarded close.
 
 **Focus restores before the exit animation, not after it.** Focus returns to the trigger

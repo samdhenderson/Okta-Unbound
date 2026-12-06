@@ -116,6 +116,18 @@ describe.each(configurations)('Modal accessibility ($name)', ({ mount, expectBra
     expect(document.activeElement).not.toBe(document.body);
   });
 
+  it('takes focus on open without asking the browser to scroll to it', () => {
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    try {
+      renderModal(mount);
+      expect(screen.getByRole('dialog').contains(document.activeElement)).toBe(true);
+      expect(focus).toHaveBeenCalledTimes(1);
+      expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+    } finally {
+      focus.mockRestore();
+    }
+  });
+
   it('traps Tab focus inside the dialog', async () => {
     const user = userEvent.setup();
     const { container, layer } = renderModal(mount);

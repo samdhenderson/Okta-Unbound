@@ -30,6 +30,11 @@ export interface UseFocusReturnOptions {
    * where it was.
    */
   initialFocus?: () => HTMLElement | null | undefined;
+  /**
+   * Take the opening focus without scrolling the page to it. For an overlay that is
+   * already in view by construction (`Modal`), wherever a host has placed it.
+   */
+  preventScroll?: boolean;
 }
 
 /**
@@ -43,7 +48,7 @@ export interface UseFocusReturnOptions {
 export function useFocusReturn(active: boolean, options: UseFocusReturnOptions): void {
   const open = useEffectEvent((): HTMLElement | null => {
     const opener = options.returnTo?.current ?? (document.activeElement as HTMLElement | null);
-    options.initialFocus?.()?.focus();
+    options.initialFocus?.()?.focus({ preventScroll: options.preventScroll === true });
     return opener;
   });
 

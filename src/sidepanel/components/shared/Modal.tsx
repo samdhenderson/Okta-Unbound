@@ -15,6 +15,7 @@
  *   stacking context, `overflow` or `transform` can affect it. It shares `z-50` with the
  *   `ActivityBar`, where DOM order decides what paints on top.
  * - With no layer declared (a component test or a story) the overlay renders in place.
+ * - The opening focus never scrolls: it is taken with `preventScroll`.
  *
  * @see docs/ux-guidelines.md
  */
@@ -216,6 +217,9 @@ const Modal: React.FC<ModalProps> = ({
       const panel = panelRef.current;
       return panel?.querySelector<HTMLElement>(FOCUSABLE) ?? panel;
     },
+    // The overlay is fixed over its host, so there is nothing to scroll to. A host
+    // that contains it in a page (the guide's stage) must not have its scroll taken.
+    preventScroll: true,
   });
 
   const handleKeyDown = useCallback(

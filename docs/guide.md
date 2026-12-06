@@ -252,8 +252,9 @@ the way down the screen, because a pinned scene runs to several screens.
 
 - **A resize keeps the reader's place** (`useKeepPlace`): a section and a fraction through
   it, restored after the window changes shape.
-- **A scene never mounts a dialog open on page load**, because an open dialog takes focus
-  and the page scrolls to it. It opens when the scene is reached (History's Undo).
+- **A scene never mounts a dialog open on page load**, because an open dialog takes focus.
+  It opens when the scene is reached (History's Undo), and `Modal` focuses with
+  `preventScroll`, so the page never moves.
 - **Entrances are tied to the scroll** where the browser has scroll timelines, on the guide
   page only (`data-guide-page`, set by `main.tsx`) and never under `data-motion="off"`.
   Every range ends inside `entry`, because the last piece on a page can never be scrolled

@@ -78,8 +78,7 @@ const HistoryChapter: React.FC = () => {
     setOpen((current) => (current === actionId ? null : actionId));
   // Open when the reader reaches the scene, so the dialog is what the scene
   // shows; Cancel closes it and Undo on the row brings it back. Not on page
-  // load: an open dialog takes focus, and focus a few screens down scrolls the
-  // page to it.
+  // load: an open dialog takes focus from wherever the reader is.
   const [undoing, setUndoing] = useState<UndoAction | null>(null);
   const opensOnArrival = useCallback((node: HTMLElement | null) => {
     if (!node) return;
