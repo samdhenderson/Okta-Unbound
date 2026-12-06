@@ -6,7 +6,7 @@
  * plus a "Clear all" action. Renders nothing when no filters are active.
  */
 import React from 'react';
-import { IconButton } from '../shared';
+import { IconButton, TextLink } from '../shared';
 import Icon from '../shared/Icon';
 import type { MemberFilter } from './memberAnalytics';
 
@@ -44,15 +44,9 @@ const ActiveFilterChips: React.FC<ActiveFilterChipsProps> = ({ filters, onRemove
           </IconButton>
         </span>
       ))}
-      {/* Raw <button>: a chromeless text link, with no shared `TextLink` primitive
-          yet (docs/components.md, "awaiting a new shared primitive"). */}
-      <button
-        type="button"
-        onClick={onClearAll}
-        className="text-xs text-primary-text hover:underline ml-1"
-      >
+      <TextLink size="sm" weight="regular" onClick={onClearAll} className="ml-1">
         Clear all
-      </button>
+      </TextLink>
     </div>
   );
 };

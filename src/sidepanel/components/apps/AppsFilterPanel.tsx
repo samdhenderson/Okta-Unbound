@@ -16,7 +16,7 @@
  * @see docs/component-primitives.md
  */
 import React from 'react';
-import { FilterPill, SortPill } from '../shared';
+import { FilterPill, SortPill, TextLink } from '../shared';
 import {
   computeActiveAppFilterCount,
   type AppFilterState,
@@ -112,15 +112,9 @@ const AppsFilterPanel: React.FC<AppsFilterPanelProps> = ({
   <div className="animate-rise-in space-y-(--sp-field) rounded-md border border-neutral-200 bg-white p-(--sp-card)">
     {activeFilterCount > 0 && (
       <div className="flex justify-end">
-        {/* §3 exception: chromeless text-link — no shared text-link primitive yet
-            (the same call GroupFilterPanel's "Clear all" makes). */}
-        <button
-          type="button"
-          onClick={onClearFilters}
-          className="press text-xs text-primary-text hover:underline"
-        >
+        <TextLink size="sm" weight="regular" onClick={onClearFilters}>
           Clear all
-        </button>
+        </TextLink>
       </div>
     )}
 

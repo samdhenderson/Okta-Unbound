@@ -36,20 +36,6 @@ const HAND_DIALOG = {
 };
 const restrict = (...selectors) => ({ 'no-restricted-syntax': ['error', ...selectors] });
 
-// Files written before a rule was enforced. Each list may only shrink: convert a
-// file, then remove it here. Do not add to them.
-const RAW_CONTROL_EXCEPTIONS = [
-  'src/sidepanel/components/RuleCard.tsx',
-  'src/sidepanel/components/RuleImpactModal.tsx',
-  'src/sidepanel/components/apps/AppsFilterPanel.tsx',
-  'src/sidepanel/components/groups/GroupFilterPanel.tsx',
-  'src/sidepanel/components/members/ActiveFilterChips.tsx',
-  'src/sidepanel/components/selection/run/ComposeField.tsx',
-  'src/sidepanel/components/users/ProfileEditCell.tsx',
-  'src/sidepanel/components/users/UserSearchResults.tsx',
-  'src/sidepanel/components/users/comparison/ComparisonOverviewTab.tsx',
-];
-
 export default [
   {
     ignores: ['dist/**', 'node_modules/**', '.github/**', 'docs/**'],
@@ -173,10 +159,6 @@ export default [
     files: ['src/**/*.tsx'],
     ignores: ['src/sidepanel/components/shared/**', '**/*.test.tsx', '**/*.stories.tsx'],
     rules: restrict(SCHEDULER_BYPASS, FAN_OUT, RAW_CONTROL, HAND_DIALOG),
-  },
-  {
-    files: RAW_CONTROL_EXCEPTIONS,
-    rules: restrict(SCHEDULER_BYPASS, FAN_OUT, HAND_DIALOG),
   },
   // Grandfathered holders of raw `chrome.tabs.sendMessage` (see the guard above).
   // Sanctioned (keeps raw access): apiScheduler.ts (the rate-limited path's own

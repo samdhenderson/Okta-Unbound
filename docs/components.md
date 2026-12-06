@@ -115,9 +115,8 @@ list was rendering. Page-level verbs belong to the verb strip, never flex-wrappe
 
 ## Documented raw-control exceptions
 
-ESLint enforces the raw-control rule outside `components/shared`. The files written before it are listed in
-`eslint.config.js` as `RAW_CONTROL_EXCEPTIONS`, and that list only shrinks: convert a file, then remove it
-there. A call site not on the list has no exception.
+ESLint enforces the raw-control rule outside `components/shared`, and no file outside that folder has an
+exception.
 
 Inside `components/shared` a raw element is acceptable only where the semantics fit no `Button` variant.
 `FilterToggle` is a raw `<button>` because its active wash maps onto no variant and `Button` emits

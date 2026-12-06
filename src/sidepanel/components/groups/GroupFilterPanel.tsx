@@ -13,7 +13,7 @@
  */
 import React from 'react';
 import type { Dispatch, SetStateAction } from 'react';
-import { FilterPill, SortPill } from '../shared';
+import { FilterPill, IconButton, SortPill, TextLink } from '../shared';
 import Icon from '../shared/Icon';
 import {
   GROUP_PUSH_OPTIONS,
@@ -60,8 +60,7 @@ interface GroupFilterPanelProps {
 /**
  * The expandable filter panel: active-filter chips, the type/size/push/rule grid,
  * the push-target-app row, and the sort row. Filters route through the shared
- * `FilterPill` and sorts through `SortPill`. Two controls stay raw as documented
- * exceptions: the "Clear all" text-link and the chip's close button.
+ * `FilterPill` and sorts through `SortPill`.
  */
 const GroupFilterPanel: React.FC<GroupFilterPanelProps> = ({
   activeFilterCount,
@@ -101,14 +100,9 @@ const GroupFilterPanel: React.FC<GroupFilterPanelProps> = ({
           {chips.map((chip) => (
             <FilterChip key={chip.axis} label={chip.label} onRemove={clearAxis[chip.axis]} />
           ))}
-          {/* §3 exception: chromeless text-link — no shared text-link primitive. */}
-          <button
-            type="button"
-            onClick={clearFilters}
-            className="press text-xs text-primary-text hover:underline ml-1"
-          >
+          <TextLink size="sm" weight="regular" onClick={clearFilters} className="ml-1">
             Clear all
-          </button>
+          </TextLink>
         </div>
       )}
 
@@ -237,22 +231,19 @@ const GroupFilterPanel: React.FC<GroupFilterPanelProps> = ({
   );
 };
 
-/**
- * Small chip for showing an active filter, with a remove button. A documented
- * shared-component exception: no matching `x` glyph in the Icon registry, and
- * `IconButton` is `rounded-md` where this chip is `rounded-full`.
- */
+/** Small chip for showing an active filter, with a remove button. */
 const FilterChip: React.FC<{ label: string; onRemove: () => void }> = ({ label, onRemove }) => (
   <span className="inline-flex items-center gap-1 px-2 py-1 bg-primary-light text-primary-text rounded-full text-xs font-medium border border-primary-highlight">
     {label}
-    <button
-      type="button"
+    <IconButton
+      label={`Remove ${label}`}
       onClick={onRemove}
-      aria-label={`Remove ${label}`}
-      className="press p-0.5 hover:bg-primary-highlight rounded-full"
+      variant="ghost"
+      size="sm"
+      className="rounded-full"
     >
       <Icon type="close" size="xs" />
-    </button>
+    </IconButton>
   </span>
 );
 

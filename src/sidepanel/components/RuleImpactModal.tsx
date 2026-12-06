@@ -26,6 +26,7 @@ import IconButton from './shared/IconButton';
 import LoadingSpinner from './shared/LoadingSpinner';
 import StatCard from './shared/StatCard';
 import Icon from './shared/Icon';
+import TextLink from './shared/TextLink';
 import AlertMessage from './shared/AlertMessage';
 import Eyebrow from './shared/Eyebrow';
 import type { RuleImpactSummary, TargetGroupImpact } from '../../shared/membership/ruleImpact';
@@ -92,24 +93,22 @@ const TargetGroupRow: React.FC<{
       }`}
     >
       <div className="flex items-center justify-between gap-3 px-(--sp-row-x) py-(--sp-row-y)">
-        {/* Group name — deep-links to the Groups tab when navigation is wired.
-            §3 exception — raw <button>: this is a name-plus-icon link, not a text
-            CTA, so `Button`'s centred layout doesn't fit. */}
+        {/* The group name opens the group in the Groups tab when navigation is wired. */}
         {onNavigateToGroup ? (
-          <button
-            type="button"
-            onClick={() => onNavigateToGroup(group.groupId)}
-            title="View this group in the Groups tab"
-            className="press press-subtle min-w-0 text-left hover:opacity-80"
-          >
-            <span className="flex items-center gap-1.5 min-w-0">
-              <p className="text-sm font-medium text-neutral-900 truncate">{group.groupName}</p>
+          <div className="min-w-0">
+            <TextLink
+              tone="neutral"
+              onClick={() => onNavigateToGroup(group.groupId)}
+              title="View this group in the Groups tab"
+              className="max-w-full gap-1.5"
+            >
+              <span className="truncate text-neutral-900">{group.groupName}</span>
               <Icon type="chevron-right" size="xs" className="text-neutral-400 shrink-0" />
-            </span>
+            </TextLink>
             <p className="text-xs text-neutral-500">
               {group.memberCount.toLocaleString()} {pluralNoun(group.memberCount, 'member')}
             </p>
-          </button>
+          </div>
         ) : (
           <div className="min-w-0">{memberLine}</div>
         )}

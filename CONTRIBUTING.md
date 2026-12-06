@@ -108,9 +108,8 @@ change. The linked doc owns each rule and gives the reasoning.
 - **No raw `ms` values or `cubic-bezier()`.** Use the motion tokens (`--dur-*`,
   `--ease-*`) ([docs/motion.md](./docs/motion.md)).
 - **Never hand-roll a `<button>`, `<input>`, `<select>` or `<textarea>`.** Import
-  it from the `components/shared` barrel. ESLint enforces it. Files written before
-  the rule are listed in `eslint.config.js`, and that list only shrinks
-  ([docs/components.md](./docs/components.md)).
+  it from the `components/shared` barrel. ESLint enforces it, with no
+  per-file exceptions ([docs/components.md](./docs/components.md)).
 - **Never hand-roll a list-row container.** Use the shared `ListRow` (`density`,
   `state`, `as`). Row interiors follow the typography contract in
   [docs/component-primitives.md](./docs/component-primitives.md).

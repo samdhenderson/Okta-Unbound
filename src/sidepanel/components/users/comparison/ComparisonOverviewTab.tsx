@@ -10,6 +10,7 @@
  */
 import React from 'react';
 import Icon from '../../shared/Icon';
+import TextLink from '../../shared/TextLink';
 import CauseWorklist from './CauseWorklist';
 import type { AccessCause } from './accessCause';
 import type { ClauseGroupReference } from '../../../../shared/rules/explainExpression';
@@ -173,16 +174,10 @@ const OverviewCard: React.FC<OverviewCardProps> = ({
           </span>
           <h4 className="text-sm font-semibold text-neutral-900">{heading}</h4>
         </div>
-        {/* `.press`: a chromeless text link with no other pointer-down feedback.
-            Awaiting a shared `TextLink` primitive (docs/components.md). */}
-        <button
-          onClick={onJump}
-          className="press flex items-center gap-1 rounded-sm text-xs font-semibold text-primary-text hover:text-primary-dark"
-          style={{ fontFamily: 'var(--font-heading)' }}
-        >
+        <TextLink size="sm" weight="semibold" onClick={onJump} className="gap-1">
           View details
           <Icon type="chevron-right" size="xs" />
-        </button>
+        </TextLink>
       </div>
 
       <ProportionStack onlyContext={onlyContext} shared={shared} onlyCompared={onlyCompared} />
