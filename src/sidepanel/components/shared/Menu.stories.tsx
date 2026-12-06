@@ -71,7 +71,7 @@ const Harness: React.FC = () => {
 
 /** The ⋯ overflow menu: verbs for one row, opening in flow below it. */
 const meta = {
-  title: 'Shared/Menu',
+  title: 'Components/Design system/Menu',
   component: Menu,
   tags: ['autodocs'],
   parameters: {

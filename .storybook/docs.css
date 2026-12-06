@@ -1,0 +1,355 @@
+/*
+ * The docs pages' look: a white reading card on the app's canvas grey, set in
+ * Inter and Roboto Mono, with blue only for links and the page rail's marker.
+ * Scoped to `.sbdocs-content` and the "On this page" rail; stories are not touched.
+ * Values are the token variables `main.ts` writes into the preview head. The size
+ * steps follow the app's type scale (docs/design-system.md, "Typography"),
+ * extended upward for page titles. docs/docs-site.md, "Theme and brand".
+ */
+
+.sbdocs-wrapper {
+  --measure: 46rem;
+  --measure-wide: 64rem;
+  --docs-radius: 0.375rem;
+  background: var(--color-canvas);
+  padding: 24px 32px 48px;
+}
+
+/* ---------- Reading card ---------- */
+/* Every page is the same card, so the column does not change width from page to
+   page. Prose, tables, code and components all fill it: about 75 characters a line. */
+.sbdocs-content.sbdocs {
+  max-width: calc(var(--measure) + 96px);
+  box-sizing: border-box;
+  padding: 32px 48px 40px;
+  background: white;
+  border: 1px solid var(--color-neutral-200);
+  border-radius: var(--docs-radius);
+  color: var(--color-neutral-700);
+  font-family: var(--font-primary);
+}
+
+/* ---------- Headings ---------- */
+.sbdocs-content.sbdocs :where(h1, h2, h3, h4, h5, h6):not(.sb-unstyled, .sb-unstyled *) {
+  color: var(--color-neutral-900);
+  font-family: var(--font-primary);
+  font-weight: 600;
+  text-wrap: balance;
+}
+.sbdocs-content.sbdocs h1:not(.sb-unstyled, .sb-unstyled *) {
+  margin: 0 0 12px;
+  font-size: 30px;
+  line-height: 38px;
+  letter-spacing: -0.02em;
+  border: 0;
+}
+.sbdocs-content.sbdocs h2:not(.sb-unstyled, .sb-unstyled *) {
+  margin: 40px 0 12px;
+  padding: 28px 0 0;
+  border-top: 1px solid var(--color-neutral-200);
+  border-bottom: 0;
+  font-size: 20px;
+  line-height: 28px;
+  letter-spacing: -0.01em;
+}
+.sbdocs-content.sbdocs h3:not(.sb-unstyled, .sb-unstyled *) {
+  margin: 28px 0 8px;
+  font-size: 16px;
+  line-height: 24px;
+}
+.sbdocs-content.sbdocs :where(h4, h5, h6):not(.sb-unstyled, .sb-unstyled *) {
+  margin: 24px 0 8px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.sbdocs-content.sbdocs :where(h5, h6):not(.sb-unstyled, .sb-unstyled *) {
+  color: var(--color-neutral-600);
+}
+/* Heading anchors Storybook adds: keep the text neutral, not link-blue. */
+.sbdocs-content.sbdocs :where(h1, h2, h3, h4, h5, h6) a:not(.sb-unstyled, .sb-unstyled *) {
+  color: inherit;
+}
+
+/* ---------- Prose ---------- */
+.sbdocs-content.sbdocs :where(p, li):not(.sb-unstyled, .sb-unstyled *) {
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--color-neutral-700);
+}
+.sbdocs-content.sbdocs p:not(.sb-unstyled, .sb-unstyled *) {
+  margin: 0 0 16px;
+}
+.sbdocs-content.sbdocs :where(ul, ol):not(.sb-unstyled, .sb-unstyled *) {
+  margin: 0 0 16px;
+  padding-left: 20px;
+}
+.sbdocs-content.sbdocs li:not(.sb-unstyled, .sb-unstyled *) {
+  margin: 0 0 8px;
+  padding-left: 4px;
+}
+.sbdocs-content.sbdocs li:not(.sb-unstyled, .sb-unstyled *)::marker {
+  color: var(--color-neutral-400);
+}
+.sbdocs-content.sbdocs :where(strong, b):not(.sb-unstyled, .sb-unstyled *) {
+  font-weight: 600;
+  color: var(--color-neutral-900);
+}
+.sbdocs-content.sbdocs a:not(.sb-unstyled, .sb-unstyled *) {
+  color: var(--color-primary-text);
+  text-underline-offset: 2px;
+}
+.sbdocs-content.sbdocs hr:not(.sb-unstyled, .sb-unstyled *) {
+  height: 0;
+  margin: 40px 0;
+  border: 0;
+  border-top: 1px solid var(--color-neutral-200);
+}
+/* The rule is the divider: a heading right under it drops its own rule and the
+   space above it, so the two never stack or touch. The hr's margin is the gap. */
+.sbdocs-content.sbdocs hr + :where(h1, h2, h3, h4, h5, h6):not(.sb-unstyled, .sb-unstyled *) {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+/* ---------- Blockquotes ---------- */
+.sbdocs-content.sbdocs blockquote:not(.sb-unstyled, .sb-unstyled *) {
+  margin: 0 0 16px;
+  padding: 4px 0 4px 16px;
+  border: 0;
+  border-left: 3px solid var(--color-neutral-300);
+  color: var(--color-neutral-600);
+}
+.sbdocs-content.sbdocs blockquote > :last-child:not(.sb-unstyled, .sb-unstyled *) {
+  margin-bottom: 0;
+}
+
+/* ---------- Code ---------- */
+.sbdocs-content.sbdocs :where(code, kbd, samp):not(.sb-unstyled, .sb-unstyled *) {
+  font-family: var(--font-mono);
+}
+.sbdocs-content.sbdocs :not(pre) > code:not(.sb-unstyled, .sb-unstyled *) {
+  padding: 0 3px;
+  border: 1px solid var(--color-neutral-100);
+  border-radius: var(--docs-radius);
+  background: var(--color-neutral-50);
+  color: var(--color-neutral-900);
+  font-size: 0.86em;
+  line-height: inherit;
+  overflow-wrap: anywhere;
+}
+.sbdocs-content.sbdocs h2 :not(pre) > code:not(.sb-unstyled, .sb-unstyled *) {
+  font-size: 0.8em;
+}
+.sbdocs-content.sbdocs pre:not(.prismjs):not(.sb-unstyled, .sb-unstyled *) {
+  max-width: 100%;
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border: 1px solid var(--color-neutral-200);
+  border-radius: var(--docs-radius);
+  background: var(--color-neutral-50);
+  font-size: 13px;
+  line-height: 20px;
+  overflow-x: auto;
+}
+.sbdocs-content.sbdocs pre:not(.prismjs) code:not(.sb-unstyled, .sb-unstyled *) {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: inherit;
+  color: var(--color-neutral-900);
+}
+
+/* Fenced code is Storybook's Source block (Prism); frame it like `pre`. */
+.sbdocs-content.sbdocs .docblock-source {
+  max-width: 100%;
+  margin: 0 0 16px;
+  border: 1px solid var(--color-neutral-200);
+  border-radius: var(--docs-radius);
+  background: var(--color-neutral-50);
+  box-shadow: none;
+  overflow: hidden;
+}
+.sbdocs-content.sbdocs .docblock-source pre {
+  background: none;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+/* ---------- Tables ---------- */
+.sbdocs-content.sbdocs table:not(.docblock-argstable):not(.sb-unstyled, .sb-unstyled *) {
+  width: 100%;
+  margin: 0 0 24px;
+  border-collapse: collapse;
+  border-spacing: 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+.sbdocs-content.sbdocs
+  table:not(.docblock-argstable)
+  :where(th, td):not(.sb-unstyled, .sb-unstyled *) {
+  padding: 10px 12px;
+  border: 0;
+  border-bottom: 1px solid var(--color-neutral-200);
+  background: none;
+  color: var(--color-neutral-700);
+  text-align: left;
+  vertical-align: top;
+}
+.sbdocs-content.sbdocs table:not(.docblock-argstable) th:not(.sb-unstyled, .sb-unstyled *) {
+  border-bottom-color: var(--color-neutral-300);
+  color: var(--color-neutral-900);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.025em;
+  text-transform: uppercase;
+}
+.sbdocs-content.sbdocs table:not(.docblock-argstable) tr:not(.sb-unstyled, .sb-unstyled *) {
+  border: 0;
+  background: none;
+}
+.sbdocs-content.sbdocs
+  table:not(.docblock-argstable)
+  tbody
+  tr:hover
+  td:not(.sb-unstyled, .sb-unstyled *) {
+  background: var(--color-neutral-50);
+}
+.sbdocs-content.sbdocs
+  table:not(.docblock-argstable)
+  td
+  > :last-child:not(.sb-unstyled, .sb-unstyled *) {
+  margin-bottom: 0;
+}
+
+/* ---------- The "On this page" rail ---------- */
+/* `nav` in each selector lifts it over Storybook's own rail rules. The marker is
+   drawn on the active link, not the item, so a section with sub-entries does not
+   light the whole list. */
+.sbdocs-toc--custom,
+.sbdocs-toc--custom nav {
+  width: 12rem;
+}
+.sbdocs-toc--custom nav {
+  font-family: var(--font-primary);
+}
+.sbdocs-toc--custom nav h2:not(.sb-sr-only) {
+  margin: 0 0 8px;
+  padding-left: 12px;
+  color: var(--color-neutral-600);
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  letter-spacing: 0.025em;
+  text-transform: uppercase;
+}
+.sbdocs-toc--custom nav .toc-list {
+  border-left-color: var(--color-neutral-200);
+}
+.sbdocs-toc--custom nav .toc-list-item {
+  margin-left: 0;
+  padding: 0;
+}
+.sbdocs-toc--custom nav .toc-list-item::before,
+.sbdocs-toc--custom nav .toc-list-item.is-active-li::before {
+  opacity: 0;
+}
+.sbdocs-toc--custom nav .toc-list-item > a {
+  position: relative;
+  display: block;
+  padding: 5px 10px 5px 12px;
+  color: var(--color-neutral-600);
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 400;
+}
+.sbdocs-toc--custom nav .toc-list-item > a:hover {
+  color: var(--color-neutral-900);
+}
+.sbdocs-toc--custom nav .toc-list-item > a.is-active-link {
+  color: var(--color-primary-text);
+  font-weight: 600;
+}
+.sbdocs-toc--custom nav .toc-list-item > a.is-active-link::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -2px;
+  border-left: 2px solid var(--color-primary);
+}
+
+/* A code span in a table cell wraps at its spaces like the text around it, and a
+   column is never squeezed narrower than its longest name, so a path or an
+   identifier is not cut mid-word. Dense tables (five
+   columns or more) are set a step smaller. */
+.sbdocs-content.sbdocs
+  table:not(.docblock-argstable)
+  :where(th, td)
+  code:not(.sb-unstyled, .sb-unstyled *) {
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+.sbdocs-content.sbdocs
+  table:not(.docblock-argstable):has(th:nth-child(5)):not(.sb-unstyled, .sb-unstyled *) {
+  font-size: 13px;
+}
+.sbdocs-content.sbdocs
+  table:not(.docblock-argstable):has(th:nth-child(5))
+  :where(th, td):not(.sb-unstyled, .sb-unstyled *) {
+  padding: 10px 8px;
+}
+
+/* A page with a dense table (five columns or more) gets a wider card so the
+   table has room. Its running text keeps the standard column, so a line of
+   prose is the same length on every page. */
+.sbdocs-content.sbdocs:has(.doc-table-scroll th:nth-child(5)) {
+  max-width: calc(var(--measure-wide) + 96px);
+}
+.sbdocs-content.sbdocs:has(.doc-table-scroll th:nth-child(5))
+  :where(p, ul, ol, dl, blockquote, h1, h2, h3, h4, h5, h6, pre, .docblock-source):not(
+    td *,
+    th *,
+    li *,
+    blockquote *,
+    .sb-unstyled,
+    .sb-unstyled *
+  ) {
+  max-width: var(--measure);
+}
+
+/* A table that still cannot fit scrolls sideways inside the card. */
+.sbdocs-content.sbdocs .doc-table-scroll {
+  max-width: 100%;
+  margin: 0 0 24px;
+  overflow-x: auto;
+}
+.sbdocs-content.sbdocs .doc-table-scroll > table {
+  margin-bottom: 0;
+}
+
+/* A link that is only a code span shows as link-coloured code, with no underline
+   drawn through the chip's padding. */
+.sbdocs-content.sbdocs a:has(> code:only-child):not(.sb-unstyled, .sb-unstyled *) {
+  text-decoration: none;
+}
+.sbdocs-content.sbdocs a > code:only-child:not(.sb-unstyled, .sb-unstyled *) {
+  color: var(--color-primary-text);
+}
+
+/* A page with no h2 or h3 has nothing to list, so its rail's title is hidden too. */
+.sbdocs-toc--custom nav:not(:has(.toc-list-item)) {
+  display: none;
+}
+
+/* ---------- Narrow windows ---------- */
+/* On a phone the card's desktop padding would leave half the screen for text. */
+@media (max-width: 40rem) {
+  .sbdocs-wrapper {
+    padding: 8px 8px 32px;
+  }
+  .sbdocs-content.sbdocs {
+    padding: 20px 16px 28px;
+  }
+}

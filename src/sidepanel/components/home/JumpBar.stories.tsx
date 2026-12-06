@@ -34,7 +34,7 @@ const USER: JumpResult = {
 };
 
 const meta = {
-  title: 'Home/JumpBar',
+  title: 'Components/App screens/Home/JumpBar',
   component: JumpBar,
   parameters: {
     // heading-order disabled: the "nothing matched" `EmptyState` renders an `h3`

@@ -47,7 +47,7 @@ const referencingRules: FormattedRule[] = [
 ];
 
 const meta = {
-  title: 'Groups/GroupRulesSection',
+  title: 'Components/App screens/Groups/GroupRulesSection',
   component: GroupRulesSection,
   tags: ['autodocs'],
   parameters: {

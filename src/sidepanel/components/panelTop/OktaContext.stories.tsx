@@ -10,7 +10,7 @@ const stateOf = (input: Partial<OktaContextInput>) =>
 
 /** The chrome bar's Okta context: the live Okta tab, in words, on a blue pill. */
 const meta = {
-  title: 'Sidepanel/PanelTop/OktaContext',
+  title: 'Components/App screens/Sidepanel/PanelTop/OktaContext',
   component: OktaContext,
   tags: ['autodocs'],
   parameters: {

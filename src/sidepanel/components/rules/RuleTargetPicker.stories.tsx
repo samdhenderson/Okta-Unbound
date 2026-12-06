@@ -7,7 +7,7 @@ const ENG = '00gFAKE00000000ENG01';
 
 /** The inline group picker under the rule card's edit-mode rows. */
 const meta = {
-  title: 'Rules/RuleTargetPicker',
+  title: 'Components/App screens/Rules/RuleTargetPicker',
   component: RuleTargetPicker,
   tags: ['autodocs'],
   parameters: {

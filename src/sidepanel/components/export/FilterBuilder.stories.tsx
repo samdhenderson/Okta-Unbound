@@ -47,7 +47,7 @@ function propsFor(draft: FilterDraft): FilterBuilderProps {
  * and the raw expression behind Advanced.
  */
 const meta = {
-  title: 'Export/FilterBuilder',
+  title: 'Components/App screens/Export/FilterBuilder',
   component: FilterBuilder,
   tags: ['autodocs'],
   parameters: {

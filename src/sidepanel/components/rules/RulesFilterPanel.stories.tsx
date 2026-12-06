@@ -22,7 +22,7 @@ const applyFilter = (status: RuleStatusFilter, show: RuleShowFilter) =>
 
 /** The Rules rung's disclosed filter panel: the Status and Show axes and the sort order. */
 const meta = {
-  title: 'Rules/RulesFilterPanel',
+  title: 'Components/App screens/Rules/RulesFilterPanel',
   component: RulesFilterPanel,
   tags: ['autodocs'],
   parameters: {

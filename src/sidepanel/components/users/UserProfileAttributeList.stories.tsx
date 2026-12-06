@@ -107,7 +107,7 @@ const ruleReads: ProfileRuleReads = {
 
 /** One category block of profile attributes, in the admin's chosen layout. */
 const meta = {
-  title: 'Users/UserProfileAttributeList',
+  title: 'Components/App screens/Users/UserProfileAttributeList',
   component: UserProfileAttributeList,
   tags: ['autodocs'],
   parameters: {

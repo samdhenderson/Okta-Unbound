@@ -5,7 +5,7 @@ import { fixtureAttributes, fixtureConfig } from './profileDisplayStoryFixture';
 
 /** Customize mode's body and its footer bar. */
 const meta = {
-  title: 'Users/ProfileDisplayEditor',
+  title: 'Components/App screens/Users/ProfileDisplayEditor',
   component: ProfileDisplayEditor,
   tags: ['autodocs'],
   parameters: {

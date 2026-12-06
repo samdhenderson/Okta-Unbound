@@ -18,7 +18,7 @@ import {
 } from './storyFixtures';
 
 const meta = {
-  title: 'Qualification/RuleUserReport',
+  title: 'Components/App screens/Qualification/RuleUserReport',
   component: RuleUserReport,
   tags: ['autodocs'],
   parameters: {

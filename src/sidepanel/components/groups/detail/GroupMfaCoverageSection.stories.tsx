@@ -50,7 +50,7 @@ const noFactorResults = new Map<string, MemberMfaResult>(
 );
 
 const meta = {
-  title: 'Groups/GroupMfaCoverageSection',
+  title: 'Components/App screens/Groups/GroupMfaCoverageSection',
   component: GroupMfaCoverageSection,
   tags: ['autodocs'],
   parameters: {

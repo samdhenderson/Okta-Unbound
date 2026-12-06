@@ -55,7 +55,7 @@ const resolvedEntries: TargetEntry[] = [
  * why, never dropped.
  */
 const meta = {
-  title: 'Shared/BulkTargetList',
+  title: 'Components/Design system/BulkTargetList',
   component: BulkTargetList,
   tags: ['autodocs'],
   parameters: {

@@ -17,7 +17,7 @@ import { readActivityOf } from '../../entityActivity/entityActivity.fixtures';
 
 /** The App Detail view pushed onto the Apps tab's view stack. */
 const meta = {
-  title: 'Apps/Detail/AppDetailView',
+  title: 'Components/App screens/Apps/Detail/AppDetailView',
   component: AppDetailView,
   tags: ['autodocs'],
   parameters: {

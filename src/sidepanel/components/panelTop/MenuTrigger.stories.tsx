@@ -10,7 +10,7 @@ const handlers = {
 
 /** The panel top's Menu button: the launchpad trigger, at rest, open and in the intro. */
 const meta = {
-  title: 'Sidepanel/PanelTop/MenuTrigger',
+  title: 'Components/App screens/Sidepanel/PanelTop/MenuTrigger',
   component: MenuTrigger,
   tags: ['autodocs'],
   parameters: {

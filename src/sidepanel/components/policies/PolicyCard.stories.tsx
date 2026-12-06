@@ -19,7 +19,7 @@ const samplePolicy = {
  * One app authentication policy as a list row; a click opens the policy's rung.
  */
 const meta = {
-  title: 'Policies/PolicyCard',
+  title: 'Components/App screens/Policies/PolicyCard',
   component: PolicyCard,
   tags: ['autodocs'],
   parameters: {

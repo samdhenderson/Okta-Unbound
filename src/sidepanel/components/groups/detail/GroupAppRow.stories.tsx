@@ -16,7 +16,7 @@ const row: GroupAppRowModel = {
 
 /** One app the group is assigned to, with its detail disclosure. */
 const meta = {
-  title: 'Groups/GroupAppRow',
+  title: 'Components/App screens/Groups/GroupAppRow',
   component: GroupAppRow,
   tags: ['autodocs'],
   parameters: {

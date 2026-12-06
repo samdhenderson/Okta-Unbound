@@ -5,7 +5,7 @@ import { Badge } from '../../shared';
 
 /** One rule row, shared by the attribute-health and membership-source cards. */
 const meta = {
-  title: 'Groups/RuleLinkRow',
+  title: 'Components/App screens/Groups/RuleLinkRow',
   component: RuleLinkRow,
   tags: ['autodocs'],
   parameters: {

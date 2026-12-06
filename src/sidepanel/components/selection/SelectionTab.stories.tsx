@@ -7,7 +7,7 @@ import { OrgEntityIndexProvider } from '../../contexts/OrgEntityIndexContext';
 
 /** The Selection tab: one section per non-empty basket partition, and the strip that prunes it. */
 const meta = {
-  title: 'Selection/SelectionTab',
+  title: 'Components/App screens/Selection/SelectionTab',
   component: SelectionTab,
   tags: ['autodocs'],
   parameters: {

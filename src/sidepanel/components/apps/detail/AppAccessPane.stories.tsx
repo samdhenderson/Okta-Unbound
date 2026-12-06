@@ -10,7 +10,7 @@ import {
 
 /** The app detail rung's Access pane. */
 const meta = {
-  title: 'Apps/Detail/AppAccessPane',
+  title: 'Components/App screens/Apps/Detail/AppAccessPane',
   component: AppAccessPane,
   tags: ['autodocs'],
   parameters: {

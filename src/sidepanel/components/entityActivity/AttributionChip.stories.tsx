@@ -9,7 +9,7 @@ const byClass = (cls: ActorAttribution['actorClass']) =>
 
 /** Who or what performed an event: the class of actor, its evidence, and the actor named. */
 const meta = {
-  title: 'Activity/AttributionChip',
+  title: 'Components/App screens/Activity/AttributionChip',
   component: AttributionChip,
   tags: ['autodocs'],
   parameters: { layout: 'padded' },

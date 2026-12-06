@@ -5,7 +5,7 @@ import { fakeGroupName, pinnedOffer, pinnedVerdict } from './previewFixtures';
 
 /** The user open in the Okta tab, checked against the draft condition. */
 const meta = {
-  title: 'Rules/PinnedUserCheck',
+  title: 'Components/App screens/Rules/PinnedUserCheck',
   component: PinnedUserCheck,
   tags: ['autodocs'],
   parameters: {

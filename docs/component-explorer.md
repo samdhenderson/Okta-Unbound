@@ -4,15 +4,21 @@ Unfamiliar word? See the [glossary](./README.md#glossary).
 
 **Storybook 10** (`@storybook/react-vite`) is the component explorer for shared and
 feature UI, and it is also the single documentation site. This page covers how to run
-it, where a story (a Storybook example of one component in one state) lives, what a story owes its docs page, and the rig around the
-stories: viewports, motion, the browser test suite, screenshots and the deploy.
+it, where a story (a Storybook example of one component in one state) lives, what a story owes its docs page, the rig around the
+stories (viewports, motion, the browser test suite, screenshots) and the docs site built
+from the same Storybook, which has its own doc ([docs-site.md](./docs-site.md)).
 
 ## Running it
 
 ```
 npm run storybook        # dev server, http://localhost:6006
 npm run build-storybook  # static build to storybook-static/ (gitignored)
+npm run docs             # TypeDoc JSON, then one Internals page per module
 ```
+
+`storybook` runs `gen-internals.mjs --if-missing` (it skips when pages exist) and
+`gen-doc-pages.mjs` before the dev server. `build-storybook` runs `npm run docs` and
+`gen-doc-pages.mjs --strict` before `storybook build`.
 
 Config lives in `.storybook/`:
 
@@ -22,7 +28,11 @@ Config lives in `.storybook/`:
   `.storybook/mocks/useOktaApi.mock.ts`.
 - `preview.tsx` imports `src/sidepanel/tailwind.css`, installs a benign `chrome` fake
   (`mocks/chrome.ts`, a stand-in for the browser's `chrome.*` extension API) and wraps every story in the real provider stack,
-  `ErrorBoundary → ProgressProvider → SchedulerProvider`.
+  `ErrorBoundary → ProgressProvider → SchedulerProvider`. It also holds the sidebar's
+  `storySort`, the docs theme and the docs pages' "On this page" rail (`docs.toc`,
+  `h2` and `h3`).
+- `manager.ts`, `theme.ts`, `docs.css` and `manager-head.html` are the site's look
+  ([Theme and brand](./docs-site.md#theme-and-brand)).
 - `mocks/useOktaApi.mock.ts` is a `vi`-free `fn()` spy plus the
   `makeUseOktaApiValue()` fixture factory.
 
@@ -87,18 +97,38 @@ reference and `panelTop/Launchpad.stories.tsx` is the Template B one.
 
 ### Sidebar taxonomy
 
-Story `title`s are `Section/Component`, and there is no `Components/` root.
+The sidebar has `Start here` and three headings, each with its folders in a fixed
+order (the `storySort` in `.storybook/preview.tsx` holds the order).
 
-- **`Rules/`, `Groups/`, `Users/`, `Home/`, `Apps/`, `Policies/`, `Members/`,
-  `Export/`:** the feature's tab and its components.
-- **`Shared/`:** reusable primitives (`components/shared/`).
-- **`Sidepanel/`:** app-shell chrome (the fixed frame around the content) that is not feature-specific (`ActivityBar`,
-  `PanelTop/*`, `Launchpad`, `ErrorBoundary`, `AuditLogViewer`).
-- **`Demo/`:** `Demo/Scenes` (`src/sidepanel/demo/scenes.stories.tsx`) stages the whole
-  side panel on the demo org. `npm run check:dock` walks it, and it carries `!test`, so
-  the browser suite skips it. The demo dataset beside it also feeds the user guide.
+- **Learn:** the doc groups from `docs/site.manifest.json` (Product and system,
+  Security, Interface, Contributing, Features and roadmap).
+- **Reference:** Glossary, Decisions, Code (the generated API reference) and Symbol
+  index.
+- **Components:** every story in `src/`, in five folders.
+  - **Design system:** `components/shared/`, one title per primitive.
+  - **App screens:** one folder per area, in this order. `Sidepanel` is the shell
+    that is not feature-specific (`PanelTop/*` with `Launchpad`, `Operations/*` for
+    the activity bar and its operation rack, `ErrorBoundary`, `TabPanel`). `Home`,
+    `Groups`, `Members`, `Users`, `Rules`, `Qualification`, `Apps` and `Policies` are
+    a feature's tab and its parts. `Activity` is the entity Activity pane
+    (`components/entityActivity/`). `History` has `Audit Log/` (the viewer, its rows,
+    the filter row, the kept-outcome modal) and `Undo/` (the undo confirm and the
+    rule-change bodies). `Explorer` is the API Explorer and the SAML tracer.
+    `Selection` has `Panes/` and `Run/`. `Export` is the export engine.
+  - **User guide:** `Chapters/`, `Shell/` and `Show/` from `src/guide/`.
+  - **Demo:** `Components/Demo/Scenes` (`src/sidepanel/demo/scenes.stories.tsx`)
+    stages the whole side panel on the demo org. `npm run check:dock` walks it, and
+    it carries `!test`, so the browser suite skips it.
+  - **Docs site:** the pieces of this site itself, from `src/docsite/`.
 
-`Introduction.mdx` is titled `Getting Started` so it sorts as its own root.
+**The title for a new story** is `Components/<Folder>/<Component>`. Under App
+screens it is `Components/App screens/<Area>/<Component>`, with an optional
+sub-folder before the component (`Components/App screens/Selection/Panes/ActionsPane`).
+A folder is Title Case, a component is its own PascalCase name, and a variant set
+of one component is a sentence-case phrase under it
+(`Components/Design system/ListRow/Select mode`). Story ids are the lower-cased
+title with dashes (`components-demo-scenes--home`). Changing a title changes every
+id under it, so search the repo for the old id first (`check-dock.mjs` names one).
 
 ## Mocking: `useOktaApi`, not MSW
 
@@ -178,8 +208,8 @@ writes PNGs to `shots/` (gitignored), so a reviewer or agent can look at the UI 
 booting the extension.
 
 ```
-npm run shoot -- Shared/Button --max=18  # matching stories on ONE contact sheet
-npm run shoot -- shared-button--loading  # one story, by id
+npm run shoot -- 'Design system/Button' --max=18  # matching stories on ONE contact sheet
+npm run shoot -- components-design-system-button--loading  # one story, by id
 npm run shoot -- Rules --list            # matching ids only, no browser launch
 npm run shoot -- Modal --split           # one PNG per story instead of a sheet
 ```
@@ -196,7 +226,7 @@ narrow layout.
 
 ### The docked strip in a real browser (`npm run check:dock`)
 
-`.storybook/scripts/check-dock.mjs` loads the whole panel from the `Demo/Scenes` stage in
+`.storybook/scripts/check-dock.mjs` loads the whole panel from the `Components/Demo/Scenes` stage in
 system Chrome with real CSS and classic scrollbars. It walks every page the demo org can
 show that has a sticky `ActionBar` (the strip of verbs under a page header), scrolls until the strip docks (merges with the header into one pinned surface), and asserts that the
 docked verbs sit on the header's content edges, that neither the document nor the app's
@@ -208,19 +238,7 @@ The rule it checks is in [action-bars.md](./action-bars.md#the-band).
 
 ## One docs site
 
-The static build is the whole documentation site, in three sidebar sections:
-**Components** (stories and autodocs), **Internals** (the generated API reference for
-non-component code: TypeDoc Markdown, grouped per subsystem by `bundle-internals.mjs`)
-and **Documentation** (the `docs/*.md` specs, rendered by `gen-doc-pages.mjs`).
-`npm run docs` refreshes Internals. Both scripts write to `.storybook/generated/`
-(gitignored), and `build-storybook` runs them first.
-
-`.github/workflows/deploy-pages.yml` builds the explorer and the user guide
-(`npm run build-guide`, copied under `storybook-static/guide/`) from one commit and
-pushes them to the public mirror's `gh-pages` branch, with one `.nojekyll` at the root.
-It builds here because the mirror's source is comment-free, so TypeDoc there would emit
-an empty Internals section. Setup is a `PUBLIC_REPO_TOKEN` secret and Pages pointed at
-`gh-pages` on the mirror. The deploy also runs `src/guide/frameRule.test.ts` as its
-gate ([guide.md](./guide.md#the-hosted-guide)). Assets are content-hashed, but a page
-loaded just after a deploy can reference a chunk the push already replaced and render
-blank; a hard reload fixes it.
+The static build is also the documentation site: the `docs/*.md` specs, the decision
+records and a generated code reference sit beside the stories. The manifest, the
+generators, the theme, the glossary and the deploy are in [docs-site.md](./docs-site.md).
+The tree is under [Sidebar taxonomy](#sidebar-taxonomy).

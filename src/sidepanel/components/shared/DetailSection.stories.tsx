@@ -10,7 +10,7 @@ import { NavigationProvider } from '../../contexts/NavigationContext';
 
 /** The card-shaped section every detail view is built from. */
 const meta = {
-  title: 'Shared/DetailSection',
+  title: 'Components/Design system/DetailSection',
   component: DetailSection,
   tags: ['autodocs'],
   parameters: {

@@ -44,7 +44,7 @@ const Harness = ({ seed, ...props }: EditorStoryArgs) => {
 
 /** The rule detail rung's *Then add to groups* card, read-only and in edit mode. */
 const meta = {
-  title: 'Rules/RuleTargetsEditor',
+  title: 'Components/App screens/Rules/RuleTargetsEditor',
   tags: ['autodocs'],
   render: (args) => <Harness {...args} />,
   parameters: {

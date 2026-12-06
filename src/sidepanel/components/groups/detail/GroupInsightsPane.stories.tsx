@@ -59,7 +59,7 @@ const mfaResults = new Map<string, MemberMfaResult>(
 );
 
 const meta = {
-  title: 'Groups/GroupInsightsPane',
+  title: 'Components/App screens/Groups/GroupInsightsPane',
   component: GroupInsightsPane,
   tags: ['autodocs'],
   parameters: {

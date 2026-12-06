@@ -18,7 +18,7 @@ const rule: FormattedRule = {
 
 /** The rule detail rung's *When* card. */
 const meta = {
-  title: 'Rules/RuleConditionSection',
+  title: 'Components/App screens/Rules/RuleConditionSection',
   component: RuleConditionSection,
   tags: ['autodocs'],
   parameters: {

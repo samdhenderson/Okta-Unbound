@@ -32,7 +32,7 @@ const state = (extra: Partial<HomePinned> = {}): HomePinned => ({
 });
 
 const meta = {
-  title: 'Home/Pinned/PinnedCard',
+  title: 'Components/App screens/Home/Pinned/PinnedCard',
   component: PinnedCard,
   tags: ['autodocs'],
   parameters: {

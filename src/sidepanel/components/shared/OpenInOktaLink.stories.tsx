@@ -3,7 +3,7 @@ import OpenInOktaLink from './OpenInOktaLink';
 
 /** Shared "Open in Okta" deep link into the Admin Console. */
 const meta = {
-  title: 'Shared/OpenInOktaLink',
+  title: 'Components/Design system/OpenInOktaLink',
   component: OpenInOktaLink,
   tags: ['autodocs'],
   parameters: {

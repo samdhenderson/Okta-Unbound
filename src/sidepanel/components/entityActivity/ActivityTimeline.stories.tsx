@@ -5,7 +5,7 @@ import { FIXTURE_WINDOW, GROUP_ITEMS, USER_ITEMS } from './entityActivity.fixtur
 
 /** The events read, per time bucket, in one lane per kind of actor, with a brush. */
 const meta = {
-  title: 'Activity/ActivityTimeline',
+  title: 'Components/App screens/Activity/ActivityTimeline',
   component: ActivityTimeline,
   tags: ['autodocs'],
   parameters: { layout: 'padded', viewport: { defaultViewport: 'sidepanelCompact' } },

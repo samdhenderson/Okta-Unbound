@@ -6,7 +6,7 @@ const rule = { name: 'Engineering – Auto-assign by department' };
 
 /** The builder rung's strip: Save or Create when offered, Copy expression always. */
 const meta = {
-  title: 'Rules/Builder/RuleBuilderActionBar',
+  title: 'Components/App screens/Rules/Builder/RuleBuilderActionBar',
   component: RuleBuilderActionBar,
   tags: ['autodocs'],
   parameters: {

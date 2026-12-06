@@ -45,7 +45,7 @@ const sampleRules: FormattedRule[] = [
 
 /** The Rules tab's list region: loading, empty, and populated states. */
 const meta = {
-  title: 'Rules/RulesListPanel',
+  title: 'Components/App screens/Rules/RulesListPanel',
   component: RulesListPanel,
   tags: ['autodocs'],
   parameters: {

@@ -8,7 +8,7 @@ import ReadMorePress from './ReadMorePress';
  * withheld lists alike.
  */
 const meta = {
-  title: 'Activity/ReadMorePress',
+  title: 'Components/App screens/Activity/ReadMorePress',
   component: ReadMorePress,
   tags: ['autodocs'],
   parameters: { layout: 'padded', viewport: { defaultViewport: 'sidepanelCompact' } },

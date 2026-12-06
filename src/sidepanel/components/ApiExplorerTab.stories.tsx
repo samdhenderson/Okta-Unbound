@@ -11,7 +11,7 @@ import { useOktaApi, makeUseOktaApiValue } from '../../../.storybook/mocks/useOk
  * raw response.
  */
 const meta = {
-  title: 'ApiExplorer/ApiExplorerTab',
+  title: 'Components/App screens/Explorer/ApiExplorerTab',
   component: ApiExplorerTab,
   tags: ['autodocs'],
   parameters: {

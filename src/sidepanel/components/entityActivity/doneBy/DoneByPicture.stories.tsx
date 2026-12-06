@@ -77,7 +77,7 @@ async function seedGroups(): Promise<void> {
  * people and placeholder ids.
  */
 const meta = {
-  title: 'Activity/DoneByPicture',
+  title: 'Components/App screens/Activity/DoneByPicture',
   component: DoneByPicture,
   tags: ['autodocs'],
   parameters: { layout: 'padded', viewport: { defaultViewport: 'sidepanelCompact' } },

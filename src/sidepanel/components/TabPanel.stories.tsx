@@ -9,7 +9,7 @@ import { Button } from './shared';
  * slice of the shared root scroller's offset.
  */
 const meta = {
-  title: 'Sidepanel/TabPanel',
+  title: 'Components/App screens/Sidepanel/TabPanel',
   component: TabPanel,
   tags: ['autodocs'],
   parameters: {

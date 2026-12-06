@@ -5,7 +5,7 @@ import Button from './Button';
 
 /** The one place a selectable list writes its own numbers as prose. */
 const meta = {
-  title: 'Shared/ListCountLine',
+  title: 'Components/Design system/ListCountLine',
   component: ListCountLine,
   tags: ['autodocs'],
   parameters: {

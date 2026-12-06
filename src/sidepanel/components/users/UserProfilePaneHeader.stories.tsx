@@ -27,7 +27,7 @@ const customize: ProfileDisplayCustomizeControls = {
 
 /** The Profile pane's header strip: what is shown, the display gear, and the edit verbs. */
 const meta = {
-  title: 'Users/UserProfilePaneHeader',
+  title: 'Components/App screens/Users/UserProfilePaneHeader',
   component: UserProfilePaneHeader,
   tags: ['autodocs'],
   parameters: {

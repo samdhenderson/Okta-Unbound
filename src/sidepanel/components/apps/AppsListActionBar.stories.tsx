@@ -5,7 +5,7 @@ import AppsToolbar from './AppsToolbar';
 
 /** The applications-list rung's action strip. */
 const meta = {
-  title: 'Apps/AppsListActionBar',
+  title: 'Components/App screens/Apps/AppsListActionBar',
   component: AppsListActionBar,
   tags: ['autodocs'],
   parameters: {

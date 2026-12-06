@@ -3,7 +3,7 @@ import RulesStatsGrid from './RulesStatsGrid';
 
 /** The Rules tab's four summary tiles: total / active / inactive / conflicts. */
 const meta = {
-  title: 'Rules/RulesStatsGrid',
+  title: 'Components/App screens/Rules/RulesStatsGrid',
   component: RulesStatsGrid,
   tags: ['autodocs'],
   parameters: {

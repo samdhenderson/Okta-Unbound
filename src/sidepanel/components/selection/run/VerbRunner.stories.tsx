@@ -79,7 +79,7 @@ const runAt = (overrides: Partial<VerbRun>): VerbRun => ({
 
 /** The one surface every basket verb runs through. */
 const meta = {
-  title: 'Selection/run/VerbRunner',
+  title: 'Components/App screens/Selection/Run/VerbRunner',
   component: VerbRunner,
   tags: ['autodocs'],
   parameters: {

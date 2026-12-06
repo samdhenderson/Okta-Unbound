@@ -12,7 +12,7 @@ import '../guide.css';
  * on hover or focus.
  */
 const meta = {
-  title: 'Guide/Shell/Dock',
+  title: 'Components/User guide/Shell/Dock',
   component: Dock,
   parameters: { layout: 'fullscreen' },
   args: { chapter: 'groups' },

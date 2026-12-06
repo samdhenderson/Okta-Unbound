@@ -16,7 +16,7 @@ function scene(canvasElement: HTMLElement, title: string) {
 
 /** The Home chapter, in the shell, rail on Home. */
 const meta = {
-  title: 'Guide/Chapters/home',
+  title: 'Components/User guide/Chapters/Home',
   component: HomeChapter,
   decorators: [withGuideShell('home')],
   parameters: CHAPTER_PARAMETERS,

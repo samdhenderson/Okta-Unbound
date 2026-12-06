@@ -59,7 +59,7 @@ const streetAddress = attribute(
  * view.
  */
 const meta = {
-  title: 'Users/ProfileEditCell',
+  title: 'Components/App screens/Users/ProfileEditCell',
   component: ProfileEditCell,
   tags: ['autodocs'],
   parameters: {

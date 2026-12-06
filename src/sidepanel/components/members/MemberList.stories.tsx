@@ -20,7 +20,7 @@ const mfaResults = new Map<string, MemberMfaResult>(
 
 /** Windowed, auto-paging scrollable list of member rows with a "Load more" footer. */
 const meta = {
-  title: 'Members/MemberList',
+  title: 'Components/App screens/Members/MemberList',
   component: MemberList,
   tags: ['autodocs'],
   parameters: {

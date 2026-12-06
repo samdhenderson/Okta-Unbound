@@ -5,7 +5,7 @@ import IconButton from './IconButton';
 
 /** Icon-only button primitive — four variants and two sizes, optionally a toggle. */
 const meta = {
-  title: 'Shared/IconButton',
+  title: 'Components/Design system/IconButton',
   component: IconButton,
   tags: ['autodocs'],
   parameters: {

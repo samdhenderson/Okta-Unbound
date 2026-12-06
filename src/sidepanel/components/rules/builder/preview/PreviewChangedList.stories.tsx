@@ -8,7 +8,7 @@ const navigationHandlers = { rule: fn(), group: fn(), user: fn(), app: fn(), pol
 
 /** The first people who would join or leave, each with the ledger behind it. */
 const meta = {
-  title: 'Rules/PreviewChangedList',
+  title: 'Components/App screens/Rules/PreviewChangedList',
   component: PreviewChangedList,
   tags: ['autodocs'],
   parameters: {

@@ -4,7 +4,7 @@ import type { Formation } from './keyGeometry';
 
 /** The key mark engine, shown by formation name. */
 const meta = {
-  title: 'Shared/KeyMark',
+  title: 'Components/Design system/KeyMark',
   component: KeyMark,
   tags: ['autodocs'],
   parameters: {

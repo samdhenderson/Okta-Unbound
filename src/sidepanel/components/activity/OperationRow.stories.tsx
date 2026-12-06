@@ -5,7 +5,7 @@ import type { PlanSummary } from '@/shared/scheduler/plan';
 
 /** One declared operation in the expanded activity bar. */
 const meta = {
-  title: 'Sidepanel/Activity/OperationRow',
+  title: 'Components/App screens/Sidepanel/Operations/OperationRow',
   component: OperationRow,
   tags: ['autodocs'],
   parameters: {

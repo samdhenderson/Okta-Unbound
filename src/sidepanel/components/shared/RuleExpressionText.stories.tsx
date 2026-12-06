@@ -16,7 +16,7 @@ const resolveGroupName = (groupId: string): string | undefined => names[groupId]
 const navigateToGroup = fn();
 
 const meta = {
-  title: 'Shared/RuleExpressionText',
+  title: 'Components/Design system/RuleExpressionText',
   component: RuleExpressionText,
   tags: ['autodocs'],
   parameters: {

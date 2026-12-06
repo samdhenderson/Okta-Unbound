@@ -12,7 +12,7 @@ const groups: GroupSearchResult[] = [
 
 /** The Users tab's Add-to-Group modal: a debounced group type-ahead over the shared Modal. */
 const meta = {
-  title: 'Users/AddToGroupModal',
+  title: 'Components/App screens/Users/AddToGroupModal',
   component: AddToGroupModal,
   tags: ['autodocs'],
   parameters: {

@@ -27,7 +27,7 @@ const users: OktaUser[] = [
 
 /** The Group Detail view's Add-member modal: a debounced user type-ahead over the shared Modal. */
 const meta = {
-  title: 'Groups/AddGroupMemberModal',
+  title: 'Components/App screens/Groups/AddGroupMemberModal',
   component: AddGroupMemberModal,
   tags: ['autodocs'],
   parameters: {

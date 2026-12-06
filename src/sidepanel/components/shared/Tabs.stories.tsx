@@ -27,7 +27,7 @@ const COMPOSITION_TABS: TabItem[] = [
 
 /** Accessible tab bar: `underline`, `icons` and `spine`. */
 const meta = {
-  title: 'Shared/Tabs',
+  title: 'Components/Design system/Tabs',
   component: Tabs,
   tags: ['autodocs'],
   parameters: {

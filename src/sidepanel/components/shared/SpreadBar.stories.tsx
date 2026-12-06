@@ -83,7 +83,7 @@ const selectableSegments: SpreadBarSegment[] = [
 
 /** A distribution as one segmented bar, with the paint decided by the caller. */
 const meta = {
-  title: 'Shared/SpreadBar',
+  title: 'Components/Design system/SpreadBar',
   component: SpreadBar,
   tags: ['autodocs'],
   parameters: {

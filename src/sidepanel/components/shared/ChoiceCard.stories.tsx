@@ -5,7 +5,7 @@ import ChoiceCard from './ChoiceCard';
 
 /** One option in a small set of mutually exclusive choices. */
 const meta = {
-  title: 'Shared/ChoiceCard',
+  title: 'Components/Design system/ChoiceCard',
   component: ChoiceCard,
   tags: ['autodocs'],
   parameters: {

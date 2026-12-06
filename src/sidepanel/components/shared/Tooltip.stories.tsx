@@ -6,7 +6,7 @@ import Tooltip from './Tooltip';
 
 /** Hover- and focus-triggered label chip for a control that does not name itself. */
 const meta = {
-  title: 'Shared/Tooltip',
+  title: 'Components/Design system/Tooltip',
   component: Tooltip,
   tags: ['autodocs'],
   parameters: {

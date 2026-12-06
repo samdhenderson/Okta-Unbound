@@ -23,7 +23,7 @@ const attributes = discoverAttributeBreakdowns(members);
 
 /** The profile attributes inside the member explorer's filter drawer. */
 const meta = {
-  title: 'Members/AttributeFilterList',
+  title: 'Components/App screens/Members/AttributeFilterList',
   component: AttributeFilterList,
   tags: ['autodocs'],
   parameters: {

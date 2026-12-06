@@ -4,7 +4,7 @@ import ConnectionBanner from './ConnectionBanner';
 
 /** The one band under the panel top that says what to do about the Okta connection. */
 const meta = {
-  title: 'Sidepanel/PanelTop/ConnectionBanner',
+  title: 'Components/App screens/Sidepanel/PanelTop/ConnectionBanner',
   component: ConnectionBanner,
   tags: ['autodocs'],
   parameters: {

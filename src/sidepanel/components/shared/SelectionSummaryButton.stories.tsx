@@ -9,7 +9,7 @@ import SelectionSummaryButton from './SelectionSummaryButton';
  * immediately left of Refresh.
  */
 const meta = {
-  title: 'Shared/SelectionSummaryButton',
+  title: 'Components/Design system/SelectionSummaryButton',
   component: SelectionSummaryButton,
   tags: ['autodocs'],
   parameters: {

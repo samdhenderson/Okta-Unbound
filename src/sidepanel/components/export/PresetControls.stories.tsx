@@ -26,7 +26,7 @@ const presets: ExportPreset[] = [
 
 /** Saved-preset controls for the Export tab. */
 const meta = {
-  title: 'Export/PresetControls',
+  title: 'Components/App screens/Export/PresetControls',
   component: PresetControls,
   tags: ['autodocs'],
   parameters: {

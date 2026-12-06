@@ -3,7 +3,7 @@ import Badge from './Badge';
 
 /** The single home for the badge/pill recipe. */
 const meta = {
-  title: 'Shared/Badge',
+  title: 'Components/Design system/Badge',
   component: Badge,
   tags: ['autodocs'],
   parameters: {

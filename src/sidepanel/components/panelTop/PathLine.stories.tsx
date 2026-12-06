@@ -5,7 +5,7 @@ import { FAKE_GROUP } from './storyFixtures';
 
 /** The panel top's path line: Back, section, trail, entity and id. */
 const meta = {
-  title: 'Sidepanel/PanelTop/PathLine',
+  title: 'Components/App screens/Sidepanel/PanelTop/PathLine',
   component: PathLine,
   tags: ['autodocs'],
   parameters: {

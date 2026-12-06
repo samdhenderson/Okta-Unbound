@@ -5,7 +5,7 @@ import { CHAPTER_PARAMETERS, awaitShow, readerCanvas, withGuideShell } from './c
 
 /** The Selection chapter, in the shell, rail on Selection. */
 const meta = {
-  title: 'Guide/Chapters/selection',
+  title: 'Components/User guide/Chapters/Selection',
   component: SelectionChapter,
   decorators: [withGuideShell('selection')],
   parameters: CHAPTER_PARAMETERS,

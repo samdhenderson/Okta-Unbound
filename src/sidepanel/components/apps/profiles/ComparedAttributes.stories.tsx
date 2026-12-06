@@ -5,7 +5,7 @@ import { PROFILES_ANALYSIS, PROFILES_ATTRIBUTES } from './profiles.fixtures';
 
 /** *What gets compared*, folded: compared, mapped, and left out with reasons. */
 const meta = {
-  title: 'Apps/Profiles/ComparedAttributes',
+  title: 'Components/App screens/Apps/Profiles/ComparedAttributes',
   component: ComparedAttributes,
   tags: ['autodocs'],
   parameters: { layout: 'padded' },

@@ -331,9 +331,9 @@ npm run test:run       # vitest jsdom unit project (browser-free)
 npm run test:coverage  # unit tests with the enforced coverage gate
 npm run test:storybook # run every story as a headless-browser test
 npm run storybook      # component + docs explorer dev server (:6006)
-npm run build-storybook # static docs site (components + Internals + Documentation)
+npm run build-storybook # static docs site (Learn, Reference, Components)
 npm run build-guide     # the user guide as a static site (deployed to /guide/)
-npm run docs           # TypeDoc → Markdown for the Storybook Internals section
+npm run docs           # one Internals page per module, built from TypeDoc's JSON
 ```
 
 The message-passing model and module layout are in [`docs/architecture.md`](docs/architecture.md),
@@ -355,6 +355,7 @@ Hard gates (a failure fails the CI run):
 - **Circular dependencies**: `madge --circular` over `src`
 - **No control bytes in source**: a raw control byte makes a file binary to `grep`
 - **Cited paths resolve**: every `src/` path cited in docs, ADRs and `.claude/` files exists
+- **Doc links resolve**: every link and anchor between docs resolves, and the docs-site manifest names every doc
 - **Storybook** (parallel job): builds the component explorer, builds the user guide, and
   runs every story as a headless-browser render test
 
@@ -393,7 +394,7 @@ deployed to GitHub Pages ([`deploy-pages.yml`](.github/workflows/deploy-pages.ym
 
 1. Branch from `main`; open a pull request.
 2. The hard CI gates above must pass before merge: format, lint (0 errors), type-check, the
-   coverage gate, circular dependencies, control bytes, cited paths, and the Storybook
+   coverage gate, circular dependencies, control bytes, cited paths, doc links, and the Storybook
    builds and story tests.
 3. Changes touching messaging, the manifest, storage, exports, logging, or Okta-response
    handling must respect the controls in [`docs/security.md`](docs/security.md) and should

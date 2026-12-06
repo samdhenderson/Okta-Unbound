@@ -5,7 +5,7 @@ import FilterPill from './FilterPill';
 
 /** Small toggle pill for filter panels — active (primary) or inactive (outlined). */
 const meta = {
-  title: 'Shared/FilterPill',
+  title: 'Components/Design system/FilterPill',
   component: FilterPill,
   tags: ['autodocs'],
   parameters: {

@@ -4,7 +4,7 @@ import LoadingSpinner from './LoadingSpinner';
 
 /** Spinning loading indicator with optional message and centering. */
 const meta = {
-  title: 'Shared/LoadingSpinner',
+  title: 'Components/Design system/LoadingSpinner',
   component: LoadingSpinner,
   tags: ['autodocs'],
   parameters: {

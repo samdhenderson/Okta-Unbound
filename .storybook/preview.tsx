@@ -5,6 +5,9 @@ import type { Preview, Decorator } from '@storybook/react-vite';
 // importing it once makes every token-derived utility (bg-canvas, text-neutral-*,
 // font-heading) resolve in stories.
 import '../src/sidepanel/tailwind.css';
+// The docs pages' prose, tables and code, scoped to `.sbdocs-content`.
+import './docs.css';
+import theme from './theme';
 
 import { configure } from 'storybook/test';
 import { installChromeFake } from './mocks/chrome';
@@ -83,6 +86,61 @@ const preview: Preview = {
       matchers: {
         color: /(background|color)$/i,
         date: /Date$/i,
+      },
+    },
+    docs: { theme, toc: { headingSelector: 'h2, h3', title: 'On this page' } },
+    options: {
+      // Storybook reads this function as text and evaluates it on its own, so it
+      // may not use an import, an outer variable or a type annotation. The tree
+      // is docs/component-explorer.md, "Sidebar taxonomy": three headings, each
+      // with its folders in a set order.
+      storySort: (a, b) => {
+        const order = [
+          ['Start here'],
+          ['Learn'],
+          ['Reference', ['Glossary', 'Decisions', 'Code', 'Symbol index']],
+          [
+            'Components',
+            ['Design system', 'App screens', 'User guide', 'Demo', 'Docs site'],
+            [
+              'Sidepanel',
+              'Home',
+              'Groups',
+              'Members',
+              'Users',
+              'Rules',
+              'Qualification',
+              'Apps',
+              'Policies',
+              'Activity',
+              'History',
+              'Explorer',
+              'Selection',
+              'Export',
+            ],
+          ],
+        ];
+        const at = (list, name) => {
+          const i = list.indexOf(name);
+          return i === -1 ? list.length : i;
+        };
+        const rank = (entry) => {
+          const parts = entry.title.split('/');
+          const root = order.findIndex((row) => row[0] === parts[0]);
+          if (root === -1) return [order.length, 0, 0];
+          const row = order[root];
+          return [root, at(row[1] || [], parts[1]), at(row[2] || [], parts[2])];
+        };
+        const ra = rank(a);
+        const rb = rank(b);
+        for (let i = 0; i < 3; i++) if (ra[i] !== rb[i]) return ra[i] - rb[i];
+        // Generated pages carry their order in their file path.
+        const generated = (entry) => entry.importPath.includes('/generated/');
+        if (generated(a) && generated(b)) {
+          return a.importPath.localeCompare(b.importPath, undefined, { numeric: true });
+        }
+        if (a.title === b.title) return 0;
+        return a.title.localeCompare(b.title, undefined, { numeric: true });
       },
     },
     a11y: {

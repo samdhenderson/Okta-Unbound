@@ -8,7 +8,7 @@ import { readyState, USER_ITEMS } from './entityActivity.fixtures';
  * else how far back it reaches — and, while a read runs, which page of how many.
  */
 const meta = {
-  title: 'Activity/ActivityCountLine',
+  title: 'Components/App screens/Activity/ActivityCountLine',
   component: ActivityCountLine,
   tags: ['autodocs'],
   parameters: { layout: 'padded', viewport: { defaultViewport: 'sidepanelCompact' } },

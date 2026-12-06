@@ -4,7 +4,7 @@ import type { BucketState } from '@/shared/scheduler/types';
 
 /** When each cooling-down bucket comes back, on one shared axis. */
 const meta = {
-  title: 'Sidepanel/Activity/ResetTimeline',
+  title: 'Components/App screens/Sidepanel/Operations/ResetTimeline',
   component: ResetTimeline,
   tags: ['autodocs'],
   parameters: {

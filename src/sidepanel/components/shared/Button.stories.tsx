@@ -8,7 +8,7 @@ import Icon from './Icon';
  * icon/loading/badge. Prefer this over a hand-rolled `<button>`.
  */
 const meta = {
-  title: 'Shared/Button',
+  title: 'Components/Design system/Button',
   component: Button,
   tags: ['autodocs'],
   parameters: {

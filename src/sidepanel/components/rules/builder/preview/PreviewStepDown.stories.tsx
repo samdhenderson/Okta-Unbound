@@ -10,7 +10,7 @@ import {
 
 /** From matches to would-be members, every row stated or withheld with its reason. */
 const meta = {
-  title: 'Rules/PreviewStepDown',
+  title: 'Components/App screens/Rules/PreviewStepDown',
   component: PreviewStepDown,
   tags: ['autodocs'],
   parameters: {

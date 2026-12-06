@@ -62,7 +62,7 @@ const sampleRules = [
  * (sign-on) policies, loaded on arrival and filtered client-side.
  */
 const meta = {
-  title: 'Policies/AuthPoliciesTab',
+  title: 'Components/App screens/Policies/AuthPoliciesTab',
   component: AuthPoliciesTab,
   tags: ['autodocs'],
   parameters: {

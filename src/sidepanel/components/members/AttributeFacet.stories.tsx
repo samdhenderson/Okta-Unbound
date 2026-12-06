@@ -30,7 +30,7 @@ const manyValuesSummary: AttributeSummary = {
 
 /** Compact card visualizing one profile attribute's value distribution as clickable filters. */
 const meta = {
-  title: 'Members/AttributeFacet',
+  title: 'Components/App screens/Members/AttributeFacet',
   component: AttributeFacet,
   tags: ['autodocs'],
   parameters: {

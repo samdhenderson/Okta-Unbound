@@ -76,7 +76,7 @@ const sampleApps = [
  * loaded once on mount and filtered/sorted client-side.
  */
 const meta = {
-  title: 'Apps/AppsTab',
+  title: 'Components/App screens/Apps/AppsTab',
   component: AppsTab,
   tags: ['autodocs'],
   parameters: {

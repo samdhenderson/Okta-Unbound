@@ -5,7 +5,7 @@ import { G_EMEA, resolveProfilesGroupName } from './profiles.fixtures';
 
 /** A group named as the snapshot names it, or its id in mono. */
 const meta = {
-  title: 'Apps/Profiles/GroupName',
+  title: 'Components/App screens/Apps/Profiles/GroupName',
   component: GroupName,
   tags: ['autodocs'],
   parameters: { layout: 'padded' },

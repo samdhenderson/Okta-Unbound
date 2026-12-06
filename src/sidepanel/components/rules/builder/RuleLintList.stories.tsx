@@ -131,7 +131,7 @@ const navigationHandlers = { rule: fn(), group: fn(), user: fn(), app: fn(), pol
 
 /** The condition builder's lint findings, grouped by severity, each with its location and fix. */
 const meta = {
-  title: 'Rules/Builder/RuleLintList',
+  title: 'Components/App screens/Rules/Builder/RuleLintList',
   component: RuleLintList,
   tags: ['autodocs'],
   parameters: {

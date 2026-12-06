@@ -7,7 +7,7 @@ import ExportFooter from './ExportFooter';
  * reason Preview and Download are off, and holds both buttons.
  */
 const meta = {
-  title: 'Export/ExportFooter',
+  title: 'Components/App screens/Export/ExportFooter',
   component: ExportFooter,
   tags: ['autodocs'],
   parameters: {

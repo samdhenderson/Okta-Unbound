@@ -25,7 +25,7 @@ const noReport: AdminTargetReport = new Map();
  * and who it excludes.
  */
 const meta = {
-  title: 'Rules/Builder/RuleEnvelopeSection',
+  title: 'Components/App screens/Rules/Builder/RuleEnvelopeSection',
   component: RuleEnvelopeSection,
   tags: ['autodocs'],
   parameters: {

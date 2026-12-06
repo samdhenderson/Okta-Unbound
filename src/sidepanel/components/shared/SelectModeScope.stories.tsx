@@ -49,7 +49,7 @@ const PeopleRows: FC = () => {
 
 /** Publishes a list's Select mode to the rows beneath it. Renders no element. */
 const meta = {
-  title: 'Shared/SelectModeScope',
+  title: 'Components/Design system/SelectModeScope',
   component: SelectModeScope,
   tags: ['autodocs'],
   parameters: {
@@ -64,7 +64,7 @@ const meta = {
           'so each state stands still: with the mode off a row’s own controls are live and ' +
           'only a ticked row shows its mark; with it on every mark opens, the row’s controls ' +
           'go `inert`, and Escape on a checkbox calls `exit`. The live pairing with the ' +
-          '**Select** control is `Shared/ListRow/Select mode`.',
+          '**Select** control is `Components/Design system/ListRow/Select mode`.',
       },
     },
   },

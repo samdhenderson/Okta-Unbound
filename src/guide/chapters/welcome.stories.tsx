@@ -6,7 +6,7 @@ import { CHAPTER_PARAMETERS, awaitShow, readerCanvas, withGuideShell } from './c
 
 /** The Welcome chapter, in the shell, rail on Welcome. */
 const meta = {
-  title: 'Guide/Chapters/welcome',
+  title: 'Components/User guide/Chapters/Welcome',
   component: WelcomeChapter,
   decorators: [withGuideShell('welcome')],
   parameters: CHAPTER_PARAMETERS,

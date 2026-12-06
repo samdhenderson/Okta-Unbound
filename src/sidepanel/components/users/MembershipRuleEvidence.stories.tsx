@@ -55,7 +55,7 @@ const unevaluable = rule(
 
 /** One attributed rule inside a Groups-pane row's disclosure. */
 const meta = {
-  title: 'Users/MembershipRuleEvidence',
+  title: 'Components/App screens/Users/MembershipRuleEvidence',
   component: MembershipRuleEvidence,
   tags: ['autodocs'],
   parameters: {

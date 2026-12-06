@@ -6,7 +6,7 @@ import { Checkbox } from './index';
 
 /** Bordered card whose header toggles the body open/closed. */
 const meta = {
-  title: 'Shared/CollapsibleSection',
+  title: 'Components/Design system/CollapsibleSection',
   component: CollapsibleSection,
   tags: ['autodocs'],
   parameters: {

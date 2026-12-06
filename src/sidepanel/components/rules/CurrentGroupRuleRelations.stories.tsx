@@ -64,7 +64,7 @@ const unrelatedRule: FormattedRule = {
 
 /** The current group's two rule relationships, listed apart. */
 const meta = {
-  title: 'Rules/CurrentGroupRuleRelations',
+  title: 'Components/App screens/Rules/CurrentGroupRuleRelations',
   component: CurrentGroupRuleRelations,
   tags: ['autodocs'],
   parameters: {

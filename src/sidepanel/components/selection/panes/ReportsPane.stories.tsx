@@ -52,7 +52,7 @@ const ONE_GROUP = basketOf(['group']);
 
 /** The Reports pane: the read-only questions a selection can be asked. */
 const meta = {
-  title: 'Selection/panes/ReportsPane',
+  title: 'Components/App screens/Selection/Panes/ReportsPane',
   component: ReportsPane,
   tags: ['autodocs'],
   parameters: {

@@ -104,7 +104,7 @@ const Demo = ({ initial, subject = null, offer = null, plain = false, chooserRow
 
 /** Home's one container of tasks. */
 const meta = {
-  title: 'Home/Spine/TaskSpine',
+  title: 'Components/App screens/Home/Spine/TaskSpine',
   component: Demo,
   tags: ['autodocs'],
   parameters: {

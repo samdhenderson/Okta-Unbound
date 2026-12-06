@@ -32,7 +32,7 @@ const COMPARED = side('compared', 'Bo Compared');
 
 /** The Attributes tab's controls: filter, search, disclosure and the two editors. */
 const meta = {
-  title: 'Users/Comparison/ComparisonAttributesToolbar',
+  title: 'Components/App screens/Users/Comparison/ComparisonAttributesToolbar',
   component: ComparisonAttributesToolbar,
   tags: ['autodocs'],
   parameters: {

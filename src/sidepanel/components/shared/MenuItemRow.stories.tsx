@@ -12,7 +12,7 @@ const item = (overrides: Partial<MenuItem> = {}): MenuItem => ({
 
 /** One row of a `Menu`: label, hint, and a disabled item's reason. */
 const meta = {
-  title: 'Shared/MenuItemRow',
+  title: 'Components/Design system/MenuItemRow',
   component: MenuItemRow,
   tags: ['autodocs'],
   parameters: {

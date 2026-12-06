@@ -21,7 +21,7 @@ const membership = (over: Partial<GroupMembership> = {}): GroupMembership => ({
 
 /** The per-row detail on a group diff row: how the membership was granted, and how far that may be trusted. */
 const meta = {
-  title: 'Users/Comparison/GroupSourceIndicator',
+  title: 'Components/App screens/Users/Comparison/GroupSourceIndicator',
   component: GroupSourceIndicator,
   tags: ['autodocs'],
   parameters: {

@@ -62,7 +62,7 @@ async function reviewRemoval(canvasElement: HTMLElement) {
  * mocked client's, so nothing here reaches Okta.
  */
 const meta = {
-  title: 'Rules/RuleDetailView/Edit groups',
+  title: 'Components/App screens/Rules/RuleDetailView/Edit groups',
   component: RuleDetailView,
   tags: ['autodocs'],
   parameters: {

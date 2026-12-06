@@ -71,7 +71,7 @@ const partialBatch = entry({
 
 /** One entry in the History tab's verbose mode: a batch of requests sharing a reason. */
 const meta = {
-  title: 'Sidepanel/RequestLogRow',
+  title: 'Components/App screens/History/Audit Log/RequestLogRow',
   component: RequestLogRow,
   tags: ['autodocs'],
   parameters: {

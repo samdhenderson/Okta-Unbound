@@ -4,7 +4,7 @@ import EmptyState from './EmptyState';
 
 /** Centered placeholder — icon, title, description, and optional action buttons. */
 const meta = {
-  title: 'Shared/EmptyState',
+  title: 'Components/Design system/EmptyState',
   component: EmptyState,
   tags: ['autodocs'],
   parameters: {

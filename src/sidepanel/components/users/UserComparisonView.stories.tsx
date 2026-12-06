@@ -246,7 +246,7 @@ const loaded = (over: Partial<UserComparisonState> = {}): UserComparisonState =>
   });
 
 const meta = {
-  title: 'Users/UserComparisonView',
+  title: 'Components/App screens/Users/UserComparisonView',
   component: UserComparisonView,
   tags: ['autodocs'],
   parameters: {

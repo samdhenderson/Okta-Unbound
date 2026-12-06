@@ -7,7 +7,7 @@ const ENG = { kind: 'group' as const, id: '00gFAKE0000000000001', name: 'Enginee
 
 /** The chip in a spine foot's first unit. */
 const meta = {
-  title: 'Home/Spine/SubjectChip',
+  title: 'Components/App screens/Home/Spine/SubjectChip',
   component: SubjectChip,
   tags: ['autodocs'],
   parameters: {

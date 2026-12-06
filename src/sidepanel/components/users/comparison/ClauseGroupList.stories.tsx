@@ -13,7 +13,7 @@ const ref = (over: Partial<ClauseGroupReference> = {}): ClauseGroupReference => 
 
 /** The groups a failing `isMemberOf*` clause names, rendered per polarity. */
 const meta = {
-  title: 'Users/Comparison/ClauseGroupList',
+  title: 'Components/App screens/Users/Comparison/ClauseGroupList',
   component: ClauseGroupList,
   tags: ['autodocs'],
   parameters: {

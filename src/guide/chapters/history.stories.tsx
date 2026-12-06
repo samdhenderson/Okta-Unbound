@@ -5,7 +5,7 @@ import { CHAPTER_PARAMETERS, awaitShow, readerCanvas, withGuideShell } from './c
 
 /** The History chapter, in the shell, rail on History. */
 const meta = {
-  title: 'Guide/Chapters/history',
+  title: 'Components/User guide/Chapters/History',
   component: HistoryChapter,
   decorators: [withGuideShell('history')],
   parameters: CHAPTER_PARAMETERS,

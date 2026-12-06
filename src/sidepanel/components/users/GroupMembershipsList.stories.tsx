@@ -128,7 +128,7 @@ const everyVerdict = [
 
 /** The Groups pane of the user-detail rung: one verdict and one source line per row. */
 const meta = {
-  title: 'Users/GroupMembershipsList',
+  title: 'Components/App screens/Users/GroupMembershipsList',
   component: GroupMembershipsList,
   tags: ['autodocs'],
   parameters: {

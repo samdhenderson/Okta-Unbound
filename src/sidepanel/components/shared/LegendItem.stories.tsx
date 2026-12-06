@@ -6,7 +6,7 @@ import { CHART_NONE_COLOR, CHART_OTHER_COLOR, INDIGO_RAMP } from '../../theme/ch
 
 /** One chart legend entry: a swatch, a label and a trailing figure, optionally a toggle. */
 const meta = {
-  title: 'Shared/LegendItem',
+  title: 'Components/Design system/LegendItem',
   component: LegendItem,
   tags: ['autodocs'],
   parameters: {

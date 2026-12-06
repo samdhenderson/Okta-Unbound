@@ -3,7 +3,7 @@ import ProfileDisplayDragGhost from './ProfileDisplayDragGhost';
 
 /** The label that follows the pointer while something is being dragged. */
 const meta = {
-  title: 'Users/ProfileDisplayDragGhost',
+  title: 'Components/App screens/Users/ProfileDisplayDragGhost',
   component: ProfileDisplayDragGhost,
   tags: ['autodocs'],
   parameters: {

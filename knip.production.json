@@ -5,7 +5,10 @@
     "src/content/index.ts",
     "src/sidepanel/main.tsx",
     "src/guide/main.tsx",
-    "src/sidepanel/export/descriptors/*.ts"
+    "src/sidepanel/export/descriptors/*.ts",
+    "src/docsite/Doc*.tsx",
+    "src/docsite/PipelineDiagram.tsx",
+    "src/docsite/internals/{ModulePage,FolderOverview,SymbolIndex}.tsx"
   ],
   "project": [
     "src/**/*.{ts,tsx}",

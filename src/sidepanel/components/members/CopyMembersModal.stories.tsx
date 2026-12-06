@@ -5,7 +5,7 @@ import { mockUsers } from '../../../test/mocks/fixtures';
 
 /** Modal that copies the current member list as name / email / username, one per line. */
 const meta = {
-  title: 'Members/CopyMembersModal',
+  title: 'Components/App screens/Members/CopyMembersModal',
   component: CopyMembersModal,
   tags: ['autodocs'],
   parameters: {

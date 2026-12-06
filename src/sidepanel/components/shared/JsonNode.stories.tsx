@@ -27,7 +27,7 @@ const userResponse = {
 
 /** One recursive, collapsible row of the response tree. */
 const meta = {
-  title: 'Shared/JsonNode',
+  title: 'Components/Design system/JsonNode',
   component: JsonNode,
   tags: ['autodocs'],
   parameters: {

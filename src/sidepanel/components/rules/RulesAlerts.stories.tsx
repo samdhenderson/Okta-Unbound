@@ -8,7 +8,7 @@ const ACTOR_TEXT =
 
 /** The Rules tab's two alerts, reachable here because they are prop-driven. */
 const meta = {
-  title: 'Rules/RulesAlerts',
+  title: 'Components/App screens/Rules/RulesAlerts',
   component: RulesAlerts,
   tags: ['autodocs'],
   parameters: { layout: 'padded' },

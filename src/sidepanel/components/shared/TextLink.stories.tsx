@@ -5,7 +5,7 @@ import TextLink from './TextLink';
 
 /** The chromeless inline text control — a phrase in a line of text that acts. */
 const meta = {
-  title: 'Shared/TextLink',
+  title: 'Components/Design system/TextLink',
   component: TextLink,
   tags: ['autodocs'],
   parameters: {

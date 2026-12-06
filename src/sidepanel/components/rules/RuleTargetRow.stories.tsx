@@ -6,7 +6,7 @@ const CON = '00gFAKE00000000CON01';
 
 /** One target group in the rule card's edit mode. */
 const meta = {
-  title: 'Rules/RuleTargetRow',
+  title: 'Components/App screens/Rules/RuleTargetRow',
   component: RuleTargetRow,
   tags: ['autodocs'],
   parameters: {

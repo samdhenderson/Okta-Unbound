@@ -10,7 +10,7 @@ const qFilter = appsDescriptor.filter.kind === 'q' ? appsDescriptor.filter : nul
  * reach. No builder and no Advanced, because `q` has no expression language.
  */
 const meta = {
-  title: 'Export/QueryFilterField',
+  title: 'Components/App screens/Export/QueryFilterField',
   component: QueryFilterField,
   tags: ['autodocs'],
   parameters: { layout: 'padded' },

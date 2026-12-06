@@ -132,7 +132,7 @@ const LEAVER_NOW: AccessNow = {
  * changes read. Sample person and placeholder ids.
  */
 const meta = {
-  title: 'Activity/AboutPicture',
+  title: 'Components/App screens/Activity/AboutPicture',
   component: AboutPicture,
   tags: ['autodocs'],
   parameters: { layout: 'padded', viewport: { defaultViewport: 'sidepanelCompact' } },

@@ -124,7 +124,7 @@ const EMPTY = (status: BlastRadiusReportData['status']): BlastRadiusReportData =
 
 /** What this profile edit is predicted to do to a user's group access. */
 const meta = {
-  title: 'Users/BlastRadiusReport',
+  title: 'Components/App screens/Users/BlastRadiusReport',
   component: BlastRadiusReport,
   tags: ['autodocs'],
   parameters: {

@@ -4,7 +4,7 @@ import CopyButton from './CopyButton';
 
 /** Copy-to-clipboard button that briefly confirms success by swapping icon + label. */
 const meta = {
-  title: 'Shared/CopyButton',
+  title: 'Components/Design system/CopyButton',
   component: CopyButton,
   tags: ['autodocs'],
   parameters: {

@@ -101,7 +101,7 @@ states what the panel withholds reads the same typed facts the panel does.
    the root with its `show`, then two to four `Scene`s and nothing between them. Copy
    `chapters/welcome.tsx` for the show and `chapters/users.tsx` for the scenes.
 4. Add one line to `src/guide/chapters/index.ts`.
-5. Write `src/guide/chapters/<id>.stories.tsx` under `Guide/Chapters/<id>`, using
+5. Write `src/guide/chapters/<id>.stories.tsx` under `Components/User guide/Chapters/<Id>`, using
    `withGuideShell('<id>')` and `CHAPTER_PARAMETERS` from `chapters/chapterStory.tsx`: a
    `Default`, plus one story with a `play` per poke-able interaction. Axe-clean, like
    every story.

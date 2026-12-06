@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import ClausePhrase from './ClausePhrase';
 
 const meta = {
-  title: 'Shared/ClausePhrase',
+  title: 'Components/Design system/ClausePhrase',
   component: ClausePhrase,
   tags: ['autodocs'],
   parameters: {

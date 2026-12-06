@@ -26,7 +26,7 @@ const everyStatus = [active, suspended, provisioned, lockedOut, staged, deprovis
 
 /** Compact, clickable list of user search results under a quiet match count. */
 const meta = {
-  title: 'Users/UserSearchResults',
+  title: 'Components/App screens/Users/UserSearchResults',
   component: UserSearchResults,
   tags: ['autodocs'],
   parameters: {

@@ -8,7 +8,7 @@ import LoadingSpinner from './LoadingSpinner';
 
 /** Controlled single-line text field with label, hint, error, size scale, and in-field adornments. */
 const meta = {
-  title: 'Shared/Input',
+  title: 'Components/Design system/Input',
   component: Input,
   tags: ['autodocs'],
   parameters: {

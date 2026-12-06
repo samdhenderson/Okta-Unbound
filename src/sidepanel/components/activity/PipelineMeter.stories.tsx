@@ -3,7 +3,7 @@ import PipelineMeter from './PipelineMeter';
 
 /** Where an operation's requests are: spent, in flight, queued, or still only planned. */
 const meta = {
-  title: 'Sidepanel/Activity/PipelineMeter',
+  title: 'Components/App screens/Sidepanel/Operations/PipelineMeter',
   component: PipelineMeter,
   tags: ['autodocs'],
   parameters: {

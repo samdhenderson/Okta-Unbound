@@ -34,7 +34,7 @@ const catalog: ExportColumn<unknown>[] = [
 
 /** Inline collapsible column selector for the Export tab. */
 const meta = {
-  title: 'Export/ColumnPicker',
+  title: 'Components/App screens/Export/ColumnPicker',
   component: ColumnPicker,
   tags: ['autodocs'],
   parameters: {

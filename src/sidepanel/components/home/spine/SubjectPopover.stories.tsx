@@ -23,7 +23,7 @@ const Framed = (props: Omit<SubjectPopoverProps, 'returnFocusTo'>) => {
 
 /** What the foot chip opens. */
 const meta = {
-  title: 'Home/Spine/SubjectPopover',
+  title: 'Components/App screens/Home/Spine/SubjectPopover',
   component: SubjectPopover,
   tags: ['autodocs'],
   parameters: {

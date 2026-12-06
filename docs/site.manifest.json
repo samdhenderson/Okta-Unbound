@@ -1,0 +1,479 @@
+{
+  "$comment": "The docs site's structure: groups in sidebar order, then every page in reading order. The doc tables in docs/README.md are generated from it. Rules: docs/docs-site.md.",
+  "groups": [
+    {
+      "id": "product-and-system",
+      "section": "Learn",
+      "overview": true,
+      "title": "Product and system",
+      "summary": "What the extension is for and how its parts talk to each other."
+    },
+    {
+      "id": "security",
+      "section": "Learn",
+      "overview": true,
+      "title": "Security",
+      "summary": "The trust model, the controls, the risks that remain, and the policies."
+    },
+    {
+      "id": "interface",
+      "section": "Learn",
+      "overview": true,
+      "title": "Interface",
+      "summary": "The rules the panel's screens, components and copy are built to."
+    },
+    {
+      "id": "contributing",
+      "section": "Learn",
+      "overview": true,
+      "title": "Contributing",
+      "summary": "Building, testing, and the tools around the code."
+    },
+    {
+      "id": "features-and-roadmap",
+      "section": "Learn",
+      "overview": true,
+      "title": "Features and roadmap",
+      "summary": "The features that ship today and the backlog."
+    }
+  ],
+  "docs": [
+    {
+      "src": "docs/product.md",
+      "slug": "product",
+      "title": "Product",
+      "group": "product-and-system",
+      "summary": "Scoping a feature, adding a tab, or judging whether a write verb earns it"
+    },
+    {
+      "src": "docs/claims.md",
+      "slug": "claims",
+      "title": "Claims",
+      "group": "product-and-system",
+      "summary": "Putting a worked-out fact on screen, or writing any user-facing copy"
+    },
+    {
+      "src": "docs/architecture.md",
+      "slug": "architecture",
+      "title": "Architecture",
+      "group": "product-and-system",
+      "summary": "Understanding the message-passing pipeline, contexts, or `useOktaApi/`"
+    },
+    {
+      "src": "docs/scheduler.md",
+      "slug": "scheduler",
+      "title": "The request pipeline",
+      "group": "product-and-system",
+      "summary": "Touching rate limits, concurrency, the plan ledger, or 401 handling"
+    },
+    {
+      "src": "docs/state-management.md",
+      "slug": "state-management",
+      "title": "State management",
+      "group": "product-and-system",
+      "summary": "Deciding hook vs context vs local state, or splitting a component"
+    },
+    {
+      "src": "docs/security.md",
+      "slug": "security",
+      "title": "Security assessment",
+      "group": "security",
+      "summary": "Reviewing the trust model, threat model, or the boundary controls"
+    },
+    {
+      "src": "docs/security-risks.md",
+      "slug": "security-risks",
+      "title": "Residual risks",
+      "group": "security",
+      "summary": "Looking up a residual risk, or verifying the posture yourself"
+    },
+    {
+      "src": "SECURITY.md",
+      "slug": "security-policy",
+      "title": "Reporting a vulnerability",
+      "group": "security",
+      "summary": "Reporting a vulnerability, or checking which versions get fixes"
+    },
+    {
+      "src": "PRIVACY.md",
+      "slug": "privacy-policy",
+      "title": "Privacy policy",
+      "group": "security",
+      "summary": "Checking what data the extension reads, stores, and never sends"
+    },
+    {
+      "src": "docs/design-system.md",
+      "slug": "design-system",
+      "title": "Design system",
+      "group": "interface",
+      "summary": "Touching colors, typography, spacing roles, or density"
+    },
+    {
+      "src": "docs/components.md",
+      "slug": "components",
+      "title": "Components",
+      "group": "interface",
+      "summary": "Building or using a shared or feature component"
+    },
+    {
+      "src": "docs/component-primitives.md",
+      "slug": "component-primitives",
+      "title": "Component primitives",
+      "group": "interface",
+      "summary": "Looking up a primitive's props, card and list-row chrome, or a list's controls"
+    },
+    {
+      "src": "docs/action-bars.md",
+      "slug": "action-bars",
+      "title": "Action bars",
+      "group": "interface",
+      "summary": "Placing a verb, ranking `primary`, or touching a strip"
+    },
+    {
+      "src": "docs/selection-verbs.md",
+      "slug": "selection-verbs",
+      "title": "Selection verbs",
+      "group": "interface",
+      "summary": "Adding a basket verb or any bulk write: the write flow, its confirm, its result"
+    },
+    {
+      "src": "docs/page-shell.md",
+      "slug": "page-shell",
+      "title": "Page shell",
+      "group": "interface",
+      "summary": "Working on the shell, the panel top, Back, sticky bands, or the view stack"
+    },
+    {
+      "src": "docs/ux-guidelines.md",
+      "slug": "ux-guidelines",
+      "title": "UX and accessibility",
+      "group": "interface",
+      "summary": "Working on modals, accessibility, or loading, empty and error states"
+    },
+    {
+      "src": "docs/motion.md",
+      "slug": "motion",
+      "title": "Motion",
+      "group": "interface",
+      "summary": "Touching durations, easings, reduced motion, or a scroll-driven choreography"
+    },
+    {
+      "src": "docs/activity.md",
+      "slug": "activity",
+      "title": "Activity",
+      "group": "interface",
+      "summary": "Changing an Activity pane, its attribution, timeline or pivots"
+    },
+    {
+      "src": "docs/rule-builder.md",
+      "slug": "rule-builder",
+      "title": "Rule builder",
+      "group": "interface",
+      "summary": "Changing the rule builder, its preview, or its pending Okta fact checks"
+    },
+    {
+      "src": "docs/rule-expression.md",
+      "slug": "rule-expression",
+      "title": "Rule expression",
+      "group": "interface",
+      "summary": "Touching the Okta EL function catalog, its surfaces, or the expression tree"
+    },
+    {
+      "src": "docs/api-explorer.md",
+      "slug": "api-explorer",
+      "title": "API Explorer",
+      "group": "interface",
+      "summary": "Touching the Explorer's endpoint catalog, its path field, or hole filling"
+    },
+    {
+      "src": "docs/guide.md",
+      "slug": "guide",
+      "title": "The user guide",
+      "group": "interface",
+      "summary": "Adding or changing a user-guide chapter, the hosted build, or first-run"
+    },
+    {
+      "src": "docs/development.md",
+      "slug": "development",
+      "title": "Development",
+      "group": "contributing",
+      "summary": "Dealing with logging, secrets, `any`, build, lint, CI, releases, dead code"
+    },
+    {
+      "src": "docs/testing.md",
+      "slug": "testing",
+      "title": "Testing",
+      "group": "contributing",
+      "summary": "Writing, fixing, or removing tests"
+    },
+    {
+      "src": "docs/component-explorer.md",
+      "slug": "component-explorer",
+      "title": "Component explorer",
+      "group": "contributing",
+      "summary": "Running Storybook, writing a story, or touching viewports and the sidebar"
+    },
+    {
+      "src": "docs/docs-site.md",
+      "slug": "docs-site",
+      "title": "Docs site",
+      "group": "contributing",
+      "summary": "Changing the manifest, the generators, the Internals build, the glossary or the site's theme"
+    },
+    {
+      "src": "docs/features.md",
+      "slug": "features",
+      "title": "Feature register",
+      "group": "features-and-roadmap",
+      "summary": "Recording what exists, or a feature's status"
+    },
+    {
+      "src": "docs/home-feature-list.md",
+      "slug": "home-feature-list",
+      "title": "Home's feature list",
+      "group": "features-and-roadmap",
+      "summary": "Adding, removing or changing a feature: Home's list must follow"
+    },
+    {
+      "src": "docs/features-plan.md",
+      "slug": "features-plan",
+      "title": "Features plan",
+      "group": "features-and-roadmap",
+      "summary": "Scoping or picking up new feature work"
+    }
+  ],
+  "adr": {
+    "dir": "docs/adr",
+    "readme": {
+      "group": "features-and-roadmap",
+      "summary": "Writing down a decision whose reasoning must outlive it"
+    },
+    "group": {
+      "id": "decisions",
+      "section": "Reference",
+      "overview": true,
+      "title": "Decisions",
+      "summary": "Records of decisions whose reasoning has to outlive the rule."
+    }
+  },
+  "glossary": {
+    "src": "docs/README.md",
+    "heading": "Glossary",
+    "slug": "glossary",
+    "title": "Glossary",
+    "section": "Reference",
+    "$comment": "Where the docs pages mark glossary terms. A term is matched whole-word and in any case, marked once per h2 section, and never on a page its entry cites. skip.everywhere: terms never marked. skip.onPage: terms not marked on one page, by file. skip.inPhrase: phrases whose term is not marked. forms: plurals and inflections, by term. matchCase: terms matched only as the glossary writes them. lint:doc-links fails on an entry here that names no term. Rules: docs/docs-site.md.",
+    "skip": {
+      "everywhere": ["sticky"],
+      "onPage": {
+        "docs/security.md": ["surface"],
+        "docs/security-risks.md": ["surface"],
+        "docs/component-primitives.md": ["boundary", "strip"],
+        "docs/page-shell.md": ["pill"],
+        "docs/guide.md": ["band", "dock", "boundary", "walk"],
+        "docs/component-explorer.md": ["walk"],
+        "docs/motion.md": ["walk"],
+        "docs/adr/0003-stringswitch-matched-cases.md": ["walk"],
+        "docs/adr/0004-absent-attribute-is-null.md": ["walk", "bucket"],
+        "docs/adr/0026-one-write-flow.md": ["dock"],
+        "docs/adr/0030-activity-attribution-reads-evidence-fields.md": ["token"],
+        "docs/adr/0031-activity-reads-less-and-joins-the-org.md": ["token"],
+        "docs/adr/0032-activity-reads-what-the-range-and-kind-name.md": ["band"]
+      },
+      "inPhrase": [
+        "API token",
+        "base64 token",
+        "connective token",
+        "run token",
+        "token claims",
+        "token event",
+        "token that refused",
+        "20-character tokens",
+        "intro strip",
+        "intro's strip",
+        "search strip",
+        "strip above",
+        "strip at",
+        "strip everything",
+        "tab strip",
+        "external surface",
+        "external message surface",
+        "message surfaces",
+        "persistence surface",
+        "public surface",
+        "redaction surface",
+        "run surface",
+        "security surface",
+        "surface as",
+        "write surface",
+        "DLP (data loss prevention) boundary",
+        "module boundary",
+        "policy boundary",
+        "trust boundary",
+        "write boundary",
+        "AST walk",
+        "cannot walk",
+        "same walk",
+        "walk a flow",
+        "walks the same AST",
+        "walks the guide's",
+        "audit story",
+        "whole story",
+        "facts snapshot",
+        "membership snapshot",
+        "findings register",
+        "register a refresh",
+        "register with",
+        "console withholds",
+        "is withheld until",
+        "it withheld",
+        "lexicon verb",
+        "One verb per meaning",
+        "best density",
+        "failure hole",
+        "none blocking",
+        "text cursor",
+        "The entity is",
+        "plan for this function"
+      ]
+    },
+    "forms": {
+      "band": ["bands"],
+      "bucket": ["buckets"],
+      "chip": ["chips"],
+      "cohort": ["cohorts"],
+      "content script": ["content scripts", "content-script"],
+      "debounce": ["debounced"],
+      "descriptor": ["descriptors"],
+      "dialect": ["dialects"],
+      "dock": ["docks", "docking"],
+      "entity": ["entities"],
+      "fixture": ["fixtures"],
+      "gate": ["gates", "gated", "gating"],
+      "glyph": ["glyphs"],
+      "group rule": ["group rules"],
+      "hedge": ["hedges"],
+      "leaf component": ["leaf components"],
+      "memoised": ["memoized"],
+      "pane": ["panes"],
+      "pill": ["pills"],
+      "play function": ["play functions"],
+      "preflight": ["preflights", "preflighted"],
+      "profile source": ["profile sources"],
+      "roster": ["rosters"],
+      "rung": ["rungs"],
+      "side panel": ["side-panel"],
+      "story": ["stories"],
+      "surface": ["surfaces"],
+      "tier": ["tiers"],
+      "token": ["tokens"],
+      "verb": ["verbs"],
+      "walk": ["walks", "walked"],
+      "withheld": ["withhold", "withholds", "withholding"],
+      "XSRF": ["XSRF token", "XSRF tokens"]
+    },
+    "matchCase": ["chrome", "EL", "Odyssey", "System Log"]
+  },
+  "internals": {
+    "$comment": "One Internals page per source module under typedoc.json's entry points, in request order. A file takes the stage with the longest matching prefix; explainedIn is the doc shown as 'Part of' when the file's header names none. A barrel holds only re-exports and gets no page.",
+    "stages": [
+      {
+        "prefix": "src/sidepanel/hooks/",
+        "title": "Side panel",
+        "folder": "Hooks",
+        "explainedIn": "docs/state-management.md"
+      },
+      {
+        "prefix": "src/sidepanel/hooks/useOktaApi/",
+        "title": "Side panel",
+        "folder": "Okta API client",
+        "explainedIn": "docs/architecture.md"
+      },
+      {
+        "prefix": "src/sidepanel/contexts/",
+        "title": "Side panel",
+        "folder": "Contexts",
+        "explainedIn": "docs/state-management.md"
+      },
+      {
+        "prefix": "src/sidepanel/cache/",
+        "title": "Side panel",
+        "folder": "Cache",
+        "explainedIn": "docs/architecture.md"
+      },
+      {
+        "prefix": "src/background/",
+        "title": "Background scheduler",
+        "folder": "Service worker",
+        "explainedIn": "docs/scheduler.md"
+      },
+      {
+        "prefix": "src/shared/scheduler/",
+        "title": "Background scheduler",
+        "folder": "Scheduler",
+        "explainedIn": "docs/scheduler.md"
+      },
+      {
+        "prefix": "src/content/",
+        "title": "Content script",
+        "folder": "Content script",
+        "explainedIn": "docs/architecture.md"
+      },
+      {
+        "prefix": "src/shared/rules/",
+        "title": "Shared code",
+        "folder": "Rules",
+        "explainedIn": "docs/rule-expression.md"
+      },
+      {
+        "prefix": "src/shared/membership/",
+        "title": "Shared code",
+        "folder": "Membership",
+        "explainedIn": "docs/claims.md"
+      },
+      {
+        "prefix": "src/shared/snapshot/",
+        "title": "Shared code",
+        "folder": "Snapshot",
+        "explainedIn": "docs/architecture.md"
+      },
+      {
+        "prefix": "src/shared/storage/",
+        "title": "Shared code",
+        "folder": "Storage",
+        "explainedIn": "docs/state-management.md"
+      },
+      {
+        "prefix": "src/shared/utils/",
+        "title": "Shared code",
+        "folder": "Utilities",
+        "explainedIn": "docs/development.md"
+      },
+      {
+        "prefix": "src/shared/schemas/",
+        "title": "Shared code",
+        "folder": "Schemas",
+        "explainedIn": "docs/security.md"
+      },
+      {
+        "prefix": "src/shared/appProfiles/",
+        "title": "Shared code",
+        "folder": "App profiles",
+        "explainedIn": "docs/architecture.md"
+      },
+      {
+        "prefix": "src/shared/tabState/",
+        "title": "Shared code",
+        "folder": "Tab state",
+        "explainedIn": "docs/architecture.md"
+      },
+      {
+        "prefix": "src/shared/",
+        "title": "Shared code",
+        "folder": "Top level",
+        "explainedIn": "docs/architecture.md"
+      }
+    ],
+    "barrels": ["src/sidepanel/hooks/useOktaApi/index.ts"]
+  }
+}

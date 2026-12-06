@@ -16,7 +16,7 @@ const salesforce = {
 
 /** One application as a list row: a click opens its detail rung. */
 const meta = {
-  title: 'Apps/AppListItem',
+  title: 'Components/App screens/Apps/AppListItem',
   component: AppListItem,
   tags: ['autodocs'],
   parameters: {

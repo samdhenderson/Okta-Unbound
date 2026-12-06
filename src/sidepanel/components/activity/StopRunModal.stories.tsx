@@ -3,7 +3,7 @@ import { expect, fn, userEvent, within } from 'storybook/test';
 import StopRunModal from './StopRunModal';
 
 const meta = {
-  title: 'Sidepanel/Activity/StopRunModal',
+  title: 'Components/App screens/Sidepanel/Operations/StopRunModal',
   component: StopRunModal,
   tags: ['autodocs'],
   parameters: {

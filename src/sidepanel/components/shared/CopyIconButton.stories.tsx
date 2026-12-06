@@ -6,7 +6,7 @@ import CopyIconButton from './CopyIconButton';
  * The ghost copy-to-clipboard control shared by `CopyableId` and `EntityLink`.
  */
 const meta = {
-  title: 'Shared/CopyIconButton',
+  title: 'Components/Design system/CopyIconButton',
   component: CopyIconButton,
   tags: ['autodocs'],
   parameters: {

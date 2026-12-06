@@ -36,7 +36,7 @@ const sampleGroups: GroupSummary[] = [
 
 /** The scrollable groups list plus its mode-specific empty states. */
 const meta = {
-  title: 'Groups/GroupsListPanel',
+  title: 'Components/App screens/Groups/GroupsListPanel',
   component: GroupsListPanel,
   tags: ['autodocs'],
   parameters: {

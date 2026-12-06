@@ -20,7 +20,7 @@ const APP_ITEMS = toActivityItems(ACTIVITY_EVENTS, {
  * `Stopped`), and a kind pill is now a read (`AppComplete`, `KindRead`).
  */
 const meta = {
-  title: 'Activity/EntityActivityPane',
+  title: 'Components/App screens/Activity/EntityActivityPane',
   component: EntityActivityPane,
   tags: ['autodocs'],
   parameters: {

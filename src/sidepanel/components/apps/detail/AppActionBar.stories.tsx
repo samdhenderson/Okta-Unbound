@@ -4,7 +4,7 @@ import AppActionBar from './AppActionBar';
 
 /** The app detail rung's action-bar wrapper. */
 const meta = {
-  title: 'Apps/Detail/AppActionBar',
+  title: 'Components/App screens/Apps/Detail/AppActionBar',
   component: AppActionBar,
   tags: ['autodocs'],
   parameters: {

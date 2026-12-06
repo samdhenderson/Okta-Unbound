@@ -9,7 +9,7 @@ import GroupComparisonResults from './GroupComparisonResults';
 import { threeGroupResult, twoGroupResult } from './comparisonFixtures';
 
 const meta = {
-  title: 'Groups/Compare/GroupComparisonResults',
+  title: 'Components/App screens/Groups/Compare/GroupComparisonResults',
   component: GroupComparisonResults,
   tags: ['autodocs'],
   parameters: {

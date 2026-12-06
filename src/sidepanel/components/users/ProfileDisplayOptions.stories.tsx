@@ -8,7 +8,7 @@ import { fixtureAttributes, fixtureConfig } from './profileDisplayStoryFixture';
  * The four display options at the top of the Profile pane's customize mode.
  */
 const meta = {
-  title: 'Users/ProfileDisplayOptions',
+  title: 'Components/App screens/Users/ProfileDisplayOptions',
   component: ProfileDisplayOptions,
   tags: ['autodocs'],
   parameters: {

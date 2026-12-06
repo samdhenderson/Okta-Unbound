@@ -41,7 +41,7 @@ const rows: FakeRow[] = Array.from({ length: 12 }, (_, i) => ({
 
 /** Read-only preview of the first rows an export will produce. */
 const meta = {
-  title: 'Export/ExportPreviewTable',
+  title: 'Components/App screens/Export/ExportPreviewTable',
   component: ExportPreviewTable,
   tags: ['autodocs'],
   parameters: {

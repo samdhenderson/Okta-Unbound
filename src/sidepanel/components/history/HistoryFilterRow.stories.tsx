@@ -6,7 +6,7 @@ import type { HistoryFilter } from './historyRuns';
 
 /** The History tab's search field and its three filter pills. */
 const meta = {
-  title: 'History/HistoryFilterRow',
+  title: 'Components/App screens/History/Audit Log/HistoryFilterRow',
   component: HistoryFilterRow,
   tags: ['autodocs'],
   parameters: {

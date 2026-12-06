@@ -53,7 +53,7 @@ const functionItems: Suggestion[] = [
 
 /** The condition editor's completion listbox, shown on its own. */
 const meta = {
-  title: 'Rules/Builder/SuggestionList',
+  title: 'Components/App screens/Rules/Builder/SuggestionList',
   component: SuggestionList,
   tags: ['autodocs'],
   parameters: {

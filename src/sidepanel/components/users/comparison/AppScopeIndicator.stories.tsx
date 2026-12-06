@@ -3,7 +3,7 @@ import AppScopeIndicator from './AppScopeIndicator';
 
 /** The per-row marker on an app diff row: how Okta reports the assignment, or why it cannot be reported. */
 const meta = {
-  title: 'Users/Comparison/AppScopeIndicator',
+  title: 'Components/App screens/Users/Comparison/AppScopeIndicator',
   component: AppScopeIndicator,
   tags: ['autodocs'],
   parameters: {

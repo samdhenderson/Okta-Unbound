@@ -4,7 +4,7 @@ import SelectionActionBar from './SelectionActionBar';
 
 /** The Selection rung's verb strip: `Save as collection` in the row, `Clear all` behind **More**. */
 const meta = {
-  title: 'Selection/SelectionActionBar',
+  title: 'Components/App screens/Selection/SelectionActionBar',
   component: SelectionActionBar,
   tags: ['autodocs'],
   parameters: {

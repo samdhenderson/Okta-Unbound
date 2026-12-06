@@ -36,7 +36,7 @@ const ASSERTION_XML = `<saml2p:Response xmlns:saml2p="urn:oasis:names:tc:SAML:2.
 const ASSERTION_B64 = btoa(String.fromCharCode(...new TextEncoder().encode(ASSERTION_XML)));
 
 const meta = {
-  title: 'Explorer/SamlTracer',
+  title: 'Components/App screens/Explorer/SamlTracer',
   component: SamlTracer,
   parameters: {
     layout: 'padded',

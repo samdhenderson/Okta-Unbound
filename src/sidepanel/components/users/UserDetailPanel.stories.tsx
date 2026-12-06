@@ -111,7 +111,7 @@ const RULE_READS: Record<string, string[]> = {
 
 /** The user-detail rung: three tabbed panes of one card. */
 const meta = {
-  title: 'Users/UserDetailPanel',
+  title: 'Components/App screens/Users/UserDetailPanel',
   component: UserDetailPanel,
   tags: ['autodocs'],
   parameters: {

@@ -7,7 +7,7 @@ import EntityIdentity from './EntityIdentity';
  * every entity kind speaks the same vocabulary.
  */
 const meta = {
-  title: 'Shared/EntityIdentity',
+  title: 'Components/Design system/EntityIdentity',
   component: EntityIdentity,
   tags: ['autodocs'],
   parameters: {

@@ -131,7 +131,7 @@ const PeopleList: FC<{ initiallyTicked?: string[]; onOpen?: (id: string) => void
  * its mark; in Select mode every mark opens and a tap anywhere on the row ticks it.
  */
 const meta = {
-  title: 'Shared/ListRow/Select mode',
+  title: 'Components/Design system/ListRow/Select mode',
   component: PeopleList,
   tags: ['autodocs'],
   parameters: {

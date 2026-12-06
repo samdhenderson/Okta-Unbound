@@ -4,7 +4,7 @@ import ScanProgress from './ScanProgress';
 
 /** A running scan: four steps, the bar, and the measured elapsed time. */
 const meta = {
-  title: 'Apps/Profiles/ScanProgress',
+  title: 'Components/App screens/Apps/Profiles/ScanProgress',
   component: ScanProgress,
   tags: ['autodocs'],
   parameters: { layout: 'padded' },

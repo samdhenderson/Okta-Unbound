@@ -5,7 +5,7 @@ import GroupSearchBar from './GroupSearchBar';
 
 /** The groups search input row; swaps its bound query by search mode. */
 const meta = {
-  title: 'Groups/GroupSearchBar',
+  title: 'Components/App screens/Groups/GroupSearchBar',
   component: GroupSearchBar,
   tags: ['autodocs'],
   parameters: {

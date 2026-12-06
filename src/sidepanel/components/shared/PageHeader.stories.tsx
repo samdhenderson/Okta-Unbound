@@ -42,7 +42,7 @@ const LOCKED_USER: EntityIdentityDescriptor = {
 
 /** The rung's facts row — the slimmed header under the panel's address bar. */
 const meta = {
-  title: 'Shared/PageHeader',
+  title: 'Components/Design system/PageHeader',
   component: PageHeader,
   tags: ['autodocs'],
   parameters: {

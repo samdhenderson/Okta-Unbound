@@ -13,7 +13,7 @@ import PageHeader from './PageHeader';
  * **More**.
  */
 const meta = {
-  title: 'Shared/ActionBar',
+  title: 'Components/Design system/ActionBar',
   component: ActionBar,
   tags: ['autodocs'],
   parameters: {

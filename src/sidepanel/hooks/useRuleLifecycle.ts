@@ -12,7 +12,7 @@
  *   {@link UseRuleLifecycleReturn.actorNotice} instead, so the gap is not discovered later in
  *   an export.
  * - The write layer drops the org-wide rules snapshot as part of a successful write
- *   ({@link module:hooks/useOktaApi/ruleWrites}), so this hook makes no invalidation call of
+ *   ({@link module:sidepanel/hooks/useOktaApi/ruleWrites}), so this hook makes no invalidation call of
  *   its own.
  */
 

@@ -93,7 +93,7 @@ const deducedMembership: GroupMembership = {
 
 /** Single member card: name, email, login when distinct, status badge, and (once scanned) MFA factor tags. */
 const meta = {
-  title: 'Members/MemberRow',
+  title: 'Components/App screens/Members/MemberRow',
   component: MemberRow,
   tags: ['autodocs'],
   parameters: {

@@ -18,7 +18,7 @@ const sampleRules = [
 
 /** The read-only rules list rendered inside an expanded auth-policy card. */
 const meta = {
-  title: 'Policies/PolicyRulesList',
+  title: 'Components/App screens/Policies/PolicyRulesList',
   component: PolicyRulesList,
   tags: ['autodocs'],
   parameters: {

@@ -18,7 +18,7 @@ const OFFERED = {
 
 /** The Profiles pane in each state its reads can be in. */
 const meta = {
-  title: 'Apps/Profiles/ProfilesPane',
+  title: 'Components/App screens/Apps/Profiles/ProfilesPane',
   component: ProfilesPane,
   tags: ['autodocs'],
   parameters: { layout: 'padded' },

@@ -65,7 +65,7 @@ const APP_ROWS: ParityRow[] = [
 
 /** One list where every row states the comparison: two sides, a marker, and the action that closes the gap. */
 const meta = {
-  title: 'Users/Comparison/ComparisonDiffTab',
+  title: 'Components/App screens/Users/Comparison/ComparisonDiffTab',
   component: ComparisonDiffTab,
   tags: ['autodocs'],
   parameters: {

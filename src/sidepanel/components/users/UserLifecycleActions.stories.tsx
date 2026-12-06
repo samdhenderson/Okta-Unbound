@@ -12,7 +12,7 @@ const user = (over: Partial<OktaUser> = {}): OktaUser => ({
 
 /** The Manage tier's body: the account-state verbs + their confirm modal (status-gated). */
 const meta = {
-  title: 'Users/UserLifecycleActions',
+  title: 'Components/App screens/Users/UserLifecycleActions',
   component: UserLifecycleActions,
   tags: ['autodocs'],
   parameters: {

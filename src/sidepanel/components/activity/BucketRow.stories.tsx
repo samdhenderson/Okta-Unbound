@@ -8,7 +8,7 @@ import type { BucketState } from '@/shared/scheduler/types';
  * family and its counts, above a track drawn against that family's remaining budget.
  */
 const meta = {
-  title: 'Sidepanel/Activity/BucketRow',
+  title: 'Components/App screens/Sidepanel/Operations/BucketRow',
   component: BucketRow,
   tags: ['autodocs'],
   parameters: {

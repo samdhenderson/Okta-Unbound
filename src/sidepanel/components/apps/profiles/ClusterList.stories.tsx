@@ -7,7 +7,7 @@ const TITLES: Record<string, string> = { role: 'Role', region: 'Region', departm
 
 /** Direct assignments grouped by configuration — read, not modelled. */
 const meta = {
-  title: 'Apps/Profiles/ClusterList',
+  title: 'Components/App screens/Apps/Profiles/ClusterList',
   component: ClusterList,
   tags: ['autodocs'],
   parameters: { layout: 'padded' },

@@ -11,7 +11,7 @@ const rowFor = (groupId: string) => {
 
 /** One assigned group in the Access tree. */
 const meta = {
-  title: 'Apps/Detail/AccessGroupRow',
+  title: 'Components/App screens/Apps/Detail/AccessGroupRow',
   component: AccessGroupRow,
   tags: ['autodocs'],
   parameters: {

@@ -38,7 +38,7 @@ function flatOr(count: number): string {
 }
 
 const meta = {
-  title: 'Shared/ClauseLedger',
+  title: 'Components/Design system/ClauseLedger',
   component: ClauseLedger,
   tags: ['autodocs'],
   parameters: {

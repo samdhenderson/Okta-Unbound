@@ -56,7 +56,7 @@ const undetermined: AccessCause = {
 
 /** Access differences grouped by the action that would close them. */
 const meta = {
-  title: 'Users/Comparison/CauseWorklist',
+  title: 'Components/App screens/Users/Comparison/CauseWorklist',
   component: CauseWorklist,
   tags: ['autodocs'],
   parameters: {

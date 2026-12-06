@@ -36,7 +36,7 @@ const blocked: AccessCause = {
 
 /** One row of the cause worklist. */
 const meta = {
-  title: 'Users/Comparison/CauseWorklistRow',
+  title: 'Components/App screens/Users/Comparison/CauseWorklistRow',
   component: CauseWorklistRow,
   tags: ['autodocs'],
   parameters: {

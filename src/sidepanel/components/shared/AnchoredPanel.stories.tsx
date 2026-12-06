@@ -46,7 +46,7 @@ const Harness: React.FC<{ startOpen?: boolean }> = ({ startOpen = false }) => {
 };
 
 const meta = {
-  title: 'Shared/AnchoredPanel',
+  title: 'Components/Design system/AnchoredPanel',
   component: AnchoredPanel,
   tags: ['autodocs'],
   parameters: {

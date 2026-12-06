@@ -19,7 +19,7 @@ const group: GroupSummary = {
 
 /** The group-detail rung's action-bar wrapper. */
 const meta = {
-  title: 'Groups/GroupActionBar',
+  title: 'Components/App screens/Groups/GroupActionBar',
   component: GroupActionBar,
   tags: ['autodocs'],
   parameters: {

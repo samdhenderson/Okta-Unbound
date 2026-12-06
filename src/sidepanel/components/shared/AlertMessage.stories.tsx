@@ -5,7 +5,7 @@ import { ACTOR_UNAVAILABLE_NOTICE } from '../../hooks/useActorNotice';
 
 /** Inline alert/notification banner with status icon and optional dismiss + action. */
 const meta = {
-  title: 'Shared/AlertMessage',
+  title: 'Components/Design system/AlertMessage',
   component: AlertMessage,
   tags: ['autodocs'],
   parameters: {

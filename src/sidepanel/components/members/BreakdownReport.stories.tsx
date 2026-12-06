@@ -14,7 +14,7 @@ const sampleRows: BreakdownRow[] = [
 
 /** Dependency-free list of horizontal proportion bars for a value distribution. */
 const meta = {
-  title: 'Members/BreakdownReport',
+  title: 'Components/App screens/Members/BreakdownReport',
   component: BreakdownReport,
   tags: ['autodocs'],
   parameters: {

@@ -4,7 +4,7 @@ import ProfileDisplayGrip from './ProfileDisplayGrip';
 
 /** The reorder handle shared by attribute rows and sections in customize mode. */
 const meta = {
-  title: 'Users/ProfileDisplayGrip',
+  title: 'Components/App screens/Users/ProfileDisplayGrip',
   component: ProfileDisplayGrip,
   tags: ['autodocs'],
   parameters: {

@@ -7,7 +7,7 @@ import { mockUsers } from '../../../test/mocks/fixtures';
 
 /** The Users tab's search surface: search box, detected-user banner, results, empty state. */
 const meta = {
-  title: 'Users/UserSearchPanel',
+  title: 'Components/App screens/Users/UserSearchPanel',
   component: UserSearchPanel,
   tags: ['autodocs'],
   parameters: {

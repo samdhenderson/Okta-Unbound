@@ -4,7 +4,7 @@ import { STATUS_LABEL, type ChapterStatus } from '../status';
 
 /** The chip on every feature chapter. */
 const meta = {
-  title: 'Guide/Shell/StatusChip',
+  title: 'Components/User guide/Shell/StatusChip',
   component: StatusChip,
   tags: ['autodocs'],
   parameters: {

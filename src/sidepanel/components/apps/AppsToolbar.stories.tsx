@@ -7,7 +7,7 @@ import type { OktaAppListItem } from '../../../shared/schemas/okta';
 
 /** The Applications rung's search field and its filter disclosure, side by side. */
 const meta = {
-  title: 'Apps/AppsToolbar',
+  title: 'Components/App screens/Apps/AppsToolbar',
   component: AppsToolbar,
   tags: ['autodocs'],
   parameters: {

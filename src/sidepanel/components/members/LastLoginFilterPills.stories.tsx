@@ -4,7 +4,7 @@ import LastLoginFilterPills from './LastLoginFilterPills';
 
 /** The member filter panel's "Last login" section: mode pills over window pills. */
 const meta = {
-  title: 'Members/LastLoginFilterPills',
+  title: 'Components/App screens/Members/LastLoginFilterPills',
   component: LastLoginFilterPills,
   tags: ['autodocs'],
   parameters: {

@@ -37,7 +37,7 @@ const verdictOf = (feedingRules: Parameters<typeof assessGroupForUser>[0]['feedi
   assessGroupForUser({ group: secops, feedingRules, subject, groupNames });
 
 const meta = {
-  title: 'Qualification/GroupUserReport',
+  title: 'Components/App screens/Qualification/GroupUserReport',
   component: GroupUserReport,
   tags: ['autodocs'],
   parameters: {

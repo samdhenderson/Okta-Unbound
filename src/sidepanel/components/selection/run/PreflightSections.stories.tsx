@@ -4,7 +4,7 @@ import PreflightSections from './PreflightSections';
 
 /** A confirm's structured findings: titled lists of named entities and their change. */
 const meta = {
-  title: 'Selection/run/PreflightSections',
+  title: 'Components/App screens/Selection/Run/PreflightSections',
   component: PreflightSections,
   tags: ['autodocs'],
   parameters: {

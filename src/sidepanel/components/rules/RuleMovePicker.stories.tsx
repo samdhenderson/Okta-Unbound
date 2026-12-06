@@ -35,7 +35,7 @@ const candidates = [
  * this view already loaded. Nothing here sends a request.
  */
 const meta = {
-  title: 'Rules/RuleMovePicker',
+  title: 'Components/App screens/Rules/RuleMovePicker',
   component: RuleMovePicker,
   tags: ['autodocs'],
   parameters: {

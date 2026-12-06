@@ -96,7 +96,7 @@ const mfaResults = new Map<string, MemberMfaResult>([
 
 /** Collapsible "Composition" panel: attribute distribution + MFA factor breakdown. */
 const meta = {
-  title: 'Members/CompositionReports',
+  title: 'Components/App screens/Members/CompositionReports',
   component: CompositionReports,
   tags: ['autodocs'],
   parameters: {

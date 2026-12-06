@@ -6,7 +6,7 @@ import { SCAN_STOPPED_TEXT } from './profilesText';
 
 /** The Profiles pane before a scan: the offer first, with its cost. */
 const meta = {
-  title: 'Apps/Profiles/ScanOffer',
+  title: 'Components/App screens/Apps/Profiles/ScanOffer',
   component: ScanOffer,
   tags: ['autodocs'],
   parameters: { layout: 'padded' },

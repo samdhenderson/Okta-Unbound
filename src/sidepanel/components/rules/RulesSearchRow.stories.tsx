@@ -13,7 +13,7 @@ const sampleRules = [
 
 /** The Rules rung's search field and its filter disclosure, side by side. */
 const meta = {
-  title: 'Rules/RulesSearchRow',
+  title: 'Components/App screens/Rules/RulesSearchRow',
   component: RulesSearchRow,
   tags: ['autodocs'],
   parameters: {

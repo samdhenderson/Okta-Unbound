@@ -5,7 +5,7 @@ import { rowNamed, runMenuItem, sourceOf } from './sentenceStoryHelpers';
 
 /** The sentence editor: an expression read as sentences, edited as text patches. */
 const meta = {
-  title: 'Rules/Builder/Sentence/SentenceEditor',
+  title: 'Components/App screens/Rules/Builder/Sentence/SentenceEditor',
   component: SentenceHarness,
   tags: ['autodocs'],
   parameters: {

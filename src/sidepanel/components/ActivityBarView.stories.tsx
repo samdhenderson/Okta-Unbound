@@ -11,7 +11,7 @@ import { inSidePanelFrame } from '../../../.storybook/decorators';
  * an already-merged `ActivityView`, with the bucket rack beneath it.
  */
 const meta = {
-  title: 'Sidepanel/ActivityBarView',
+  title: 'Components/App screens/Sidepanel/Operations/ActivityBarView',
   component: ActivityBarView,
   tags: ['autodocs'],
   // `position: fixed` bottom bar — frame it so every state renders in view.

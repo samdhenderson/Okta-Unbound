@@ -6,7 +6,7 @@ import UsersTab from './UsersTab';
  * and the selected user come from live Okta search, so this shell starts empty).
  */
 const meta = {
-  title: 'Users/UsersTab',
+  title: 'Components/App screens/Users/UsersTab',
   component: UsersTab,
   tags: ['autodocs'],
   parameters: {

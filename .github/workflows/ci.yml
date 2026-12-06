@@ -78,6 +78,12 @@ jobs:
       - name: Cited paths resolve
         run: npm run lint:cited-paths
 
+      # The docs site rewrites every link between docs. A link to a page or a
+      # heading that is not there would land a reader nowhere, and the manifest
+      # must name every doc the site shows.
+      - name: Doc links and site manifest
+        run: npm run lint:doc-links
+
       # House rules ESLint cannot see: component size, raw hex colours, and a
       # story beside every shared component. Doc word limits: scripts/rule-exceptions.json.
       - name: House rules

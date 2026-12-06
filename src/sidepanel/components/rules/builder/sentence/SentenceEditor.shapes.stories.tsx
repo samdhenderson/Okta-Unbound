@@ -42,7 +42,7 @@ const Harness: FC<HarnessProps> = ({ initial, ...props }) => {
 
 /** The sentence editor: an expression read as sentences, one row per condition on its group's rail. */
 const meta = {
-  title: 'Rules/Builder/Sentence/SentenceEditor/Shapes',
+  title: 'Components/App screens/Rules/Builder/Sentence/SentenceEditor/Shapes',
   component: Harness,
   tags: ['autodocs'],
   parameters: {

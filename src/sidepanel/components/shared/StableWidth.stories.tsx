@@ -4,7 +4,7 @@ import StableWidth from './StableWidth';
 
 /** Reserve the width a readout will need, so its neighbours are laid out once. */
 const meta = {
-  title: 'Shared/StableWidth',
+  title: 'Components/Design system/StableWidth',
   component: StableWidth,
   tags: ['autodocs'],
   parameters: {

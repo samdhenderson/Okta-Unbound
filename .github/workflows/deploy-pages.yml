@@ -15,7 +15,7 @@ name: Deploy docs site
 # public Pages site from a private repo requires a paid plan. The mirror is
 # public and already owns the URL readers know. It cannot build the site
 # itself — its source is comment-free, so TypeDoc there would emit an empty
-# Internals section. The comments only exist here, so the build only works
+# Code reference. The comments only exist here, so the build only works
 # here, and the artifact is pushed to where it can be served.
 #
 # One-time setup, both of which a human has to do:
@@ -66,8 +66,8 @@ jobs:
       - name: Frame rule (the guide is chrome-free)
         run: npx vitest run --project unit src/guide/frameRule.test.ts
 
-      # `build-storybook` runs `npm run docs` (TypeDoc → markdown → bundled
-      # Internals) and the doc-page generator before the static build. This is
+      # `build-storybook` runs `npm run docs` (TypeDoc JSON → one Internals page
+      # per module) and the doc-page generator before the static build. This is
       # the step that needs the source comments, and the reason the site is
       # built here rather than in the mirror.
       - name: Build docs site

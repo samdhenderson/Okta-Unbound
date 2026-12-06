@@ -5,7 +5,7 @@ import { CHAPTER_PARAMETERS, awaitShow, readerCanvas, withGuideShell } from './c
 
 /** The Export chapter, in the shell, rail on Export. */
 const meta = {
-  title: 'Guide/Chapters/export',
+  title: 'Components/User guide/Chapters/Export',
   component: ExportChapter,
   decorators: [withGuideShell('export')],
   parameters: CHAPTER_PARAMETERS,

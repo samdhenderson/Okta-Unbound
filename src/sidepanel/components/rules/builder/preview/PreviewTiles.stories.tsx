@@ -8,7 +8,7 @@ const navigationHandlers = { rule: fn(), group: fn(), user: fn(), app: fn(), pol
 
 /** Would be members, would join, would leave — per target group. */
 const meta = {
-  title: 'Rules/PreviewTiles',
+  title: 'Components/App screens/Rules/PreviewTiles',
   component: PreviewTiles,
   tags: ['autodocs'],
   parameters: {

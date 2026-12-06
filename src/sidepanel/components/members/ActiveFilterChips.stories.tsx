@@ -11,7 +11,7 @@ const sampleFilters: MemberFilter[] = [
 
 /** Removable chips summarizing the member explorer's active facet filters. */
 const meta = {
-  title: 'Members/ActiveFilterChips',
+  title: 'Components/App screens/Members/ActiveFilterChips',
   component: ActiveFilterChips,
   tags: ['autodocs'],
   parameters: {

@@ -31,7 +31,7 @@ const activeFilters: MemberFilter[] = [
 
 /** Expandable panel of status, MFA-factor, last-login, and sort controls for the member list. */
 const meta = {
-  title: 'Members/MemberFilterPanel',
+  title: 'Components/App screens/Members/MemberFilterPanel',
   component: MemberFilterPanel,
   tags: ['autodocs'],
   parameters: {

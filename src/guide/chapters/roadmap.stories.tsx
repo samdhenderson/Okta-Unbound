@@ -7,7 +7,7 @@ import { CHAPTER_STANDING } from '../status';
 
 /** The closing chapter, in the shell, rail on the last row. */
 const meta = {
-  title: 'Guide/Chapters/roadmap',
+  title: 'Components/User guide/Chapters/Roadmap',
   component: RoadmapChapter,
   decorators: [withGuideShell('roadmap')],
   parameters: CHAPTER_PARAMETERS,

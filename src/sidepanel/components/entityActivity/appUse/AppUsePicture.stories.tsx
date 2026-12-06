@@ -54,7 +54,7 @@ const state: EntityActivityState = {
  * other. Sample people and placeholder ids.
  */
 const meta = {
-  title: 'Activity/AppUsePicture',
+  title: 'Components/App screens/Activity/AppUsePicture',
   component: AppUsePicture,
   tags: ['autodocs'],
   parameters: { layout: 'padded', viewport: { defaultViewport: 'sidepanelCompact' } },

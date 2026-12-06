@@ -33,7 +33,7 @@ const unnamedMapping: PushGroupMapping = {
  * Apps this group is pushed to, and the target group each push writes into.
  */
 const meta = {
-  title: 'Groups/GroupPushSection',
+  title: 'Components/App screens/Groups/GroupPushSection',
   component: GroupPushSection,
   tags: ['autodocs'],
   parameters: {

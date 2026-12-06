@@ -76,7 +76,7 @@ const RESULT_GROUPS: LaunchpadResultGroup[] = [
 ];
 
 const meta = {
-  title: 'Sidepanel/Launchpad',
+  title: 'Components/App screens/Sidepanel/PanelTop/Launchpad',
   component: Launchpad,
   tags: ['autodocs'],
   parameters: {

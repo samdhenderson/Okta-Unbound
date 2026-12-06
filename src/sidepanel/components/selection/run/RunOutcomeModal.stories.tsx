@@ -3,7 +3,7 @@ import { expect, fn, within } from 'storybook/test';
 import RunOutcomeModal from './RunOutcomeModal';
 
 const meta = {
-  title: 'Selection/run/RunOutcomeModal',
+  title: 'Components/App screens/Selection/Run/RunOutcomeModal',
   component: RunOutcomeModal,
   tags: ['autodocs'],
   parameters: {

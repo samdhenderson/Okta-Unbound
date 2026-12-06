@@ -17,7 +17,7 @@ const Healthy: React.FC = () => (
  * recoverable fallback (with expandable stack details) when a descendant throws.
  */
 const meta = {
-  title: 'Sidepanel/ErrorBoundary',
+  title: 'Components/App screens/Sidepanel/ErrorBoundary',
   component: ErrorBoundary,
   tags: ['autodocs'],
   parameters: {

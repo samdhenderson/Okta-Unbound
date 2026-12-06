@@ -159,7 +159,7 @@ async function stage(options: {
 }
 
 const meta = {
-  title: 'Demo/Scenes',
+  title: 'Components/Demo/Scenes',
   component: App,
   // Not `autodocs`: a docs page renders every story inline, and each `App`
   // instance emits a `MODAL_LAYER_ID` node, so overlays from all of them would

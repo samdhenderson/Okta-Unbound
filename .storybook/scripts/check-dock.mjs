@@ -8,7 +8,7 @@
  * Neither test suite can see this. jsdom has no layout, and the story runner
  * compiles no Tailwind, so `.dock-band`, its scroll timeline and the gutter tokens
  * do not exist there (`docs/component-explorer.md`). This walks the whole panel —
- * the `Demo/Scenes` stage, real CSS, real scroller — in system Chrome with a classic scrollbar, as
+ * the `Components/Demo/Scenes` stage, real CSS, real scroller — in system Chrome with a classic scrollbar, as
  * Chrome's side panel has.
  *
  * On each page with a sticky strip it scrolls until the strip has docked and
@@ -39,7 +39,7 @@ const HEADED = argv.includes('--headed');
 /** Sub-pixel rounding between two boxes laid out from the same tokens. */
 const EPS = 1;
 const ROOT = '[data-testid="app-scroll-root"]';
-const STAGE = 'demo-scenes--group-drilldown';
+const STAGE = 'components-demo-scenes--group-drilldown';
 
 /**
  * Everything measured in one page evaluation. Runs in the browser, so it is

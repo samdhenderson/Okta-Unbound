@@ -9,7 +9,7 @@ import ActivityListFooter from './ActivityListFooter';
  * press here.
  */
 const meta = {
-  title: 'Activity/ActivityListFooter',
+  title: 'Components/App screens/Activity/ActivityListFooter',
   component: ActivityListFooter,
   tags: ['autodocs'],
   parameters: {

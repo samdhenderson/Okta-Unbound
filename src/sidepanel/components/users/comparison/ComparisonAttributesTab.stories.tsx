@@ -105,7 +105,7 @@ const ALL_NAMES = ['department', 'manager', 'costCenter', 'userType', 'nickName'
 
 /** The attribute diff: two values per row, an equality marker, and the config's grouping. */
 const meta = {
-  title: 'Users/Comparison/ComparisonAttributesTab',
+  title: 'Components/App screens/Users/Comparison/ComparisonAttributesTab',
   component: ComparisonAttributesTab,
   tags: ['autodocs'],
   parameters: {

@@ -17,7 +17,7 @@ const effect = (
 
 /** What one profile edit is predicted to do to one group's membership. */
 const meta = {
-  title: 'Users/BlastRadiusGroupRow',
+  title: 'Components/App screens/Users/BlastRadiusGroupRow',
   component: BlastRadiusGroupRow,
   tags: ['autodocs'],
   parameters: {

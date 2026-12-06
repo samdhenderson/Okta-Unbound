@@ -62,7 +62,7 @@ const segments: MemberSourceBucket[] = [
 
 /** The membership-source meter, with a filter pill per segment. */
 const meta = {
-  title: 'Members/MemberSourceFilterBar',
+  title: 'Components/App screens/Members/MemberSourceFilterBar',
   component: MemberSourceFilterBar,
   tags: ['autodocs'],
   parameters: {

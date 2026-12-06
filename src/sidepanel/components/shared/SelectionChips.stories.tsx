@@ -13,7 +13,7 @@ const asUser = (item: unknown) => item as OktaUser;
  * Renders a set of selected items as removable chips.
  */
 const meta = {
-  title: 'Shared/SelectionChips',
+  title: 'Components/Design system/SelectionChips',
   component: SelectionChips,
   tags: ['autodocs'],
   parameters: {

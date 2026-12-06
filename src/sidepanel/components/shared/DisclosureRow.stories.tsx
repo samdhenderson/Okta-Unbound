@@ -5,7 +5,7 @@ import DisclosureRow from './DisclosureRow';
 
 /** A chromeless row that shows or hides the region below it. */
 const meta = {
-  title: 'Shared/DisclosureRow',
+  title: 'Components/Design system/DisclosureRow',
   component: DisclosureRow,
   tags: ['autodocs'],
   parameters: {

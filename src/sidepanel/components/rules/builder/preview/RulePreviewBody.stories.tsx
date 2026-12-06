@@ -26,7 +26,7 @@ const navigationHandlers = { rule: fn(), group: fn(), user: fn(), app: fn(), pol
 
 /** The builder's "Who this catches" section, state by state. */
 const meta = {
-  title: 'Rules/RulePreviewBody',
+  title: 'Components/App screens/Rules/RulePreviewBody',
   component: RulePreviewBody,
   tags: ['autodocs'],
   parameters: {

@@ -5,7 +5,7 @@ import { CHAPTER_PARAMETERS, awaitShow, withGuideShell } from './chapterStory';
 
 /** The Launchpad chapter, in the shell, rail on Launchpad. */
 const meta = {
-  title: 'Guide/Chapters/launchpad',
+  title: 'Components/User guide/Chapters/Launchpad',
   component: LaunchpadChapter,
   decorators: [withGuideShell('launchpad')],
   parameters: CHAPTER_PARAMETERS,

@@ -100,7 +100,7 @@ const ruleConditionEdit: UndoAction = {
 
 /** The dialog that confirms — or refuses — an undo of a recorded profile write. */
 const meta = {
-  title: 'Sidepanel/AuditLogUndoModal',
+  title: 'Components/App screens/History/Undo/AuditLogUndoModal',
   component: AuditLogUndoModal,
   tags: ['autodocs'],
   parameters: {

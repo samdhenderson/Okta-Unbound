@@ -5,7 +5,7 @@ import RulesSearchRow from './RulesSearchRow';
 
 /** The rules-list rung's action-bar wrapper. */
 const meta = {
-  title: 'Rules/RulesListActionBar',
+  title: 'Components/App screens/Rules/RulesListActionBar',
   component: RulesListActionBar,
   tags: ['autodocs'],
   parameters: {

@@ -64,7 +64,7 @@ const Harness = ({ initialDraft, initialMode = 'text', ...props }: HarnessProps)
 
 /** The condition builder rung: text editor, read-back with named groups, Copy. */
 const meta = {
-  title: 'Rules/RuleBuilderView',
+  title: 'Components/App screens/Rules/RuleBuilderView',
   component: Harness,
   tags: ['autodocs'],
   parameters: {

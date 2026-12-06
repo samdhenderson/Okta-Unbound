@@ -16,7 +16,7 @@ const pair = (
 });
 
 const meta = {
-  title: 'Selection/run/OutcomeMisses',
+  title: 'Components/App screens/Selection/Run/OutcomeMisses',
   component: OutcomeMisses,
   tags: ['autodocs'],
   parameters: {

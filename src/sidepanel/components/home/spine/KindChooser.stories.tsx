@@ -30,7 +30,7 @@ const Framed = (props: Omit<KindChooserProps, 'returnFocusTo'>) => {
 
 /** A one-kind chooser: the Okta tab's entity, pins of the kind, then a search. */
 const meta = {
-  title: 'Home/Spine/KindChooser',
+  title: 'Components/App screens/Home/Spine/KindChooser',
   component: KindChooser,
   tags: ['autodocs'],
   parameters: {

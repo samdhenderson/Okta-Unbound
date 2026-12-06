@@ -5,7 +5,7 @@ import type { ActivityView } from '../../hooks/useActivityBar';
 
 /** The activity bar's condensed line, for a panel too narrow to fit the full row. */
 const meta = {
-  title: 'Sidepanel/Activity/CondensedBar',
+  title: 'Components/App screens/Sidepanel/Operations/CondensedBar',
   component: CondensedBar,
   tags: ['autodocs'],
   parameters: {

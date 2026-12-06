@@ -42,6 +42,7 @@ Every name below is a script in `package.json`.
 | `npm run knip`             | Unused files, exports and dependencies                                             |
 | `npm run knip:circular`    | Circular imports                                                                   |
 | `npm run lint:cited-paths` | Check that every path cited in the docs still exists                               |
+| `npm run lint:doc-links`   | Check every doc link and anchor, and that the manifest names every doc             |
 | `npm run lint:rules`       | Component size, raw hex colours, a story beside every shared component, doc length |
 
 The commit hook (`.husky/pre-commit`) runs `lint-staged`. On staged `.ts` and
@@ -64,6 +65,7 @@ merge.
 - Circular imports (`npm run knip:circular`)
 - No raw control bytes in source files (`npm run lint:control-chars`)
 - Cited paths resolve (`npm run lint:cited-paths`)
+- Doc links resolve and the site manifest names every doc (`npm run lint:doc-links`)
 - Component size, raw hex, shared stories and doc length (`npm run lint:rules`)
 - The Storybook build, the user guide build, and the story browser tests
 

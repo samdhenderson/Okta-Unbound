@@ -207,7 +207,7 @@ const undoability: UseUndoActionReturn['undoability'] = (action) => {
 
 /** One entry in the action history, with its disclosure and its way back. */
 const meta = {
-  title: 'Sidepanel/AuditLogRow',
+  title: 'Components/App screens/History/Audit Log/AuditLogRow',
   component: AuditLogRow,
   tags: ['autodocs'],
   parameters: {

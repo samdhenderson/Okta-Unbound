@@ -7,7 +7,7 @@ const contextUser = mockUsers[0];
 
 /** Phase 1 of the comparison modal: search for and pick the second user to compare against. */
 const meta = {
-  title: 'Users/Comparison/ComparisonSearchPhase',
+  title: 'Components/App screens/Users/Comparison/ComparisonSearchPhase',
   component: ComparisonSearchPhase,
   tags: ['autodocs'],
   parameters: {

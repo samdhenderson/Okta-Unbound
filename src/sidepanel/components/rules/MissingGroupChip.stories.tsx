@@ -3,7 +3,7 @@ import { expect, within } from 'storybook/test';
 import MissingGroupChip from './MissingGroupChip';
 
 const meta = {
-  title: 'Rules/MissingGroupChip',
+  title: 'Components/App screens/Rules/MissingGroupChip',
   component: MissingGroupChip,
   tags: ['autodocs'],
   parameters: {

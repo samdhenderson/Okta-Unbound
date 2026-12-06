@@ -7,7 +7,7 @@ const comparedUser = mockUsers[1];
 
 /** Compact header naming both users, with their overall Jaccard match as an overlap bar. */
 const meta = {
-  title: 'Users/Comparison/ComparisonHero',
+  title: 'Components/App screens/Users/Comparison/ComparisonHero',
   component: ComparisonHero,
   tags: ['autodocs'],
   parameters: {

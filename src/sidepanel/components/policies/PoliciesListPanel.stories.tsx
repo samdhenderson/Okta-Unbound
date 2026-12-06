@@ -34,7 +34,7 @@ const samplePolicies = [
 
 /** The Auth Policies tab's list region: loading, empty, and populated states. */
 const meta = {
-  title: 'Policies/PoliciesListPanel',
+  title: 'Components/App screens/Policies/PoliciesListPanel',
   component: PoliciesListPanel,
   tags: ['autodocs'],
   parameters: {

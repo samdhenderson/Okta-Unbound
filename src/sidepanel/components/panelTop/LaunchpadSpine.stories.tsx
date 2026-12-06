@@ -7,7 +7,7 @@ import { TAB_DEFS } from '../../tabs';
 
 /** The Menu button and the launchpad's section list as one shape. */
 const meta = {
-  title: 'Sidepanel/PanelTop/LaunchpadSpine',
+  title: 'Components/App screens/Sidepanel/PanelTop/LaunchpadSpine',
   component: LaunchpadSpine,
   tags: ['autodocs'],
   parameters: {

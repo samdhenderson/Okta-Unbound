@@ -15,7 +15,7 @@ const contextGroups: GroupMembership[] = [
 ];
 
 const meta = {
-  title: 'Users/UserComparisonPanel',
+  title: 'Components/App screens/Users/UserComparisonPanel',
   component: UserComparisonPanel,
   tags: ['autodocs'],
   parameters: {
@@ -24,7 +24,7 @@ const meta = {
       description: {
         component:
           'View-stack host for the two-user comparison: it owns the `useUserComparison` instance and renders the shared `UserComparisonView` with no dialog chrome, because the Users tab shows the comparison as a pushed view under its own `PageHeader`.\n\n' +
-          'It stays mounted while popped, so two props are load-bearing: `isActive` drives the reset, and `searchEnabled` keeps a mounted comparison from becoming a background caller of the user-search API. State lives in the hook, so these stories render the search phase — see `Users/UserComparisonView` for every phase.',
+          'It stays mounted while popped, so two props are load-bearing: `isActive` drives the reset, and `searchEnabled` keeps a mounted comparison from becoming a background caller of the user-search API. State lives in the hook, so these stories render the search phase — see `Components/App screens/Users/UserComparisonView` for every phase.',
       },
     },
   },

@@ -5,7 +5,7 @@ import Button from './Button';
 
 /** The single home for the uppercase section-label recipe. */
 const meta = {
-  title: 'Shared/Eyebrow',
+  title: 'Components/Design system/Eyebrow',
   component: Eyebrow,
   tags: ['autodocs'],
   parameters: {

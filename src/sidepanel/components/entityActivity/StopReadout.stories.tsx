@@ -54,7 +54,7 @@ const CLUSTER = STOPS.find((stop) => stop.laneKey === 'signins') ?? null;
 
 /** What the Activity picture has selected, read under the plot. */
 const meta = {
-  title: 'Activity/StopReadout',
+  title: 'Components/App screens/Activity/StopReadout',
   component: StopReadout,
   tags: ['autodocs'],
   parameters: {

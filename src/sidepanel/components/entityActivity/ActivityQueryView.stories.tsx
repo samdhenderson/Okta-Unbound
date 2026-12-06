@@ -11,7 +11,7 @@ const marcusPage = fn(readActivityOf(USER_EVENTS.filter((event) => event.actor?.
  * actor, in one request, or in one session, over a preset or exact window.
  */
 const meta = {
-  title: 'Activity/ActivityQueryView',
+  title: 'Components/App screens/Activity/ActivityQueryView',
   component: ActivityQueryView,
   parameters: {
     layout: 'padded',

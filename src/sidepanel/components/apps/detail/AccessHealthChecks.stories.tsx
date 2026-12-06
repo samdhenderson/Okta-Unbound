@@ -5,7 +5,7 @@ import { CLEAN_MODEL, MODEL_WITH_FINDINGS, fixtureModel } from './appDetail.fixt
 
 /** The Access pane's health checks: reason codes, rendered as prose. */
 const meta = {
-  title: 'Apps/Detail/AccessHealthChecks',
+  title: 'Components/App screens/Apps/Detail/AccessHealthChecks',
   component: AccessHealthChecks,
   tags: ['autodocs'],
   parameters: {

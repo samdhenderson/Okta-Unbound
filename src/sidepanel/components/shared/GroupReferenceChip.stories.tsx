@@ -6,7 +6,7 @@ const names: Record<string, string> = { '00gFAKECHIP1': 'Engineering — Platfor
 const resolveGroupName = (groupId: string): string | undefined => names[groupId];
 
 const meta = {
-  title: 'Shared/GroupReferenceChip',
+  title: 'Components/Design system/GroupReferenceChip',
   component: GroupReferenceChip,
   tags: ['autodocs'],
   parameters: {

@@ -6,7 +6,7 @@ import Input from './Input';
 
 /** The icon-only filter toggle, with its active-filter count badge. */
 const meta = {
-  title: 'Shared/FilterToggle',
+  title: 'Components/Design system/FilterToggle',
   component: FilterToggle,
   tags: ['autodocs'],
   parameters: {

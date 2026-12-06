@@ -8,7 +8,7 @@ import Input from './Input';
  * Controlled native select dropdown with label and error state.
  */
 const meta = {
-  title: 'Shared/Select',
+  title: 'Components/Design system/Select',
   component: Select,
   tags: ['autodocs'],
   parameters: {

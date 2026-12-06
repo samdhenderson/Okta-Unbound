@@ -1,7 +1,10 @@
 import type { StorybookConfig } from '@storybook/react-vite';
+import { existsSync, readFileSync } from 'node:fs';
 import path from 'path';
 import { fileURLToPath } from 'node:url';
+import { sanitize } from 'storybook/internal/csf';
 import type { PluginOption } from 'vite';
+import { token } from '../scripts/lib/tokens.mjs';
 
 /** `optimizeDeps.entries` is a string or a list of them; normalise to a list. */
 const toList = (entries: string | string[] | undefined): string[] | undefined =>
@@ -45,6 +48,74 @@ function stripCrx(plugins: readonly unknown[]): unknown[] {
     .filter((p) => p !== null);
 }
 
+/**
+ * The Odyssey token values the docs site is drawn from, read from tailwind.css at
+ * config time. `theme.ts` is bundled for the browser (the manager by esbuild, the
+ * preview by Vite) and cannot read the file, so the values reach it as
+ * `window.__SITE_TOKENS__`, set by an inline script in each document's head, and
+ * reach `docs.css` as CSS variables. docs/docs-site.md, "Theme and brand".
+ */
+const siteTokens: Record<string, string> = Object.fromEntries(
+  [
+    'color-primary',
+    'color-primary-text',
+    'color-primary-light',
+    'color-primary-highlight',
+    'color-canvas',
+    'color-neutral-50',
+    'color-neutral-100',
+    'color-neutral-200',
+    'color-neutral-300',
+    'color-neutral-400',
+    'color-neutral-500',
+    'color-neutral-600',
+    'color-neutral-700',
+    'color-neutral-900',
+    'font-primary',
+    'font-mono',
+  ].map((name) => [name, token(name)]),
+);
+
+/** The tokens as a global for `theme.ts`, and as `:root` variables for the CSS. */
+const tokenHead = (): string =>
+  `<script>window.__SITE_TOKENS__=${JSON.stringify(siteTokens)};</script>` +
+  `<style>:root{${Object.entries(siteTokens)
+    .map(([name, value]) => `--${name}:${value};`)
+    .join('')}}</style>`;
+
+/**
+ * The sidebar folders that are pages: folder id → its overview's entry id, from the
+ * two generators' maps. Reaches `folder-pages.tsx` as `window.__FOLDER_PAGES__`; the
+ * overview's own sidebar row is hidden, since its folder stands in for it.
+ * docs/docs-site.md, "A folder that is a page".
+ */
+const folderHead = (): string => {
+  const generated = <T>(name: string): Partial<T> => {
+    const file = path.resolve(configDir, 'generated', name);
+    return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as T) : {};
+  };
+  const site = generated<{ groups: { folder: string; overview?: string }[] }>('site-map.json');
+  const code = generated<{ folders: Record<string, string> }>('internals-map.json');
+  const pages = Object.fromEntries(
+    [
+      ...(site.groups ?? []).flatMap((g) => (g.overview ? [[g.folder, g.overview]] : [])),
+      ...Object.entries(code.folders ?? {}),
+    ].map(([folder, id]) => [sanitize(folder), `${id}--docs`]),
+  );
+  const rows = Object.values(pages).map((id) => `.sidebar-item[data-item-id='${id}']`);
+  return (
+    `<script>window.__FOLDER_PAGES__=${JSON.stringify(pages)};</script>` +
+    (rows.length > 0 ? `<style>${rows.join(',')}{display:none;}</style>` : '')
+  );
+};
+
+/** Inter and Roboto Mono from `/fonts/` (the `staticDirs` entry below). */
+const fontFaces = (): string =>
+  `<style>@font-face{font-family:'Inter';font-style:normal;font-weight:100 900;font-display:swap;` +
+  `src:url('./fonts/inter-latin-wght-normal.woff2') format('woff2-variations');}` +
+  `@font-face{font-family:'Roboto Mono';font-style:normal;font-weight:400;font-display:swap;` +
+  `src:url('./fonts/roboto-mono-latin-400-normal.woff2') format('woff2');}</style>`;
+
 const config: StorybookConfig = {
   stories: [
     './docs/**/*.mdx',
@@ -59,9 +130,22 @@ const config: StorybookConfig = {
     'storybook-addon-pseudo-states',
   ],
   framework: '@storybook/react-vite',
-  // The brand assets (the favicon `manager-head.html` links) at `/brand/`.
-  staticDirs: [{ from: '../assets/brand', to: '/brand' }],
-  docs: { autodocs: 'tag' },
+  // The brand assets (favicon, sidebar lockup) at `/brand/`; the app's own
+  // webfonts at `/fonts/`, so the manager chrome and the docs set in the same
+  // Inter and Roboto Mono the panel does.
+  staticDirs: [
+    { from: '../assets/brand', to: '/brand' },
+    { from: '../src/sidepanel/fonts', to: '/fonts' },
+  ],
+  // The manager is its own document and needs the faces and tokens itself. `head`
+  // already carries `manager-head.html` (the favicon link), which Storybook reads
+  // from the config directory.
+  managerHead: (head) => `${head ?? ''}${fontFaces()}${tokenHead()}${folderHead()}`,
+  // The preview loads the faces through tailwind.css; it needs the tokens for
+  // `docs.theme` and `docs.css`.
+  previewHead: (head) => `${head ?? ''}${tokenHead()}`,
+  // The docs site is published; Storybook's own onboarding checklist is noise there.
+  features: { sidebarOnboardingChecklist: false, menuOnboardingChecklist: false },
   typescript: {
     // Read prop types + TSDoc from the strict interfaces for autodocs/Controls.
     reactDocgen: 'react-docgen-typescript',

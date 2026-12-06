@@ -7,7 +7,7 @@ import GroupsTab from './GroupsTab';
  * comparison, and source modals it orchestrates.
  */
 const meta = {
-  title: 'Groups/GroupsTab',
+  title: 'Components/App screens/Groups/GroupsTab',
   component: GroupsTab,
   tags: ['autodocs'],
   parameters: {

@@ -137,7 +137,7 @@ const withBreakdown = (groupId: string, breakdown: MemberSourceBreakdown) => () 
 
 /** One compact row in the groups list. */
 const meta = {
-  title: 'Groups/GroupListItem',
+  title: 'Components/App screens/Groups/GroupListItem',
   component: GroupListItem,
   tags: ['autodocs'],
   parameters: {

@@ -8,7 +8,7 @@ import Badge from './Badge';
  * one disclosure.
  */
 const meta = {
-  title: 'Shared/InsightCard',
+  title: 'Components/Design system/InsightCard',
   component: InsightCard,
   tags: ['autodocs'],
   parameters: {

@@ -3,7 +3,7 @@ import RackLegend from './RackLegend';
 
 /** The key to the bucket rack's lanes. */
 const meta = {
-  title: 'Sidepanel/Activity/RackLegend',
+  title: 'Components/App screens/Sidepanel/Operations/RackLegend',
   component: RackLegend,
   tags: ['autodocs'],
   parameters: {

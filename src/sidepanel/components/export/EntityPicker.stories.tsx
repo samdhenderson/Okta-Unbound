@@ -22,7 +22,7 @@ const descriptors: EntityExport[] = [
  * by kind under a section heading.
  */
 const meta = {
-  title: 'Export/EntityPicker',
+  title: 'Components/App screens/Export/EntityPicker',
   component: EntityPicker,
   tags: ['autodocs'],
   parameters: {

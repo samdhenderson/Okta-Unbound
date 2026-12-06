@@ -4,7 +4,7 @@ import ValueChip from './ValueChip';
 
 /** The rule builder's inline value token. */
 const meta = {
-  title: 'Shared/ValueChip',
+  title: 'Components/Design system/ValueChip',
   component: ValueChip,
   tags: ['autodocs'],
   parameters: {

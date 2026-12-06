@@ -97,7 +97,7 @@ const privileged = rowFor({
 
 /** One app on the Users tab's Apps pane. */
 const meta = {
-  title: 'Users/UserAppRow',
+  title: 'Components/App screens/Users/UserAppRow',
   component: UserAppRow,
   tags: ['autodocs'],
   parameters: {

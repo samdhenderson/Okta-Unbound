@@ -9,7 +9,7 @@ import '../guide.css';
  * decide whether it renders at all (`guide/host`).
  */
 const meta = {
-  title: 'Guide/Shell/InstallCta',
+  title: 'Components/User guide/Shell/InstallCta',
   component: InstallCta,
   tags: ['autodocs'],
   parameters: { layout: 'centered' },

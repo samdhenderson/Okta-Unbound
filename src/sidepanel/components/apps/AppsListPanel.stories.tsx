@@ -33,7 +33,7 @@ const sampleApps = [
 
 /** The scrollable Applications list plus its empty states. */
 const meta = {
-  title: 'Apps/AppsListPanel',
+  title: 'Components/App screens/Apps/AppsListPanel',
   component: AppsListPanel,
   tags: ['autodocs'],
   parameters: {

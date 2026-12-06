@@ -60,7 +60,7 @@ const state: EntityActivityState = {
  * Sample people and placeholder ids.
  */
 const meta = {
-  title: 'Activity/GroupFlowPicture',
+  title: 'Components/App screens/Activity/GroupFlowPicture',
   component: GroupFlowPicture,
   tags: ['autodocs'],
   parameters: { layout: 'padded', viewport: { defaultViewport: 'sidepanelCompact' } },

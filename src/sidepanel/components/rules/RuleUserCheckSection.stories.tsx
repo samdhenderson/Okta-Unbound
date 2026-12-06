@@ -13,7 +13,7 @@ import {
 const loaded = { status: 'loaded', userId: user.id, user, groups: [], groupContext } as const;
 
 const meta = {
-  title: 'Rules/RuleUserCheckSection',
+  title: 'Components/App screens/Rules/RuleUserCheckSection',
   component: RuleUserCheckSection,
   tags: ['autodocs'],
   parameters: {

@@ -50,7 +50,7 @@ const USERS_ONLY = basketOf(['user']);
 
 /** The Actions pane: the verbs that spend a selection. */
 const meta = {
-  title: 'Selection/panes/ActionsPane',
+  title: 'Components/App screens/Selection/Panes/ActionsPane',
   component: ActionsPane,
   tags: ['autodocs'],
   parameters: {

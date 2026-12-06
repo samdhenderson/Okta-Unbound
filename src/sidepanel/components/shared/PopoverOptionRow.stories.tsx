@@ -14,7 +14,7 @@ const option = (overrides: Partial<PopoverOption> = {}): PopoverOption => ({
 
 /** One `role="option"` row of a `Popover`'s listbox. */
 const meta = {
-  title: 'Shared/PopoverOptionRow',
+  title: 'Components/Design system/PopoverOptionRow',
   component: PopoverOptionRow,
   tags: ['autodocs'],
   parameters: {

@@ -5,7 +5,7 @@ import { CHAPTER_PARAMETERS, awaitShow, readerCanvas, withGuideShell } from './c
 
 /** The Apps chapter, in the shell, rail on Apps. */
 const meta = {
-  title: 'Guide/Chapters/apps',
+  title: 'Components/User guide/Chapters/Apps',
   component: AppsChapter,
   decorators: [withGuideShell('apps')],
   parameters: CHAPTER_PARAMETERS,

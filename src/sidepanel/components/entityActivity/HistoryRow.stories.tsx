@@ -18,7 +18,7 @@ const openGroup = fn();
 
 /** One group or app around an Activity picture's selected moment. Placeholder ids. */
 const meta = {
-  title: 'Activity/HistoryRow',
+  title: 'Components/App screens/Activity/HistoryRow',
   component: HistoryRow,
   tags: ['autodocs'],
   parameters: {

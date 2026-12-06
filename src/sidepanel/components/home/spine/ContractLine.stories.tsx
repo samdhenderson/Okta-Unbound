@@ -4,7 +4,7 @@ import ContractLine from './ContractLine';
 
 /** The one sentence under Spine. */
 const meta = {
-  title: 'Home/Spine/ContractLine',
+  title: 'Components/App screens/Home/Spine/ContractLine',
   component: ContractLine,
   tags: ['autodocs'],
   parameters: {

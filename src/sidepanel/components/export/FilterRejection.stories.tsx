@@ -4,7 +4,7 @@ import FilterRejection from './FilterRejection';
 
 /** Okta's own 400 for the Export filter, as text: its summary, then each cause. */
 const meta = {
-  title: 'Export/FilterRejection',
+  title: 'Components/App screens/Export/FilterRejection',
   component: FilterRejection,
   tags: ['autodocs'],
   parameters: { layout: 'padded' },

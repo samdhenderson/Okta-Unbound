@@ -6,7 +6,7 @@ import Icon from '../shared/Icon';
 
 /** The auth-policies rung's action strip. */
 const meta = {
-  title: 'Policies/PoliciesListActionBar',
+  title: 'Components/App screens/Policies/PoliciesListActionBar',
   component: PoliciesListActionBar,
   tags: ['autodocs'],
   parameters: {

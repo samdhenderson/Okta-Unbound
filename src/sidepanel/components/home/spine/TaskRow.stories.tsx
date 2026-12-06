@@ -26,7 +26,7 @@ const CHOOSER_ROW: TaskRowView = {
 
 /** One task in Home's list, framed in the container it is drawn for. */
 const meta = {
-  title: 'Home/Spine/TaskRow',
+  title: 'Components/App screens/Home/Spine/TaskRow',
   component: TaskRow,
   tags: ['autodocs'],
   parameters: {

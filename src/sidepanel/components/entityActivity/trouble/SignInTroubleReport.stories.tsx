@@ -52,7 +52,7 @@ const events = () => [
  * minutes, and what two or more share. Sample people and documentation IPs.
  */
 const meta = {
-  title: 'Activity/SignInTroubleReport',
+  title: 'Components/App screens/Activity/SignInTroubleReport',
   component: SignInTroubleReport,
   tags: ['autodocs'],
   parameters: { layout: 'padded', viewport: { defaultViewport: 'sidepanelCompact' } },

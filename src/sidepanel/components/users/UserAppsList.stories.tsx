@@ -81,7 +81,7 @@ const APPS: UserAppAssignment[] = [
 
 /** Which apps this user has, and which group grants each one. */
 const meta = {
-  title: 'Users/UserAppsList',
+  title: 'Components/App screens/Users/UserAppsList',
   component: UserAppsList,
   tags: ['autodocs'],
   parameters: {

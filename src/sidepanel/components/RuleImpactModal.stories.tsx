@@ -99,7 +99,7 @@ const mockEvaluatedNoOverlapSummary: RuleImpactSummary = {
  * `deactivate` mode — the confirmation gate for deactivating it.
  */
 const meta = {
-  title: 'Rules/RuleImpactModal',
+  title: 'Components/App screens/Rules/RuleImpactModal',
   component: RuleImpactModal,
   tags: ['autodocs'],
   parameters: {

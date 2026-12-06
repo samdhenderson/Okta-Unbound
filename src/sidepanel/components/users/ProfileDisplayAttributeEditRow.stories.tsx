@@ -5,7 +5,7 @@ import { fixtureAttribute } from './profileDisplayStoryFixture';
 
 /** One attribute's row while the Profile pane is being customized. */
 const meta = {
-  title: 'Users/ProfileDisplayAttributeEditRow',
+  title: 'Components/App screens/Users/ProfileDisplayAttributeEditRow',
   component: ProfileDisplayAttributeEditRow,
   tags: ['autodocs'],
   parameters: {

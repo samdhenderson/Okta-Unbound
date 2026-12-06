@@ -47,7 +47,7 @@ const ToyStage: React.FC<{ beat: number }> = ({ beat }) => {
  * registry; only the beats and the stage are the story's.
  */
 const meta = {
-  title: 'Guide/Show/Show',
+  title: 'Components/User guide/Show/Show',
   component: Show,
   parameters: {
     layout: 'fullscreen',

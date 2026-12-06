@@ -51,7 +51,7 @@ const manyRules: MemberSourceBreakdown = {
 };
 
 const meta = {
-  title: 'Groups/GroupListItemSignal',
+  title: 'Components/App screens/Groups/GroupListItemSignal',
   component: GroupListItemSignal,
   tags: ['autodocs'],
   parameters: {

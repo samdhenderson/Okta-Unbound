@@ -6,7 +6,7 @@ import Modal, { MODAL_LAYER_ID } from './Modal';
 
 /** Accessible modal dialog — focus trap, Escape-to-close, focus restoration. */
 const meta = {
-  title: 'Shared/Modal',
+  title: 'Components/Design system/Modal',
   component: Modal,
   tags: ['autodocs'],
   parameters: {

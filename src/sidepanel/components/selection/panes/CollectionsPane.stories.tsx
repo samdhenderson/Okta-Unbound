@@ -28,7 +28,7 @@ const TWO: Collection[] = [
 
 /** The Collections pane: the org's saved cohorts, and what it costs to load one back. */
 const meta = {
-  title: 'Selection/panes/CollectionsPane',
+  title: 'Components/App screens/Selection/Panes/CollectionsPane',
   component: CollectionsPane,
   tags: ['autodocs'],
   parameters: {

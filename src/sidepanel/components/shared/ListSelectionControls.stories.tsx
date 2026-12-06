@@ -27,7 +27,7 @@ const WithSelectMode: FC<Omit<ListSelectionControlsProps, 'selectMode'>> = (prop
 
 /** The trailing cluster on a list's count row: the shown-scope controls and **Select**. */
 const meta = {
-  title: 'Shared/ListSelectionControls',
+  title: 'Components/Design system/ListSelectionControls',
   component: ListSelectionControls,
   tags: ['autodocs'],
   parameters: {

@@ -6,7 +6,7 @@ import { selectionStore } from '../../selection/selectionStore';
 
 /** The Export tab: a descriptor-driven hub for downloading Okta reports. */
 const meta = {
-  title: 'Export/ExportTab',
+  title: 'Components/App screens/Export/ExportTab',
   component: ExportTab,
   tags: ['autodocs'],
   parameters: {

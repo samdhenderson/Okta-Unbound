@@ -190,7 +190,7 @@ const groupRead = () =>
   ).mockName('makeApiRequest');
 
 const meta = {
-  title: 'Home/HomeTab',
+  title: 'Components/App screens/Home/HomeTab',
   component: HomeTab,
   tags: ['autodocs'],
   parameters: {

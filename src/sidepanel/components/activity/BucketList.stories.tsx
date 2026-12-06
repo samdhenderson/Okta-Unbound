@@ -7,7 +7,7 @@ import type { BucketState } from '@/shared/scheduler/types';
  * lanes of identical geometry, keyed by one legend.
  */
 const meta = {
-  title: 'Sidepanel/Activity/BucketList',
+  title: 'Components/App screens/Sidepanel/Operations/BucketList',
   component: BucketList,
   tags: ['autodocs'],
   parameters: {

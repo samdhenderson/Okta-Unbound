@@ -5,7 +5,7 @@ import UserSearchBar from './UserSearchBar';
 
 /** The Users search rung's action strip. */
 const meta = {
-  title: 'Users/UsersListActionBar',
+  title: 'Components/App screens/Users/UsersListActionBar',
   component: UsersListActionBar,
   tags: ['autodocs'],
   parameters: {

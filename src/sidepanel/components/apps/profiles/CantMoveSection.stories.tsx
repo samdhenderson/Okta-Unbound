@@ -8,7 +8,7 @@ const TITLES: Record<string, string> = { role: 'Role', region: 'Region', departm
 
 /** *Can't move as-is*: collapsed, then the near groups and what nothing fits. */
 const meta = {
-  title: 'Apps/Profiles/CantMoveSection',
+  title: 'Components/App screens/Apps/Profiles/CantMoveSection',
   component: CantMoveSection,
   tags: ['autodocs'],
   parameters: { layout: 'padded' },

@@ -4,7 +4,7 @@ import RulesMetaRow from './RulesMetaRow';
 
 /** The one metadata chip above the Rules list: what the last load cost. */
 const meta = {
-  title: 'Rules/RulesMetaRow',
+  title: 'Components/App screens/Rules/RulesMetaRow',
   component: RulesMetaRow,
   tags: ['autodocs'],
   parameters: {

@@ -30,7 +30,7 @@ const MIXED = basketOf([
 
 /** The Selection pane: the roster of what is ticked, one section per non-empty kind. */
 const meta = {
-  title: 'Selection/panes/SelectionPane',
+  title: 'Components/App screens/Selection/Panes/SelectionPane',
   component: SelectionPane,
   tags: ['autodocs'],
   parameters: {

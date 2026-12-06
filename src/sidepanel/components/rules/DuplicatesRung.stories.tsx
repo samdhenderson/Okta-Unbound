@@ -141,7 +141,7 @@ const runAt = (overrides: Partial<VerbRun>): VerbRun => ({
 
 /** The Rules tab's Duplicates rung: every set of rules sharing a condition. */
 const meta = {
-  title: 'Rules/DuplicatesRung',
+  title: 'Components/App screens/Rules/DuplicatesRung',
   component: DuplicatesRung,
   tags: ['autodocs'],
   parameters: {

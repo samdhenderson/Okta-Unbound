@@ -145,7 +145,7 @@ const playheadOf = (slider: HTMLElement) => Number(slider.getAttribute('aria-val
  * then".
  */
 const meta = {
-  title: 'Activity/ActivityInstrument',
+  title: 'Components/App screens/Activity/ActivityInstrument',
   component: ActivityInstrument,
   tags: ['autodocs'],
   parameters: { layout: 'padded', viewport: { defaultViewport: 'sidepanelCompact' } },

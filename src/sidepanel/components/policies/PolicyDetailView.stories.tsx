@@ -31,7 +31,7 @@ const rules = [
 ] as OktaPolicyRule[];
 
 const meta = {
-  title: 'Policies/PolicyDetailView',
+  title: 'Components/App screens/Policies/PolicyDetailView',
   component: PolicyDetailView,
   tags: ['autodocs'],
   parameters: {

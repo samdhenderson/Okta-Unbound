@@ -5,7 +5,7 @@ import CopyableId from './CopyableId';
  * An Okta identifier shown inline, with a one-click copy.
  */
 const meta = {
-  title: 'Shared/CopyableId',
+  title: 'Components/Design system/CopyableId',
   component: CopyableId,
   tags: ['autodocs'],
   parameters: {

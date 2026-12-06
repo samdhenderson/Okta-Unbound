@@ -7,7 +7,7 @@ const names: Record<string, string> = { '00gFAKEWELL1': 'Engineering — Platfor
 const resolveGroupName = (groupId: string): string | undefined => names[groupId];
 
 const meta = {
-  title: 'Shared/RawExpressionWell',
+  title: 'Components/Design system/RawExpressionWell',
   component: RawExpressionWell,
   tags: ['autodocs'],
   parameters: {

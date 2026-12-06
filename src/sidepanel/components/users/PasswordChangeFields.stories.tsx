@@ -4,7 +4,7 @@ import PasswordChangeFields from './PasswordChangeFields';
 
 /** The Reset Password confirm's body: which operation to run, and the value when one is needed. */
 const meta = {
-  title: 'Users/PasswordChangeFields',
+  title: 'Components/App screens/Users/PasswordChangeFields',
   component: PasswordChangeFields,
   tags: ['autodocs'],
   parameters: {

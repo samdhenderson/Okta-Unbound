@@ -10,7 +10,7 @@ const handlers = { rule: fn(), group: fn(), user: fn(), app: fn(), policy: fn() 
  * plain text when it cannot be opened.
  */
 const meta = {
-  title: 'Shared/EntityLink',
+  title: 'Components/Design system/EntityLink',
   component: EntityLink,
   tags: ['autodocs'],
   parameters: {

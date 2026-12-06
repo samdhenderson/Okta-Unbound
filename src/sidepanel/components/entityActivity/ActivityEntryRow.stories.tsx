@@ -9,7 +9,7 @@ const groupEntries = toChangeEntries(GROUP_ITEMS);
 
 /** One row of an Activity list: an event, or a story folding several. */
 const meta = {
-  title: 'Activity/ActivityEntryRow',
+  title: 'Components/App screens/Activity/ActivityEntryRow',
   component: ActivityEntryRow,
   tags: ['autodocs'],
   parameters: { layout: 'padded', viewport: { defaultViewport: 'sidepanelCompact' } },

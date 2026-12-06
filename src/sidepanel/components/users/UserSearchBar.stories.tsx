@@ -5,7 +5,7 @@ import UserSearchBar from './UserSearchBar';
 
 /** Controlled search input for user search, with an inline spinner and clear button. */
 const meta = {
-  title: 'Users/UserSearchBar',
+  title: 'Components/App screens/Users/UserSearchBar',
   component: UserSearchBar,
   tags: ['autodocs'],
   parameters: {

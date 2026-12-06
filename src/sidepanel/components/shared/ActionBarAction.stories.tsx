@@ -14,7 +14,7 @@ const action = (overrides: Partial<ActionDescriptor> = {}): ActionDescriptor => 
 
 /** One `ActionBar` verb as a button, inside the wrapper the strip measures. */
 const meta = {
-  title: 'Shared/ActionBarAction',
+  title: 'Components/Design system/ActionBarAction',
   component: ActionBarAction,
   tags: ['autodocs'],
   parameters: {

@@ -15,7 +15,7 @@ const searchGroups = async (query: string): Promise<EntityContextOption[]> => {
 
 /** Search-to-select context picker for the Export tab. */
 const meta = {
-  title: 'Export/ExportContextBar',
+  title: 'Components/App screens/Export/ExportContextBar',
   component: ExportContextBar,
   tags: ['autodocs'],
   parameters: {

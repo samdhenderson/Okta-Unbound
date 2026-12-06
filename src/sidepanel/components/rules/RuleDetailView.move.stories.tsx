@@ -87,7 +87,7 @@ async function reviewMove(canvasElement: HTMLElement) {
  * the mocked client's, so nothing here reaches Okta.
  */
 const meta = {
-  title: 'Rules/RuleDetailView/Move a group',
+  title: 'Components/App screens/Rules/RuleDetailView/Move a group',
   component: RuleDetailView,
   tags: ['autodocs'],
   parameters: {

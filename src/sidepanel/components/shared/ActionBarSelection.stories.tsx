@@ -61,7 +61,7 @@ const bar = (overrides: Partial<ActionSelectionBar> = {}): ActionSelectionBar =>
  * More* while rows on the page are ticked, in the same cell, so nothing below moves.
  */
 const meta = {
-  title: 'Shared/ActionBar/Selection bar',
+  title: 'Components/Design system/ActionBar/Selection bar',
   component: ActionBar,
   tags: ['autodocs'],
   parameters: {

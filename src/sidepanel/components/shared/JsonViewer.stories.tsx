@@ -43,7 +43,7 @@ const { data: redacted, redactedCount } = redactJson(SAMPLE_RESPONSE, OKTA_ORIGI
 const shape = shapeOutline(SAMPLE_RESPONSE);
 
 const meta = {
-  title: 'Shared/JsonViewer',
+  title: 'Components/Design system/JsonViewer',
   component: JsonViewer,
   tags: ['autodocs'],
   parameters: {

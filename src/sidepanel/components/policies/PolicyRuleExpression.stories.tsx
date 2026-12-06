@@ -7,7 +7,7 @@ import PolicyRuleExpression from './PolicyRuleExpression';
 
 /** An app sign-in rule's custom expression on the Policies tab. */
 const meta = {
-  title: 'Policies/PolicyRuleExpression',
+  title: 'Components/App screens/Policies/PolicyRuleExpression',
   component: PolicyRuleExpression,
   tags: ['autodocs'],
   parameters: {

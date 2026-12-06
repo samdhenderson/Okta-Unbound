@@ -3,7 +3,7 @@ import MemberFactList from './MemberFactList';
 
 /** A titled label/value list inside a member row's disclosure. */
 const meta = {
-  title: 'Members/MemberFactList',
+  title: 'Components/App screens/Members/MemberFactList',
   component: MemberFactList,
   tags: ['autodocs'],
   parameters: {

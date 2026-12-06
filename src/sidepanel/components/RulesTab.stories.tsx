@@ -7,7 +7,7 @@ import RulesTab from './RulesTab';
  * on demand via the "Load Rules" button — nothing is fetched automatically).
  */
 const meta = {
-  title: 'Rules/RulesTab',
+  title: 'Components/App screens/Rules/RulesTab',
   component: RulesTab,
   tags: ['autodocs'],
   parameters: {

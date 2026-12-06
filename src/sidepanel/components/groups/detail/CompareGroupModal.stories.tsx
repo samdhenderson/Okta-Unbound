@@ -29,7 +29,7 @@ const hits: GroupSummary[] = [
 
 /** The second-operand picker behind the Group Detail rung's *Compare* action. */
 const meta = {
-  title: 'Groups/CompareGroupModal',
+  title: 'Components/App screens/Groups/CompareGroupModal',
   component: CompareGroupModal,
   tags: ['autodocs'],
   parameters: {

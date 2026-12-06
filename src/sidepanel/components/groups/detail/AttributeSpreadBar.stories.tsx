@@ -15,7 +15,7 @@ const rows: BreakdownRow[] = [
  * One attribute's value composition as a single segmented bar.
  */
 const meta = {
-  title: 'Groups/AttributeSpreadBar',
+  title: 'Components/App screens/Groups/AttributeSpreadBar',
   component: AttributeSpreadBar,
   tags: ['autodocs'],
   parameters: {

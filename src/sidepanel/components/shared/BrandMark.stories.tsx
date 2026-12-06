@@ -7,7 +7,7 @@ import type { MarkRole, MarkStates } from './brandMarkRules';
 
 /** The Unbound mark: 18 keys that rest as a U and roll into a ring in motion. */
 const meta = {
-  title: 'Shared/BrandMark',
+  title: 'Components/Design system/BrandMark',
   component: BrandMark,
   tags: ['autodocs'],
   parameters: {

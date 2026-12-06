@@ -3,7 +3,7 @@ import { expect, fn, userEvent, within } from 'storybook/test';
 import GuideInvite from './GuideInvite';
 
 const meta = {
-  title: 'Home/GuideInvite',
+  title: 'Components/App screens/Home/GuideInvite',
   component: GuideInvite,
   tags: ['autodocs'],
   parameters: {

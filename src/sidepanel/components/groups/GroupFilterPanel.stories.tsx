@@ -11,7 +11,7 @@ const availablePushApps = [
 
 /** Expandable cached-mode filter + sort panel for the groups list. */
 const meta = {
-  title: 'Groups/GroupFilterPanel',
+  title: 'Components/App screens/Groups/GroupFilterPanel',
   component: GroupFilterPanel,
   tags: ['autodocs'],
   parameters: {

@@ -8,7 +8,7 @@ import ListRow from './ListRow';
  * box, never the interior.
  */
 const meta = {
-  title: 'Shared/ListRow',
+  title: 'Components/Design system/ListRow',
   component: ListRow,
   tags: ['autodocs'],
   parameters: {

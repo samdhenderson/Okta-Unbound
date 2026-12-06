@@ -7,7 +7,7 @@ import Icon from '../shared/Icon';
 
 /** Invisible full-bleed button that makes an enclosing card or row activatable. */
 const meta = {
-  title: 'Shared/StretchedButton',
+  title: 'Components/Design system/StretchedButton',
   component: StretchedButton,
   tags: ['autodocs'],
   parameters: {

@@ -10,7 +10,7 @@ const rules = [
 ];
 
 const meta = {
-  title: 'Qualification/RulePickerModal',
+  title: 'Components/App screens/Qualification/RulePickerModal',
   component: RulePickerModal,
   tags: ['autodocs'],
   parameters: {

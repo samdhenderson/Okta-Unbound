@@ -173,7 +173,7 @@ const requestBatch = (
 
 /** The History tab: what the extension has done, and the way back where there is one. */
 const meta = {
-  title: 'Sidepanel/AuditLogViewer',
+  title: 'Components/App screens/History/Audit Log/AuditLogViewer',
   component: AuditLogViewer,
   tags: ['autodocs'],
   parameters: {

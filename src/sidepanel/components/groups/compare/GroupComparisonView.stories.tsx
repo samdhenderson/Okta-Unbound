@@ -10,7 +10,7 @@ import { comparedGroup, twoGroupResult } from './comparisonFixtures';
 import type { GroupComparisonResult, OktaUser } from '../../../../shared/types';
 
 const meta = {
-  title: 'Groups/Compare/GroupComparisonView',
+  title: 'Components/App screens/Groups/Compare/GroupComparisonView',
   component: GroupComparisonView,
   tags: ['autodocs'],
   parameters: {

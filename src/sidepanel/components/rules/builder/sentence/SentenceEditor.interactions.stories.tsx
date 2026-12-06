@@ -5,7 +5,7 @@ import { rowNamed, runMenuItem, sourceOf } from './sentenceStoryHelpers';
 
 /** The sentence editor's finer interactions: typing, focus, menus, steps, lists, drag. */
 const meta = {
-  title: 'Rules/Builder/Sentence/Interactions',
+  title: 'Components/App screens/Rules/Builder/Sentence/Interactions',
   component: SentenceHarness,
   tags: ['autodocs'],
   parameters: { layout: 'padded' },

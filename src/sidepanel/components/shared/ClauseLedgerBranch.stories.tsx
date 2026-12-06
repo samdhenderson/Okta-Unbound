@@ -5,7 +5,7 @@ import { NavigationProvider } from '../../contexts/NavigationContext';
 import type { ConnectiveNode, LeafClauseNode } from '../../../shared/rules/explainExpression';
 
 const meta = {
-  title: 'Shared/ClauseLedgerBranch',
+  title: 'Components/Design system/ClauseLedgerBranch',
   component: ClauseLedgerBranch,
   tags: ['autodocs'],
   parameters: {

@@ -23,7 +23,7 @@ const baseRule: FormattedRule = {
 
 /** One group rule as a list row, with a way into its detail rung. */
 const meta = {
-  title: 'Rules/RuleCard',
+  title: 'Components/App screens/Rules/RuleCard',
   component: RuleCard,
   tags: ['autodocs'],
   parameters: {

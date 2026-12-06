@@ -53,7 +53,7 @@ const ready = (events: SystemLogEvent[], leftOut: 'background' | null): EntityAc
  * IPs from the documentation ranges.
  */
 const meta = {
-  title: 'Activity/SignInsPicture',
+  title: 'Components/App screens/Activity/SignInsPicture',
   component: SignInsPicture,
   tags: ['autodocs'],
   parameters: { layout: 'padded', viewport: { defaultViewport: 'sidepanelCompact' } },

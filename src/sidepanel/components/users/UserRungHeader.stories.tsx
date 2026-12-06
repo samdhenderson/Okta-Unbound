@@ -95,7 +95,7 @@ const compareNav = makeNav([
 
 /** What the Users tab's one `PageHeader` says on each rung of its view stack. */
 const meta = {
-  title: 'Users/UserRungHeader',
+  title: 'Components/App screens/Users/UserRungHeader',
   component: UserRungHeader,
   tags: ['autodocs'],
   parameters: {

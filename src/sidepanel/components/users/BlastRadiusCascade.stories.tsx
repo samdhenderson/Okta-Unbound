@@ -15,7 +15,7 @@ const line = (
 
 /** The rules that read a group this edit moves, and what each of them assigns. */
 const meta = {
-  title: 'Users/BlastRadiusCascade',
+  title: 'Components/App screens/Users/BlastRadiusCascade',
   component: BlastRadiusCascade,
   tags: ['autodocs'],
   parameters: {

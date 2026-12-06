@@ -33,7 +33,7 @@ const provenManual: GroupMembership = {
 
 /** The per-row “Ask Okta” affordance inside a membership row's disclosure. */
 const meta = {
-  title: 'Users/MembershipProofAction',
+  title: 'Components/App screens/Users/MembershipProofAction',
   component: MembershipProofAction,
   tags: ['autodocs'],
   parameters: {

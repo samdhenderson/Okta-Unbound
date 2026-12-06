@@ -50,7 +50,7 @@ const keptFacts: RuleConditionFacts = {
 
 /** What a rule condition undo will write back, and what it means for memberships. */
 const meta = {
-  title: 'Sidepanel/RuleUndoConfirmBody',
+  title: 'Components/App screens/History/Undo/RuleUndoConfirmBody',
   component: RuleConditionConfirmBody,
   tags: ['autodocs'],
   parameters: {

@@ -53,7 +53,7 @@ const Harness: React.FC<HarnessProps> = ({ label, open: startsOpen, onOpenChange
 
 /** The ⋯ trigger for a `Menu`, with the menu-button ARIA already wired. */
 const meta = {
-  title: 'Shared/MenuButton',
+  title: 'Components/Design system/MenuButton',
   component: MenuButton,
   tags: ['autodocs'],
   parameters: {

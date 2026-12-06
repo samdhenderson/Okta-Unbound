@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import GroupMetadataSection from './GroupMetadataSection';
 
 const meta = {
-  title: 'Groups/GroupMetadataSection',
+  title: 'Components/App screens/Groups/GroupMetadataSection',
   component: GroupMetadataSection,
   tags: ['autodocs'],
   parameters: {

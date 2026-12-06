@@ -13,7 +13,7 @@ import {
 
 /** A completed scan: two sections to act on, and the collapsed rest. */
 const meta = {
-  title: 'Apps/Profiles/ProfileResultsView',
+  title: 'Components/App screens/Apps/Profiles/ProfileResultsView',
   component: ProfileResultsView,
   tags: ['autodocs'],
   parameters: { layout: 'padded' },

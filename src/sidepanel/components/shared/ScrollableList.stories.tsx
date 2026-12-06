@@ -6,7 +6,7 @@ import Skeleton from './Skeleton';
  * Independently scrollable list container with loading and empty states.
  */
 const meta = {
-  title: 'Shared/ScrollableList',
+  title: 'Components/Design system/ScrollableList',
   component: ScrollableList,
   tags: ['autodocs'],
   parameters: {

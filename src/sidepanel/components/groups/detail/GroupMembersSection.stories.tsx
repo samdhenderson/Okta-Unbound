@@ -69,7 +69,7 @@ const mixedBreakdown = summarizeMemberSources(identity, mixedMembers, rules);
 const mixedIndex = buildMemberSourceIndex(identity, mixedMembers, rules);
 
 const meta = {
-  title: 'Groups/GroupMembersSection',
+  title: 'Components/App screens/Groups/GroupMembersSection',
   component: GroupMembersSection,
   tags: ['autodocs'],
   parameters: {

@@ -5,7 +5,7 @@ import Checkbox from './Checkbox';
 
 /** Controlled checkbox primitive — renders bare or with label + description. */
 const meta = {
-  title: 'Shared/Checkbox',
+  title: 'Components/Design system/Checkbox',
   component: Checkbox,
   tags: ['autodocs'],
   parameters: {

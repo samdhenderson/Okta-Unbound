@@ -48,7 +48,7 @@ const MemberFilterDrawerWithState = (props: Omit<MemberFilterDrawerProps, 'membe
 
 /** Every member control the explorer has, behind one disclosure. */
 const meta = {
-  title: 'Members/MemberFilterDrawer',
+  title: 'Components/App screens/Members/MemberFilterDrawer',
   component: MemberFilterDrawerWithState,
   tags: ['autodocs'],
   parameters: {

@@ -21,7 +21,7 @@ const WithMode: React.FC<ListCountRowProps> = (args) => {
 
 /** The count line and its selection controls, on one row. */
 const meta = {
-  title: 'Shared/ListCountRow',
+  title: 'Components/Design system/ListCountRow',
   component: ListCountRow,
   tags: ['autodocs'],
   parameters: {

@@ -12,7 +12,7 @@ const accepted: SaveOutcome = {
 
 /** The naming step that turns the basket into a saved collection. */
 const meta = {
-  title: 'Selection/SaveCollectionModal',
+  title: 'Components/App screens/Selection/SaveCollectionModal',
   component: SaveCollectionModal,
   tags: ['autodocs'],
   parameters: {

@@ -7,7 +7,7 @@ const fits = PROFILES_RESULTS.kind === 'asserted' ? PROFILES_RESULTS.fits : [];
 
 /** The people a Profiles section names: three, then *Show all* in place. */
 const meta = {
-  title: 'Apps/Profiles/ProfileUserList',
+  title: 'Components/App screens/Apps/Profiles/ProfileUserList',
   component: ProfileUserList,
   tags: ['autodocs'],
   parameters: { layout: 'padded' },

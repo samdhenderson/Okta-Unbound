@@ -70,7 +70,7 @@ const COMBO = verb({
 
 /** The list every pane renders its verbs with. */
 const meta = {
-  title: 'Selection/panes/VerbList',
+  title: 'Components/App screens/Selection/Panes/VerbList',
   component: VerbList,
   tags: ['autodocs'],
   parameters: {

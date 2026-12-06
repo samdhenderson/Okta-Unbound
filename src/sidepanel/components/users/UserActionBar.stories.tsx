@@ -13,7 +13,7 @@ const user = (over: Partial<OktaUser> = {}): OktaUser => ({
 
 /** The user-detail rung's action strip: the everyday verbs, and the rest behind **More**. */
 const meta = {
-  title: 'Users/UserActionBar',
+  title: 'Components/App screens/Users/UserActionBar',
   component: UserActionBar,
   tags: ['autodocs'],
   parameters: {

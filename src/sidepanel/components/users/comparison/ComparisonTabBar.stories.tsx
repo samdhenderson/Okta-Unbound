@@ -6,7 +6,7 @@ import type { TabKey } from './comparisonAnalytics';
 
 /** Tab bar (Overview / Groups / Apps / Attributes) for the comparison surface. */
 const meta = {
-  title: 'Users/Comparison/ComparisonTabBar',
+  title: 'Components/App screens/Users/Comparison/ComparisonTabBar',
   component: ComparisonTabBar,
   tags: ['autodocs'],
   parameters: {

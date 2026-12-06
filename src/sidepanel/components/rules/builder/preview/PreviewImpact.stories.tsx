@@ -8,7 +8,7 @@ const navigationHandlers = { rule: fn(), group: fn(), user: fn(), app: fn(), pol
 
 /** What rides on each target group, one hop out, from the org snapshot. */
 const meta = {
-  title: 'Rules/PreviewImpact',
+  title: 'Components/App screens/Rules/PreviewImpact',
   component: PreviewImpact,
   tags: ['autodocs'],
   parameters: {

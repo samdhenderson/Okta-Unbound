@@ -195,7 +195,7 @@ const RULE_READS: ProfileRuleReads = {
  * that read them marked.
  */
 const meta = {
-  title: 'Users/UserProfilePane',
+  title: 'Components/App screens/Users/UserProfilePane',
   component: UserProfilePane,
   tags: ['autodocs'],
   parameters: {

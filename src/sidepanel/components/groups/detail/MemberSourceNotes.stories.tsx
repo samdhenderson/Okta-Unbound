@@ -13,7 +13,7 @@ const breakdown: MemberSourceBreakdown = {
 
 /** The two things the Members tab's source strip says that a meter cannot. */
 const meta = {
-  title: 'Groups/MemberSourceNotes',
+  title: 'Components/App screens/Groups/MemberSourceNotes',
   component: MemberSourceNotes,
   tags: ['autodocs'],
   parameters: {

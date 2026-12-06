@@ -28,8 +28,9 @@ authority. `npm run docs:clean` deletes the generated `.storybook/generated/`. K
 
 ## Documentation comments (TypeDoc)
 
-API docs are generated from source comments by TypeDoc (`npm run docs`) as Markdown in
-Storybook's **Internals** section. `typedoc.json` covers the non-component code (hooks,
+API docs are generated from source comments by TypeDoc (`npm run docs`), which writes JSON
+that `gen-internals.mjs` turns into one page per module under Storybook's **Reference > Code**
+section ([docs-site.md](./docs-site.md)). `typedoc.json` covers the non-component code (hooks,
 contexts, cache, `shared/`, background, content) except `*.test`, `*.spec` and `*.stories`
 files, and components are documented through their story autodocs (the Storybook tag that builds a docs page from a component's stories). When you add or move a
 module, document it in the same change.
@@ -94,7 +95,8 @@ A gate is a check that must pass before a change merges.
   (`.github/workflows/ci.yml`), and green CI is required to merge. In the `verify` job these
   block: `npm run format:check`, `npm run lint` (0 errors required), `npm run type-check`,
   `npm run test:coverage` (thresholds in `vitest.config.ts`), `npm run knip:circular` (import cycles, modules that import each other in a loop),
-  `npm run lint:control-chars`, `npm run lint:cited-paths` and `npm run lint:rules`. Two steps
+  `npm run lint:control-chars`, `npm run lint:cited-paths`, `npm run lint:doc-links` and
+  `npm run lint:rules`. Two steps
   are advisory (`continue-on-error: true`, so they report but never block a merge): `npm run knip` and `npm run knip:production`. The
   parallel `storybook` job blocks too: it runs `npm run build-storybook`, `npm run build-guide`
   and `npm run test:storybook`. The docs site deploys from `main` through `deploy-pages.yml`.
@@ -158,6 +160,7 @@ npm run knip:production      # reachability from the entry points only
 npm run knip:circular        # import cycles (madge)
 npm run lint:control-chars   # no raw control bytes
 npm run lint:cited-paths     # every path a doc cites still exists
+npm run lint:doc-links       # every doc link and anchor resolves; the manifest names every doc
 ```
 
 ### Two configs, two questions
@@ -218,15 +221,19 @@ delete it with its test or wire it in: `shared/rules/builder/tree/joinEdits.ts`,
 `sidepanel/components/rules/builder/RuleConditionFactsContext.tsx`,
 `sidepanel/hooks/useEntitySelection.ts` and `sidepanel/hooks/useFly.ts`.
 
-### Why `lint:cited-paths` and `lint:control-chars` sit here
+### Why `lint:cited-paths`, `lint:doc-links` and `lint:control-chars` sit here
 
-Both guard a tool or reader from silently seeing nothing.
+Each guards a tool or reader from silently seeing nothing.
 
 - **`lint:cited-paths`** (`scripts/check-cited-paths.mjs`) fails CI when a backticked or
   markdown-linked path in `docs/` (except `docs/adr/`), `.claude/`, `CLAUDE.md`, `AGENTS.md`,
   `README.md`, `PRIVACY.md`, `CONTRIBUTING.md` or `SECURITY.md` names a file that does not
   exist. Globs, directory references and fenced code blocks are skipped. When you delete or
   rename a file, fix or drop the citation in the same change.
+- **`lint:doc-links`** (`.storybook/scripts/gen-doc-pages.mjs --check`) fails CI on a link or
+  anchor between docs that resolves to nothing, a `docs/*.md` file the docs-site manifest does
+  not name, and a `docs/README.md` doc table that differs from the manifest
+  ([docs-site.md](./docs-site.md)).
 - **`lint:control-chars`** (`scripts/check-control-chars.mjs`) fails CI on any tracked text
   file carrying a raw control byte other than tab, newline or carriage return. A raw byte (a
   literal NUL used as a key separator, say) makes the file binary to `grep(1)`, which skips it

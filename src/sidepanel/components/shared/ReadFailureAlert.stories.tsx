@@ -4,7 +4,7 @@ import ReadFailureAlert from './ReadFailureAlert';
 
 /** A failed read: what failed, why, and one recovery wired to the pane's own reload. */
 const meta = {
-  title: 'Shared/ReadFailureAlert',
+  title: 'Components/Design system/ReadFailureAlert',
   component: ReadFailureAlert,
   tags: ['autodocs'],
   parameters: {

@@ -11,6 +11,8 @@
  *   assets/webstore/okta-unbound-small-promo.png   440x280, white
  *   assets/webstore/okta-unbound-large-promo.png   920x680, canvas
  *   assets/images/promo.png                        1536x1024, white
+ *   assets/brand/unbound-lockup.png                 mark and wordmark on
+ *     transparent, rendered at 2x, the docs site's sidebar logo (Storybook's brandImage)
  *
  * Colours and the font are read from the Odyssey tokens in
  * `src/sidepanel/tailwind.css`, and Inter is embedded from the app's own font
@@ -19,21 +21,13 @@
  * product's claim and privacy facts, the product owner's own wording.
  *
  * Usage: `npm run promos` (Playwright's Chromium, already a devDependency).
+ * `node scripts/render-store-promos.mjs --lockup` renders the lockup alone.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
 import { chromium } from 'playwright';
+import { ROOT, token } from './lib/tokens.mjs';
 
-const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-
-const css = readFileSync(resolve(ROOT, 'src/sidepanel/tailwind.css'), 'utf8');
-/** One token's value from tailwind.css; a missing token is a hard failure. */
-const token = (name) => {
-  const m = css.match(new RegExp(`--${name}:\\s*([^;]+);`));
-  if (!m) throw new Error(`token --${name} not found in tailwind.css`);
-  return m[1].trim();
-};
 const INK = token('color-neutral-900');
 const DIM = token('color-neutral-600');
 const RULE = token('color-neutral-200');
@@ -119,7 +113,40 @@ const PROMOS = [
   },
 ];
 
+/**
+ * The lockup alone, tight to its edges on a transparent ground, at 2x so the
+ * docs site's sidebar logo stays crisp on a dense display.
+ */
+const LOCKUP = { out: 'assets/brand/unbound-lockup.png', mark: 36, word: 22, gap: 10 };
+
+async function renderLockup(browser) {
+  const tab = await browser.newPage({ deviceScaleFactor: 2 });
+  await tab.setContent(
+    page({
+      width: 400,
+      height: 120,
+      bg: 'transparent',
+      mark: LOCKUP.mark,
+      word: LOCKUP.word,
+      gap: LOCKUP.gap,
+    }),
+  );
+  await tab.evaluate(async () => {
+    await document.fonts.ready;
+    await Promise.all([...document.images].map((i) => i.decode()));
+  });
+  const png = await tab.locator('.lockup').screenshot({ omitBackground: true });
+  writeFileSync(resolve(ROOT, LOCKUP.out), png);
+  process.stdout.write(`Wrote ${LOCKUP.out}\n`);
+  await tab.close();
+}
+
 const browser = await chromium.launch();
+if (process.argv.includes('--lockup')) {
+  await renderLockup(browser);
+  await browser.close();
+  process.exit(0);
+}
 const tab = await browser.newPage({ deviceScaleFactor: 1 });
 for (const promo of PROMOS) {
   await tab.setViewportSize({ width: promo.width, height: promo.height });
@@ -134,4 +161,5 @@ for (const promo of PROMOS) {
   writeFileSync(resolve(ROOT, promo.out), png);
   process.stdout.write(`Wrote ${promo.out} (${promo.width}x${promo.height})\n`);
 }
+await renderLockup(browser);
 await browser.close();

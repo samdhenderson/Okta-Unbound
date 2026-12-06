@@ -15,7 +15,7 @@ const asUser = (item: unknown) => item as OktaUser;
  * Generic search input with live results dropdown and selected-item state.
  */
 const meta = {
-  title: 'Shared/SearchDropdown',
+  title: 'Components/Design system/SearchDropdown',
   component: SearchDropdown,
   tags: ['autodocs'],
   parameters: {

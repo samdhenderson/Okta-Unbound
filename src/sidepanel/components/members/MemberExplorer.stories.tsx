@@ -20,7 +20,7 @@ const mfaResults = new Map<string, MemberMfaResult>(
 
 /** Orchestrator for in-group member search, faceting, MFA scanning, and listing. */
 const meta = {
-  title: 'Members/MemberExplorer',
+  title: 'Components/App screens/Members/MemberExplorer',
   component: MemberExplorer,
   tags: ['autodocs'],
   parameters: {

@@ -9,8 +9,7 @@
     "src/content"
   ],
   "entryPointStrategy": "expand",
-  "plugin": ["typedoc-plugin-markdown"],
-  "out": ".storybook/generated/api",
+  "outputs": [{ "name": "json", "path": ".storybook/generated/api/typedoc.json" }],
   "exclude": ["**/*+(test|spec).+(ts|tsx)", "**/*.stories.+(ts|tsx)", "**/node_modules/**"],
   "excludePrivate": false,
   "excludeProtected": false,
@@ -24,6 +23,7 @@
   "skipErrorChecking": true,
   "githubPages": false,
   "gitRevision": "main",
+  "sourceLinkTemplate": "https://github.com/samdhenderson/okta-unbound/blob/{gitRevision}/{path}#L{line}",
   "validation": {
     "notExported": false,
     "invalidLink": false,

@@ -31,7 +31,7 @@ const rows = [
 
 /** One section of the profile while it is being customized. */
 const meta = {
-  title: 'Users/ProfileDisplaySectionEditor',
+  title: 'Components/App screens/Users/ProfileDisplaySectionEditor',
   component: ProfileDisplaySectionEditor,
   tags: ['autodocs'],
   parameters: {

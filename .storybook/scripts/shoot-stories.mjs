@@ -1,8 +1,8 @@
 /**
  * Screenshot Storybook stories headlessly, in one command.
  *
- *   npm run shoot -- Shared/Button           # all Button variants → ONE contact sheet
- *   npm run shoot -- shared-button--loading  # a single story, by id
+ *   npm run shoot -- 'Design system/Button'          # all Button variants → ONE contact sheet
+ *   npm run shoot -- components-design-system-button--loading  # a single story, by id
  *   npm run shoot -- Rules --list            # ids only, no browser launch
  *   npm run shoot -- Modal --split           # one PNG per story instead of a sheet
  *

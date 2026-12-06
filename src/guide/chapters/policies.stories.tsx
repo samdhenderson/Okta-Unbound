@@ -5,7 +5,7 @@ import { CHAPTER_PARAMETERS, awaitShow, readerCanvas, withGuideShell } from './c
 
 /** The Policies chapter, in the shell, rail on Policies. */
 const meta = {
-  title: 'Guide/Chapters/policies',
+  title: 'Components/User guide/Chapters/Policies',
   component: PoliciesChapter,
   decorators: [withGuideShell('policies')],
   parameters: CHAPTER_PARAMETERS,

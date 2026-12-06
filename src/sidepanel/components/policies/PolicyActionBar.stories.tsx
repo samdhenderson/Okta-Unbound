@@ -8,7 +8,7 @@ import { expect } from 'storybook/test';
 import PolicyActionBar from './PolicyActionBar';
 
 const meta = {
-  title: 'Policies/PolicyActionBar',
+  title: 'Components/App screens/Policies/PolicyActionBar',
   component: PolicyActionBar,
   tags: ['autodocs'],
   parameters: {

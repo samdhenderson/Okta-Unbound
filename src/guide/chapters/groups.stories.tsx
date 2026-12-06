@@ -5,7 +5,7 @@ import { CHAPTER_PARAMETERS, awaitShow, readerCanvas, withGuideShell } from './c
 
 /** The Groups chapter, in the shell, rail on Groups. */
 const meta = {
-  title: 'Guide/Chapters/groups',
+  title: 'Components/User guide/Chapters/Groups',
   component: GroupsChapter,
   decorators: [withGuideShell('groups')],
   parameters: CHAPTER_PARAMETERS,

@@ -146,7 +146,7 @@ const COMPUTED: BlastRadiusReportData = {
 
 /** The last thing between an admin's profile edits and a live write to Okta. */
 const meta = {
-  title: 'Users/ProfileSaveModal',
+  title: 'Components/App screens/Users/ProfileSaveModal',
   component: ProfileSaveModal,
   tags: ['autodocs'],
   parameters: {

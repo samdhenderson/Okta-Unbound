@@ -12,7 +12,7 @@ import type { OktaAppListItem } from '../../../shared/schemas/okta';
 
 /** The Applications rung's disclosed filter panel: status, group push and sort. */
 const meta = {
-  title: 'Apps/AppsFilterPanel',
+  title: 'Components/App screens/Apps/AppsFilterPanel',
   component: AppsFilterPanel,
   tags: ['autodocs'],
   parameters: {

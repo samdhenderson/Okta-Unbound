@@ -3,7 +3,7 @@ import Skeleton from './Skeleton';
 
 /** Shimmering placeholder for known-shape content. */
 const meta = {
-  title: 'Shared/Skeleton',
+  title: 'Components/Design system/Skeleton',
   component: Skeleton,
   tags: ['autodocs'],
   parameters: {

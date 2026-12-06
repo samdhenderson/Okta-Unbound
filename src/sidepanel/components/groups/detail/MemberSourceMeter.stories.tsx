@@ -35,7 +35,7 @@ const liveGroup = breakdown({
 });
 
 const meta = {
-  title: 'Groups/MemberSourceMeter',
+  title: 'Components/App screens/Groups/MemberSourceMeter',
   component: MemberSourceMeter,
   tags: ['autodocs'],
   parameters: {

@@ -18,7 +18,7 @@ const after: RuleDefinitionState = {
 
 /** The change between two moments of one rule's definition. */
 const meta = {
-  title: 'Sidepanel/RuleDefinitionChange',
+  title: 'Components/App screens/History/Undo/RuleDefinitionChange',
   component: RuleDefinitionChange,
   tags: ['autodocs'],
   parameters: {

@@ -36,7 +36,7 @@ const PASSAGE = (
  */
 const meta = {
   component: KeysTitle,
-  title: 'Guide/Show/KeysTitle',
+  title: 'Components/User guide/Show/KeysTitle',
   args: { passage: PASSAGE },
   decorators: [
     (Story) => (

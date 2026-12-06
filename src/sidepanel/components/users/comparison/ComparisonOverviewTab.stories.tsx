@@ -65,7 +65,7 @@ const causes: AccessCause[] = [
 
 /** Summary tab: two proportion cards (groups + apps) plus the cause worklist. */
 const meta = {
-  title: 'Users/Comparison/ComparisonOverviewTab',
+  title: 'Components/App screens/Users/Comparison/ComparisonOverviewTab',
   component: ComparisonOverviewTab,
   tags: ['autodocs'],
   parameters: {

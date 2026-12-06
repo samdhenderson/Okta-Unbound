@@ -25,7 +25,7 @@ const picker = (over: Partial<UseGroupPickerReturn> = {}): UseGroupPickerReturn 
 });
 
 const meta = {
-  title: 'Qualification/GroupPickerModal',
+  title: 'Components/App screens/Qualification/GroupPickerModal',
   component: GroupPickerModal,
   tags: ['autodocs'],
   parameters: {

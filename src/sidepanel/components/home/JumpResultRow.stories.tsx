@@ -3,7 +3,7 @@ import { expect, fn, userEvent, within } from 'storybook/test';
 import JumpResultRow from './JumpResultRow';
 
 const meta = {
-  title: 'Home/JumpResultRow',
+  title: 'Components/App screens/Home/JumpResultRow',
   component: JumpResultRow,
   tags: ['autodocs'],
   parameters: {

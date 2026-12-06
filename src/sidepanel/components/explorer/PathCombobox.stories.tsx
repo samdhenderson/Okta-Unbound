@@ -52,7 +52,7 @@ const Host: React.FC<{ initial?: string; candidates?: readonly HoleCandidate[] }
 };
 
 const meta = {
-  title: 'Explorer/PathCombobox',
+  title: 'Components/App screens/Explorer/PathCombobox',
   component: PathCombobox,
   parameters: { layout: 'centered' },
   // Every story renders its own controlled `Host`; these satisfy the prop

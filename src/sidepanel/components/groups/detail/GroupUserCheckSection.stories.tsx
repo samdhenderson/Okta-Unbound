@@ -30,7 +30,7 @@ const verdict = assessGroupForUser({
 });
 
 const meta = {
-  title: 'Groups/GroupUserCheckSection',
+  title: 'Components/App screens/Groups/GroupUserCheckSection',
   component: GroupUserCheckSection,
   tags: ['autodocs'],
   parameters: {

@@ -37,7 +37,7 @@ const formatted = (over: Partial<FormattedRule> = {}): FormattedRule => ({
 const secops = { id: SECOPS, name: 'SecOps', description: '', type: 'OKTA_GROUP' };
 
 const meta = {
-  title: 'Users/UserQualificationSurface',
+  title: 'Components/App screens/Users/UserQualificationSurface',
   component: UserQualificationSurface,
   tags: ['autodocs'],
   parameters: {

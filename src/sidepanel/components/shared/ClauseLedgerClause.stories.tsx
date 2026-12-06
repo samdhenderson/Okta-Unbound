@@ -9,7 +9,7 @@ const resolveGroupName = (groupId: string): string | undefined =>
   ({ '00gFAKECLAUSE1': 'Engineering — Platform' })[groupId];
 
 const meta = {
-  title: 'Shared/ClauseLedgerClause',
+  title: 'Components/Design system/ClauseLedgerClause',
   component: ClauseLedgerClause,
   tags: ['autodocs'],
   parameters: {

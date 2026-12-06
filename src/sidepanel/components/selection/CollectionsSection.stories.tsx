@@ -56,7 +56,7 @@ const collides = fn(async (): Promise<SaveOutcome> => ({
 
 /** The Selection rung's saved-collections list. */
 const meta = {
-  title: 'Selection/CollectionsSection',
+  title: 'Components/App screens/Selection/CollectionsSection',
   component: CollectionsSection,
   tags: ['autodocs'],
   parameters: {

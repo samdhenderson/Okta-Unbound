@@ -35,7 +35,7 @@ const picker = (over: Partial<UseUserPickerReturn> = {}): UseUserPickerReturn =>
 });
 
 const meta = {
-  title: 'Qualification/UserPickerModal',
+  title: 'Components/App screens/Qualification/UserPickerModal',
   component: UserPickerModal,
   tags: ['autodocs'],
   parameters: {

@@ -30,7 +30,7 @@ const summary: AttributeSummary = {
 const rules: AttributeRuleRef[] = [{ ruleId: '0prFAKE1', ruleName: 'Eng & Product — full-time' }];
 
 const meta = {
-  title: 'Groups/AttributeHealthCard',
+  title: 'Components/App screens/Groups/AttributeHealthCard',
   component: AttributeHealthCard,
   tags: ['autodocs'],
   parameters: {

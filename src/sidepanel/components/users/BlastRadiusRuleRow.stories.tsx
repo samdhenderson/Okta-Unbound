@@ -38,7 +38,7 @@ const effect = (
 
 /** Whether one group rule's verdict about this user moves under the edit. */
 const meta = {
-  title: 'Users/BlastRadiusRuleRow',
+  title: 'Components/App screens/Users/BlastRadiusRuleRow',
   component: BlastRadiusRuleRow,
   tags: ['autodocs'],
   parameters: {

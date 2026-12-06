@@ -49,7 +49,7 @@ const run: UndoAction[] = [
 ];
 
 const meta = {
-  title: 'Sidepanel/History/KeptOutcomeModal',
+  title: 'Components/App screens/History/Audit Log/KeptOutcomeModal',
   component: KeptOutcomeModal,
   tags: ['autodocs'],
   parameters: {

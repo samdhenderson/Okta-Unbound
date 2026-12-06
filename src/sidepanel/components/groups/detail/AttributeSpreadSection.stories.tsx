@@ -39,7 +39,7 @@ const feedingRules: FeedingRule[] = [
 ];
 
 const meta = {
-  title: 'Groups/AttributeSpreadSection',
+  title: 'Components/App screens/Groups/AttributeSpreadSection',
   component: AttributeSpreadSection,
   tags: ['autodocs'],
   parameters: {

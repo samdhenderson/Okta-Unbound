@@ -3,7 +3,7 @@ import { expect, fn, userEvent, within } from 'storybook/test';
 import GuideLinkRow from './GuideLinkRow';
 
 const meta = {
-  title: 'Home/GuideLinkRow',
+  title: 'Components/App screens/Home/GuideLinkRow',
   component: GuideLinkRow,
   tags: ['autodocs'],
   parameters: {

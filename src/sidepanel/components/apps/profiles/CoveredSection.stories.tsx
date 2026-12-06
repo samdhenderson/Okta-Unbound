@@ -12,7 +12,7 @@ const results = PROFILES_RESULTS.kind === 'asserted' ? PROFILES_RESULTS : null;
 
 /** *Already covered by a group*, with the Convert hand-off to the Admin Console. */
 const meta = {
-  title: 'Apps/Profiles/CoveredSection',
+  title: 'Components/App screens/Apps/Profiles/CoveredSection',
   component: CoveredSection,
   tags: ['autodocs'],
   parameters: { layout: 'padded' },

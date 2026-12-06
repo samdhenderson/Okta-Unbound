@@ -15,7 +15,7 @@ const offer = { name: FAKE_OFFER.name, onShowHere: fn(), onDismiss: fn() };
 
 /** The panel's top chrome: the chrome bar over the path line, 96px on one white surface. */
 const meta = {
-  title: 'Sidepanel/PanelTop/PanelTop',
+  title: 'Components/App screens/Sidepanel/PanelTop/PanelTop',
   component: PanelTop,
   tags: ['autodocs'],
   parameters: {

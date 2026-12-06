@@ -7,7 +7,7 @@ import Textarea from './Textarea';
  * Controlled multi-line text field with label, hint, and error state; vertically resizable.
  */
 const meta = {
-  title: 'Shared/Textarea',
+  title: 'Components/Design system/Textarea',
   component: Textarea,
   tags: ['autodocs'],
   parameters: {

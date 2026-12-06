@@ -20,7 +20,7 @@ const rule = (over: Partial<FormattedRule> = {}): FormattedRule => ({
 
 /** The rule strip's disclosure tier: the verbs that change real memberships. */
 const meta = {
-  title: 'Rules/RuleLifecycleActions',
+  title: 'Components/App screens/Rules/RuleLifecycleActions',
   component: RuleLifecycleActions,
   tags: ['autodocs'],
   parameters: {

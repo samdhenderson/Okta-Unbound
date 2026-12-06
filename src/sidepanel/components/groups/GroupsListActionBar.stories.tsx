@@ -4,7 +4,7 @@ import GroupsListActionBar from './GroupsListActionBar';
 
 /** The groups-list rung's action-bar wrapper. */
 const meta = {
-  title: 'Groups/GroupsListActionBar',
+  title: 'Components/App screens/Groups/GroupsListActionBar',
   component: GroupsListActionBar,
   tags: ['autodocs'],
   parameters: {

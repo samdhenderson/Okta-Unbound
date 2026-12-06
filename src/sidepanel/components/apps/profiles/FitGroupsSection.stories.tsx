@@ -8,7 +8,7 @@ const TITLES: Record<string, string> = { role: 'Role', region: 'Region' };
 
 /** *One group away*: per fitting group, the people and *Add N users*. */
 const meta = {
-  title: 'Apps/Profiles/FitGroupsSection',
+  title: 'Components/App screens/Apps/Profiles/FitGroupsSection',
   component: FitGroupsSection,
   tags: ['autodocs'],
   parameters: { layout: 'padded' },

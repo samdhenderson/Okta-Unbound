@@ -3,7 +3,7 @@ import { expect, fn, within } from 'storybook/test';
 import RunDockList from './RunDockList';
 
 const meta = {
-  title: 'Sidepanel/Activity/RunDockList',
+  title: 'Components/App screens/Sidepanel/Operations/RunDockList',
   component: RunDockList,
   tags: ['autodocs'],
   parameters: {

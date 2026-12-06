@@ -32,7 +32,7 @@ const Harness: React.FC = () => {
 
 /** The ⋮⋮ grip at the start of a reorderable row. */
 const meta = {
-  title: 'Shared/DragHandle',
+  title: 'Components/Design system/DragHandle',
   component: DragHandle,
   tags: ['autodocs'],
   parameters: {

@@ -8,7 +8,7 @@ import { inSidePanelFrame } from '../../../.storybook/decorators';
  * provides empty Scheduler/Progress context with no in-flight activity.
  */
 const meta = {
-  title: 'Sidepanel/ActivityBar',
+  title: 'Components/App screens/Sidepanel/Operations/ActivityBar',
   component: ActivityBar,
   tags: ['autodocs'],
   // The bar is `position: fixed` to the panel bottom; frame it so it renders in

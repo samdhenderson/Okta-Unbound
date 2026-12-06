@@ -7,7 +7,7 @@ import CustomExpressionDraft from './CustomExpressionDraft';
 
 /** The draft editor for an app sign-in rule's custom expression. */
 const meta = {
-  title: 'Policies/CustomExpressionDraft',
+  title: 'Components/App screens/Policies/CustomExpressionDraft',
   component: CustomExpressionDraft,
   tags: ['autodocs'],
   parameters: {

@@ -3,7 +3,7 @@ import { expect, fn, userEvent, within } from 'storybook/test';
 import QualificationSubjectStatus from './QualificationSubjectStatus';
 
 const meta = {
-  title: 'Qualification/QualificationSubjectStatus',
+  title: 'Components/App screens/Qualification/QualificationSubjectStatus',
   component: QualificationSubjectStatus,
   tags: ['autodocs'],
   parameters: {

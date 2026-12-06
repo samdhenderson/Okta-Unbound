@@ -20,7 +20,7 @@ const rule = (over: Partial<FormattedRule> = {}): FormattedRule => ({
 
 /** The rule-detail rung's action strip: one read-only verb, the rest behind **More**. */
 const meta = {
-  title: 'Rules/RuleActionBar',
+  title: 'Components/App screens/Rules/RuleActionBar',
   component: RuleActionBar,
   tags: ['autodocs'],
   parameters: {

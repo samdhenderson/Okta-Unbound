@@ -13,7 +13,7 @@ const quietDay = () =>
 
 /** The Users tab's report rung: who was refused or locked out today, as its own page. */
 const meta = {
-  title: 'Users/UsersReportRung',
+  title: 'Components/App screens/Users/UsersReportRung',
   component: UsersReportRung,
   tags: ['autodocs'],
   parameters: {

@@ -44,7 +44,7 @@ const ROWS: HistoryRowFacts[] = [
 
 /** Groups around a selected moment, tickable into the selection. Placeholder ids. */
 const meta = {
-  title: 'Activity/HistoryList',
+  title: 'Components/App screens/Activity/HistoryList',
   component: HistoryList,
   tags: ['autodocs'],
   parameters: {

@@ -8,7 +8,7 @@ import Button from './Button';
  * Single metric tile (title, value, optional icon) used in the Overview stat grids.
  */
 const meta = {
-  title: 'Shared/StatCard',
+  title: 'Components/Design system/StatCard',
   component: StatCard,
   tags: ['autodocs'],
   parameters: {

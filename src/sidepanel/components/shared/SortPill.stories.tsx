@@ -8,7 +8,7 @@ import SortPill from './SortPill';
  * field is the active sort, rotating it for descending order.
  */
 const meta = {
-  title: 'Shared/SortPill',
+  title: 'Components/Design system/SortPill',
   component: SortPill,
   tags: ['autodocs'],
   parameters: {

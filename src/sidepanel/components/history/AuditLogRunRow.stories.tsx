@@ -33,7 +33,7 @@ const undoability: UseUndoActionReturn['undoability'] = (action) =>
 
 /** A run of several History entries as one row with its entries inside. */
 const meta = {
-  title: 'History/AuditLogRunRow',
+  title: 'Components/App screens/History/Audit Log/AuditLogRunRow',
   component: AuditLogRunRow,
   tags: ['autodocs'],
   parameters: {

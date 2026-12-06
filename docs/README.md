@@ -3,6 +3,8 @@
 Each doc here has one job. Find the row that matches your task and read that doc;
 you rarely need more than one or two. `CLAUDE.md` routes to the same files.
 
+<!-- doc-tables:start. Generated from docs/site.manifest.json: edit the manifest, then run `node .storybook/scripts/gen-doc-pages.mjs --write-readme`. -->
+
 ## Product and system
 
 | Doc                                          | Read it when you are…                                                     |
@@ -19,6 +21,8 @@ you rarely need more than one or two. `CLAUDE.md` routes to the same files.
 | ---------------------------------------- | ----------------------------------------------------------------- |
 | [security.md](./security.md)             | Reviewing the trust model, threat model, or the boundary controls |
 | [security-risks.md](./security-risks.md) | Looking up a residual risk, or verifying the posture yourself     |
+| [SECURITY.md](../SECURITY.md)            | Reporting a vulnerability, or checking which versions get fixes   |
+| [PRIVACY.md](../PRIVACY.md)              | Checking what data the extension reads, stores, and never sends   |
 
 ## Interface
 
@@ -38,15 +42,16 @@ you rarely need more than one or two. `CLAUDE.md` routes to the same files.
 | [api-explorer.md](./api-explorer.md)                 | Touching the Explorer's endpoint catalog, its path field, or hole filling       |
 | [guide.md](./guide.md)                               | Adding or changing a user-guide chapter, the hosted build, or first-run         |
 
-## Working on the repo
+## Contributing
 
-| Doc                                              | Read it when you are…                                                       |
-| ------------------------------------------------ | --------------------------------------------------------------------------- |
-| [development.md](./development.md)               | Dealing with logging, secrets, `any`, build, lint, CI, releases, dead code  |
-| [testing.md](./testing.md)                       | Writing, fixing, or removing tests                                          |
-| [component-explorer.md](./component-explorer.md) | Running Storybook, writing a story, or touching viewports and the docs site |
+| Doc                                              | Read it when you are…                                                                        |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| [development.md](./development.md)               | Dealing with logging, secrets, `any`, build, lint, CI, releases, dead code                   |
+| [testing.md](./testing.md)                       | Writing, fixing, or removing tests                                                           |
+| [component-explorer.md](./component-explorer.md) | Running Storybook, writing a story, or touching viewports and the sidebar                    |
+| [docs-site.md](./docs-site.md)                   | Changing the manifest, the generators, the Internals build, the glossary or the site's theme |
 
-## What exists and what is planned
+## Features and roadmap
 
 | Doc                                            | Read it when you are…                                           |
 | ---------------------------------------------- | --------------------------------------------------------------- |
@@ -54,6 +59,8 @@ you rarely need more than one or two. `CLAUDE.md` routes to the same files.
 | [home-feature-list.md](./home-feature-list.md) | Adding, removing or changing a feature: Home's list must follow |
 | [features-plan.md](./features-plan.md)         | Scoping or picking up new feature work                          |
 | [adr/](./adr/README.md)                        | Writing down a decision whose reasoning must outlive it         |
+
+<!-- doc-tables:end -->
 
 ## Glossary
 

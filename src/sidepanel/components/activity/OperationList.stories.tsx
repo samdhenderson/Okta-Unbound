@@ -55,7 +55,7 @@ const walkApps = plan({ id: 'apps', name: 'Walk app assignments' });
 
 /** The operation ledger at the top of the expanded activity bar. */
 const meta = {
-  title: 'Sidepanel/Activity/OperationList',
+  title: 'Components/App screens/Sidepanel/Operations/OperationList',
   component: OperationList,
   tags: ['autodocs'],
   parameters: {

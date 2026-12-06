@@ -10,7 +10,7 @@ import { conditionIssue, type FilterCondition } from '../../export/filter/compil
  * attribute, and the value control follows its type.
  */
 const meta = {
-  title: 'Export/FilterConditionRow',
+  title: 'Components/App screens/Export/FilterConditionRow',
   component: FilterConditionRow,
   tags: ['autodocs'],
   parameters: { layout: 'padded' },

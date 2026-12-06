@@ -36,7 +36,7 @@ const SENTENCE = chapterById('welcome').headline;
  */
 const meta = {
   component: KeysMark,
-  title: 'Guide/Show/KeysMark',
+  title: 'Components/User guide/Show/KeysMark',
   decorators: [
     (Story) => (
       <div

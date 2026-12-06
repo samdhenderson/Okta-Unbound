@@ -16,7 +16,7 @@ const content = (label: string, count: number, pct: number) => (
 
 /** A full-width row whose background is a bar filled to a percentage. */
 const meta = {
-  title: 'Shared/ProportionRow',
+  title: 'Components/Design system/ProportionRow',
   component: ProportionRow,
   tags: ['autodocs'],
   parameters: {

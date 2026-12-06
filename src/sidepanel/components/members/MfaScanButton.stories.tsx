@@ -9,7 +9,7 @@ const mfaResults = new Map<string, MemberMfaResult>([
 
 /** Shared trigger button for the group MFA factor scan. */
 const meta = {
-  title: 'Members/MfaScanButton',
+  title: 'Components/App screens/Members/MfaScanButton',
   component: MfaScanButton,
   tags: ['autodocs'],
   parameters: {

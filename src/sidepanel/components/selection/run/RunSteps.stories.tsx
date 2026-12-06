@@ -4,7 +4,7 @@ import RunSteps from './RunSteps';
 
 /** A run's step list: one text line per step, never a stepper. */
 const meta = {
-  title: 'Selection/run/RunSteps',
+  title: 'Components/App screens/Selection/Run/RunSteps',
   component: RunSteps,
   tags: ['autodocs'],
   parameters: {

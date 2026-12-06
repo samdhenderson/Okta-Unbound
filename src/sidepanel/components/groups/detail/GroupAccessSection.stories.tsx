@@ -35,7 +35,7 @@ const roles: RoleGrant[] = [
 ];
 
 const meta = {
-  title: 'Groups/GroupAccessSection',
+  title: 'Components/App screens/Groups/GroupAccessSection',
   component: GroupAccessSection,
   tags: ['autodocs'],
   parameters: {

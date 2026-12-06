@@ -47,7 +47,7 @@ const inList = (Story: ComponentType) => (
 
 /** One attribute, and how the two users' values for it compare. */
 const meta = {
-  title: 'Users/Comparison/ComparisonAttributeRow',
+  title: 'Components/App screens/Users/Comparison/ComparisonAttributeRow',
   component: ComparisonAttributeRow,
   tags: ['autodocs'],
   decorators: [inList],

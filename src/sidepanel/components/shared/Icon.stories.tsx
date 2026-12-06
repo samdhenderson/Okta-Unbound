@@ -6,7 +6,7 @@ import Icon, { ICON_TYPES } from './Icon';
  * Inline SVG icon registry — maps icon names to Tailwind-sized, currentColor-stroked SVGs.
  */
 const meta = {
-  title: 'Shared/Icon',
+  title: 'Components/Design system/Icon',
   component: Icon,
   tags: ['autodocs'],
   parameters: {

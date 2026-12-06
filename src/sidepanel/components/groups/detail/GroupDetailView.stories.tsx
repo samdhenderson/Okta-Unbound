@@ -29,7 +29,7 @@ const smallGroup: GroupSummary = {
 
 /** The Group Detail view pushed onto the Groups tab's view stack. */
 const meta = {
-  title: 'Groups/GroupDetailView',
+  title: 'Components/App screens/Groups/GroupDetailView',
   component: GroupDetailView,
   tags: ['autodocs'],
   parameters: {

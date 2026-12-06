@@ -20,7 +20,7 @@ const home = (subject: SubjectRef | null, offer: SubjectRef | null): HomeSubject
 
 /** The chip and its panel in a spine foot's first unit, beside a stand-in for the rows. */
 const meta = {
-  title: 'Home/Spine/SubjectFoot',
+  title: 'Components/App screens/Home/Spine/SubjectFoot',
   component: SubjectFoot,
   tags: ['autodocs'],
   parameters: {

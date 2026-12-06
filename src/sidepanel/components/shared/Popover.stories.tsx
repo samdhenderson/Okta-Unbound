@@ -120,7 +120,7 @@ const Harness: React.FC<HarnessProps> = ({ withSearch = true, withArgument = fal
 
 /** An anchored, searchable, sectioned choice panel that opens in flow below its row. */
 const meta = {
-  title: 'Shared/Popover',
+  title: 'Components/Design system/Popover',
   component: Popover,
   tags: ['autodocs'],
   parameters: {

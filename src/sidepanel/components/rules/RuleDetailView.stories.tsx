@@ -31,7 +31,7 @@ const rule = (over: Partial<FormattedRule> = {}): FormattedRule => ({
 
 /** The rule detail rung: one rule's condition, targets, conflicts and provenance. */
 const meta = {
-  title: 'Rules/RuleDetailView',
+  title: 'Components/App screens/Rules/RuleDetailView',
   component: RuleDetailView,
   tags: ['autodocs'],
   parameters: {

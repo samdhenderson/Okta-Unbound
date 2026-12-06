@@ -7,7 +7,7 @@ import '../guide.css';
 
 /** One stage and its legend: the unit a chapter is built from. */
 const meta = {
-  title: 'Guide/Shell/Scene',
+  title: 'Components/User guide/Shell/Scene',
   component: Scene,
   tags: ['autodocs'],
   parameters: {

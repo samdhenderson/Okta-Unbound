@@ -109,7 +109,7 @@ const proven: GroupMembership = {
 
 /** One row of the Groups pane: one verdict, one source line, everything else disclosed. */
 const meta = {
-  title: 'Users/GroupMembershipRow',
+  title: 'Components/App screens/Users/GroupMembershipRow',
   component: GroupMembershipRow,
   tags: ['autodocs'],
   parameters: {

@@ -9,7 +9,7 @@ import { MARCUS, readActivityOf } from './entityActivity.fixtures';
  * which takes focus; Back returns focus to the control that opened it.
  */
 const meta = {
-  title: 'Activity/ActivityPivotStack',
+  title: 'Components/App screens/Activity/ActivityPivotStack',
   component: ActivityPivotStack,
   parameters: { layout: 'padded', viewport: { defaultViewport: 'sidepanelCompact' } },
   args: {

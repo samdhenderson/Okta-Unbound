@@ -6,7 +6,7 @@ import { MODEL_WITH_FINDINGS } from './appDetail.fixtures';
 
 /** The Access pane's summary sentence and its people line. */
 const meta = {
-  title: 'Apps/Detail/AccessSummary',
+  title: 'Components/App screens/Apps/Detail/AccessSummary',
   component: AccessSummary,
   tags: ['autodocs'],
   parameters: {
