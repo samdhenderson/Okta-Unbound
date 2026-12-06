@@ -130,20 +130,20 @@ const SelectionTab: React.FC<SelectionTabProps> = ({
   const existingNames = useMemo(() => collections.map((entry) => entry.name), [collections]);
 
   /**
-   * The strip. Selection and Collections carry a size, so their counts are
-   * badged only when there is something to badge (`nonzero`); Actions and
-   * Reports carry no number at all rather than a `0` that would read as a
-   * finding.
+   * The strip. Selection and Collections carry a size, badged only when there
+   * is something to badge; Actions and Reports carry no number at all rather
+   * than a `0` that would read as a finding. An empty count is omitted rather
+   * than passed as `nonzero`: these sizes are local state, not a fetch landing,
+   * so `nonzero`'s held-open badge slot would only leave a gap after the label.
    */
   const tabs: TabItem[] = [
-    { key: 'selection', label: 'Selection', count: total, countDisplay: 'nonzero' },
+    { key: 'selection', label: 'Selection', count: total > 0 ? total : undefined },
     { key: 'actions', label: 'Actions' },
     { key: 'reports', label: 'Reports' },
     {
       key: 'collections',
       label: 'Collections',
-      count: collections.length,
-      countDisplay: 'nonzero',
+      count: collections.length > 0 ? collections.length : undefined,
     },
   ];
 
