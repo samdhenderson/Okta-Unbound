@@ -127,7 +127,7 @@ export function isRetryable(failure: ReadFailure): boolean {
  * status, so a caller further up keeps the evidence.
  *
  * @param result - A failed result.
- * @param context - App-authored description of the operation. This function does not read it.
+ * @param context - App-authored description of the operation. It becomes the error's message.
  * @returns The error for the caller to throw.
  * @remarks `result.error` is deliberately not carried. It can be Okta's `errorSummary`, and
  *   an error's message reaches a log line whenever a caller logs the error.

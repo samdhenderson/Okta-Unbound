@@ -314,6 +314,23 @@ describe('scanGroupMfa', () => {
     expect(map.get('00uFAKE2')?.enrolled).toBe(false);
     expect(map.get('00uFAKE3')?.enrolled).toBe(false);
   });
+
+  it('reports progress once per user as each read settles, a failed one included', async () => {
+    const makeApiRequest = vi.fn(async (endpoint: string): Promise<RequestResult> => {
+      if (endpoint.includes('00uFAKE2')) throw new Error('factors down');
+      return { success: true, data: [] };
+    });
+    const { scanGroupMfa } = createUserOperations(makeCore({ makeApiRequest }));
+    const onProgress = vi.fn();
+
+    await scanGroupMfa(['00uFAKE1', '00uFAKE2', '00uFAKE3'], onProgress);
+
+    expect(onProgress.mock.calls).toEqual([
+      [1, 3],
+      [2, 3],
+      [3, 3],
+    ]);
+  });
 });
 
 describe('searchUsers', () => {

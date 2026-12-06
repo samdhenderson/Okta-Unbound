@@ -276,7 +276,7 @@ export function createUserOperations(coreApi: CoreApi) {
    * Scan MFA factor enrollment for a list of users.
    *
    * @param userIds - Users to scan.
-   * @param _onProgress - Not called.
+   * @param onProgress - Called after each user's read settles, with how many have settled and the total.
    * @returns Map of userId → {@link MemberMfaResult} (summarized via {@link summarizeFactors}).
    * @remarks Costs one API call per user (`GET /api/v1/users/{id}/factors`), run
    * through {@link CoreApi.runOperation} at `low` priority. Responses are
@@ -285,9 +285,10 @@ export function createUserOperations(coreApi: CoreApi) {
    */
   const scanGroupMfa = async (
     userIds: string[],
-    _onProgress?: (current: number, total: number) => void,
+    onProgress?: (current: number, total: number) => void,
   ): Promise<Map<string, MemberMfaResult>> => {
     const resultMap = new Map<string, MemberMfaResult>();
+    let settled = 0;
 
     await coreApi.runOperation(
       'MFA scan',
@@ -326,6 +327,9 @@ export function createUserOperations(coreApi: CoreApi) {
             message: error instanceof Error ? error.message : 'unknown',
           });
           resultMap.set(userId, summarizeFactors(userId, []));
+        } finally {
+          settled += 1;
+          onProgress?.(settled, userIds.length);
         }
       },
       {
