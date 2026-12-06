@@ -154,6 +154,8 @@ export function makeUseOktaApiValue(overrides: UseOktaApiValue = {}): UseOktaApi
     // `null` means "no proof was obtained", which the UI renders as
     // unproven — never as "assigned directly".
     getMembershipRuleProof: asyncFn(null),
+    // The tracked batch of the same read. An empty map answers for no group.
+    getMembershipRuleProofs: asyncFn(new Map()),
 
     // User operations
     getUserLastLogin: asyncFn(null),

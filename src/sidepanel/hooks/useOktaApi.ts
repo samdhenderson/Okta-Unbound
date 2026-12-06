@@ -252,6 +252,7 @@ export function useOktaApi({ targetTabId, oktaOrigin, onResult, onProgress }: Us
       // One call, one membership, asked only when a reader presses "Prove it".
       // Never run for a list: it is linear in group count.
       getMembershipRuleProof: groupMemberOps.getMembershipRuleProof,
+      getMembershipRuleProofs: groupMemberOps.getMembershipRuleProofs,
       removeUserFromGroup: groupMemberOps.removeUserFromGroup,
       removeUserFromGroups: groupMemberOps.removeUserFromGroups,
       addUserToGroup: groupMemberOps.addUserToGroup,

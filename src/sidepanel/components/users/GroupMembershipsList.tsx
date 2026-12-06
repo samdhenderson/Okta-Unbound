@@ -18,7 +18,8 @@
  *   evaluate `isMemberOf*` against. The filtered `visible` list never feeds it.
  * - `GET /api/v1/users/{id}/groups` carries no attribution embed, so every badge here is the
  *   classifier's opinion. Supply `onProveMembershipSource` and each row gains an "Ask Okta"
- *   action that replaces one guess with Okta's own answer, one API call per row; see
+ *   action that replaces one guess with Okta's own answer, one API call per row. Supply
+ *   `onProveMembershipSources` and the pane asks about its unsettled rows itself; see
  *   {@link sidepanel/components/users/GroupMembershipsListProof}.
  * - Rows also carry a selection checkbox backed by the panel-wide basket
  *   ({@link module:sidepanel/selection/useRungSelection}), resolved against the complete
@@ -52,6 +53,7 @@ import { groupContextOf } from '../../../shared/membership/groupContext';
 import { conditionExpressionOf } from '../../../shared/membership/ruleExpression';
 import { extractReferencedGroupIds } from '../../../shared/rules/groupRuleIndex';
 import { useGroupNameResolver } from '../../hooks/useGroupNameResolver';
+import { useProgressOptional } from '../../contexts/ProgressContext';
 import type { GroupMembership, OktaUser } from '../../../shared/types';
 
 /** Stands in for an unread list where a derivation needs one. Shared, so it is one identity. */
@@ -106,6 +108,14 @@ interface GroupMembershipsListProps {
    */
   onProveMembershipSource?: (groupId: string) => Promise<MemberRuleAttribution>;
   /**
+   * Asks Okta about several memberships as one tracked operation, resolving to
+   * an answer per group id. Supplied, the pane asks about every row it could not
+   * settle. A group with no entry was not asked.
+   */
+  onProveMembershipSources?: (
+    groupIds: string[],
+  ) => Promise<ReadonlyMap<string, MemberRuleAttribution>>;
+  /**
    * The tab whose content script serves the group-name fallback. Absent, group ids
    * are still named from the memberships and the org snapshot.
    */
@@ -130,6 +140,7 @@ const GroupMembershipsList: React.FC<GroupMembershipsListProps> = ({
   recentlyAddedGroupId,
   appsByGroupId,
   onProveMembershipSource,
+  onProveMembershipSources,
   targetTabId,
   isActive = true,
 }) => {
@@ -166,7 +177,15 @@ const GroupMembershipsList: React.FC<GroupMembershipsListProps> = ({
         : undefined,
     [onProveMembershipSource],
   );
-  const proofs = useMembershipProofs(resolveProof);
+  const resolveProofs = useMemo(
+    () =>
+      onProveMembershipSources
+        ? (rows: readonly GroupMembership[]) =>
+            onProveMembershipSources(rows.map((row) => row.group.id))
+        : undefined,
+    [onProveMembershipSources],
+  );
+  const proofs = useMembershipProofs(resolveProof, resolveProofs);
 
   const summary = useMemo(() => membershipSummaryLine(memberships), [memberships]);
   const visible = useMemo(
@@ -225,17 +244,20 @@ const GroupMembershipsList: React.FC<GroupMembershipsListProps> = ({
 
     Scoped hard, since this rung costs a call per row: only unsettled rows, only
     while the pane is on screen and the load has settled, and once per row per
-    hook instance (enforced inside `proveAll`).
+    hook instance (enforced inside `proveAll`). The rows go as one tracked
+    operation, so the activity bar shows it and can cancel it. The bar holds one
+    operation, so this one waits until the bar is free.
   */
+  const barIsBusy = useProgressOptional()?.progress.isLoading ?? false;
   const unsettled = useMemo(
     () => (isLoading ? [] : memberships.filter((m) => m.attribution !== 'exact')),
     [isLoading, memberships],
   );
 
   useEffect(() => {
-    if (!isActive || unsettled.length === 0) return;
+    if (!isActive || barIsBusy || unsettled.length === 0) return;
     proofs.proveAll(unsettled);
-  }, [isActive, unsettled, proofs]);
+  }, [isActive, barIsBusy, unsettled, proofs]);
 
   const toggleRow = (groupId: string) =>
     setOpenGroupIds((current) => {

@@ -11,7 +11,7 @@
  *   `GET /api/v1/groups/{groupId}/users/{userId}/group-rules`.
  * - The read is one call per membership. The button asks for one row, and
  *   {@link MembershipProofs.proveAll} asks for the rows the caller passes, at most once each per
- *   hook instance.
+ *   hook instance, as one tracked operation.
  * - The three outcomes stay three. Okta naming rules and Okta naming none are both answers. Okta
  *   saying nothing (absent embed, malformed body, failed request) renders as no answer at all,
  *   leaving the classifier's line standing, because counting it as "none named" would
@@ -48,7 +48,7 @@ export interface MembershipProofs {
    * backstop rung of the certainty ladder. Safe to call on every render with the
    * same list: a row is asked about **at most once per hook instance**, whatever
    * the answer was. Pass only rows that are genuinely unsettled; this rung costs a
-   * call per row.
+   * call per row. Does nothing without a batch resolver.
    */
   proveAll: (memberships: readonly GroupMembership[]) => void;
   /** Whether the surface can prove anything at all (a resolver was supplied). */
@@ -67,9 +67,15 @@ export interface MembershipProofs {
  * @param onProve - Asks Okta about one membership, resolving to its three-state
  * answer. Receives the row key alongside it, since a roster's resolver needs the
  * member and the membership cannot supply one. Omitted, the feature is off.
+ * @param onProveAll - Asks Okta about several memberships as one tracked
+ * operation, resolving to an answer per group id. A group with no entry was not
+ * asked. Omitted, `proveAll` does nothing.
  */
 export function useMembershipProofs(
   onProve?: (membership: GroupMembership, rowKey: string) => Promise<MemberRuleAttribution>,
+  onProveAll?: (
+    memberships: readonly GroupMembership[],
+  ) => Promise<ReadonlyMap<string, MemberRuleAttribution>>,
 ): MembershipProofs {
   const [outcomes, setOutcomes] = useState<Record<string, MembershipProofOutcome>>({});
 
@@ -107,15 +113,41 @@ export function useMembershipProofs(
 
   const proveAll = useCallback(
     (memberships: readonly GroupMembership[]) => {
-      if (!onProve) return;
-      for (const membership of memberships) {
-        const rowKey = membership.group.id;
-        if (asked.current.has(rowKey)) continue;
-        asked.current.add(rowKey);
-        prove(membership, rowKey);
-      }
+      if (!onProveAll) return;
+      const fresh = memberships.filter((m) => !asked.current.has(m.group.id));
+      if (fresh.length === 0) return;
+      for (const membership of fresh) asked.current.add(membership.group.id);
+
+      setOutcomes((current) => {
+        const next = { ...current };
+        for (const membership of fresh) next[membership.group.id] = { status: 'pending' };
+        return next;
+      });
+
+      void onProveAll(fresh)
+        // A rejected run answered for nobody.
+        .catch((): ReadonlyMap<string, MemberRuleAttribution> => new Map())
+        .then((answers) => {
+          setOutcomes((current) => {
+            const next = { ...current };
+            for (const membership of fresh) {
+              const rowKey = membership.group.id;
+              const answer = answers.get(rowKey);
+              if (!answer) {
+                // Never asked (cancelled): back to not-asked, not left pending.
+                if (next[rowKey]?.status === 'pending') delete next[rowKey];
+                continue;
+              }
+              const proven = withMembershipProvenance(membership, answer);
+              next[rowKey] = proven.provenance
+                ? { status: 'proven', membership: proven }
+                : { status: 'unanswered' };
+            }
+            return next;
+          });
+        });
     },
-    [onProve, prove],
+    [onProveAll],
   );
 
   const outcomeFor = useCallback((rowKey: string) => outcomes[rowKey], [outcomes]);

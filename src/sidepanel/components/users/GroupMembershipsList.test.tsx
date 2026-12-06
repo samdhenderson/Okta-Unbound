@@ -9,6 +9,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import GroupMembershipsList from './GroupMembershipsList';
+import { ProgressProvider, useProgress } from '../../contexts/ProgressContext';
 import { selectionStore } from '../../selection/selectionStore';
 import type { MemberRuleAttribution } from '../../../shared/membership/memberRuleAttribution';
 import type { GroupMembership, OktaUser } from '../../../shared/types';
@@ -778,6 +779,17 @@ describe('GroupMembershipsList — asking Okta about what it could not settle', 
   const unsettled: GroupMembership = { ...formattedRuleMembership, attribution: 'ambiguous' };
   const settled: GroupMembership = { ...formattedRuleMembership, attribution: 'exact' };
 
+  /**
+   * The pane asks through the batch resolver. This one answers each group from
+   * the per-row mock, so a case can count what was asked about by group id.
+   */
+  const batchVia =
+    (ask: (groupId: string) => Promise<MemberRuleAttribution>) => async (groupIds: string[]) => {
+      const answers = new Map<string, MemberRuleAttribution>();
+      for (const groupId of groupIds) answers.set(groupId, await ask(groupId));
+      return answers;
+    };
+
   const renderList = (
     onProveMembershipSource: (groupId: string) => Promise<MemberRuleAttribution>,
     memberships: GroupMembership[],
@@ -789,6 +801,7 @@ describe('GroupMembershipsList — asking Okta about what it could not settle', 
         user={user}
         memberships={memberships}
         onProveMembershipSource={onProveMembershipSource}
+        onProveMembershipSources={batchVia(onProveMembershipSource)}
         {...extra}
       />,
     );
@@ -827,6 +840,7 @@ describe('GroupMembershipsList — asking Okta about what it could not settle', 
         user={user}
         memberships={[unsettled]}
         onProveMembershipSource={onProve}
+        onProveMembershipSources={batchVia(onProve)}
       />,
     );
     await openRow('Engineering');
@@ -847,6 +861,133 @@ describe('GroupMembershipsList — asking Okta about what it could not settle', 
     renderList(onProve, [unsettled], { isLoading: true });
 
     expect(onProve).not.toHaveBeenCalled();
+  });
+
+  const second: GroupMembership = {
+    ...unsettled,
+    group: { ...unsettled.group, id: '00gFAKE2', profile: { name: 'Ops Handbook' } },
+  };
+  const third: GroupMembership = {
+    ...settled,
+    group: { ...settled.group, id: '00gFAKE3', profile: { name: 'Everyone' } },
+  };
+
+  it('asks about every unsettled row as one batch, never row by row', async () => {
+    const single = vi.fn().mockResolvedValue({ state: 'no-rules' as const });
+    const batch = vi.fn().mockResolvedValue(new Map());
+    renderList(single, [unsettled, second, third], { onProveMembershipSources: batch });
+
+    await waitFor(() => expect(batch).toHaveBeenCalledTimes(1));
+    expect(batch).toHaveBeenCalledWith(['00gFAKE1', '00gFAKE2']);
+    expect(single).not.toHaveBeenCalled();
+  });
+
+  it('asks about nothing on its own when only the per-row resolver is supplied', async () => {
+    const single = vi.fn().mockResolvedValue({ state: 'no-rules' as const });
+    renderList(single, [unsettled, second], { onProveMembershipSources: undefined });
+
+    await openRow('Engineering');
+    expect(single).not.toHaveBeenCalled();
+  });
+
+  it('shows each row as asking until the batch settles', async () => {
+    let settle: (answers: Map<string, MemberRuleAttribution>) => void = () => {};
+    const batch = vi.fn(
+      () => new Promise<Map<string, MemberRuleAttribution>>((resolve) => (settle = resolve)),
+    );
+    renderList(vi.fn(), [unsettled], { onProveMembershipSources: batch });
+
+    await waitFor(() => expect(batch).toHaveBeenCalledTimes(1));
+    const ask = () => within(rowFor('00gFAKE1')).getByRole('button', { name: /Ask Okta/ });
+    await waitFor(() => expect(ask()).toBeDisabled());
+
+    settle(new Map([['00gFAKE1', { state: 'no-rules' }]]));
+    expect(
+      await within(rowFor('00gFAKE1')).findByText('Okta confirms: added directly'),
+    ).toBeInTheDocument();
+  });
+
+  it('returns a row the run never reached to not-asked, and never to an answer', async () => {
+    // A cancelled run answers for the rows it reached and has no entry for the rest.
+    const batch = vi
+      .fn()
+      .mockResolvedValue(
+        new Map<string, MemberRuleAttribution>([
+          ['00gFAKE1', { state: 'rules', rules: [{ id: '0prX', name: 'HR sync' }] }],
+        ]),
+      );
+    renderList(vi.fn(), [unsettled, second], { onProveMembershipSources: batch });
+
+    const reached = within(rowFor('00gFAKE1'));
+    const skipped = within(rowFor('00gFAKE2'));
+    expect(await reached.findByText(/Okta confirms: added by rule: HR sync/)).toBeInTheDocument();
+    expect(skipped.getByRole('button', { name: /Ask Okta/ })).toBeEnabled();
+    expect(skipped.queryByText(/Okta confirms/)).not.toBeInTheDocument();
+    expect(skipped.queryByText(/Okta did not answer/)).not.toBeInTheDocument();
+  });
+
+  it('reads a failed row in the batch as no answer, never as added directly', async () => {
+    const batch = vi
+      .fn()
+      .mockResolvedValue(
+        new Map<string, MemberRuleAttribution>([['00gFAKE1', { state: 'unknown' }]]),
+      );
+    renderList(vi.fn(), [unsettled], { onProveMembershipSources: batch });
+
+    const row = within(rowFor('00gFAKE1'));
+    expect(await row.findByText(/Okta did not answer/)).toBeInTheDocument();
+    expect(row.queryByText(/Okta confirms/)).not.toBeInTheDocument();
+  });
+
+  /** Stands in for another operation holding the activity bar. */
+  const OtherOperation = () => {
+    const { startProgress, completeProgress } = useProgress();
+    return (
+      <>
+        <button onClick={() => startProgress('Export', 'Exporting', 3)}>start other</button>
+        <button onClick={completeProgress}>finish other</button>
+      </>
+    );
+  };
+
+  it('waits for a running operation to finish before asking, and marks no row asked meanwhile', async () => {
+    const batch = vi.fn().mockResolvedValue(new Map([['00gFAKE1', { state: 'no-rules' }]]));
+    const tree = (memberships: GroupMembership[]) => (
+      <ProgressProvider>
+        <OtherOperation />
+        <GroupMembershipsList
+          {...base}
+          user={user}
+          memberships={memberships}
+          onProveMembershipSource={vi.fn()}
+          onProveMembershipSources={batch}
+        />
+      </ProgressProvider>
+    );
+    // Nothing unsettled yet, so the other operation starts first.
+    const { rerender } = render(tree([settled]));
+    await userEvent.click(screen.getByRole('button', { name: 'start other' }));
+
+    rerender(tree([unsettled]));
+    const row = within(rowFor('00gFAKE1'));
+    expect(batch).not.toHaveBeenCalled();
+    expect(row.getByRole('button', { name: /Ask Okta/ })).toBeEnabled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'finish other' }));
+
+    await waitFor(() => expect(batch).toHaveBeenCalledTimes(1));
+    expect(batch).toHaveBeenCalledWith(['00gFAKE1']);
+    expect(await row.findByText('Okta confirms: added directly')).toBeInTheDocument();
+  });
+
+  it('leaves no row asking when the whole run rejects', async () => {
+    const batch = vi.fn().mockRejectedValue(new Error('not connected'));
+    renderList(vi.fn(), [unsettled], { onProveMembershipSources: batch });
+
+    await waitFor(() => expect(batch).toHaveBeenCalledTimes(1));
+    const row = within(rowFor('00gFAKE1'));
+    await waitFor(() => expect(row.getByRole('button', { name: /Ask Okta/ })).toBeEnabled());
+    expect(row.queryByText(/Okta confirms/)).not.toBeInTheDocument();
   });
 });
 

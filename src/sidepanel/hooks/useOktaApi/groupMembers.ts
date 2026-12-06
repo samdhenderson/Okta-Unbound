@@ -1,7 +1,7 @@
 /**
  * @module sidepanel/hooks/useOktaApi/groupMembers
- * @description Group member management operations: add, remove, list, and the per-membership
- * rule proof.
+ * @description Group member management operations: add, remove, list, and the membership rule
+ * proof, for one row or for a tracked batch.
  *
  * @remarks
  * - Every successful membership write here reports the group id through `onMembershipChanged`.
@@ -11,7 +11,7 @@
  * @see docs/architecture.md
  */
 
-import type { CoreApi } from './core';
+import type { CoreApi, MakeApiRequestOptions } from './core';
 import { openingWalkEstimate, walkEstimate } from '@/shared/scheduler/planEstimate';
 import type { OktaUser } from './types';
 import type { BatchOutcome } from '@/shared/scheduler/runBatch';
@@ -28,6 +28,9 @@ import {
 import { createLogger } from '@/shared/utils/logger';
 
 const log = createLogger('useOktaApi');
+
+/** The batch proof's activity-bar name, reused as each request's `reason`. */
+const MEMBERSHIP_PROOFS_OPERATION = 'Ask Okta about memberships';
 
 /**
  * The rule-reference array out of a `.../group-rules` response body.
@@ -55,7 +58,7 @@ function groupRulesPayload(data: unknown): unknown {
  * primitive covers the call sites inside this layer (`groupBulkOps`,
  * `groupCleanup`) too.
  * @returns `{ removeUserFromGroup, removeUserFromGroups, getAllGroupMembers,
- * getMembershipRuleProof, addUserToGroup }`.
+ * getMembershipRuleProof, getMembershipRuleProofs, addUserToGroup }`.
  */
 export function createGroupMemberOperations(
   coreApi: CoreApi,
@@ -259,33 +262,15 @@ export function createGroupMemberOperations(
     return allMembers;
   };
 
-  /**
-   * Ask Okta which rules manage **one** user's membership of **one** group.
-   *
-   * `GET /api/v1/groups/{groupId}/users/{userId}/group-rules` is the documented
-   * per-membership counterpart to the `expand=group-rules` embed
-   * {@link getAllGroupMembers} rides on, and the user-detail page's only route to
-   * an authoritative answer, because `GET /api/v1/users/{id}/groups` carries no embed.
-   *
-   * **One call per membership, so never run it for a whole list.** A 40-group
-   * user would be 40 requests; callers gate it behind an explicit per-row action.
-   *
-   * @param groupId - The group whose membership is in question.
-   * @param userId - The member.
-   * @returns The three-state {@link MemberRuleAttribution}, read through the same
-   * interpreter as the embed so `no-rules` (Okta asserting a manual add) can
-   * never collapse into `unknown`. A failed request is `unknown`: the absence of
-   * an answer, never an answer.
-   * @remarks Never throws: the caller is a UI affordance and the honest failure
-   * mode is "Okta did not answer".
-   */
-  const getMembershipRuleProof = async (
+  /** One `.../group-rules` read. A failed request is `unknown`, never `no-rules`. */
+  const readGroupRules = async (
     groupId: string,
     userId: string,
+    options: Pick<MakeApiRequestOptions, 'reason' | 'planId' | 'priority'>,
   ): Promise<MemberRuleAttribution> => {
     const result = await coreApi.makeApiRequest(
       `/api/v1/groups/${encodeURIComponent(groupId)}/users/${encodeURIComponent(userId)}/group-rules`,
-      { reason: 'Check group rule attribution for member' },
+      options,
     );
 
     if (!result.success) {
@@ -301,6 +286,79 @@ export function createGroupMemberOperations(
     // Every entry goes through `interpretGroupRules`' zod schema; anything
     // unusable degrades rather than throwing.
     return interpretGroupRules(groupRulesPayload(result.data));
+  };
+
+  /**
+   * Ask Okta which rules manage **one** user's membership of **one** group.
+   *
+   * `GET /api/v1/groups/{groupId}/users/{userId}/group-rules` is the documented
+   * per-membership counterpart to the `expand=group-rules` embed
+   * {@link getAllGroupMembers} rides on, and the user-detail page's only route to
+   * an authoritative answer, because `GET /api/v1/users/{id}/groups` carries no embed.
+   *
+   * **One call, for one row**: the "Ask Okta" button. A list of memberships goes
+   * through {@link getMembershipRuleProofs}, which is tracked and cancellable.
+   *
+   * @param groupId - The group whose membership is in question.
+   * @param userId - The member.
+   * @returns The three-state {@link MemberRuleAttribution}, read through the same
+   * interpreter as the embed so `no-rules` (Okta asserting a manual add) can
+   * never collapse into `unknown`. A failed request is `unknown`: the absence of
+   * an answer, never an answer.
+   * @remarks Never throws: the caller is a UI affordance and the honest failure
+   * mode is "Okta did not answer".
+   */
+  const getMembershipRuleProof = (
+    groupId: string,
+    userId: string,
+  ): Promise<MemberRuleAttribution> =>
+    readGroupRules(groupId, userId, { reason: 'Check group rule attribution for member' });
+
+  /**
+   * Ask Okta which rules manage one user's membership of each listed group, as
+   * one tracked, cancellable operation ({@link CoreApi.runOperation}). This is
+   * rung 4 of the certainty ladder in `docs/claims.md`.
+   *
+   * @param userId - The member.
+   * @param groupIds - The groups to ask about, one `low`-priority call each.
+   * @returns Group id → Okta's answer for every group that was asked. A read
+   * that failed is `unknown`. A group the run never reached (cancelled) has no
+   * entry, so nothing here turns a missing answer into `no-rules`.
+   */
+  const getMembershipRuleProofs = async (
+    userId: string,
+    groupIds: string[],
+  ): Promise<Map<string, MemberRuleAttribution>> => {
+    const answers = new Map<string, MemberRuleAttribution>();
+    if (groupIds.length === 0) return answers;
+
+    await coreApi.runOperation(
+      MEMBERSHIP_PROOFS_OPERATION,
+      groupIds,
+      async (groupId, _index, planId) => {
+        try {
+          answers.set(
+            groupId,
+            await readGroupRules(groupId, userId, {
+              reason: MEMBERSHIP_PROOFS_OPERATION,
+              priority: 'low',
+              planId,
+            }),
+          );
+        } catch {
+          // Can throw: makeApiRequest rejects. Identifiers only, never the error.
+          log.warn('Membership rule proof failed', { groupId, userId });
+          answers.set(groupId, { state: 'unknown' });
+        }
+      },
+      {
+        message: (p) => `Asked Okta about ${p.completed}/${p.total} memberships`,
+        // One /group-rules call per membership, exactly.
+        plan: { endpoint: '/api/v1/groups', method: 'GET' },
+      },
+    );
+
+    return answers;
   };
 
   /**
@@ -361,6 +419,7 @@ export function createGroupMemberOperations(
     removeUserFromGroups,
     getAllGroupMembers,
     getMembershipRuleProof,
+    getMembershipRuleProofs,
     addUserToGroup,
   };
 }

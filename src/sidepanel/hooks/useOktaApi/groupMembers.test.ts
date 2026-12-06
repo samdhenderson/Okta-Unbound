@@ -322,6 +322,118 @@ describe('getMembershipRuleProof', () => {
 });
 
 /**
+ * The list form of the proof: rung 4 of the certainty ladder (`docs/claims.md`).
+ * It is sized by the user's groups, so it runs as one tracked operation.
+ */
+describe('getMembershipRuleProofs', () => {
+  const NAME = 'Ask Okta about memberships';
+  const setup = (transport: FakeCoreOverrides['makeApiRequest'], runOperation: unknown) => {
+    const core = makeCore({ makeApiRequest: transport, runOperation });
+    return { core, proofs: createGroupMemberOperations(core).getMembershipRuleProofs };
+  };
+
+  it('runs the groups as one planned operation that reports its progress', async () => {
+    const transport = vi.fn().mockResolvedValue({ success: true, data: [] });
+    const runOperation = sequentialRunOperation();
+    const { proofs } = setup(transport, runOperation);
+
+    await proofs('00uFAKE1', ['00gFAKE1', '00gFAKE2']);
+
+    expect(runOperation).toHaveBeenCalledTimes(1);
+    const [name, items, , options] = runOperation.mock.calls[0] as unknown as [
+      string,
+      string[],
+      unknown,
+      { plan: unknown; message: (p: { completed: number; total: number }) => string },
+    ];
+    expect(name).toBe(NAME);
+    expect(items).toEqual(['00gFAKE1', '00gFAKE2']);
+    expect(options.plan).toEqual({ endpoint: '/api/v1/groups', method: 'GET' });
+    expect(options.message({ completed: 1, total: 2 })).toBe('Asked Okta about 1/2 memberships');
+    expect(transport.mock.calls).toEqual([
+      [
+        '/api/v1/groups/00gFAKE1/users/00uFAKE1/group-rules',
+        { reason: NAME, priority: 'low', planId: 'fake-plan' },
+      ],
+      [
+        '/api/v1/groups/00gFAKE2/users/00uFAKE1/group-rules',
+        { reason: NAME, priority: 'low', planId: 'fake-plan' },
+      ],
+    ]);
+  });
+
+  it('issues no request of its own outside the operation', async () => {
+    // This `runOperation` records the call and runs nothing.
+    const transport = vi.fn().mockResolvedValue({ success: true, data: [] });
+    const { core, proofs } = setup(transport, vi.fn().mockResolvedValue(undefined));
+
+    const answers = await proofs('00uFAKE1', ['00gFAKE1', '00gFAKE2']);
+
+    expect(core.runOperation).toHaveBeenCalledTimes(1);
+    expect(transport).not.toHaveBeenCalled();
+    expect(answers.size).toBe(0);
+  });
+
+  it('keeps the three states apart for each group', async () => {
+    const transport = vi
+      .fn()
+      .mockResolvedValueOnce({ success: true, data: [{ id: '0prFAKE1', name: 'Eng feeder' }] })
+      .mockResolvedValueOnce({ success: true, data: [] })
+      .mockResolvedValueOnce({ success: false, status: 403, error: 'denied' })
+      .mockRejectedValueOnce(new Error('port closed'));
+    const { proofs } = setup(transport, sequentialRunOperation());
+
+    const answers = await proofs('00uFAKE1', ['00gFAKE1', '00gFAKE2', '00gFAKE3', '00gFAKE4']);
+
+    expect([...answers]).toEqual([
+      ['00gFAKE1', { state: 'rules', rules: [{ id: '0prFAKE1', name: 'Eng feeder' }] }],
+      ['00gFAKE2', { state: 'no-rules' }],
+      // A refused read and a rejected one are no answer, never a manual add.
+      ['00gFAKE3', { state: 'unknown' }],
+      ['00gFAKE4', { state: 'unknown' }],
+    ]);
+  });
+
+  it('has no entry for a group a cancelled run never reached', async () => {
+    const transport = vi.fn().mockResolvedValue({ success: true, data: [] });
+    // Stands in for a run cancelled after its first item.
+    const cancelledAfterOne = vi.fn(
+      async (_name: string, items: string[], task: (item: string, index: number) => unknown) => {
+        await task(items[0], 0);
+      },
+    );
+    const { proofs } = setup(transport, cancelledAfterOne);
+
+    const answers = await proofs('00uFAKE1', ['00gFAKE1', '00gFAKE2']);
+
+    expect([...answers]).toEqual([['00gFAKE1', { state: 'no-rules' }]]);
+  });
+
+  it('opens no operation for an empty list', async () => {
+    const transport = vi.fn();
+    const { core, proofs } = setup(transport, sequentialRunOperation());
+
+    const answers = await proofs('00uFAKE1', []);
+
+    expect(core.runOperation).not.toHaveBeenCalled();
+    expect(answers.size).toBe(0);
+  });
+
+  it('sends a hostile id as one encoded segment', async () => {
+    const hostile = 'x/lifecycle/deactivate';
+    const transport = vi.fn().mockResolvedValue({ success: true, data: [] });
+    const { proofs } = setup(transport, sequentialRunOperation());
+
+    await proofs(hostile, [hostile]);
+
+    const segment = 'x%2Flifecycle%2Fdeactivate';
+    expect(transport.mock.calls.map(([endpoint]) => endpoint)).toEqual([
+      `/api/v1/groups/${segment}/users/${segment}/group-rules`,
+    ]);
+  });
+});
+
+/**
  * An id is untrusted input: one holding `/` must stay a single encoded
  * segment, or it addresses a different endpoint than the operation names.
  */

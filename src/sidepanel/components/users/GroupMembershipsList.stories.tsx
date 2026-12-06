@@ -201,7 +201,11 @@ const meta = {
     },
     onProveMembershipSource: {
       description:
-        'Asks Okta which rules manage one membership. Each opened row gains an "Ask Okta" action, and the pane asks automatically for every unsettled row — one call per row, never for a settled one.',
+        'Asks Okta which rules manage one membership. Each opened row gains an "Ask Okta" action, one call per row.',
+    },
+    onProveMembershipSources: {
+      description:
+        'Asks Okta about several memberships as one tracked operation. Supplied, the pane asks automatically for every unsettled row, never for a settled one.',
     },
   },
 } satisfies Meta<typeof GroupMembershipsList>;
@@ -437,6 +441,13 @@ export const AskedAutomatically: Story = {
       state: 'rules',
       rules: [{ id: '0prFAKErule00003', name: 'Reviewers — by title' }],
     }),
+    onProveMembershipSources: async (groupIds) =>
+      new Map(
+        groupIds.map((groupId) => [
+          groupId,
+          { state: 'rules', rules: [{ id: '0prFAKErule00003', name: 'Reviewers — by title' }] },
+        ]),
+      ),
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

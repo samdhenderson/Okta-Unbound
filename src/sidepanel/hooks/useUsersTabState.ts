@@ -195,9 +195,15 @@ export interface UseUsersTabStateReturn {
    * Asks Okta which rules manage one of the selected user's memberships.
    * `undefined` when there is no selected user or no connected tab, which hides
    * the per-row "Prove it" action rather than offering one that cannot work.
-   * One request per call, so it is only ever invoked from that press.
+   * One request per call, for the row whose button was pressed.
    */
   proveMembershipSource?: (groupId: string) => Promise<MemberRuleAttribution>;
+  /**
+   * Asks Okta about several of the selected user's memberships as one tracked
+   * operation, resolving to an answer per group id. A group with no entry was
+   * not asked. `undefined` under the same conditions as the single form.
+   */
+  proveMembershipSources?: (groupIds: string[]) => Promise<Map<string, MemberRuleAttribution>>;
   /** Pushes the comparison view for the selected user. No-op without one. */
   openCompare: () => void;
   /** Pops the comparison view, returning to the search + profile body. */
@@ -568,15 +574,24 @@ export function useUsersTabState({
     setResultAction(null);
   }, []);
 
-  // The one read this orchestrator owns: the per-membership proof, which needs
-  // both a selected user and a live tab.
-  const { getMembershipRuleProof } = useOktaApi({ targetTabId: targetTabId ?? null });
+  // The one read this orchestrator owns: the membership proof, for one row or a
+  // tracked batch, which needs both a selected user and a live tab.
+  const { getMembershipRuleProof, getMembershipRuleProofs } = useOktaApi({
+    targetTabId: targetTabId ?? null,
+  });
   const proveMembershipSource = useMemo(
     () =>
       selectedUser && targetTabId
         ? (groupId: string) => getMembershipRuleProof(groupId, selectedUser.id)
         : undefined,
     [selectedUser, targetTabId, getMembershipRuleProof],
+  );
+  const proveMembershipSources = useMemo(
+    () =>
+      selectedUser && targetTabId
+        ? (groupIds: string[]) => getMembershipRuleProofs(selectedUser.id, groupIds)
+        : undefined,
+    [selectedUser, targetTabId, getMembershipRuleProofs],
   );
 
   // The detail rung's panes. Both loads are gated on their own pane and on
@@ -692,6 +707,7 @@ export function useUsersTabState({
     isDetailOpen,
     isCompareOpen,
     proveMembershipSource,
+    proveMembershipSources,
     openCompare,
     closeCompare,
     comparePreset,

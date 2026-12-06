@@ -76,6 +76,13 @@ export interface UserDetailPanelProps {
    * with Okta's own answer. Omitted, no row offers the action.
    */
   onProveMembershipSource?: (groupId: string) => Promise<MemberRuleAttribution>;
+  /**
+   * Asks Okta about several memberships as one tracked operation. Omitted, the
+   * Groups pane asks about nothing on its own.
+   */
+  onProveMembershipSources?: (
+    groupIds: string[],
+  ) => Promise<ReadonlyMap<string, MemberRuleAttribution>>;
 
   /** The user's app assignments, granting group filled in wherever it is known. */
   apps: UserAppAssignment[];
@@ -116,7 +123,7 @@ export interface UserDetailPanelProps {
   ruleReads: ProfileRuleReads | undefined;
   /** Makes the Profile pane editable. Absent renders it read-only. */
   profileEdit?: UserProfileEditing;
-  /** The Users tab is visible; gates the Activity pane's read. */
+  /** The Users tab is visible; gates the Groups and Activity panes' reads. */
   isActive?: boolean;
 }
 
@@ -136,6 +143,7 @@ const UserDetailPanel: React.FC<UserDetailPanelProps> = ({
   currentGroupId,
   recentlyAddedGroupId,
   onProveMembershipSource,
+  onProveMembershipSources,
   apps,
   isLoadingApps,
   appsComplete,
@@ -201,16 +209,19 @@ const UserDetailPanel: React.FC<UserDetailPanelProps> = ({
           className={pane === 'groups' ? '' : 'hidden'}
         >
           <GroupMembershipsList
+            // Proofs are held per group id, so they must not outlive the user.
+            key={user.id}
             memberships={memberships}
             user={user}
             targetTabId={targetTabId}
-            isActive={pane === 'groups'}
+            isActive={isActive && pane === 'groups'}
             isLoading={isLoadingMemberships}
             currentGroupId={currentGroupId}
             oktaOrigin={oktaOrigin}
             recentlyAddedGroupId={recentlyAddedGroupId}
             appsByGroupId={appsByGroupId}
             onProveMembershipSource={onProveMembershipSource}
+            onProveMembershipSources={onProveMembershipSources}
           />
         </div>
 

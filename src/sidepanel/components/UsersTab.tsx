@@ -265,6 +265,7 @@ const UsersTab: React.FC<UsersTabProps> = ({
                 currentGroupId={currentGroupId}
                 recentlyAddedGroupId={state.recentlyAddedGroupId}
                 onProveMembershipSource={state.proveMembershipSource}
+                onProveMembershipSources={state.proveMembershipSources}
                 apps={panes.apps}
                 isLoadingApps={panes.isLoadingApps}
                 appsComplete={panes.appsComplete}

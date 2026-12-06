@@ -52,6 +52,8 @@ a screen:
    the entity cache (the panel's shared store of fetched entities).
 4. **`GET /groups/{gid}/users/{uid}/group-rules`, automatically**, for what survives rungs 1 to
    3 unsettled. One call per unsettled row, once per row, only while the surface is on screen.
+   The rows run as one tracked operation (`getMembershipRuleProofs`), which the activity bar
+   shows and can cancel.
 
 Rung 4 is the only one that scales with the row count. If it fires often, fix rung 2
 ([ADR-0001](adr/0001-rule-assessment-certainty.md), an architecture decision record).
