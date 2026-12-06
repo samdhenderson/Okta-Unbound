@@ -178,6 +178,10 @@ rung does this for the bulk profile write over the Members pane's filtered roste
   did call it.
 - **Share the rung's one `useOktaApi` instance.** A second is a second `wrapOperation`
   island, and the `ActivityBar`'s single cancel control could target the wrong operation.
+  The rule covers operations only. A client's own state is its cancellation token and its
+  progress and result callbacks, and a plain read uses none of them, so a hook that only reads
+  may call `useOktaApi` itself. The group page has ten such callers, listed on
+  `GroupDetailView`; one of them, `useMemberMfaScan`, does run an operation on its own client.
 - **A one-off verb needs no basket.** The Duplicates rung's merge (`hooks/useRuleMerge`)
   builds a `BasketVerb` per set and runs it against `EMPTY_BASKET`, with the set in the
   verb's closure (the variables its function captures). The group page's **Remove deprovisioned**

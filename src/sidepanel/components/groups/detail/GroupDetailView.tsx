@@ -70,29 +70,17 @@ import { cacheKeys } from '../../../cache/keys';
  * and the tab pushes the same comparison rung the list's Compare does.
  *
  * @remarks
- * The rung does not run on one client. Four hooks mounted here each call `useOktaApi`
- * themselves, and none of them runs a `runOperation` task, so none is an operation island
- * the ActivityBar could mis-target:
- * - `useGroupSource`: the feeding-rules read and the member walk, both cache-backed plain
- *   reads. It passes no `onResult`; its outcome is its own
- *   `rulesStatus`/`memberStatus`/`rulesFailure`/`memberFailure`.
- * - `useGroupRuleReferences`: one org-wide rules listing through `ensureGroupRulesLoaded`,
- *   read-only, reported through its own `status`.
- * - `useGroupAccessGrants`: the app-assignment and admin-role reads through
- *   `makeApiRequest`, read-only, each axis with its own status.
- * - `useAddGroupMember`: a single `PUT` through `makeApiRequest`, not a `runOperation` task.
- *   A failure reaches the caller's own `onResult`, not the operation result bus. There is
- *   one instance, held here; it routes its `onAdded` through
+ * The rung does not run on one client. Ten hooks and components reached from this view each
+ * call `useOktaApi` themselves. See docs/selection-verbs.md for why a read may.
+ * - Nine only read or make a single request, and none runs a `runOperation` task:
+ *   `useGroupSource`, `useGroupRuleReferences`, `useGroupAccessGrants`, `useAddGroupMember`,
+ *   `useDebouncedUserSearch`, `useGroupNameResolver`, `useGroupLiveSearch` (reached through
+ *   `useGroupComparison`), `useQualificationSubject` and `EntityActivitySection`.
+ * - `useMemberMfaScan` is the exception. It runs `scanGroupMfa` as a `runOperation` on its
+ *   own client and drives the activity bar itself, a second operation island beside the
+ *   rung's.
+ * - `useAddGroupMember` has one instance, held here. It routes its `onAdded` through
  *   `membersSection.onMemberAdded`, so the cache-write and `resummarize` logic exists once.
- *
- * Four more hooks reached from this view also mount a client of their own. One is an
- * operation path, so the invariant above does not hold for it: `useMemberMfaScan` runs
- * `scanGroupMfa` as a `runOperation` on its own client and drives the activity bar itself,
- * a second operation island beside the rung's. The other three are reads:
- * `useGroupNameResolver` (`getGroupById`, with its own `oktaOrigin`), `useGroupComparison`
- * (holds none itself; it delegates to `useGroupLiveSearch`, which mounts one) and
- * `useDebouncedUserSearch` (`makeApiRequest`, reached here through `useAddGroupMember`'s
- * search).
  */
 const GroupDetailView: React.FC<GroupDetailViewProps> = ({
   group,
