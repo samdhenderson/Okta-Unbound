@@ -16,8 +16,8 @@
  *   to the search field (`onCrossToSearch`), and Escape and Tab close. Choosing a section goes
  *   there and closes.
  * - While closed the list is `inert`, so nothing hidden in the folded spine can take focus.
- * - A section is a raw `<button>` by decision (`docs/components.md`, menu rows): `Button` is a
- *   centred row CTA, and a section stacks its glyph over its label.
+ * - A section is a `<div role="menuitem">`, as a `Menu` row is (`docs/components.md`): the menu
+ *   moves focus between its items itself, and Enter or Space on one chooses it.
  *
  * @see docs/page-shell.md
  */
@@ -116,6 +116,11 @@ const LaunchpadSpine: React.FC<LaunchpadSpineProps> = ({
       onCrossToSearch();
       return;
     }
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      items[index]?.click();
+      return;
+    }
     const next = nextIndex(event.key, index, items.length);
     if (next === null) return;
     event.preventDefault();
@@ -147,10 +152,8 @@ const LaunchpadSpine: React.FC<LaunchpadSpineProps> = ({
         {sections.map((section) => {
           const current = section.id === currentSection;
           return (
-            // §3 exception: a section stacks its glyph over its label; see the module header.
-            <button
+            <div
               key={section.id}
-              type="button"
               role="menuitem"
               tabIndex={-1}
               data-spine-slot
@@ -169,7 +172,7 @@ const LaunchpadSpine: React.FC<LaunchpadSpineProps> = ({
                 <Icon type={section.icon} size="md" />
               </span>
               <span className="spine-label">{section.label}</span>
-            </button>
+            </div>
           );
         })}
       </div>

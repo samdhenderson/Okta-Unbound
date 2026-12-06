@@ -5,11 +5,14 @@
  * @remarks
  * - Shared by the membership-source and rules sections, so a rule looks and behaves the same
  *   wherever it is listed.
- * - With `onSelect` it renders as a real `<button>` whose accessible name names the rule.
- *   Without one it is inert markup.
+ * - With `onSelect` it is a `ListRow` rendered as a button whose accessible name names the
+ *   rule. Without one it is a static row.
+ *
+ * @see docs/component-primitives.md
  */
 import React from 'react';
 import Icon from '../../shared/Icon';
+import ListRow from '../../shared/ListRow';
 
 /** Props for {@link RuleLinkRow}. */
 interface RuleLinkRowProps {
@@ -23,8 +26,7 @@ interface RuleLinkRowProps {
   onSelect?: () => void;
 }
 
-const rowClasses =
-  'flex w-full items-center justify-between gap-3 rounded-md border px-(--sp-row-x) py-(--sp-row-y)';
+const rowLayout = 'flex w-full items-center justify-between gap-3';
 
 /** Renders one rule row, as a button when it can deep-link into the Rules tab. */
 const RuleLinkRow: React.FC<RuleLinkRowProps> = ({ name, trailing, detail, onSelect }) => {
@@ -48,20 +50,23 @@ const RuleLinkRow: React.FC<RuleLinkRowProps> = ({ name, trailing, detail, onSel
   );
 
   if (!onSelect) {
-    return <div className={`${rowClasses} border-neutral-200`}>{body}</div>;
+    return (
+      <ListRow density="compact" className={rowLayout}>
+        {body}
+      </ListRow>
+    );
   }
 
   return (
-    <button
-      type="button"
+    <ListRow
+      as="button"
+      density="compact"
       onClick={onSelect}
-      aria-label={`Open rule ${name} in the Rules tab`}
-      /* `press press-subtle`: a row-weight target, not a button — `.press` already
-         carries the border/background hover transition. */
-      className={`press press-subtle ${rowClasses} border-neutral-200 text-left hover:border-primary hover:bg-primary-light focus:outline-2 focus:outline-offset-2 focus:outline-primary`}
+      ariaLabel={`Open rule ${name} in the Rules tab`}
+      className={rowLayout}
     >
       {body}
-    </button>
+    </ListRow>
   );
 };
 

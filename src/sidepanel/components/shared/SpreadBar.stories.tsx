@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, fn, userEvent, within } from 'storybook/test';
 import SpreadBar from './SpreadBar';
 import type { SpreadBarSegment } from './SpreadBar';
 import {
@@ -45,6 +46,41 @@ const mfaSegments: SpreadBarSegment[] = [
   },
 ];
 
+const selectEngineering = fn();
+const selectSales = fn();
+const selectOther = fn();
+
+/** Three selectable segments. `Sales` holds the selection, and the folded tail cannot be picked. */
+const selectableSegments: SpreadBarSegment[] = [
+  {
+    key: 'engineering',
+    title: 'Engineering: 402 (44%)',
+    count: 402,
+    background: INDIGO_RAMP[0],
+    label: 'Department: Engineering, 402 members',
+    onSelect: selectEngineering,
+    dimmed: true,
+  },
+  {
+    key: 'sales',
+    title: 'Sales: 288 (31%)',
+    count: 288,
+    background: INDIGO_RAMP[1],
+    label: 'Department: Sales, 288 members',
+    onSelect: selectSales,
+  },
+  {
+    key: 'other',
+    title: 'Other (14 values): 232 (25%)',
+    count: 232,
+    background: CHART_OTHER_COLOR,
+    label: 'Department: Other (14 values), 232 members',
+    onSelect: selectOther,
+    dimmed: true,
+    disabled: true,
+  },
+];
+
 /** A distribution as one segmented bar, with the paint decided by the caller. */
 const meta = {
   title: 'Shared/SpreadBar',
@@ -56,7 +92,8 @@ const meta = {
       description: {
         component:
           'A distribution as a single segmented bar: each segment is sized by `count` through `flex-grow`, so any consistent unit works, and a one-member segment keeps a minimum width. The component owns the geometry only — which colour a segment takes is always the caller’s decision, from the theme chart palette.\n\n' +
-          'The bar is `aria-hidden` and its tooltips are pointer-only, so a caller that renders it **must** state the same distribution in words somewhere a screen reader reaches. The stories below do that in the caption under each bar.',
+          'With no selectable segment the bar is `aria-hidden` and its tooltips are pointer-only, so a caller that renders it **must** state the same distribution in words somewhere a screen reader reaches. The stories below do that in the caption under each bar.\n\n' +
+          'A segment that carries `onSelect` and a `label` is a real button named by that label. A bar with one or more of those is exposed to assistive tech. `dimmed` recedes a segment while another holds the selection, and `disabled` keeps a bucket that cannot be picked in place but inert.',
       },
     },
   },
@@ -106,4 +143,29 @@ export const TinySegment: Story = {
 /** No segments at all: the bar renders nothing rather than an empty track posing as a reading. */
 export const Empty: Story = {
   args: { segments: [] },
+};
+
+/** Every segment is a button named by its `label`; pressing one calls its `onSelect`. */
+export const Selectable: Story = {
+  args: { segments: selectableSegments },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Department: Sales, 288 members' }));
+    await expect(selectSales).toHaveBeenCalledTimes(1);
+    await expect(selectEngineering).not.toHaveBeenCalled();
+  },
+};
+
+/** A disabled segment keeps its place and its name, and pressing it selects nothing. */
+export const SelectableWithDisabledSegment: Story = {
+  args: { segments: selectableSegments },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const other = canvas.getByRole('button', {
+      name: 'Department: Other (14 values), 232 members',
+    });
+    await expect(other).toBeDisabled();
+    await userEvent.click(other, { pointerEventsCheck: 0 });
+    await expect(selectOther).not.toHaveBeenCalled();
+  },
 };

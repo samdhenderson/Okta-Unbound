@@ -12,6 +12,7 @@ import React from 'react';
 import type { AttributeSummary, BreakdownRow } from './memberAnalytics';
 import { NONE_VALUE, OTHER_VALUE } from './memberAnalytics';
 import { INDIGO_RAMP, CHART_NONE_COLOR, CHART_OTHER_COLOR } from '../../theme/chartPalette';
+import { LegendItem, SpreadBar, TextLink } from '../shared';
 
 /** Props for {@link AttributeFacet}. */
 interface AttributeFacetProps {
@@ -78,92 +79,59 @@ const AttributeFacet: React.FC<AttributeFacetProps> = ({
             {label}
           </span>
         </div>
-        {/* Raw <button> (§3 exception): chromeless 11px count/"view all" text-link — no shared text-link primitive; Button's padded 36px CTA chrome would change its pixels. */}
-        <button
-          type="button"
+        <TextLink
+          tone="muted"
+          size="sm"
           onClick={onExpand}
-          className="flex-shrink-0 text-[11px] font-medium text-neutral-500 hover:text-primary-text transition-colors tabular-nums"
           title={`Browse all ${distinct.toLocaleString()} values`}
+          className="flex-shrink-0 tabular-nums"
         >
-          {distinct.toLocaleString()} {distinct === 1 ? 'value' : 'values'}
-          {fillRate < 99.5 && (
-            <span className="text-neutral-400"> · {Math.round(fillRate)}% set</span>
-          )}
-        </button>
+          {/* One child, so the link's flex box cannot swallow the space before the fill rate. */}
+          <span>
+            {distinct.toLocaleString()} {distinct === 1 ? 'value' : 'values'}
+            {fillRate < 99.5 && (
+              <span className="text-neutral-400"> · {Math.round(fillRate)}% set</span>
+            )}
+          </span>
+        </TextLink>
       </div>
 
-      {/* Segmented spread bar — the whole distribution at a glance */}
-      <div className="mt-2 flex h-2.5 w-full gap-px overflow-hidden rounded-full bg-neutral-100">
-        {colored.map(({ row, color }) => {
-          const isActive = activeValues.has(row.value);
-          const dimmed = hasActive && !isActive;
+      {/* Segmented spread bar: the whole distribution at a glance */}
+      <SpreadBar
+        className="mt-2"
+        segments={colored.map(({ row, color }) => {
           const clickable = row.value !== OTHER_VALUE;
-          return (
-            // Raw <button> (data-viz-bar exception): a spread-bar segment sized
-            // by flex-grow/count. `.press-subtle` because a bar segment is a
-            // cluster of adjacent narrow targets, the same reasoning `ListRow`
-            // uses — the full `.press` scale would read as a lurch.
-            <button
-              key={row.value}
-              type="button"
-              disabled={!clickable}
-              onClick={() => (clickable ? onToggleValue(row) : onExpand())}
-              title={`${row.label} — ${row.count.toLocaleString()} (${row.pct.toFixed(0)}%)`}
-              aria-label={`${label}: ${row.label}, ${row.count.toLocaleString()} members`}
-              className={`press-subtle h-full min-w-[3px] focus:outline-none focus:relative focus:z-10 focus:ring-2 focus:ring-primary ${
-                clickable ? 'cursor-pointer' : 'cursor-default'
-              } ${dimmed ? 'opacity-35 hover:opacity-70' : 'hover:opacity-80'}`}
-              style={{ flexGrow: row.count, flexBasis: 0, background: color }}
-            />
-          );
+          return {
+            key: row.value,
+            title: `${row.label} — ${row.count.toLocaleString()} (${row.pct.toFixed(0)}%)`,
+            count: row.count,
+            background: color,
+            label: `${label}: ${row.label}, ${row.count.toLocaleString()} members`,
+            onSelect: clickable ? () => onToggleValue(row) : onExpand,
+            dimmed: hasActive && !activeValues.has(row.value),
+            disabled: !clickable,
+          };
         })}
-      </div>
+      />
 
       {/* Legend: leading values as quick filters */}
       <div className="mt-2 flex flex-wrap items-center gap-x-(--sp-inline) gap-y-1">
-        {legend.map(({ row, color }) => {
-          const isActive = activeValues.has(row.value);
-          const clickable = row.value !== OTHER_VALUE;
-          return (
-            // Raw <button> (data-viz-legend exception): a chart swatch + label + pct row; FilterPill's chrome would change its pixels.
-            <button
-              key={row.value}
-              type="button"
-              disabled={!clickable}
-              onClick={() => onToggleValue(row)}
-              className={`press-subtle inline-flex items-center gap-1.5 text-[11px] ${
-                clickable ? 'cursor-pointer' : 'cursor-default'
-              }`}
-              aria-pressed={clickable ? isActive : undefined}
-            >
-              <span
-                className="h-2 w-2 flex-shrink-0 rounded-[3px]"
-                style={{ background: color }}
-                aria-hidden
-              />
-              <span
-                className={`max-w-[9rem] truncate ${
-                  isActive ? 'font-semibold text-primary-text' : 'text-neutral-700'
-                } ${row.value === NONE_VALUE || row.value === OTHER_VALUE ? 'italic text-neutral-500' : ''}`}
-                title={row.label}
-              >
-                {row.label}
-              </span>
-              <span className="flex-shrink-0 tabular-nums text-neutral-400">
-                {row.pct.toFixed(0)}%
-              </span>
-            </button>
-          );
-        })}
+        {legend.map(({ row, color, isNamed }) => (
+          <LegendItem
+            key={row.value}
+            label={row.label}
+            swatch={color}
+            trailing={`${row.pct.toFixed(0)}%`}
+            pressed={activeValues.has(row.value)}
+            onToggle={() => onToggleValue(row)}
+            disabled={row.value === OTHER_VALUE}
+            tone={isNamed ? 'default' : 'muted'}
+          />
+        ))}
         {moreCount > 0 && (
-          // Raw <button>: a chromeless "+N more" text link — there is no shared text-link primitive, and Button's padded CTA chrome would change its pixels.
-          <button
-            type="button"
-            onClick={onExpand}
-            className="text-[11px] font-medium text-primary-text hover:underline"
-          >
+          <TextLink size="sm" onClick={onExpand}>
             +{moreCount.toLocaleString()} more
-          </button>
+          </TextLink>
         )}
       </div>
     </div>

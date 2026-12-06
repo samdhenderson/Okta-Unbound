@@ -3,7 +3,7 @@
  * @description Dependency-free list of horizontal proportion bars for a value distribution.
  *
  * @remarks
- * - Bars are plain divs sized by percentage.
+ * - Each row is a shared `ProportionRow`, which owns the bar and the row chrome.
  * - Both handlers are optional and a row is interactive only when its handler is wired, so a
  *   read-only surface renders the same report with no dead affordances.
  * - `rowIntent` tells a row that toggles a facet on the list beneath it from one that leaves
@@ -14,6 +14,7 @@
  * @see docs/component-primitives.md
  */
 import React from 'react';
+import { ProportionRow } from '../shared';
 import type { BreakdownRow } from './memberAnalytics';
 import { OTHER_VALUE } from './memberAnalytics';
 
@@ -76,69 +77,49 @@ const BreakdownReport: React.FC<BreakdownReportProps> = ({
         const navigates = clickable && !isOther && rowIntent === 'navigate';
 
         return (
-          // A row-shaped raw <button> (the data-viz exception): a proportion bar
-          // sized by percentage, not a list row — `ListRow` owns chrome only and
-          // has no slot for the absolutely-positioned fill under the label.
-          // `.press-subtle` for the same wide-target reason `ListRow` uses it.
-          <button
+          <ProportionRow
             key={row.value}
-            type="button"
-            disabled={!clickable}
-            onClick={() => {
-              if (isOther) onShowOther?.();
-              else onRowClick?.(row);
-            }}
-            className={`
-              press-subtle relative w-full text-left rounded-md px-2.5 py-1.5
-              transition-colors duration-(--dur-instant)
-              ${clickable ? 'cursor-pointer hover:bg-neutral-50' : 'cursor-default'}
-              ${isActive ? 'ring-1 ring-primary bg-primary-light/40' : ''}
-            `
-              .trim()
-              .replace(/\s+/g, ' ')}
-            aria-pressed={!isOther && clickable && !navigates ? isActive : undefined}
-            aria-label={
+            pct={row.pct}
+            active={isActive}
+            onClick={
+              clickable
+                ? () => {
+                    if (isOther) onShowOther?.();
+                    else onRowClick?.(row);
+                  }
+                : undefined
+            }
+            pressed={!isOther && clickable && !navigates ? isActive : undefined}
+            ariaLabel={
               navigates
                 ? `Filter Members by ${row.label} — ${row.count.toLocaleString()} members. Opens the Members tab.`
                 : undefined
             }
           >
-            {/* Proportion bar background */}
-            <div
-              className="absolute inset-y-0 left-0 rounded-md bg-neutral-100"
-              style={{ width: '100%' }}
-            />
-            <div
-              className={`absolute inset-y-0 left-0 rounded-md ${isActive ? 'bg-primary-highlight' : 'bg-primary-light'}`}
-              style={{ width: `${Math.max(row.pct, 1.5)}%` }}
-            />
-            {/* Foreground content */}
-            <div className="relative flex items-center justify-between gap-3">
-              <span
-                className={`truncate text-xs ${isActive ? 'font-semibold text-primary-text' : 'text-neutral-800'} ${isOther ? 'italic text-neutral-500' : ''}`}
-                title={row.label}
-              >
-                {row.label}
-                {isOther && clickable && (
-                  <span className="ml-1.5 not-italic text-primary-text">View →</span>
-                )}
-              </span>
-              {/* The destination stated on the row: visible, not hover-only,
-                  and not colour alone. */}
-              {navigates && (
-                <span
-                  aria-hidden="true"
-                  className="flex-shrink-0 text-xs font-medium text-primary-text"
-                >
-                  Filter Members →
-                </span>
+            <span
+              className={`truncate text-xs ${isActive ? 'font-semibold text-primary-text' : 'text-neutral-800'} ${isOther ? 'italic text-neutral-500' : ''}`}
+              title={row.label}
+            >
+              {row.label}
+              {isOther && clickable && (
+                <span className="ml-1.5 not-italic text-primary-text">View →</span>
               )}
-              <span className="flex-shrink-0 text-xs font-medium text-neutral-600 tabular-nums">
-                {row.count.toLocaleString()}
-                <span className="ml-1 text-neutral-400">{row.pct.toFixed(0)}%</span>
+            </span>
+            {/* The destination stated on the row: visible, not hover-only,
+                and not colour alone. */}
+            {navigates && (
+              <span
+                aria-hidden="true"
+                className="flex-shrink-0 text-xs font-medium text-primary-text"
+              >
+                Filter Members →
               </span>
-            </div>
-          </button>
+            )}
+            <span className="flex-shrink-0 text-xs font-medium text-neutral-600 tabular-nums">
+              {row.count.toLocaleString()}
+              <span className="ml-1 text-neutral-400">{row.pct.toFixed(0)}%</span>
+            </span>
+          </ProportionRow>
         );
       })}
     </div>

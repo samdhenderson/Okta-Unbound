@@ -49,6 +49,10 @@ The barrel (`components/shared/index.ts`) is the catalog, so check it before wri
 - Primitives with a written contract in component-primitives.md: `EntityLink` (reference an entity),
   `RuleExpressionText`, `TextLink`, `StretchedButton`, `StableWidth`, `Tooltip`, `Menu` + `MenuButton`,
   `Popover`, `Tabs`, `PageHeader`, `ListRow`.
+- Controls with their own shape: `ChoiceCard` (one of a few exclusive choices, as a card with a radio
+  dot), `DisclosureRow` (a chevron and a label that fold a region), `ProportionRow` (a row filled to a
+  percentage) and `LegendItem` (a chart legend entry that can toggle). `SpreadBar` draws a distribution,
+  and a segment given `onSelect` is a button.
 - `Eyebrow` is the one uppercase section-label recipe. `as` is `span` (default), `div`, `h2` or `h3`; use
   `h2` or `h3` only for a heading that joins the document outline.
 - Copying: `CopyButton` is a labelled `Button` for a body of text (a list of emails, a CSV). `CopyableId`
@@ -118,6 +122,8 @@ there. A call site not on the list has no exception.
 Inside `components/shared` a raw element is acceptable only where the semantics fit no `Button` variant.
 `FilterToggle` is a raw `<button>` because its active wash maps onto no variant and `Button` emits
 `aria-expanded` but no `aria-pressed` ([component-primitives.md](./component-primitives.md#the-filter-row)).
+`ChoiceCard`, `DisclosureRow`, `ProportionRow`, `LegendItem` and a selectable `SpreadBar` segment are raw
+`<button>`s for the same kind of reason: each is a shape no `Button` variant draws.
 `MenuItemRow` (`<div role="menuitem">` or `menuitemcheckbox`) and `PopoverOptionRow`
 (`<div role="option">`) are not buttons: a menu line needs `aria-checked` and a disabled item that stays
 visible and named, and a combobox (a text field with a pop-up list of options) option must not be interactive, because focus stays in the field

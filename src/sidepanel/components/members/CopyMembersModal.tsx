@@ -12,6 +12,7 @@ import type { OktaUser } from '../../../shared/types';
 import Modal from '../shared/Modal';
 import Button from '../shared/Button';
 import CopyButton from '../shared/CopyButton';
+import { ChoiceCard } from '../shared';
 import { memberFullName } from './memberAnalytics';
 
 /** Props for the copy-members modal. */
@@ -108,41 +109,15 @@ const CopyMembersModal: React.FC<CopyMembersModalProps> = ({ isOpen, onClose, me
         <div>
           <label className="mb-1.5 block text-xs font-medium text-neutral-600">Copy as</label>
           <div className="grid grid-cols-2 gap-2">
-            {FORMATS.map((f) => {
-              const active = f.id === formatId;
-              return (
-                // Raw <button> (§3 exception): a radio-card — docs/components.md
-                // lists radio-cards among the genuinely custom controls a shared
-                // primitive doesn't fit yet.
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => setFormatId(f.id)}
-                  aria-pressed={active}
-                  className={`press flex items-start gap-2.5 rounded-md border p-2.5 text-left ${
-                    active
-                      ? 'border-primary bg-primary-light'
-                      : 'border-neutral-200 bg-white hover:border-neutral-400'
-                  }`}
-                >
-                  <span
-                    className={`mt-0.5 flex h-4 w-4 flex-shrink-0 items-center justify-center rounded-full border ${
-                      active ? 'border-primary' : 'border-neutral-300'
-                    }`}
-                  >
-                    {active && <span className="h-2 w-2 rounded-full bg-primary" />}
-                  </span>
-                  <span className="min-w-0">
-                    <span
-                      className={`block text-sm font-medium ${active ? 'text-primary-text' : 'text-neutral-900'}`}
-                    >
-                      {f.label}
-                    </span>
-                    <span className="block truncate text-xs text-neutral-500">{f.hint}</span>
-                  </span>
-                </button>
-              );
-            })}
+            {FORMATS.map((f) => (
+              <ChoiceCard
+                key={f.id}
+                label={f.label}
+                description={f.hint}
+                selected={f.id === formatId}
+                onSelect={() => setFormatId(f.id)}
+              />
+            ))}
           </div>
         </div>
 

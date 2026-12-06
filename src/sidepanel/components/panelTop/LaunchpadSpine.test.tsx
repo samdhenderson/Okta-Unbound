@@ -58,6 +58,15 @@ describe('LaunchpadSpine', () => {
     expect(props.onClose).toHaveBeenCalled();
   });
 
+  it.each(['{Enter}', ' '])('chooses the focused section on %j', async (key) => {
+    const user = userEvent.setup();
+    const props = renderSpine();
+    within(goTo()).getByRole('menuitem', { name: 'Rules' }).focus();
+    await user.keyboard(key);
+    expect(props.onSelectSection).toHaveBeenCalledWith('rules');
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+  });
+
   it('moves through the sections with the arrows, wrapping at both ends', async () => {
     const user = userEvent.setup();
     renderSpine();

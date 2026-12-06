@@ -7,10 +7,8 @@
  * - `JsonViewer`'s tree is not reusable here: `JsonNode`, `redactJson` and `inferShape` are
  *   all keyed to the JSON object model, and an element with attributes and mixed text has
  *   no shape in it.
- * - The node's disclosure is a raw `<button>` under the `docs/components.md` §3 exception:
- *   `Button` is a centred CTA, `IconButton` is icon-only, and `CollapsibleSection` is a
- *   bordered card per section, so a tree of those nests cards inside cards. Each node
- *   carries `type="button"` and `aria-expanded`.
+ * - A node with children folds through the shared `DisclosureRow`, which carries
+ *   `aria-expanded`.
  * - Every string on screen (element names, attribute names, attribute values, text) comes
  *   out of a document an identity provider wrote. All of it is rendered as React text
  *   nodes, with no `dangerouslySetInnerHTML`.
@@ -18,7 +16,7 @@
  * @see docs/security.md
  */
 import React from 'react';
-import Icon from '../shared/Icon';
+import { DisclosureRow } from '../shared';
 
 /** Props for {@link SamlXmlTree}. */
 export interface SamlXmlTreeProps {
@@ -70,19 +68,9 @@ const TreeNode: React.FC<{ element: Element; depth: number; openDepth: number }>
     <li className="py-0.5">
       {children.length > 0 ? (
         <>
-          <button
-            type="button"
-            onClick={() => setIsOpen((open) => !open)}
-            aria-expanded={isOpen}
-            className="flex w-full items-start gap-1 rounded-sm text-left text-sm hover:bg-neutral-50 focus:outline-2 focus:outline-offset-2 focus:outline-primary"
-          >
-            <Icon
-              type={isOpen ? 'chevron-down' : 'chevron-right'}
-              size="sm"
-              className="mt-0.5 shrink-0 text-neutral-500"
-            />
+          <DisclosureRow open={isOpen} onToggle={() => setIsOpen((open) => !open)}>
             <span className="min-w-0 break-all">{label}</span>
-          </button>
+          </DisclosureRow>
           {isOpen && (
             <ul className="ml-4 border-l border-neutral-200 pl-2">
               {children.map((child, index) => (
