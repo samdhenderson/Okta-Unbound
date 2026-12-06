@@ -14,7 +14,7 @@
 import React, { useId } from 'react';
 import { useSelectModeScope } from './selectMode';
 import { buildListRowClasses, listRowDensityClass } from './ListRowClasses';
-import type { ListRowProps, ListRowState } from './ListRowTypes';
+import type { ListRowFrameRule, ListRowProps, ListRowState } from './ListRowTypes';
 import { SelectionMarkColumn } from './listRow/SelectionMarkColumn';
 
 export type {
@@ -28,7 +28,7 @@ export type {
 } from './ListRowTypes';
 
 /** A list row's card: border, radius, hover, padding, and resting state. */
-const ListRow: React.FC<ListRowProps> = ({
+const ListRow: React.FC<ListRowProps & ListRowFrameRule> = ({
   children,
   density = 'comfortable',
   frame = 'card',

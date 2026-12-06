@@ -234,3 +234,10 @@ export interface ListRowProps {
    */
   selection?: ListRowSelection;
 }
+
+/**
+ * What a flush row may not carry. Intersected with {@link ListRowProps} on the
+ * component, so `frame="flush"` with a `body` or a `selection` does not compile.
+ */
+export type ListRowFrameRule =
+  { frame?: 'card' } | { frame: 'flush'; body?: never; selection?: never };
