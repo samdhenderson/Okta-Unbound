@@ -105,7 +105,7 @@ export const RowList: React.FC<{
         className={`pointer-events-none absolute inset-0 flex flex-col ${ROW_GAP[gap]}`}
       >
         {heights.map((height, index) => (
-          <Marker key={index} n={index + 1} align="top">
+          <Marker key={index} n={index + 1}>
             <div style={{ height }} />
           </Marker>
         ))}

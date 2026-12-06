@@ -103,12 +103,12 @@ export const CheckRulesScene: React.FC = () => {
       outro="Check group asks the same question the other way round: pick a group, and the panel runs every rule that feeds it. If she is already in the group, or the group is owned by an app, it says that first."
     >
       <div className={RUNG}>
-        <Marker n={1} align="top">
+        <Marker n={1}>
           <Linked n={1} bind={checkLink}>
             <PokeableRule rule={githubRule} verdict={qualifies} />
           </Linked>
         </Marker>
-        <Marker n={2} align="top">
+        <Marker n={2}>
           <Linked n={2} bind={checkLink}>
             <PokeableRule rule={emeaContractorsRule} verdict={doesNotMatch} />
           </Linked>
@@ -214,7 +214,7 @@ export const ProfileEditsScene: React.FC = () => {
             className="pointer-events-none absolute inset-0 animate-affirm-flash rounded-md border"
           />
         ) : null}
-        <Marker n={1} align="top">
+        <Marker n={1}>
           <Linked n={1} bind={editLink}>
             <UserProfilePaneHeader
               shown={ATTRIBUTE_COUNT}
@@ -224,7 +224,7 @@ export const ProfileEditsScene: React.FC = () => {
             />
           </Linked>
         </Marker>
-        <Marker n={2} align="top">
+        <Marker n={2}>
           <Linked n={2} bind={editLink}>
             <ProfileBlocks department={saved} cells={editing ? cells : undefined} />
           </Linked>
@@ -273,7 +273,7 @@ export const PasswordResetScene: React.FC = () => {
       outro="The reset confirm offers four operations, each with its consequence in one sentence: a reset link, a lasting password, a one-time password, or a value Okta generates. Pick one and the sentence changes with it, and so does the button you press. A generated value is shown to you once. Okta does not announce a password change to the person, so tell them yourself."
       minHeight={460}
     >
-      <Marker n={1} align="top">
+      <Marker n={1}>
         <Linked n={1} bind={accountLink}>
           <UserActionBar
             user={amara}

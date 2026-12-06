@@ -161,7 +161,7 @@ const PanelTopScene: React.FC = () => {
   const key = place.entity?.id ?? place.section;
   return (
     <div className="flex flex-col gap-2">
-      <Marker n={1} align="top">
+      <Marker n={1}>
         <HotTarget n={1}>
           <div className="min-h-[540px]">
             <GuidePanelTop initial={HOME} openOnMount onPlaceChange={setPlace} />
@@ -272,7 +272,7 @@ const Greeting: React.FC = () => (
     <p className="guide-eyebrow text-sm text-neutral-600">Unbound for Okta user guide</p>
     <Headline size="hero" text={WELCOME.title} subline={WELCOME.subline} />
     <p
-      className="guide-subline flex items-center gap-1.5 text-sm text-neutral-500"
+      className="guide-subline flex items-center gap-1.5 text-sm text-neutral-600"
       style={{ '--guide-i': 3 } as React.CSSProperties}
     >
       Scroll to begin
@@ -338,8 +338,7 @@ const WelcomeChapter: React.FC = () => (
       {/*
        * The one place the shared copy is wrong for a web reader: it tells them
        * to open a panel they may not have. Inside the Band, not beside it, so
-       * the hosted build has the same bands and the same snap points as the
-       * extension build (`ChapterPage` closes a band on a component child).
+       * the hosted build has the same bands as the extension build (`ChapterPage` closes a band on a component child).
        */}
       {IS_HOSTED_GUIDE ? <InstallCta variant="band" /> : null}
     </Band>
@@ -386,7 +385,7 @@ const WelcomeChapter: React.FC = () => (
         {contents.map((def) => (
           <li key={def.id}>
             <a href={hashFor(def.id)} className={CONTENTS_LINK}>
-              <span className="text-sm font-medium text-primary">{def.title}</span>
+              <span className="text-sm font-medium text-primary-text">{def.title}</span>
               <span className="text-sm leading-snug text-neutral-600">{def.question}</span>
             </a>
           </li>

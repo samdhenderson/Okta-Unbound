@@ -69,34 +69,45 @@ function inDocumentOrder(entries: Map<string, { entry: SceneEntry; element: HTML
     .map((item) => item.entry);
 }
 
+/** Where the reading line sits, as a fraction of the viewport's height. */
+const READING_LINE = 0.35;
+
 export const SceneRegistryProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const items = useRef(new Map<string, { entry: SceneEntry; element: HTMLElement }>());
   const [scenes, setScenes] = useState<ReadonlyArray<SceneEntry>>([]);
   const [active, setActive] = useState<string | null>(null);
-  const ratios = useRef(new Map<string, number>());
+  const crossing = useRef(new Set<string>());
   const observer = useRef<IntersectionObserver | null>(null);
 
-  // One observer for every scene. The most visible scene wins; below a
-  // fifth of the viewport nothing is lit, which is the show at the top.
+  // One observer for every scene, watching a reading line a third of the way
+  // down the screen. The scene across it is the one being read, however tall
+  // it is: a pinned scene runs to several screens, so how much of it is visible
+  // says nothing. Between two scenes the last one stays lit; above the first
+  // (the show) nothing is.
   useEffect(() => {
     if (typeof IntersectionObserver !== 'function') return;
     const io = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
           const id = (entry.target as HTMLElement).id;
-          ratios.current.set(id, entry.isIntersecting ? entry.intersectionRatio : 0);
+          if (entry.isIntersecting) crossing.current.add(id);
+          else crossing.current.delete(id);
         });
-        let best: string | null = null;
-        let bestRatio = 0.2;
-        ratios.current.forEach((ratio, id) => {
-          if (ratio > bestRatio) {
-            best = id;
-            bestRatio = ratio;
-          }
-        });
-        setActive(best);
+        const order = [...items.current.values()].sort((a, b) =>
+          a.element.compareDocumentPosition(b.element) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
+        );
+        const lit = order.find(({ entry }) => crossing.current.has(entry.id));
+        if (lit) {
+          setActive(lit.entry.id);
+          return;
+        }
+        const first = order[0]?.element;
+        const line = window.innerHeight * READING_LINE;
+        if (!first || first.getBoundingClientRect().top > line) setActive(null);
       },
-      { threshold: [0, 0.2, 0.4, 0.6, 0.8, 1] },
+      {
+        rootMargin: `-${READING_LINE * 100}% 0px -${(1 - READING_LINE) * 100 - 1}% 0px`,
+      },
     );
     observer.current = io;
     items.current.forEach(({ element }) => io.observe(element));
@@ -112,7 +123,7 @@ export const SceneRegistryProvider: React.FC<{ children: React.ReactNode }> = ({
     setScenes(inDocumentOrder(items.current));
     return () => {
       items.current.delete(entry.id);
-      ratios.current.delete(entry.id);
+      crossing.current.delete(entry.id);
       observer.current?.unobserve(element);
       setScenes(inDocumentOrder(items.current));
     };

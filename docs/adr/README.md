@@ -4,7 +4,7 @@ Records of decisions where the **reasoning** has to outlive the rule.
 
 Seventy-four records were deleted on 2026-09-09 and the rules that were still
 live were folded into the specs in `docs/` as plain house rules. Numbering
-restarts at **0001**. The shelf now holds 32 records: 22 Accepted and 10
+restarts at **0001**. The shelf now holds 33 records: 22 Accepted and 11
 Proposed.
 
 | Record                                                               | Status   | Decision                                                                                                                                                                                         |
@@ -41,6 +41,7 @@ Proposed.
 | [0030](0030-activity-attribution-reads-evidence-fields.md)           | Proposed | Activity names who acted (Unbound, Workflows, API token, group rule, Okta, self, person) from evidence fields in a fixed order, never from `displayMessage`                                      |
 | [0031](0031-activity-reads-less-and-joins-the-org.md)                | Proposed | Activity leaves noise out at the source per view, folds events into facts, and joins them with the org as it is now, labelled with when each org-side fact was read (point 4 superseded by 0032) |
 | [0032](0032-activity-reads-what-the-range-and-kind-name.md)          | Accepted | An Activity pane's opening read walks its range and kind, up to 3 pages, as one stoppable walk; the kind is sent to Okta; past the cap, one press reads 3 more                                   |
+| [0033](0033-the-guide-scrolls-natively.md)                           | Proposed | the user guide scrolls natively; shows and scenes follow the scroll (pinned, scrubbed), and nothing takes a scroll gesture                                                                       |
 
 ## What went wrong the first time
 

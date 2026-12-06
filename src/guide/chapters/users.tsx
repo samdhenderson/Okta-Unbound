@@ -258,7 +258,7 @@ const SearchScene: React.FC = () => {
         <SearchStrip query={query} onChange={setQuery} onClear={() => setQuery('')} />
       </Marker>
       {page.rows.length > 0 ? (
-        <Marker n={2} align="top">
+        <Marker n={2}>
           <UserSearchResults
             results={page.rows}
             truncated={page.total > page.rows.length}
@@ -283,7 +283,7 @@ const GroupsScene: React.FC = () => {
   return (
     <div className="space-y-(--sp-rung)">
       {memberships.map((membership, index) => (
-        <Marker key={membership.group.id} n={index + 1} align="top">
+        <Marker key={membership.group.id} n={index + 1}>
           <GroupMembershipRow
             membership={membership}
             user={amara}

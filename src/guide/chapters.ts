@@ -83,7 +83,7 @@ export const CHAPTERS: ReadonlyArray<ChapterDef> = [
     icon: 'user',
     title: 'Users',
     question: 'Why does this person have what they have?',
-    headline: 'Why does she have this?',
+    headline: "A user's access, explained.",
     subline:
       'Every group a person is in, the reason for each, and what moves when you edit their profile.',
   },

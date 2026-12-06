@@ -139,7 +139,7 @@ const PoliciesChapter: React.FC = () => {
           <ListCountRow shown={policies.length} of={policies.length} />
           <div className={CARD_STACK}>
             {policies.map((fixture, index) => (
-              <Marker key={fixture.policy.id} n={index + 1} align="top">
+              <Marker key={fixture.policy.id} n={index + 1}>
                 <HotTarget scene="list" n={index + 1} lift {...list}>
                   <PolicyCard policy={fixture.policy} onOpen={setOpen} />
                 </HotTarget>
@@ -164,7 +164,7 @@ const PoliciesChapter: React.FC = () => {
         ]}
         outro="A rule row shows its priority, its name, and whether it is on. What the rule checks and what it then demands (the device, the factors, how long the session lasts) is not on the page yet."
       >
-        <Marker n={1} align="top">
+        <Marker n={1}>
           <HotTarget scene="rung" n={1} {...rung}>
             <GuidePolicyRung fixture={opened} />
           </HotTarget>

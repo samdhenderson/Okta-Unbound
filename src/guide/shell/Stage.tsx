@@ -11,8 +11,8 @@
  *   warranted in two places: a show's lit stage, and a scene whose frame does work a bare
  *   column cannot (a `Modal` needs a containing block to open in, and the palette is an overlay
  *   that needs something to overlay).
- * - The content area keeps a left gutter for `Marker` dots, so a marked element can have its
- *   own corners and clipping without losing its number.
+ * - The content area is square on every stage. A `Marker` draws nothing in the margin: its
+ *   step is shown by the scene's spotlight (`Spotlight`).
  * - `guide.css` gives the stage `contain: layout`, which makes it the containing block for a
  *   `Modal` opened inside it: the dialog floats over the frame, not the page, and is never
  *   clipped by it. The guide mounts no modal layer and drops the backdrop, so a modal reads as
@@ -57,14 +57,12 @@ const Stage: React.FC<StageProps> = ({ label, children, minHeight, lit, stageRef
         {label}
       </figcaption>
     ) : null}
-    {/* The left padding is the marker gutter: `Marker` pins its dot 28px left of
-        the element it wraps, which lands here. A lit stage has no markers, so
-        it sits its contents square. A bare stage keeps the gutter and drops
-        the canvas: with no box to sit in, the page is the ground. */}
+    {/* No marker gutter: a step's spot is lit by the scene's spotlight rather
+        than numbered in the margin, so every stage sits its contents square. A
+        bare stage drops the canvas: with no box to sit in, the page is the
+        ground. */}
     <div
-      className={`relative py-3 ${label ? 'rounded-b-lg bg-canvas' : ''} ${
-        lit ? 'px-3' : 'pr-3 pl-9'
-      }`}
+      className={`relative px-3 py-3 ${label ? 'rounded-b-lg bg-canvas' : ''}`}
       style={minHeight ? { minHeight } : undefined}
       inert={lit || undefined}
     >

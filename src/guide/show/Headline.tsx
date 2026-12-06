@@ -22,9 +22,14 @@ export interface HeadlineProps {
   id?: string;
 }
 
+/*
+ * Fluid, in `guide.css`: each size is bounded by the column it stands in (a
+ * container query unit) and by the window's height, so a headline neither
+ * crowds a narrow column into one word a line nor runs off a short screen.
+ */
 const SIZE: Record<NonNullable<HeadlineProps['size']>, string> = {
-  hero: 'text-5xl sm:text-6xl lg:text-7xl',
-  chapter: 'text-4xl sm:text-5xl lg:text-6xl',
+  hero: 'guide-headline-hero',
+  chapter: 'guide-headline-chapter',
 };
 
 const Headline: React.FC<HeadlineProps> = ({ text, subline, size = 'chapter', id }) => {

@@ -100,10 +100,15 @@ export const EntriesLightTheirLines: Story = {
   },
 };
 
-/** The dialog is open on arrival; Cancel closes it and Undo on the row brings it back. */
+/**
+ * The dialog opens when the scene is reached; Cancel closes it and Undo on the
+ * row brings it back.
+ */
 export const UndoReopened: Story = {
   play: async ({ canvasElement }) => {
     const canvas = readerCanvas(canvasElement);
+    // It opens on arrival, not on load, so the reader has to arrive first.
+    canvas.getByRole('heading', { name: 'Undo' }).scrollIntoView({ block: 'center' });
     const dialog = await canvas.findByRole('dialog', { name: 'Restore previous values' });
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await expect(canvas.queryByRole('dialog')).toBeNull();

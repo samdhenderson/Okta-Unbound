@@ -93,13 +93,13 @@ export const MfaCoverageScene: React.FC = () => (
         </Marker>
 
         <div className="grid grid-cols-1 gap-(--sp-rung)">
-          <Marker n={2} align="top">
+          <Marker n={2}>
             <Target n={2}>
               <EnrollmentCard />
             </Target>
           </Marker>
 
-          <Marker n={3} align="top">
+          <Marker n={3}>
             <Target n={3}>
               <InsightCard
                 title={(titleId) => (
@@ -174,7 +174,7 @@ export const ProfileHealthScene: React.FC = () => (
       }
     >
       <div className="grid grid-cols-1 gap-(--sp-rung)">
-        <Marker n={1} align="top">
+        <Marker n={1}>
           <Target n={1}>
             <AttributeHealthCard
               summary={department}
@@ -184,7 +184,7 @@ export const ProfileHealthScene: React.FC = () => (
             />
           </Target>
         </Marker>
-        <Marker n={2} align="top">
+        <Marker n={2}>
           <Target n={2}>
             <AttributeHealthCard summary={state} signals={attributeSignals(state, 0)} rules={[]} />
           </Target>
@@ -221,7 +221,7 @@ export const BulkFixScene: React.FC = () => (
       }
       minHeight={200}
     >
-      <Marker n={1} align="top">
+      <Marker n={1}>
         <Target n={1}>
           <Strip />
         </Target>

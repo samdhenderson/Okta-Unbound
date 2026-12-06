@@ -4,17 +4,17 @@
  *
  * @remarks
  * - Changing chapter scrolls the page to the top, since a reader who clicks "Next" at the
- *   bottom of a chapter expects to start the next one at its top.
- * - Section stepping is installed here because this is the one place that sees every
- *   chapter and owns the scroll on a chapter change. That is the moment the stepping's
- *   gesture lock has to be cleared.
+ *   bottom of a chapter expects to start the next one at its top. `useHashRoute` does that
+ *   inside the chapter change, and the effect here covers the first paint.
+ * - The page scrolls natively. Nothing here takes the wheel, the touchpad or the keys: the
+ *   guide's motion follows the scroll (`shell/useScrollProgress`) and never drives it.
  *
  * @see docs/guide.md
  */
-import React, { Suspense, useEffect } from 'react';
+import React, { Suspense, useEffect, useRef } from 'react';
+import { chapterById } from './chapters';
 import { CHAPTER_COMPONENTS } from './chapters/index';
 import GuideShell from './shell/GuideShell';
-import { useSectionStepping } from './shell/useSectionStepping';
 import { useHashRoute } from './useHashRoute';
 import LoadingSpinner from '../sidepanel/components/shared/LoadingSpinner';
 
@@ -26,7 +26,19 @@ const GuideApp: React.FC = () => {
     window.scrollTo({ top: 0 });
   }, [chapter]);
 
-  useSectionStepping(chapter);
+  // A chapter change is a new page to a reader who cannot see it: name it in
+  // the title, and move focus to the chapter rather than leaving it on a link
+  // that no longer exists. Not on first paint, where focus belongs to the
+  // browser.
+  const arrived = useRef(false);
+  useEffect(() => {
+    document.title = `${chapterById(chapter).title} · Unbound for Okta User Guide`;
+    if (!arrived.current) {
+      arrived.current = true;
+      return;
+    }
+    document.getElementById('guide-chapter')?.focus({ preventScroll: true });
+  }, [chapter]);
 
   return (
     <GuideShell chapter={chapter}>

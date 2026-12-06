@@ -87,7 +87,7 @@ const VisualFrame: React.FC = () => {
   const work = useGuideBuilder(VISUAL_SEED);
   const ctx = useMemo(() => lintContextFor(githubRule.id), []);
   return (
-    <Marker n={1} align="top">
+    <Marker n={1}>
       <ConditionFrame work={work} ctx={ctx} notice={editNotice(work)} />
     </Marker>
   );
@@ -161,7 +161,7 @@ const LintFrame: React.FC = () => {
   const work = useGuideBuilder(LINT_SEED);
   const ctx = useMemo(() => lintContextFor(githubRule.id), []);
   return (
-    <Marker n={1} align="top">
+    <Marker n={1}>
       <ConditionFrame work={work} ctx={ctx} notice={editNotice(work)} />
     </Marker>
   );

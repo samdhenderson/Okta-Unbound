@@ -88,8 +88,8 @@ in Title Case, and a `note` on everything not shipped.
 **The contents are flat.** One chapter per tab, and no chapter under a chapter. A tab with
 a second job gets another scene on its own page, from a parts module
 (`chapters/parts/userProfile.tsx` is the reference). A parts module exports `Scene`s and
-nothing else, and the chapter renders them as siblings of its own, so each still gets a row in
-the dock (the guide's contents list, nothing to do with the action strip's dock). A frame whose copy
+nothing else, and the chapter renders them as siblings of its own, so each still gets a link in
+the chapter's bar. A frame whose copy
 states what the panel withholds reads the same typed facts the panel does.
 
 ### Adding a chapter
@@ -110,18 +110,26 @@ Then run `frameRule.test.ts`, the story file and `copy.test.ts`.
 
 ## Shows
 
-Every chapter opens as a show: the headline on the left and the panel on a lit stage on
-the right, stepping through three to five poses ("beats") once the stage is half in view. The
-reader scenes follow. The kit is `src/guide/show/`:
+Every chapter opens as a show: the headline beside the panel on a lit stage, stepping
+through three to five poses ("beats"). The reader scenes follow. The kit is
+`src/guide/show/`:
 
 - `Show` reads the headline and chip from the registries and takes only `beats` (a
   caption and a `hold`, a multiple of `--dur-tell`) and a render function from beat
   index to the stage's contents. Beats are leaf components under the frame rule, fed the
   same fixtures as the reader scenes. An uncontrolled disclosure (an expandable section) is opened by remounting
   it with `defaultExpanded`.
-- `useShowPlayer` starts the sequence from an `IntersectionObserver` (a browser API that reports when an element enters view) on the stage and
-  steps beats on a timer, once per mount. Every no-motion path (`motion.ts`'s gate, the switch that decides whether motion plays; the
-  OS preference; no observer) lands on the last beat at once, so a story under
+- **On the page a framed show is scrubbed.** The band is a track one screen tall plus
+  `--guide-beat-len` for each beat after the first, with the headline and stage pinned
+  inside it. `useShowPlayer` maps the page's progress through the track to a beat, each
+  beat owning a stretch proportional to its `hold`, so scrolling back rewinds the show.
+- `BeatScrubber` under the stage carries the caption, a bar that fills with the progress
+  (`--guide-show-p`) and one in-page link per beat.
+- **The stylesheet switches scrubbing on**: `--guide-scrub: 1` on the track, which the
+  hook reads. Where it reads nothing (reduced motion, Storybook) the show is one screen and
+  the beats step on a timer from an `IntersectionObserver` (a browser API that reports when an element enters view) on the stage. Every no-motion
+  path (`motion.ts`'s gate, the switch that decides whether motion plays; the OS
+  preference; no observer) lands on the last beat at once, so a story under
   `data-motion="off"` is deterministic.
 - `motion.ts` is the one gate and clock. Durations are read from computed style
   (`readDurToken`), never mirrored as numbers.
@@ -132,6 +140,7 @@ reader scenes follow. The kit is `src/guide/show/`:
 - A show with no `stageLabel` has no frame and takes two screens, the title alone then
   the pieces alone, each fitted by `FitBox` (`align="start"`). The welcome overture is
   that shape, and passes `opening` for a third screen, a greeting before the title card.
+  It is not scrubbed.
 
 Stories query through `readerCanvas`, and a motion-on story awaits `awaitShow` before it
 looks. The headless runner loads no motion scale, so shows there render their still.
@@ -164,10 +173,29 @@ pose and the reduced-motion frame are the U.
 
 ## The shell
 
-From `lg` the contents are a sidebar (`lg:w-72`, wide enough for the longest chapter title
+From `lg` the contents (the dock, nothing to do with the action strip's dock) are a sidebar (`lg:w-72`, wide enough for the longest chapter title
 on one line). Narrow, the same nav is a bar along the bottom edge that adds
 `env(safe-area-inset-bottom)` to its offset (`viewport-fit=cover` in `src/guide/index.html`
-makes that a real number).
+makes that a real number). The room the bar covers is published as `--guide-dock-reserve`,
+so a pinned piece stays clear of it.
+
+**The dock lists chapters and nothing else**, so its rows never move under the pointer on
+a chapter change. The current chapter's sections are in the chapter's own bar.
+
+**The chapter's bar** (`shell/LocalNav`) is sticky at the top of the reading column at
+every width: the chapter's name, its sections in one line (scrolling sideways when they
+outgrow it) with the one being read lit, and a line along its foot that fills with the
+page's progress. A section link scrolls to its scene and the hash stays on the chapter.
+The bar publishes its measured height as `--guide-top`, the offset every pinned piece sits
+under.
+
+**Size follows the window.** The root font size is fluid (`guide.css`), and layout inside
+the reading column answers to the column: `.guide-column` is a size container (`guide`).
+
+**A chapter change is a page transition** where the browser has the View Transitions API
+and motion is not reduced (`useHashRoute`). The next chapter's chunk is fetched first, and
+the transition waits for the chapter to render before its snapshot. After a change, focus
+moves to the chapter (`#guide-chapter`) and the document title names it.
 
 ## Sections, headings and frames
 
@@ -179,27 +207,63 @@ of section:
   `outro`; a bare paragraph between scenes gets no heading and no row in the contents, so
   write none.
 - **`Band`** is a section with nothing to show (how to open the panel, an invitation to
-  file an issue). Both register with `sceneRegistry` and are listed in the dock.
+  file an issue). Both register with `sceneRegistry` and are listed in the chapter's bar.
+
+**A step's number is printed once, in the legend.** `Marker` wraps the piece of the frame a
+step is about and marks it as that step's spot (`data-guide-spot`); it draws nothing. The
+step being read lights its spot (`Spotlight`): a ring around it, with the remainder of the
+frame dimmed. The legend's other steps step back by colour, never by opacity, so they keep
+their contrast.
 
 **A frame is the exception.** `Stage` draws its box only when given a `label` (a `Scene`
 passes `stageLabel`), because a border with a title bar is chrome (decorative frame around content) the panel does not
 have. Two cases earn it: the show's lit stage, and a scene whose frame does work a bare
 column cannot (a `Modal` opened inside needs `contain: layout`). Otherwise the fixture
-stands bare at the panel's own width. `FitBox` scales a frame to the room its band has
-(`useFitToView` writes `--guide-fit`), so a reader never scrolls inside one. Below half size
-the frame overflows instead.
+stands bare at the panel's own width, with no marker gutter. `FitBox` scales a pinned frame
+to the room its pin has (`useFitToView` writes `--guide-fit`), so a reader never scrolls
+inside one. Below half size (or a box's own `--guide-fit-floor`) a frame too tall is cropped
+at its box (`data-guide-cropped`). The floor binds height only: a frame too wide is always
+scaled to the column.
 
 ## Scrolling
 
-**The owner's decision: the guide scrolls natively, with no scroll snap (CSS that stops scrolling at set points) and no gesture
-handling.** The code does not match yet. Today `src/guide/guide.css` sets
-`scroll-snap-type: y mandatory` (with `scroll-snap-stop: always`) on windows at least
-`64rem` wide and `44rem` tall, and `src/guide/shell/useSectionStepping.ts` takes wheel,
-touch and key gestures there and moves one section per gesture (arithmetic in
-`shell/sectionSteps`). Both contradict the rule. Other scroll rules hold either way: a band
-is given a floor and never a fixed height, and everything the page scrolls to (the dock's
-feature links included) keeps a `scroll-margin` at every width, with `--guide-band-gap`
-defined on `:root`.
+**The page scrolls natively, and nothing in the guide takes a scroll gesture**
+([ADR-0033](adr/0033-the-guide-scrolls-natively.md)). There is no `scroll-snap-type` (CSS
+that stops scrolling at set points) and no non-passive wheel, touch or key listener. Motion
+follows the scroll, and every reading of it goes through `shell/useScrollProgress`: passive
+listeners, folded into one `requestAnimationFrame`, attached only while the element is
+within a screen of the viewport.
+
+**A scene with more than one step is told by scrolling** (`useSceneSteps`). One half pins
+and the other passes it, and the step at the reading line is lit and spotlit. Which half
+pins is measured, with no breakpoint, and written on the scene as `data-pin`:
+
+- **`figure`**: the frame fits the screen at 0.72 of its natural size or more, so it pins
+  under the chapter's bar and the steps scroll past.
+- **`steps`**: side by side, the frame is too tall to pin readably, so the steps pin and
+  the frame scrolls past them.
+- **`none`**: one step, reduced motion, or stacked with a frame too tall to pin. The scene
+  flows.
+
+Pointing at a step, or focus landing inside a spot, lights it whatever the scroll. Which
+half pins is re-decided when the window changes, and when the frame changes size only
+while the scene is off screen. The chapter's bar lights the section crossing a line 35% of
+the way down the screen, because a pinned scene runs to several screens.
+
+- **A resize keeps the reader's place** (`useKeepPlace`): a section and a fraction through
+  it, restored after the window changes shape.
+- **A scene never mounts a dialog open on page load**, because an open dialog takes focus
+  and the page scrolls to it. It opens when the scene is reached (History's Undo).
+- **Entrances are tied to the scroll** where the browser has scroll timelines, on the guide
+  page only (`data-guide-page`, set by `main.tsx`) and never under `data-motion="off"`.
+  Every range ends inside `entry`, because the last piece on a page can never be scrolled
+  to cover the screen. The figure only translates, because the spotlight is measured
+  against the frame.
+- **Everything the page scrolls to lands under the chapter's bar**, on a
+  `scroll-margin-top` of `--guide-top` and a `scroll-margin-bottom` of
+  `--guide-dock-reserve`. Never set `scroll-padding-top` on the root: it covers the sticky
+  bar itself, and tabbing through the bar's links walks the page backwards. A section link
+  calls `window.scrollTo`, never `scrollIntoView`, which scrolls every ancestor that can.
 
 ## Status vocabulary
 

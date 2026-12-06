@@ -76,7 +76,7 @@ export const NewRuleFrame: React.FC = () => {
   });
   return (
     <div className="flex flex-col gap-(--sp-rung)">
-      <Marker n={1} align="top">
+      <Marker n={1}>
         <RuleBuilderActionBar
           rule={null}
           getExpression={() => builder.source}
@@ -86,7 +86,7 @@ export const NewRuleFrame: React.FC = () => {
           sticky={false}
         />
       </Marker>
-      <Marker n={2} align="top">
+      <Marker n={2}>
         <RuleEnvelopeSection
           isNew
           name={envelope.name}
@@ -104,7 +104,7 @@ export const NewRuleFrame: React.FC = () => {
           facts={FACTS}
         />
       </Marker>
-      <Marker n={3} align="top">
+      <Marker n={3}>
         <ConditionFrame
           work={work}
           ctx={ctx}

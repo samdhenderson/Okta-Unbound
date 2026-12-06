@@ -6,19 +6,23 @@
  * @remarks
  * - The words come from the registry (`chapters.ts`), so a chapter cannot mislabel itself. The
  *   chapter supplies only its beats and a render function from beat index to the stage's
- *   contents. `useShowPlayer` starts the sequence when the stage is in view, and every
- *   no-motion path lands on the last beat, so the final pose is also the still.
- * - The band is one screen and the frame is fitted to it (`FitBox`), so a reader never scrolls
- *   through a frame to reach the rest of the product.
+ *   contents. Every no-motion path lands on the last beat, so the final pose is also the
+ *   still.
+ * - On the guide page a framed show is scrubbed: a tall track with the headline and stage
+ *   pinned inside it, and the beat follows the reader's scroll (`useShowPlayer`).
+ *   `BeatScrubber` under the stage says where the reader is in it and takes them to any beat.
+ *   Where the stylesheet does not scrub (Storybook, reduced motion) the beats step on a timer
+ *   and the caption line stands in.
+ * - The stage is fitted to the room its pin has (`FitBox`), so a reader never scrolls through
+ *   a frame to reach the rest of the product.
  * - A show with no `stageLabel` has no frame at all and takes two screens: the title alone,
- *   then the pieces alone, each a snap point and each fitted by the same `FitBox`. The welcome
- *   overture is that shape, because what it shows is the guide's own contents rather than the
- *   product in a box.
+ *   then the pieces alone, each fitted by the same `FitBox`. The welcome overture is that
+ *   shape, because what it shows is the guide's own contents rather than the product in a box.
  * - The overture takes a third screen by passing `opening`: a greeting the reader lands on,
  *   then the title card, which plays when it is scrolled to.
- * - Under the stage one caption names what the current beat shows, and swaps with a rise-in on
- *   each beat. It is not a live region: nothing here answers an action of the reader's, and
- *   the prose below says the same things in full.
+ * - The caption names what the current beat shows, and swaps with a rise-in on each beat. It
+ *   is not a live region: nothing here answers an action of the reader's, and the prose below
+ *   says the same things in full.
  * - `data-show-state` is for stories: a play waits for `done` before it looks.
  *
  * @see docs/guide.md
@@ -30,15 +34,8 @@ import FitBox from '../shell/FitBox';
 import Stage from '../shell/Stage';
 import StatusChip from '../shell/StatusChip';
 import Headline from './Headline';
-import { useShowPlayer } from './useShowPlayer';
-
-/** One pose in a show. */
-export interface Beat {
-  /** One line under the stage while this beat is up. */
-  caption: string;
-  /** How long this beat rests, as a multiple of `--dur-tell`. Default 2. */
-  hold?: number;
-}
+import BeatScrubber from './BeatScrubber';
+import { type Beat, useShowPlayer } from './useShowPlayer';
 
 export interface ShowProps {
   id: ChapterId;
@@ -82,6 +79,9 @@ const Show: React.FC<ShowProps> = ({
     beat,
     state,
     ref: watch,
+    trackRef,
+    scrubbing,
+    seek,
   } = useShowPlayer(
     beats.length,
     beats.map((b) => b.hold),
@@ -89,7 +89,7 @@ const Show: React.FC<ShowProps> = ({
   const caption = beats[beat]?.caption ?? '';
 
   const words = (
-    <div className="flex min-w-0 flex-col justify-center gap-6">
+    <div className="guide-show-words flex min-w-0 flex-col justify-center gap-6">
       <p className="guide-eyebrow flex flex-wrap items-center gap-3 text-sm text-neutral-600">
         <span>{def.title}</span>
         {standing ? <StatusChip status={standing.status} /> : null}
@@ -115,26 +115,35 @@ const Show: React.FC<ShowProps> = ({
   // screens, the title and then the pieces.
   return stageLabel ? (
     <section
-      className="guide-show grid gap-10 lg:grid-cols-12 lg:items-stretch lg:gap-12"
+      className="guide-show guide-show-framed"
       aria-labelledby={`show-${id}`}
       data-show-state={state}
+      style={{ '--guide-beats': beats.length } as React.CSSProperties}
     >
-      <div className="flex min-w-0 flex-col justify-center lg:col-span-5">{words}</div>
-      <div className="flex min-h-0 min-w-0 flex-col items-stretch gap-4 lg:col-span-7">
-        <FitBox className="guide-stage-lens min-h-0 flex-1">
-          <Stage label={stageLabel} minHeight={minHeight} lit stageRef={watch}>
-            {children(beat)}
-          </Stage>
-        </FitBox>
-        <div className="flex justify-center">{line}</div>
+      {/* The track is as tall as the show has beats (`guide.css`) and the pin
+          holds the headline and the stage still inside it, so the reader's
+          scroll steps the beats. Unscrubbed, both are plain boxes. */}
+      <div ref={trackRef} className="guide-show-track">
+        <div className="guide-show-pin">
+          <div className="flex min-w-0 flex-col justify-center">{words}</div>
+          <div className="flex min-h-0 min-w-0 flex-col items-stretch gap-4">
+            <FitBox className="guide-stage-lens min-h-0 flex-1">
+              <Stage label={stageLabel} minHeight={minHeight} lit stageRef={watch}>
+                {children(beat)}
+              </Stage>
+            </FitBox>
+            {scrubbing ? (
+              <BeatScrubber beats={beats} beat={beat} seek={seek} />
+            ) : (
+              <div className="flex justify-center">{line}</div>
+            )}
+          </div>
+        </div>
       </div>
     </section>
   ) : (
-    // Frameless, and in two screens rather than one. The title takes the
-    // first on its own, nothing to read but the sentence, and the pieces take
-    // the second whole, with the caption under them. Both are snap
-    // points, so the reader gets each as a screen and the pieces are never
-    // half a page away from the words that introduced them. Both hold the
+    // Frameless, and in two screens: the title takes the first on its own and
+    // the pieces take the second, with the caption under them. Both hold the
     // same left edge, so scrolling between them moves the content down the
     // page without moving it across.
     <>

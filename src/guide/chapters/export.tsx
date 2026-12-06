@@ -275,7 +275,7 @@ const ExportChapter: React.FC = () => {
         ]}
       >
         <div className="flex flex-col gap-(--sp-rung)">
-          <Marker n={1} align="top">
+          <Marker n={1}>
             <HotTarget n={1} link={run}>
               <ColumnPicker
                 catalog={usersDescriptor.columnCatalog}
@@ -297,7 +297,7 @@ const ExportChapter: React.FC = () => {
               />
             </HotTarget>
           </Marker>
-          <Marker n={3} align="top">
+          <Marker n={3}>
             <HotTarget n={3} link={run}>
               {/* Keyed on the run, so a second Preview reads the rows again
                   rather than leaving the table sitting still. */}
@@ -335,7 +335,7 @@ const ExportChapter: React.FC = () => {
         ]}
         minHeight={160}
       >
-        <Marker n={1} align="top">
+        <Marker n={1}>
           <HotTarget n={1} link={groups}>
             <ActionBar
               ariaLabel="Actions for the groups list"

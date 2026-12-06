@@ -40,18 +40,24 @@ export function useFitToView(): (node: HTMLElement | null) => void {
       const wide = inner.offsetWidth;
       const room = box.clientHeight;
       const across = box.clientWidth;
-      if (!tall || !room) {
+      if (!tall) {
         inner.style.setProperty('--guide-fit', '1');
         return;
       }
-      const ratios = [room / tall];
-      // A box with no measurable width says nothing about width; only a real
-      // measurement is allowed to shrink the frame.
-      if (wide && across) ratios.push(across / wide);
-      inner.style.setProperty(
-        '--guide-fit',
-        Math.min(1, Math.max(FLOOR, Math.min(...ratios))).toFixed(3),
-      );
+      // A box may lower the floor (`--guide-fit-floor`): a show's stage is
+      // watched rather than read, and is better small than over its headline.
+      const floor = parseFloat(getComputedStyle(box).getPropertyValue('--guide-fit-floor'));
+      // The floor is for height only: a frame too tall overflows downward,
+      // which scrolls, but a frame too wide would scroll the page sideways.
+      // A box with no measurable width says nothing about width.
+      // A box with no height of its own (a window too short to give it any)
+      // says nothing about height, but its width still binds.
+      const byHeight = room ? Math.max(Number.isFinite(floor) ? floor : FLOOR, room / tall) : 1;
+      const byWidth = wide && across ? across / wide : 1;
+      inner.style.setProperty('--guide-fit', Math.min(1, byHeight, byWidth).toFixed(3));
+      // Held at the floor and still too tall: the stylesheet crops the frame at
+      // its box rather than letting it run over what is around it.
+      box.toggleAttribute('data-guide-cropped', room > 0 && room / tall < byHeight);
     };
 
     fit();

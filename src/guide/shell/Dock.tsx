@@ -3,11 +3,12 @@
  * @description The contents, as the panel's rail turned on its side.
  *
  * @remarks
- * - One row per chapter, each with the glyph the panel's own rail uses for that tab. Under the
- *   current chapter its features (the scenes on the page) are listed, and the one the reader
- *   is on is lit, following the scroll through `sceneRegistry`.
- * - A feature link scrolls to its scene. A chapter link is a plain anchor to the chapter hash,
- *   so the browser's history does the paging.
+ * - One row per chapter, each with the glyph the panel's own rail uses for that tab. Chapters
+ *   only: the current chapter's sections are in its own bar (`LocalNav`), so the list is the
+ *   same rows on every chapter and never grows or reorders under the pointer that just
+ *   clicked it.
+ * - A chapter link is a plain anchor to the chapter hash, so the browser's history does the
+ *   paging.
  * - Wide: a white sidebar the full height of the window, closed by one rule on its right. The
  *   rows scroll inside it and the source link sits at its foot. Narrow: a strip along the
  *   bottom edge, icons only, labels on hover.
@@ -33,7 +34,6 @@ import BrandMark from '../../sidepanel/components/shared/BrandMark';
 import Icon from '../../sidepanel/components/shared/Icon';
 import { useReducedMotion } from '../../sidepanel/hooks/useReducedMotion';
 import { useStaggerReveal } from '../../sidepanel/hooks/useStaggerReveal';
-import { useSceneRegistry } from './sceneRegistry';
 import { useScrolled } from './useScrolled';
 
 export interface DockProps {
@@ -55,34 +55,21 @@ export interface DockProps {
 const ROW =
   'guide-dock-row press-subtle flex items-center gap-2.5 rounded-md py-1.5 text-sm text-neutral-700 no-underline transition-colors duration-(--dur-instant) hover:bg-neutral-100 hover:text-neutral-900 active:bg-neutral-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary';
 
-const FEATURE =
-  'guide-dock-feature press-subtle block rounded-md py-1 pr-2 pl-3 text-xs leading-5 text-neutral-600 no-underline transition-colors duration-(--dur-instant) hover:bg-neutral-100 hover:text-neutral-900 active:bg-neutral-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary';
-
-/** Scroll a feature into view; the hash stays on the chapter. */
-function goTo(event: React.MouseEvent<HTMLAnchorElement>, id: string, reduced: boolean) {
-  event.preventDefault();
-  document.getElementById(id)?.scrollIntoView({
-    block: 'start',
-    behavior: reduced ? 'auto' : 'smooth',
-  });
-}
-
 /**
  * Where the overture's rows stand, and the scroll position the page rests at
  * while the reader is looking at them.
  *
- * `leaveAt` is that position: the band's own place in the document, less the
- * scroll margin the snap leaves above it, plus whatever of the band does not
- * fit on the screen. Wide, a band is one screen and that is nothing; narrow,
- * the bands flow and a tall one is read by scrolling through it, so it is not
- * left until its foot has been reached.
+ * `leaveAt` is that position: the band's own place in the document, less its
+ * scroll margin, plus whatever of the band does not fit on the screen. A band
+ * that fits is left as soon as the page moves past its top; a taller one is
+ * read by scrolling through it, so it is not left until its foot is reached.
  *
  * Everything the flight needs is derived from it: when to leave (the reader
  * has scrolled past it) and where from (a row's viewport position at rest is
  * its position now, corrected by how far the page has already travelled
  * beyond it). Correcting rather than reading rects live is what makes the
- * flight survive `scroll-snap: y mandatory`, which can throw the page most of
- * a screen before a scroll event is ever heard.
+ * flight survive a fast scroll, which can carry the page most of a screen
+ * before a scroll event is ever heard.
  */
 function overtureBand(): { leaveAt: number } | null {
   const seat = document.querySelector<HTMLElement>('[data-guide-seat]');
@@ -110,9 +97,8 @@ function overtureBand(): { leaveAt: number } | null {
  *   glyphs are. The transform scales about the dock glyph's centre and
  *   translates glyph centre to glyph centre, which lands the two glyphs on
  *   each other exactly and fans the name out of it in proportion.
- * - **The travel is added back.** By the time a scroll event fires,
- *   `scroll-snap: y mandatory` may already have thrown the page most of a
- *   screen. Every row is put back to where it stood while the reader was
+ * - **The travel is added back.** By the time a scroll event fires, a fast
+ *   scroll may already have carried the page most of a screen. Every row is put back to where it stood while the reader was
  *   looking at it, which is a moment ago (`overtureBand`).
  * - **The stagger is a formation, not a queue.** A step of a thirtieth of the
  *   duration puts half a row's travel between the first and the last, so the
@@ -196,7 +182,6 @@ const Dock: React.FC<DockProps> = ({
   const listRef = useRef<HTMLOListElement | null>(null);
   const reduced = useReducedMotion();
   const scrolled = useScrolled(24);
-  const { scenes, active } = useSceneRegistry();
 
   // Hold until the overture hands over, but only when there is one to form
   // out of; with no motion the dock is simply there.
@@ -303,24 +288,6 @@ const Dock: React.FC<DockProps> = ({
                   {def.title}
                 </span>
               </a>
-              {current && scenes.length ? (
-                <ol className="guide-dock-features mt-0.5 mb-1.5 hidden flex-col gap-0.5 border-l border-neutral-200 lg:flex lg:ml-5.5 lg:pl-1.5">
-                  {scenes.map((scene) => (
-                    <li key={scene.id}>
-                      <a
-                        href={`#${scene.id}`}
-                        aria-current={active === scene.id ? 'location' : undefined}
-                        className={`${FEATURE} ${
-                          active === scene.id ? 'font-medium text-primary-text' : ''
-                        }`}
-                        onClick={(event) => goTo(event, scene.id, reduced)}
-                      >
-                        {scene.title}
-                      </a>
-                    </li>
-                  ))}
-                </ol>
-              ) : null}
             </li>
           );
         })}

@@ -164,7 +164,7 @@ const AppsChapter: React.FC = () => {
           {inventory.map((app, index) => {
             const marker = index === 0 ? 1 : index === inventory.length - 1 ? 2 : null;
             return marker ? (
-              <Marker key={app.id} n={marker} align="top">
+              <Marker key={app.id} n={marker}>
                 <Target n={marker} link={inventoryLink}>
                   <InventoryRow app={app} />
                 </Target>

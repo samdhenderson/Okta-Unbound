@@ -13,7 +13,14 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import GuideApp from './GuideApp';
 import ErrorBoundary from '../sidepanel/components/ErrorBoundary';
+// Imported here, not linked from `index.html`: a `<link>` reaching out of the hosted
+// build's root (`src/guide`) is not served by the dev server. Theme first.
+import '../sidepanel/tailwind.css';
 import './guide.css';
+
+// Marks the page, as opposed to a story: `guide.css` ties entrances to the reader's
+// scroll only here, since a story's frame is never scrolled.
+document.documentElement.setAttribute('data-guide-page', '');
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

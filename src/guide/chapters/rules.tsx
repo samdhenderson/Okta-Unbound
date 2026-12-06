@@ -134,7 +134,7 @@ const RulesChapter: React.FC = () => {
       >
         <div className="flex flex-col gap-(--sp-rung)">
           <PersonPicker person={person} onPick={setPerson} />
-          <Marker n={1} align="top">
+          <Marker n={1}>
             <Linked n={1} bind={ledger}>
               <LedgerCard
                 key={person}
@@ -144,7 +144,7 @@ const RulesChapter: React.FC = () => {
               />
             </Linked>
           </Marker>
-          <Marker n={2} align="top">
+          <Marker n={2}>
             <Linked n={2} bind={ledger}>
               <LedgerCard key={person} rule={regionalRule} user={people[person]} />
             </Linked>
@@ -172,7 +172,7 @@ const RulesChapter: React.FC = () => {
         ]}
         minHeight={impactMode ? 720 : undefined}
       >
-        <Marker n={1} align="top">
+        <Marker n={1}>
           <Linked n={1} bind={impact}>
             <RuleActionBar
               rule={engineeringRule}
@@ -223,7 +223,7 @@ const RulesChapter: React.FC = () => {
         outro="A merge is recorded in History with the kept rule's old and new name. It is not undone from there: a retired rule can only be recreated, and a recreated rule gets a new id."
         minHeight={mergeRun ? 720 : undefined}
       >
-        <Marker n={1} align="top">
+        <Marker n={1}>
           <Linked n={1} bind={merge}>
             <DuplicatesRung
               sets={duplicateSets}

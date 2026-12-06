@@ -42,7 +42,7 @@ export const PreviewFrame: React.FC = () => {
   return (
     <div className="flex flex-col gap-(--sp-rung)">
       <PersonPicker person={person} onPick={setPerson} />
-      <Marker n={1} align="top">
+      <Marker n={1}>
         <DetailSection title="Who this would catch" description={SECTION_DESCRIPTION}>
           <RulePreviewBody
             view={scopeView}

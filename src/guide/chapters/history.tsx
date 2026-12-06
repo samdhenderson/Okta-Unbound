@@ -29,7 +29,7 @@
  *
  * @see docs/guide.md
  */
-import React, { useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import ChapterPage, { type ShowSpec } from '../shell/ChapterPage';
 import Scene from '../shell/Scene';
 import { Marker } from '../shell/Callout';
@@ -76,9 +76,28 @@ const HistoryChapter: React.FC = () => {
   const [open, setOpen] = useState<string | null>(null);
   const toggle = (actionId: string) =>
     setOpen((current) => (current === actionId ? null : actionId));
-  // Open on arrival, so the dialog is what the scene shows; Cancel closes it
-  // and Undo on the row brings it back.
-  const [undoing, setUndoing] = useState<UndoAction | null>(profileWrite);
+  // Open when the reader reaches the scene, so the dialog is what the scene
+  // shows; Cancel closes it and Undo on the row brings it back. Not on page
+  // load: an open dialog takes focus, and focus a few screens down scrolls the
+  // page to it.
+  const [undoing, setUndoing] = useState<UndoAction | null>(null);
+  const opensOnArrival = useCallback((node: HTMLElement | null) => {
+    if (!node) return;
+    if (typeof IntersectionObserver !== 'function') {
+      setUndoing(profileWrite);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (seen) => {
+        if (!seen.some((entry) => entry.isIntersecting)) return;
+        observer.disconnect();
+        setUndoing(profileWrite);
+      },
+      { threshold: 0.6 },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, []);
   const changed = useHotSpot();
   const putBack = useHotSpot();
   const running = useHotSpot();
@@ -100,7 +119,7 @@ const HistoryChapter: React.FC = () => {
             spacing: `AuditLogViewer` stacks them with no container of its own. */}
         <div className="flex flex-col gap-(--sp-rung)">
           {entries.map((action, index) => (
-            <Marker key={action.id} n={index + 1} align="top">
+            <Marker key={action.id} n={index + 1}>
               <HotTarget scene="changed" n={index + 1} arrive={index} lift {...changed}>
                 <HistoryRow
                   action={action}
@@ -133,7 +152,8 @@ const HistoryChapter: React.FC = () => {
         outro="If someone else changed one of those attributes since, the dialog refuses instead of overwriting them, and names the attribute. Nothing is written in that case."
         minHeight={440}
       >
-        <Marker n={1} align="top">
+        <Marker n={1}>
+          <div ref={opensOnArrival} />
           <HotTarget scene="put-back" n={1} lift {...putBack}>
             <HistoryRow
               action={profileWrite}
@@ -167,7 +187,7 @@ const HistoryChapter: React.FC = () => {
         ]}
         outro="Stop asks first, then drops what has not been sent yet; the writes already made stay made, and each one is in History with the rest. A run sent to the background from its dialog waits in the bar with Open until you read its outcome."
       >
-        <Marker n={1} align="top">
+        <Marker n={1}>
           <HotTarget scene="running" n={1} {...running}>
             {/* `contain-paint` makes this box the bar's containing block, so its
                 `position: fixed` lands at the foot of the box rather than the

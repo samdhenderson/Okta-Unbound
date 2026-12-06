@@ -17,7 +17,7 @@ import { HotTarget } from './hot';
 
 /** Spine on the demo org, the Okta tab on Engineering - All, offered by the chip. */
 export const TasksFrame: React.FC = () => (
-  <Marker n={1} align="top">
+  <Marker n={1}>
     <HotTarget n={1}>
       <GuideSpine offer={{ kind: 'group', id: engineering.id, name: engineering.name }} />
     </HotTarget>
@@ -39,7 +39,7 @@ export const SearchFrame: React.FC = () => {
           />
         </HotTarget>
       </Marker>
-      <Marker n={2} align="top">
+      <Marker n={2}>
         <HotTarget n={2}>
           <ul className="space-y-1">
             {jumpHits.map((result) => (
@@ -87,7 +87,7 @@ function usePinnedFrame(): HomePinned {
 export const PinnedFrame: React.FC = () => {
   const pinned = usePinnedFrame();
   return (
-    <Marker n={1} align="top">
+    <Marker n={1}>
       <HotTarget n={1}>
         <PinnedCard pinned={pinned} canOpen={() => true} onOpen={noop} />
       </HotTarget>

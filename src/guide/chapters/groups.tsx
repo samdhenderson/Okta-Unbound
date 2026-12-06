@@ -136,7 +136,7 @@ const GroupsChapter: React.FC = () => {
         >
           <div className="flex flex-col gap-(--sp-rung)">
             {listRows.map(({ group, breakdown }, index) => (
-              <Marker key={group.id} n={index + 1} align="top">
+              <Marker key={group.id} n={index + 1}>
                 <HotTarget n={index + 1}>
                   <GroupRow group={group} breakdown={breakdown} />
                 </HotTarget>
@@ -181,14 +181,14 @@ const GroupsChapter: React.FC = () => {
           <div className={SOURCE_CARD_BLED}>
             <div className="space-y-3">
               <h4 className="px-(--sp-card) text-xs font-medium text-neutral-600">Source</h4>
-              <Marker n={1} align="top">
+              <Marker n={1}>
                 <HotTarget n={1}>
                   <div className="px-(--sp-card)">
                     <SourceBar split={engineeringSplit} />
                   </div>
                 </HotTarget>
               </Marker>
-              <Marker n={2} align="top">
+              <Marker n={2}>
                 <HotTarget n={2}>
                   <div className="px-(--sp-card)">
                     <MemberSourceNotes breakdown={engineeringSplit} onNavigateToRule={noop} />

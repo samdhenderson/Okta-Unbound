@@ -11,11 +11,12 @@
  * - The body is marked `data-testid="guide-body"`, so a story can scope its queries to the
  *   reader scenes and never match the show's still of the same fixture
  *   (`chapterStory.readerCanvas`).
- * - The body is grouped into bands, and a band is what the page snaps to (`guide.css`): one
- *   screen, one feature. A component child (`Scene`, or a chapter's own wrapper around one)
- *   starts a band, and the plain markup before it is its lead-in and belongs to the same band.
- * - A chapter that is prose all the way down (the roadmap) is one band, taller than the
- *   screen, scrolled through a line at a time.
+ * - The body is grouped into bands, one feature each. A component child (`Scene`, or a
+ *   chapter's own wrapper around one) closes a band, and the plain markup before it is its
+ *   lead-in and belongs to the same band. The page scrolls natively: a band is a group, never
+ *   a screen.
+ * - The footer is the next chapter's opening line, set large. It rises with the scroll
+ *   (`guide.css`).
  *
  * @see docs/guide.md
  */
@@ -67,26 +68,31 @@ const ChapterPage: React.FC<ChapterPageProps> = ({ id, show, children }) => {
         {bands(children)}
       </div>
 
-      <footer
-        ref={footerRef}
-        className="guide-scene flex flex-col gap-8 border-t border-neutral-200 pt-8"
-      >
+      <footer ref={footerRef} className="guide-scene guide-footer flex flex-col gap-8">
         {standing ? (
           <p className="max-w-(--guide-prose-w) text-sm leading-relaxed text-neutral-700">
             {standing.note ? <>{standing.note} </> : null}
             <FeedbackLink href={chapterIssueUrl(def)}>Have an opinion? Open an issue</FeedbackLink>
           </p>
         ) : null}
-        <nav className="flex flex-col gap-6" aria-label="Chapter">
+        <nav className="guide-continue-wrap flex flex-col gap-6" aria-label="Chapter">
           {next ? (
             <a href={hashFor(next.id)} className={CONTINUE_LINK}>
-              <span className="text-sm text-neutral-600">Next, {next.title}</span>
-              <span className="text-2xl font-semibold leading-tight tracking-tight text-balance text-neutral-900 sm:text-3xl">
+              <span className="flex items-center gap-2 text-sm font-medium text-neutral-600">
+                <span
+                  aria-hidden="true"
+                  className="flex h-7 w-7 items-center justify-center rounded-md bg-primary-light text-primary-text"
+                >
+                  <Icon type={next.icon} size="sm" />
+                </span>
+                Next, {next.title}
+              </span>
+              <span className="guide-continue-headline font-semibold tracking-tight text-balance text-neutral-900">
                 {next.headline}
               </span>
-              <span className="mt-1 inline-flex items-center gap-1 text-sm font-medium text-primary">
+              <span className="guide-continue-cta inline-flex items-center gap-1.5 text-base font-medium text-primary">
                 Continue
-                <Icon type="chevron-right" size="sm" className="shrink-0" />
+                <Icon type="chevron-right" size="sm" className="guide-continue-chevron shrink-0" />
               </span>
             </a>
           ) : null}
@@ -106,7 +112,7 @@ const ChapterPage: React.FC<ChapterPageProps> = ({ id, show, children }) => {
 };
 
 /**
- * Group the body into bands, one screen each. A component child is a feature
+ * Group the body into bands, one feature each. A component child is a feature
  * and closes the band it is in; plain markup before it is that feature's
  * lead-in. Anything after the last component is a band of its own.
  */
@@ -129,11 +135,11 @@ function bands(children: React.ReactNode): React.ReactNode[] {
 }
 
 /**
- * The continue band: the next chapter's headline, wide, with the subtle press
- * of a large target. The previous link stays small.
+ * The continue band: the next chapter's headline, large, on a card that lifts
+ * under the pointer (`guide.css`). The previous link stays small.
  */
 const CONTINUE_LINK =
-  'press-subtle flex flex-col gap-2 rounded-lg border border-neutral-200 bg-white px-6 py-6 no-underline transition-colors duration-(--dur-instant) hover:border-neutral-300 hover:bg-neutral-50 active:bg-neutral-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:px-8 sm:py-8';
+  'guide-continue press-subtle flex flex-col gap-4 rounded-2xl border border-neutral-200 bg-white px-6 py-8 no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary sm:px-10 sm:py-12';
 
 const BACK_LINK =
   'press-subtle inline-flex w-fit items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-neutral-900 hover:bg-neutral-100 active:bg-neutral-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary';

@@ -70,7 +70,7 @@ export const Verbs: React.FC = () => {
 
   return (
     <>
-      <Marker n={1} align="top">
+      <Marker n={1}>
         <HotTarget n={1}>
           <ActionBar
             ariaLabel={`Actions for ${engineering.name}`}

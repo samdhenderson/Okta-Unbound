@@ -155,7 +155,7 @@ const SelectionChapter: React.FC = () => {
               </PanelTopStrip>
             </HotTarget>
           </Marker>
-          <Marker n={2} align="top">
+          <Marker n={2}>
             <HotTarget scene="basket" n={2} {...basketScene}>
               <SelectionPane
                 basket={basket}
@@ -210,7 +210,7 @@ const SelectionChapter: React.FC = () => {
         ]}
       >
         <div className="flex flex-col gap-(--sp-rung)">
-          <Marker n={1} align="top">
+          <Marker n={1}>
             <HotTarget scene="verb" n={1} {...verbScene}>
               <VerbList
                 verbs={[...actions, groupOverlap]}
@@ -223,7 +223,7 @@ const SelectionChapter: React.FC = () => {
               />
             </HotTarget>
           </Marker>
-          <Marker n={2} align="top">
+          <Marker n={2}>
             <HotTarget scene="verb" n={2} {...verbScene}>
               <VerbList
                 verbs={[turnRulesOff, groupOverlap]}
@@ -257,7 +257,7 @@ const SelectionChapter: React.FC = () => {
         outro="The confirm quotes what was measured, never a projection: how many users will change, what values get overwritten, who already holds the value and costs no write, and which group rule reads that attribute and would move people out of a group. Then the exact cost, and one sentence on whether the change can be undone: here, from History. Once confirmed, the dialog stays with the run: Run in background sends it to the activity bar, which offers Open to bring it back and Stop to end it. The outcome lists everything that did not change, grouped by why, and offers Retry only for what a stop left unsent."
         minHeight={440}
       >
-        <Marker n={1} align="top">
+        <Marker n={1}>
           <HotTarget scene="run" n={1} {...runScene}>
             <VerbList
               verbs={[setProfileAttribute]}
@@ -308,7 +308,7 @@ const SelectionChapter: React.FC = () => {
               </PanelTopStrip>
             </HotTarget>
           </Marker>
-          <Marker n={2} align="top">
+          <Marker n={2}>
             <HotTarget scene="keep" n={2} {...keepScene}>
               <SavedCollections count={collections.length}>
                 <div className="space-y-(--sp-inline)">

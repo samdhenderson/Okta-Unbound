@@ -41,7 +41,7 @@ export const RuleList: React.FC<{ bind: Bind }> = ({ bind }) => (
   <Assemble className="flex flex-col gap-(--sp-rung)">
     {listRows.map((rule, index) =>
       index < 2 ? (
-        <Marker key={rule.id} n={index + 1} align="top">
+        <Marker key={rule.id} n={index + 1}>
           <Linked n={index + 1} bind={bind}>
             <RuleCard rule={rule} onOpenRule={noop} selected={false} onToggleSelect={noop} />
           </Linked>

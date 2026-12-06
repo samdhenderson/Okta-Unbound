@@ -1,7 +1,7 @@
 /*
  * Page layout and choreography for the user guide. Tokens only: colours come
- * from the shared theme in `sidepanel/tailwind.css`, which this file sits
- * alongside in the page's `<head>`; every duration and easing below is a motion
+ * from the shared theme in `sidepanel/tailwind.css`, which `main.tsx` imports
+ * before this file; every duration and easing below is a motion
  * token or a fraction of one. Nothing here writes a raw millisecond.
  *
  * The frame width is a deliberate 440px: the panel's floor is 360px, but most
@@ -16,16 +16,38 @@
  * inside a stage (`docs/motion.md`, the sticky stack).
  */
 :root {
-  --guide-frame-w: 440px;
+  /*
+   * The page grows with a large window. Every length the guide and the panel's
+   * own components set is in `rem`, so a fluid root size draws the whole page,
+   * frames included, larger on a large screen without a transform: 100% (the
+   * reader's own browser size) up to 1600px wide, then rising to 137.5% at
+   * 2560px. A percentage, so a reader who has asked their browser for larger
+   * text still gets it. Media queries are unaffected: their `rem` is the
+   * initial size, not this one.
+   */
+  font-size: clamp(100%, 0.375rem + 0.625vw, 137.5%);
+
+  /* The panel's width in the frame: 440px at the default size, larger with the page. */
+  --guide-frame-w: 27.5rem;
   --guide-prose-w: 34rem;
 
   /*
-   * The air between one feature and the next, and the unit every offset
-   * measured from it uses: the snap margin, and the insets the title card
-   * bleeds past its band by. It is defined here rather than only where the
-   * one screen layout switches on, because a rule outside that query reading
-   * an undefined length is a dropped declaration, not a smaller gap. Wide and
-   * tall it opens up (see the end of this file).
+   * The height of the chapter's bar (`LocalNav`), which publishes it. Every
+   * pinned piece sits under it and every link lands under it. `0px` until it
+   * has been measured, never a guess.
+   */
+  --guide-top: 0px;
+
+  /* How much scroll one beat of a scrubbed show takes. */
+  --guide-beat-len: 50svh;
+
+  /* The room the narrow strip along the bottom edge takes, safe area included. */
+  --guide-dock-reserve: 0px;
+
+  /*
+   * The air between one feature and the next, and the unit the title card's
+   * insets are measured in. Wide and tall it opens up (see the end of this
+   * file).
    */
   --guide-band-gap: 3rem;
 
@@ -66,6 +88,19 @@
   }
 }
 
+/*
+ * A framed show follows the scroll only where motion is welcome. This is the
+ * switch `useShowPlayer` reads: set, the show is a tall track the reader
+ * scrolls through; absent (reduced motion, Storybook, which loads no
+ * `guide.css`), it is one screen whose beats step on a timer or land on the
+ * still at once.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .guide-show-track {
+    --guide-scrub: 1;
+  }
+}
+
 /* Storybook's motion-off default, the same switch. */
 [data-motion='off'] {
   --guide-motion: 0;
@@ -93,10 +128,143 @@
 /* The show                                                                  */
 /* ------------------------------------------------------------------------ */
 
-/* One screen, the headline and the stage centred in it. */
-.guide-show {
-  min-height: calc(100svh - 6rem);
+/*
+ * A frameless show's screens (the overture's greeting, title card and
+ * contents) are each a screen tall, the headline centred in it: the one place
+ * the guide gives a moment the whole window.
+ */
+.guide-show:not(.guide-show-framed) {
+  min-height: calc(100svh - var(--guide-top) - var(--guide-dock-reserve));
   padding-block: 2rem;
+}
+
+/*
+ * A framed show. Unscrubbed, it is one screen: the headline beside the stage.
+ * Scrubbed (`[data-scrubbing]`, set by `useShowPlayer` when `--guide-scrub`
+ * reads 1), the track is as tall as the show has beats and the pin holds the
+ * headline and stage still while the reader scrolls through them, so the
+ * scroll is the playhead. The track's height is the pin's screen plus one
+ * beat length for every beat after the first.
+ */
+.guide-show-pin {
+  min-height: calc(100svh - var(--guide-top) - var(--guide-dock-reserve));
+  padding-block: 1.5rem;
+}
+
+.guide-show-track[data-scrubbing] {
+  height: calc(
+    100svh - var(--guide-top) - var(--guide-dock-reserve) + (var(--guide-beats) - 1) *
+      var(--guide-beat-len)
+  );
+}
+
+.guide-show-track[data-scrubbing] .guide-show-pin {
+  position: sticky;
+  top: var(--guide-top);
+  height: calc(100svh - var(--guide-top) - var(--guide-dock-reserve));
+  min-height: 0;
+}
+
+/*
+ * The pin is the headline beside the stage when the column has room for both,
+ * and the headline above the stage when it does not, the stage taking what is
+ * left. Stacked, the words step down a size so the frame keeps most of the
+ * screen, and the stage may be drawn smaller than a reader scene's would be
+ * (`--guide-fit-floor`): a show is watched, and a frame that will not shrink
+ * runs up over the headline instead.
+ */
+.guide-show-pin {
+  display: grid;
+  gap: 2rem;
+  --guide-fit-floor: 0.45;
+}
+
+@container guide (width >= 56rem) {
+  .guide-show-pin {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: stretch;
+    gap: clamp(2.5rem, 4vw, 4rem);
+  }
+}
+
+@container guide (width < 56rem) {
+  .guide-show-pin {
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 1.25rem;
+    padding-block: 1rem;
+  }
+
+  .guide-show-pin .guide-subline {
+    font-size: 1rem;
+  }
+}
+
+/* The headline column is the container its type is measured against. */
+.guide-show-words {
+  container-type: inline-size;
+}
+
+/*
+ * The scrubber under a scrubbed show's stage (`BeatScrubber`). The fill is the
+ * page's progress through the show, written per frame as `--guide-show-p` on
+ * the track; a stop is filled once its beat has been reached.
+ */
+.guide-scrubber-fill {
+  transform-origin: left center;
+  transform: scaleX(var(--guide-show-p, 0));
+}
+
+.guide-scrubber-dot {
+  border-color: var(--color-neutral-300);
+  background-color: var(--color-white);
+  transition:
+    background-color var(--dur-quick) var(--ease-standard),
+    border-color var(--dur-quick) var(--ease-standard),
+    transform var(--dur-quick) var(--ease-standard);
+}
+
+.guide-scrubber-dot[data-reached] {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary);
+}
+
+.guide-scrubber-stop[aria-current] .guide-scrubber-dot {
+  transform: scale(1.35);
+}
+
+.guide-scrubber-stop:hover .guide-scrubber-dot {
+  border-color: var(--color-primary);
+}
+
+/* The cue to scroll: there before the show moves, gone once it has. */
+.guide-scroll-cue {
+  opacity: 0;
+  transform: translateY(-0.25rem);
+  transition:
+    opacity var(--dur-move) var(--ease-standard),
+    transform var(--dur-move) var(--ease-standard);
+}
+
+.guide-show[data-show-state='waiting'] .guide-scroll-cue {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .guide-show[data-show-state='waiting'] .guide-scroll-cue-chevron {
+    animation: guide-nudge calc(var(--dur-tell) * 3) var(--ease-standard) infinite;
+  }
+}
+
+@keyframes guide-nudge {
+  0%,
+  60%,
+  100% {
+    transform: none;
+  }
+  30% {
+    transform: translateY(0.25rem);
+  }
 }
 
 /* ------------------------------------------------------------------------ */
@@ -251,6 +419,7 @@
  * frame's `offsetHeight` is its natural height however small it is drawn.
  */
 .guide-fit {
+  min-width: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -269,6 +438,26 @@
  */
 .guide-fit-start {
   justify-content: flex-start;
+}
+
+/*
+ * A frame held at its floor and still taller than its box (`useFitToView` sets
+ * `data-guide-cropped`) hangs from its top edge and fades out at the box's
+ * foot, the way a device runs off the bottom of a product shot, rather than
+ * running over the headline above it or the scrubber below.
+ */
+.guide-fit[data-guide-cropped] {
+  overflow: clip;
+  align-items: flex-start;
+  mask-image: linear-gradient(to bottom, black calc(100% - 3rem), transparent);
+}
+
+.guide-fit[data-guide-cropped] .guide-fit-inner {
+  transform-origin: top center;
+}
+
+.guide-fit-start[data-guide-cropped] .guide-fit-inner {
+  transform-origin: top left;
 }
 
 .guide-fit-start .guide-fit-inner {
@@ -363,7 +552,8 @@
  * stranded invisible. Removing the hold is what starts the cascade: an
  * animation begins when the rule that declares it first applies.
  */
-[data-show-state='waiting'] .guide-assemble [data-guide-piece] {
+/* A scrubbed show is in view from the first frame: its first pose is already drawn. */
+[data-show-state='waiting']:not(:has([data-scrubbing])) .guide-assemble [data-guide-piece] {
   opacity: 0;
   animation: none;
 }
@@ -406,21 +596,47 @@
 }
 
 /*
- * A scene below the fold holds its entrances until `useRevealOnView` clears
- * `data-held`; then heading, stage and legend play from that moment. Nothing
- * is held unless the hook set the attribute, so a scene with no observer
- * simply plays on mount.
+ * The column a chapter is read in. Wide enough for a show's headline beside
+ * its stage; on a large window the fluid root size grows it with everything
+ * else, so the page keeps its proportions rather than becoming a strip.
  */
-.guide-scene[data-held] > *,
-.guide-scene[data-held] .guide-stage,
+.guide-column {
+  max-width: 72rem;
+  container: guide / inline-size;
+}
+
+/*
+ * Air between one feature and the next. Not a screen each: the page scrolls
+ * natively and a band is as tall as what it holds.
+ */
+.guide-article,
+.guide-article-body {
+  gap: calc(var(--guide-band-gap) * 1.5);
+}
+
+/*
+ * A scene below the fold holds its legend's cascade until `useRevealOnView`
+ * clears `data-held`. Its heading and frame arrive with the scroll instead
+ * (the scroll-driven block at the end of this file), or, where the browser
+ * has no scroll timelines, on the same hold.
+ */
 .guide-scene[data-held] .guide-legend > * {
   opacity: 0;
   animation: none;
 }
 
-.guide-scene > :first-child {
-  animation: var(--animate-rise-in);
-  animation-fill-mode: backwards;
+@supports not (animation-timeline: view()) {
+  .guide-scene[data-held] > *,
+  .guide-scene[data-held] .guide-scene-figure {
+    opacity: 0;
+    animation: none;
+  }
+
+  .guide-scene > :first-child,
+  .guide-scene-figure {
+    animation: var(--animate-rise-in);
+    animation-fill-mode: backwards;
+  }
 }
 
 /*
@@ -433,6 +649,231 @@
   animation-delay: calc(
     var(--guide-t0) + var(--guide-lead-legend) + var(--guide-cascade-step) * var(--guide-i, 0)
   );
+}
+
+/* ------------------------------------------------------------------------ */
+/* A scene: heading, frame, steps                                            */
+/* ------------------------------------------------------------------------ */
+
+/*
+ * Type that grows with the window, bounded at both ends. The heading is the
+ * name of a feature, so it is set as one; the intro, steps and outro are read,
+ * so they are a step above the panel's own body size.
+ */
+.guide-scene-title {
+  font-size: clamp(1.5rem, 1.15rem + 1.1vw, 2.25rem);
+  line-height: 1.1;
+}
+
+.guide-scene-intro,
+.guide-scene-outro,
+.guide-step {
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+
+/*
+ * The heading sits directly on top of its feature. The frame and the steps
+ * share a row: wide, the panel's width and the rest; narrow, stacked.
+ */
+.guide-scene-body {
+  display: grid;
+  gap: 2rem;
+}
+
+/*
+ * Side by side once the column, not the window, has room for the frame and a
+ * readable measure of steps beside it. A window can be wide and the column
+ * still narrow (a laptop at 1024px, after the contents), and that column
+ * stacks rather than squeezing the steps to a word a line.
+ */
+@container guide (width >= 52rem) {
+  .guide-scene-body {
+    grid-template-columns: var(--guide-frame-w) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      'figure head'
+      'figure steps';
+    column-gap: clamp(2.5rem, 4vw, 5rem);
+    align-items: start;
+  }
+
+  /* The heading stands beside the frame it names, not a screen above it. */
+  .guide-scene-head {
+    grid-area: head;
+  }
+
+  .guide-scene-figure {
+    grid-area: figure;
+  }
+
+  .guide-scene-steps {
+    grid-area: steps;
+  }
+}
+
+.guide-scene-figure {
+  position: relative;
+  min-width: 0;
+}
+
+.guide-scene-fit {
+  width: 100%;
+}
+
+/* The steps. Spaced as a list until a scene is told by scrolling (below). */
+.guide-legend {
+  gap: 1.25rem;
+}
+
+.guide-step {
+  transition: color var(--dur-move) var(--ease-standard);
+}
+
+.guide-step-n {
+  background-color: var(--color-neutral-200);
+  color: var(--color-neutral-700);
+  transition:
+    background-color var(--dur-quick) var(--ease-standard),
+    color var(--dur-quick) var(--ease-standard),
+    transform var(--dur-quick) var(--ease-standard);
+}
+
+.guide-step[data-active] .guide-step-n {
+  background-color: var(--color-primary);
+  color: var(--color-white);
+  transform: scale(1.12);
+}
+
+/*
+ * While a step is being read, the others step back: by colour, never by
+ * opacity. Faded text has to stay readable on the canvas and on a narrow
+ * step's white card alike, and neutral-600 is the lightest grey that clears
+ * 4.5:1 on both; an opacity that looked the same measured 2.8:1.
+ */
+.guide-legend[data-reading] .guide-step:not([data-active]) {
+  color: var(--color-neutral-600);
+}
+
+/*
+ * Told by scrolling, the frame pinned (`data-pin="figure"`, `useSceneSteps`).
+ * The frame holds under the chapter's bar, fitted to the screen, and each step
+ * is given a stretch of scroll of its own so the reading line meets them one
+ * at a time. The first step starts level with the frame's middle and the last
+ * leaves room to reach the line before the frame lets go.
+ */
+.guide-scene[data-pin='figure'] .guide-scene-figure {
+  position: sticky;
+  top: calc(var(--guide-top) + 1rem);
+  z-index: 1;
+}
+
+.guide-scene[data-pin='figure'] .guide-scene-fit {
+  height: calc(100svh - var(--guide-top) - var(--guide-dock-reserve) - 2rem);
+  align-items: flex-start;
+}
+
+/* A pinned frame hangs from its top edge, level with the heading beside it. */
+.guide-scene[data-pin='figure'] .guide-scene-fit .guide-fit-inner {
+  transform-origin: top center;
+}
+
+.guide-scene[data-pin='figure'] .guide-legend {
+  gap: 0;
+  padding-block: 4svh 6svh;
+}
+
+.guide-scene[data-pin='figure'] .guide-step {
+  min-height: 36svh;
+}
+
+/*
+ * Wide, a frame too tall to pin at a readable size scrolls instead, and the
+ * steps hold still beside it (`data-pin="steps"`).
+ */
+.guide-scene[data-pin='steps'] .guide-scene-steps {
+  position: sticky;
+  top: calc(var(--guide-top) + 2rem);
+}
+
+/*
+ * Narrow and pinned, the frame takes the top half of the screen and the steps
+ * pass under it, each on a card so it reads over whatever it crosses. The
+ * frame stands on the canvas, fading at its foot, so a step slides beneath it
+ * rather than through it.
+ */
+@container guide (width < 52rem) {
+  .guide-scene[data-pin='figure'] .guide-scene-figure {
+    top: var(--guide-top);
+    padding-block: 0.75rem 1.5rem;
+    background: linear-gradient(
+      to bottom,
+      var(--color-canvas) calc(100% - 1.5rem),
+      color-mix(in oklab, var(--color-canvas) 0%, transparent)
+    );
+  }
+
+  .guide-scene[data-pin='figure'] .guide-scene-fit {
+    height: 50svh;
+  }
+
+  .guide-scene[data-pin='figure'] .guide-legend {
+    padding-block: 4svh 8svh;
+  }
+
+  .guide-scene[data-pin='figure'] .guide-step {
+    min-height: 34svh;
+  }
+
+  .guide-scene[data-pin='figure'] .guide-step-text {
+    border-radius: var(--radius-lg);
+    background-color: var(--color-white);
+    padding: 0.875rem 1rem;
+    box-shadow:
+      0 1px 2px color-mix(in oklab, var(--color-neutral-900) 6%, transparent),
+      0 8px 24px -12px color-mix(in oklab, var(--color-neutral-900) 16%, transparent);
+  }
+}
+
+/* ------------------------------------------------------------------------ */
+/* The spotlight                                                             */
+/* ------------------------------------------------------------------------ */
+
+/*
+ * The step being read lights its spot in the frame (`Spotlight`): a ring
+ * around it, and the canvas laid over the rest of the frame at partial
+ * strength. The overlay is clipped to the frame, so the dimming never reaches
+ * the page around it, and it never takes a pointer. The hole travels between
+ * spots on the travel token, so the eye is carried to the next thing.
+ */
+.guide-spotlight {
+  position: absolute;
+  z-index: 2;
+  overflow: hidden;
+  border-radius: var(--radius-lg);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--dur-move) var(--ease-standard);
+}
+
+.guide-spotlight[data-on] {
+  opacity: 1;
+}
+
+.guide-spotlight-hole {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: var(--radius-md);
+  transform: translate(var(--hole-x, 0), var(--hole-y, 0));
+  box-shadow:
+    0 0 0 2px var(--color-primary),
+    0 0 0 6px color-mix(in oklab, var(--color-primary) 18%, transparent),
+    0 0 0 200vmax color-mix(in oklab, var(--color-canvas) 42%, transparent);
+  transition:
+    transform var(--dur-travel) var(--ease-standard),
+    width var(--dur-travel) var(--ease-standard),
+    height var(--dur-travel) var(--ease-standard);
 }
 
 /* ------------------------------------------------------------------------ */
@@ -491,6 +932,14 @@
    * `index.html` is what makes the inset a real number; without it this is the
    * step alone, which is the old behaviour.
    */
+  /*
+   * What the strip covers at the foot of the screen, which a pinned piece of
+   * the page leaves free so its own foot is never under the strip.
+   */
+  :root {
+    --guide-dock-reserve: calc(4.25rem + env(safe-area-inset-bottom, 0px));
+  }
+
   .guide-dock {
     bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
     background-color: color-mix(in oklab, var(--color-white) 72%, transparent);
@@ -560,22 +1009,40 @@
 }
 
 /* ------------------------------------------------------------------------ */
-/* One feature at a time                                                     */
+/* Scrolling                                                                 */
 /* ------------------------------------------------------------------------ */
 
 /*
- * Air above anything the page scrolls to, at every width. The snap below is one
- * caller and it is wide only; the other is the dock's feature links, which
- * `scrollIntoView` to a scene whatever the window is, and a heading taken to the
- * top of the viewport with nothing above it reads as cut off rather than arrived
- * at. `scroll-margin` is what both callers honour, so the offset is stated once
- * here rather than twice.
+ * The page scrolls natively, on every device the same way: nothing takes the
+ * wheel, the trackpad or the keys (`docs/adr/0033-the-guide-scrolls-natively.md`).
+ * Motion follows the scroll. A show is a tall track the reader scrolls through,
+ * a scene with several steps pins one half while the other passes, and the
+ * entrances below are tied to how far into view a piece has come.
+ *
+ * Everything the page scrolls to lands under the chapter's bar with air above
+ * it, on a `scroll-margin-top` from the bar's measured height.
  */
+html {
+  background-color: var(--color-canvas);
+}
+
+/*
+ * Not `scroll-padding` on the root: that would cover the sticky bar itself, and
+ * the browser scrolls a focused link in a covered region "into view", so
+ * tabbing through the bar would walk the page backwards. A margin on what is
+ * scrolled to says the same thing without counting the bar as hidden. The foot
+ * keeps clear of the narrow dock the same way.
+ */
+.guide-column :where(*) {
+  scroll-margin-top: calc(var(--guide-top) + 1rem);
+  scroll-margin-bottom: calc(var(--guide-dock-reserve) + 1rem);
+}
+
 .guide-show,
 .guide-band,
 .guide-scene,
 .guide-article > footer {
-  scroll-margin-top: calc(var(--guide-band-gap) / 2);
+  scroll-margin-top: calc(var(--guide-top) + 1rem);
 }
 
 /*
@@ -587,127 +1054,289 @@ body {
   overflow-x: clip;
 }
 
-/*
- * Wide and tall, a chapter is a stack of screens: the show, each band of the
- * body, and the continue footer, each sized to the viewport less the gap
- * between them, so a feature is whole on arrival and gone before the next one
- * lands. Scrolling settles on a feature, always: the snap is `mandatory`, so
- * the page never comes to rest between two of them and never waits until it is
- * close enough before it moves.
- *
- * That is only safe because the whole chapter is snap points. A band is a
- * feature with the prose that introduces it (`ChapterPage.bands`), so there is
- * nothing between two snap points to be stranded in, and a reader never lands
- * on a lone connective sentence with the feature it introduces off screen. A
- * block taller than the viewport is reachable by the same rule the spec gives:
- * a snap area larger than the snapport can be rested at any position that keeps
- * it covering the snapport, so a long list is still scrolled through a line at
- * a time.
- *
- * `start`, with half the gap as the scroll margin: a band sized to the viewport
- * less that gap then comes to rest centred, and an oversized block comes to
- * rest at its top, where reading starts.
- *
- * Everything here is one query, because every part of it depends on the others.
- * Two conditions open it:
- *
- * - **Width.** Narrow, a scene stacks its frame above its legend and the bands
- *   flow, so one feature per screen is not in force and the snap would have
- *   nothing to align to. Bands of arbitrary height that are still mandatory
- *   snap targets is the shape that takes a flick on a touch screen and returns
- *   it to where it started, which reads to a reader as a page that will not
- *   scroll. So narrow does not snap at all.
- * - **Height.** A short window cannot hold a feature in a screen, and a band
- *   sized to one anyway overflows the room it was given. Below this floor the
- *   bands flow, the same as narrow.
- *
- * `scroll-snap-stop: always` keeps a fast flick from carrying past a feature.
- * Measured in Chrome at 1440x900, with or without it one gesture moves exactly
- * one band; what it adds is the guarantee for the gesture that would otherwise
- * cross two.
- *
- * **This query is also read by JS, and it is the only place the boundary is
- * stated.** `shell/useSectionStepping` asks the root element for its computed
- * `scroll-snap-type` and does nothing at all when it reads `none`, so narrow and
- * short windows keep the free scrolling above without a second copy of these
- * conditions in a script that could drift from them.
- *
- * The snap itself stays on under that stepping rather than being replaced by it.
- * What the browser gets wrong is only which point it picks at the end of a
- * gesture: nearest, on a page whose points are a screen apart, means a gesture
- * has to cross half a screen in one go or be pulled back where it started. The
- * stepping intercepts the gestures it handles and scrolls to a position from this
- * same rule, so the two never disagree; everything it does not touch, a scrollbar
- * drag and find in page and a `scrollIntoView` from the dock, is still snapped
- * here.
- */
 @media (width >= 64rem) and (height >= 44rem) {
   :root {
     --guide-band-gap: 5rem;
   }
+}
 
-  html {
-    scroll-snap-type: y mandatory;
+/* ------------------------------------------------------------------------ */
+/* The chapter's bar                                                         */
+/* ------------------------------------------------------------------------ */
+
+/*
+ * Sticky at the top of the reading column, frosted over the chapter scrolling
+ * under it (`LocalNav`). It bleeds to the column's edges so the frost spans the
+ * whole column rather than a box inside it, by the same amount `guide-main`
+ * pads.
+ */
+.guide-localnav {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  margin-inline: -1.25rem;
+  padding-inline: 1.25rem;
+  background-color: color-mix(in oklab, var(--color-canvas) 80%, transparent);
+  backdrop-filter: saturate(1.8) blur(16px);
+  border-bottom: 1px solid color-mix(in oklab, var(--color-neutral-300) 60%, transparent);
+  transition:
+    opacity var(--dur-move) var(--ease-standard),
+    transform var(--dur-move) var(--ease-standard);
+}
+
+@media (width >= 40rem) {
+  .guide-localnav {
+    margin-inline: -2.5rem;
+    padding-inline: 2.5rem;
   }
+}
 
-  .guide-show,
-  .guide-band,
-  .guide-article > footer {
-    scroll-snap-align: start;
-    scroll-snap-stop: always;
+@media (width >= 64rem) {
+  .guide-localnav {
+    margin-inline: -3rem;
+    padding-inline: 3rem;
   }
+}
 
-  .guide-article,
-  .guide-article-body {
-    gap: var(--guide-band-gap);
+/* The page's progress along the bar's foot. */
+.guide-localnav-progress {
+  position: absolute;
+  inset-inline: 0;
+  bottom: -1px;
+  height: 2px;
+  background-color: var(--color-primary);
+  transform-origin: left center;
+  transform: scaleX(var(--guide-page-p, 0));
+}
+
+/* One line of sections; past the column's width it scrolls sideways, faded at the ends. */
+.guide-localnav-list {
+  overflow-x: auto;
+  scrollbar-width: none;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black 0.75rem,
+    black calc(100% - 1.5rem),
+    transparent
+  );
+  padding-inline: 0.5rem;
+}
+
+.guide-localnav-list::-webkit-scrollbar {
+  display: none;
+}
+
+.guide-localnav-list > li {
+  animation: var(--animate-rise-in);
+  animation-fill-mode: backwards;
+  animation-delay: calc(var(--guide-cascade-step) * var(--guide-i, 0));
+}
+
+.guide-localnav-link {
+  display: block;
+  color: var(--color-neutral-600);
+}
+
+.guide-localnav-link:hover {
+  color: var(--color-neutral-900);
+  background-color: color-mix(in oklab, var(--color-neutral-900) 6%, transparent);
+}
+
+/* Lit by colour and ground, never weight: a bolder label widens and shoves the chips after it. */
+.guide-localnav-link[aria-current] {
+  color: var(--color-neutral-900);
+  background-color: var(--color-white);
+  box-shadow: 0 0 0 1px var(--color-neutral-200);
+}
+
+/* The overture plays on a bare screen: the bar arrives with the dock. */
+[data-guide-overture]:has(.guide-dock[data-held]) .guide-localnav {
+  opacity: 0;
+  transform: translateY(-100%);
+  pointer-events: none;
+}
+
+/* ------------------------------------------------------------------------ */
+/* The continue band                                                         */
+/* ------------------------------------------------------------------------ */
+
+.guide-footer {
+  padding-block: 2rem 4rem;
+}
+
+.guide-continue {
+  box-shadow:
+    0 1px 2px color-mix(in oklab, var(--color-neutral-900) 4%, transparent),
+    0 12px 32px -20px color-mix(in oklab, var(--color-neutral-900) 20%, transparent);
+  transition:
+    transform var(--dur-move) var(--ease-standard),
+    box-shadow var(--dur-move) var(--ease-standard),
+    border-color var(--dur-instant) var(--ease-standard);
+}
+
+.guide-continue:hover {
+  transform: translateY(-0.25rem);
+  border-color: var(--color-neutral-300);
+  box-shadow:
+    0 1px 2px color-mix(in oklab, var(--color-neutral-900) 6%, transparent),
+    0 28px 56px -28px color-mix(in oklab, var(--color-neutral-900) 30%, transparent);
+}
+
+.guide-continue-headline {
+  font-size: clamp(1.75rem, 1rem + 2.4vw, 3.25rem);
+  line-height: 1.05;
+}
+
+.guide-continue-chevron {
+  transition: transform var(--dur-quick) var(--ease-standard);
+}
+
+.guide-continue:hover .guide-continue-chevron {
+  transform: translateX(0.25rem);
+}
+
+/* ------------------------------------------------------------------------ */
+/* Headlines                                                                 */
+/* ------------------------------------------------------------------------ */
+
+/*
+ * Bounded by the column the headline stands in (`cqi`, the show's words
+ * column) and by the window's height (`svh`), so a narrow column is not one
+ * word a line and a short screen does not lose the last line.
+ */
+.guide-headline-chapter {
+  font-size: clamp(2.25rem, min(11cqi, 8.5svh), 4.75rem);
+}
+
+.guide-headline-hero {
+  font-size: clamp(2.75rem, min(13cqi, 10svh), 6rem);
+}
+
+/* ------------------------------------------------------------------------ */
+/* Arriving with the scroll                                                  */
+/* ------------------------------------------------------------------------ */
+
+/*
+ * Where the browser has scroll timelines, a scene's heading and frame arrive
+ * as they are scrolled into view and leave the same way back: their progress
+ * is how far into the viewport they have come, not a clock, so nothing plays
+ * before it is seen and nothing is spent by the time the reader gets there.
+ * Every range ends inside `entry`, never in `cover`: the last piece on a page
+ * can always come fully into view but can never be scrolled to cover the
+ * screen, and a range that ends past what the page can reach leaves that
+ * piece half drawn for good.
+ *
+ * Only on the guide page itself (`data-guide-page`, set by `main.tsx` on the
+ * root), and never under `data-motion="off"`: Storybook renders these same
+ * chapters in a frame nobody scrolls, and a piece held at its first pose until
+ * it is scrolled to is a piece no play can see.
+ *
+ * Translation only on the figure, never scale: the spotlight is measured
+ * against the frame, and a scaled ancestor would put the ring off its target
+ * for the length of the entrance.
+ */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    .guide-scene .guide-stage {
+      animation: none;
+    }
+
+    [data-guide-page] .guide-scene-head:not([data-motion='off'] *) {
+      animation: guide-scroll-rise linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 70%;
+    }
+
+    [data-guide-page] .guide-scene-figure:not([data-motion='off'] *) {
+      animation: guide-scroll-lift linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 80%;
+    }
+
+    [data-guide-page] .guide-continue-wrap:not([data-motion='off'] *) {
+      animation: guide-scroll-swell linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 90%;
+    }
   }
+}
 
-  /*
-   * A floor, never a fixed height. A band that is handed exactly one screen and
-   * holds more than fits would overflow a centred column out of both ends, and
-   * the end that leaves first is the top, taking the heading with it. With a
-   * floor the band grows downward instead and the heading stays where it was
-   * written.
-   */
-  .guide-show,
-  .guide-band,
-  .guide-article > footer {
-    min-height: calc(100svh - var(--guide-band-gap));
-    justify-content: center;
+@keyframes guide-scroll-rise {
+  from {
+    opacity: 0;
+    transform: translateY(2rem);
   }
-
-  /* The scene takes what the band's lead-in leaves, so its frame is fitted to
-     the room that is actually left rather than to the whole screen. */
-  .guide-band > .guide-scene {
-    flex: 1 1 auto;
-    min-height: 0;
-    justify-content: center;
+  to {
+    opacity: 1;
+    transform: none;
   }
+}
 
-  /*
-   * The heading and its intro are what `min-height: 0` above would compress
-   * first, and they are the one part of a scene a reader has to have. The
-   * frame below them is the part that gives, which is what `FitBox` is for.
-   */
-  .guide-scene > :first-child {
-    flex: none;
+@keyframes guide-scroll-lift {
+  from {
+    opacity: 0;
+    translate: 0 4rem;
   }
-
-  /*
-   * A band's own padding, kept rather than zeroed. `box-sizing: border-box` is
-   * already on everything, so padding inside a band whose floor is the viewport
-   * less the gap costs the one screen pitch nothing: it is breathing room at the
-   * top and bottom of a feature, taken out of the band's own height.
-   */
-  .guide-show,
-  .guide-scene {
-    padding-block: 1.5rem;
+  to {
+    opacity: 1;
+    translate: none;
   }
+}
 
-  /* Except the screen the contents stand on: a column that runs edge to edge
-     of the viewport reads as cropped, so it keeps a margin to be whole in. */
-  .guide-show-pieces {
-    padding-block: 2.5rem;
+@keyframes guide-scroll-swell {
+  from {
+    opacity: 0;
+    transform: translateY(3rem) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* ------------------------------------------------------------------------ */
+/* Between chapters                                                          */
+/* ------------------------------------------------------------------------ */
+
+/*
+ * A chapter change is a page transition (`useHashRoute`): the old chapter
+ * lifts away and the new one rises in. The contents are named on their own so
+ * the browser holds them still across it rather than fading them with the page.
+ */
+.guide-dock {
+  view-transition-name: guide-dock;
+}
+
+.guide-column {
+  view-transition-name: guide-chapter;
+}
+
+/* The page around the chapter holds still: no white cross-fade behind it. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+
+::view-transition-old(guide-chapter) {
+  animation: guide-chapter-out var(--dur-move) var(--ease-exit) both;
+}
+
+::view-transition-new(guide-chapter) {
+  animation: guide-chapter-in var(--dur-travel) var(--ease-entrance) both;
+}
+
+@keyframes guide-chapter-out {
+  to {
+    opacity: 0;
+    transform: translateY(-1.5rem) scale(0.985);
+  }
+}
+
+@keyframes guide-chapter-in {
+  from {
+    opacity: 0;
+    transform: translateY(2.5rem);
   }
 }
 
@@ -740,4 +1369,68 @@ body {
   backdrop-filter: none;
   align-items: flex-start;
   padding-top: 2.5rem;
+}
+
+/* ------------------------------------------------------------------------ */
+/* Skip link                                                                 */
+/* ------------------------------------------------------------------------ */
+
+.guide-skip {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 60;
+  padding: 0.5rem 1rem;
+  border-radius: var(--radius-md);
+  background-color: var(--color-white);
+  color: var(--color-primary-text);
+  font-size: 0.875rem;
+  font-weight: 500;
+  box-shadow: 0 0 0 2px var(--color-primary);
+  transform: translateY(-200%);
+}
+
+.guide-skip:focus-visible {
+  transform: none;
+}
+
+/* ------------------------------------------------------------------------ */
+/* Forced colours                                                            */
+/* ------------------------------------------------------------------------ */
+
+/*
+ * Forced colours drop box shadows and backgrounds, which is everything the
+ * spotlight, the lit step, the scrubber and the current links are drawn with.
+ * Each gets a system-colour outline or border instead, and the dim goes: a
+ * ring is enough when the palette is the reader's own.
+ */
+@media (forced-colors: active) {
+  .guide-spotlight-hole {
+    box-shadow: none;
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  .guide-step[data-active] .guide-step-n {
+    forced-color-adjust: none;
+    background-color: Highlight;
+    color: HighlightText;
+  }
+
+  .guide-scrubber-fill {
+    forced-color-adjust: none;
+    background-color: Highlight;
+  }
+
+  .guide-scrubber-dot[data-reached] {
+    forced-color-adjust: none;
+    background-color: Highlight;
+    border-color: Highlight;
+  }
+
+  .guide-localnav-link[aria-current],
+  .guide-dock [aria-current] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
 }
