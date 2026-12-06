@@ -37,7 +37,7 @@ unrecoverable value, never for an ordinary cancel.
 These are non-modal: no trap, no `aria-modal`, no backdrop. They render below their row in
 the page flow, so the panel's scroller (its one scrolling region) never clips them. Focus moves in on open;
 **Escape**, a pointer-down outside, or tabbing out closes, and Escape and running an option
-return focus to the trigger. Disabled options stay visible, with their reason as the
+return focus to the trigger. `AnchoredPanel` follows the same close and focus rules for a panel that floats beside its opener. Disabled options stay visible, with their reason as the
 accessible description. Contracts: [component-primitives.md](./component-primitives.md).
 Tabs use the shared `Tabs` (`tablist`/`tab`/`tabpanel` roles, `aria-selected`,
 `aria-controls`, roving `tabIndex` (only the selected tab takes Tab), arrow keys).

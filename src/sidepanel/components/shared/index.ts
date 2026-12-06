@@ -60,6 +60,7 @@ export { useSelectMode, useSelectModeScope } from './selectMode';
 export { default as ScrollableList } from './ScrollableList';
 export { default as SearchDropdown } from './SearchDropdown';
 export { default as Popover } from './Popover';
+export { default as AnchoredPanel } from './AnchoredPanel';
 export { default as Menu } from './Menu';
 export { default as MenuButton } from './MenuButton';
 export { default as ValueChip } from './ValueChip';

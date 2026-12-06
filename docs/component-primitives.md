@@ -325,7 +325,8 @@ The multi-line sibling of `Input` (`onChange` receives the string). Each capabil
 The two **in-flow overlays** render as an ordinary block directly below the row that opened them, never
 portalled or absolutely positioned, because the side panel's scroller (its one scrolling region) and a `Modal` body's
 `overflow-y-auto` clip anything that floats past them. One overlay is absolute on purpose: Home's foot-chip panel (`home/spine/SubjectPopover`) opens
-beside the chip, because opening in flow would move the rows the chip must never move.
+beside the chip, because opening in flow would move the rows the chip must never move. It is built on `AnchoredPanel`, the shared
+non-modal dialog for a few facts and buttons beside their opener.
 
 Both close three ways (`shared/useDismissable`): **Escape** (stopped there, so an enclosing `Modal` stays
 open), a **pointer-down outside** (the trigger counts as inside, so a toggle never closes then reopens),

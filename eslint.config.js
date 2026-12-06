@@ -32,7 +32,7 @@ const RAW_CONTROL = {
 const HAND_DIALOG = {
   selector: "JSXAttribute[name.name='role'][value.value='dialog']",
   message:
-    'Use the shared Modal or Popover, which carry the dialog contract. See docs/ux-guidelines.md.',
+    'Use the shared Modal, Popover or AnchoredPanel, which carry the dialog contract. See docs/ux-guidelines.md.',
 };
 const restrict = (...selectors) => ({ 'no-restricted-syntax': ['error', ...selectors] });
 
@@ -49,7 +49,6 @@ const RAW_CONTROL_EXCEPTIONS = [
   'src/sidepanel/components/users/UserSearchResults.tsx',
   'src/sidepanel/components/users/comparison/ComparisonOverviewTab.tsx',
 ];
-const HAND_DIALOG_EXCEPTIONS = ['src/sidepanel/components/home/spine/SubjectPopover.tsx'];
 
 export default [
   {
@@ -178,10 +177,6 @@ export default [
   {
     files: RAW_CONTROL_EXCEPTIONS,
     rules: restrict(SCHEDULER_BYPASS, FAN_OUT, HAND_DIALOG),
-  },
-  {
-    files: HAND_DIALOG_EXCEPTIONS,
-    rules: restrict(SCHEDULER_BYPASS, FAN_OUT, RAW_CONTROL),
   },
   // Grandfathered holders of raw `chrome.tabs.sendMessage` (see the guard above).
   // Sanctioned (keeps raw access): apiScheduler.ts (the rate-limited path's own
