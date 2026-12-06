@@ -9,10 +9,9 @@
  * - Where the question has two possible answers, both sentences live in the code, and the
  *   one shown is chosen by the constant. Flipping a constant is the whole change once a fact
  *   is verified; no sentence moves.
- * - A fact Okta documents says so and cites the source; the rest are pending a live-org
- *   check and say which question settles them.
- * - Both copy variants stay in the code behind every flag either way, so a live result that
- *   contradicts the docs is a one-value change.
+ * - Each fact names its source: Okta's documentation, or a check in a live org.
+ * - Both copy variants stay in the code behind every flag, so a result that contradicts a
+ *   source is a one-value change.
  *
  * @see docs/claims.md
  */
@@ -38,27 +37,21 @@ export const RULE_TARGET_FACTS = {
    * Deleting a rule with `removeUsers` omitted keeps the people it added in
    * their groups.
    *
-   * Pending a live-org check. Picks the retire copy.
+   * Documented by Okta: `removeUsers` on `DELETE /api/v1/groups/rules/{ruleId}` is a
+   * Boolean that defaults to `false`, "If set to true, removes users from groups
+   * assigned by this rule" (okta-management-openapi-spec; see the `okta-api` skill,
+   * `references/groups-and-rules.md`). Picks the retire copy.
    */
   deleteKeepsMembers: true,
   /**
    * Okta refuses a second rule with an existing rule's name, so a rename can
    * collide.
    *
-   * Pending a live-org check. Gates the `name-taken` check in
-   * `planTargetEdit`: when `false`, a duplicate name is not a block.
+   * Confirmed by the owner in a live org on 2026-12-06, along with Okta comparing
+   * names without regard to case. Gates the `name-taken`
+   * check in `planTargetEdit`: when `false`, a duplicate name is not a block.
    */
   namesAreUnique: true,
-  /**
-   * `PUT /api/v1/groups/rules/{id}` replaces the rule, so its body must carry
-   * the whole rule (name, type, conditions, actions), not only the changed
-   * groups.
-   *
-   * Pending a live-org check. `planTargetEdit` builds the full
-   * body from the freshly re-read rule either way; a full body is accepted under
-   * both answers, so this flag documents the choice rather than gating it.
-   */
-  putRequiresFullBody: true,
 } as const;
 
 /** The type of {@link RULE_TARGET_FACTS}, for a story or test that varies one. */
@@ -77,12 +70,12 @@ export function removalConsequence(
 ): string {
   return facts.removalKeepsMembers
     ? `People this rule added to ${groupName} stay in ${groupName}.`
-    : `People this rule added to ${groupName} are removed from ${groupName}.`;
+    : `People this rule added to ${groupName} are removed from ${groupName} once the rule is active.`;
 }
 
 /**
  * The consequence line for a group being **added** to a rule's targets. One
- * variant: adding a target is not one of the pending facts.
+ * variant: adding a target is not one of the facts above.
  *
  * @param groupName - The group's display name.
  */

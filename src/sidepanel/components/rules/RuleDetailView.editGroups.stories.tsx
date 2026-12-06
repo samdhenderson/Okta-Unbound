@@ -142,7 +142,7 @@ export const Confirm: Story = {
     await expect(body.getByRole('dialog', { name: 'Edit target groups' })).toBeVisible();
     await expect(
       body.getByText(
-        'Contractors — People this rule added to Contractors are removed from Contractors.',
+        'Contractors — People this rule added to Contractors are removed from Contractors once the rule is active.',
       ),
     ).toBeInTheDocument();
     await expect(

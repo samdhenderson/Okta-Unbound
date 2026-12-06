@@ -241,7 +241,7 @@ describe('editRuleConditionVerb — preflight', () => {
 
     expect(preflight.refusal).toBeUndefined();
     expect(preflight.lines).toContain(
-      `${OPS} — People this rule added to ${OPS} are removed from ${OPS}.`,
+      `${OPS} — People this rule added to ${OPS} are removed from ${OPS} once the rule is active.`,
     );
     expect(preflight.lines).toContain(
       'Admin roles on Engineering Managers: not checked. Okta refused this session’s read of the group’s roles (403).',

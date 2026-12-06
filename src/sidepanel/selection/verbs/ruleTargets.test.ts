@@ -134,7 +134,7 @@ describe('editRuleTargetsVerb — preflight', () => {
     expect(preflight.cost).toEqual({ requests: 4, writes: 1 });
     expect(preflight.lines).toEqual([
       'Engineering Managers — Everyone this rule matches will be added to Engineering Managers.',
-      'Contractors — People this rule added to Contractors are removed from Contractors.',
+      'Contractors — People this rule added to Contractors are removed from Contractors once the rule is active.',
       expect.stringMatching(/^This rule is deactivated while its groups are saved/),
     ]);
   });
@@ -295,7 +295,7 @@ describe('undoRuleTargetsVerb', () => {
     expect(preflight.cost).toEqual({ requests: 4, writes: 1 });
     expect(preflight.lines.slice(0, 2)).toEqual([
       'Contractors — Everyone this rule matches will be added to Contractors.',
-      'Engineering Managers — People this rule added to Engineering Managers are removed from Engineering Managers.',
+      'Engineering Managers — People this rule added to Engineering Managers are removed from Engineering Managers once the rule is active.',
     ]);
   });
 

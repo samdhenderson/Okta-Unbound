@@ -140,7 +140,9 @@ export const StagedDiff: Story = {
     await expect(canvas.getByText('Added')).toBeInTheDocument();
     await expect(canvas.getByText('Removed')).toBeInTheDocument();
     await expect(
-      canvas.getByText('People this rule added to Contractors are removed from Contractors.'),
+      canvas.getByText(
+        'People this rule added to Contractors are removed from Contractors once the rule is active.',
+      ),
     ).toBeInTheDocument();
     await expect(
       canvas.getByText('Groups after this change: 2 · 1 added, 1 removed'),

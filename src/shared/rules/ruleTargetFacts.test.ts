@@ -1,6 +1,6 @@
 /**
  * @module shared/rules/ruleTargetFacts.test
- * @description Pins that each pending Okta fact picks its copy variant: both
+ * @description Pins that each Okta fact picks its copy variant: both
  * sentences exist, and the flag — not the phrasing — chooses between them.
  */
 
@@ -22,7 +22,9 @@ describe('removalConsequence', () => {
   it('says members are removed while removal does not keep them', () => {
     expect(
       removalConsequence('Engineering', { ...RULE_TARGET_FACTS, removalKeepsMembers: false }),
-    ).toBe('People this rule added to Engineering are removed from Engineering.');
+    ).toBe(
+      'People this rule added to Engineering are removed from Engineering once the rule is active.',
+    );
   });
 });
 
