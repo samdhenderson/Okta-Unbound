@@ -48,7 +48,7 @@ const GroupAppRow: React.FC<GroupAppRowProps> = ({ row, expanded, onToggle, okta
   return (
     <ListRow
       as="li"
-      density="compact"
+      density="row"
       dataAttributes={{ 'data-app-id': row.id }}
       body={
         /* `.disclose` animates `grid-template-rows` between 0fr and 1fr, so the

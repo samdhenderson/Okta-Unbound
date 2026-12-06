@@ -58,7 +58,7 @@ const JumpResultRow: React.FC<JumpResultRowProps> = ({ result, onSelect, oktaOri
   return (
     <ListRow
       as={onSelect ? 'button' : 'div'}
-      density="comfortable"
+      density="card"
       onClick={onSelect ? () => onSelect(result) : undefined}
       ariaLabel={onSelect ? `${result.name} — open in ${destinationLabel(result.kind)}` : undefined}
     >

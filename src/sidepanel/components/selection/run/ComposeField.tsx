@@ -69,7 +69,7 @@ const ComposeField: React.FC<ComposeFieldProps> = ({ field, value, onChange }) =
               role="radio"
               ariaChecked={option.value === value}
               state={option.value === value ? 'selected' : 'default'}
-              density="compact"
+              density="row"
               onClick={() => onChange(option.value)}
             >
               <span className="flex items-baseline justify-between gap-(--sp-inline)">

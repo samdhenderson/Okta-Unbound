@@ -52,7 +52,7 @@ interface PinRowProps {
 /** One pin: its kind, its name, and Unpin. The row opens it when it can. */
 const PinRow: React.FC<PinRowProps> = ({ pin, onOpen, onUnpin }) => {
   return (
-    <ListRow density="compact" className="relative">
+    <ListRow density="row" className="relative">
       {onOpen && <StretchedButton label={`Open ${pin.name}`} onClick={onOpen} />}
       <div className="flex min-w-0 items-center gap-2">
         <Icon type={KIND_ICON[pin.kind]} size="sm" className="shrink-0 text-neutral-500" />

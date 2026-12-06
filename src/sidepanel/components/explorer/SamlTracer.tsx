@@ -207,7 +207,7 @@ const SamlTracer: React.FC<SamlTracerProps> = ({
           <ul className="space-y-1">
             {appMatches.map((app) => (
               <li key={app.id}>
-                <ListRow as="button" density="compact" onClick={() => void fetchFromApp(app.id)}>
+                <ListRow as="button" density="row" onClick={() => void fetchFromApp(app.id)}>
                   <div className="flex w-full items-center justify-between gap-2">
                     <span className="truncate text-sm text-neutral-900">{app.name}</span>
                     {app.secondary && (

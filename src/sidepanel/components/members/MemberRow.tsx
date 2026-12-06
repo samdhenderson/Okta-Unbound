@@ -4,7 +4,7 @@
  * tags, and a disclosure explaining the member.
  *
  * @remarks
- * - Memoized for large lists. The card is shared `ListRow` at `compact` density. The row is
+ * - Memoized for large lists. The card is shared `ListRow` at `row` density. The row is
  *   not a link, because a disclosure chevron or a remove control inside an anchor is axe's
  *   `nested-interactive`. The Admin Console deep link lives inside the disclosure.
  * - The disclosure composes `users/` components (source line, attributed rules, clause
@@ -125,7 +125,7 @@ const MemberRow: React.FC<MemberRowProps> = ({
 
   return (
     <ListRow
-      density="compact"
+      density="row"
       state={selected ? 'selected' : 'default'}
       selection={
         onToggleSelect

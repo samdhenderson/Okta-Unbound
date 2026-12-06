@@ -6,16 +6,14 @@
 import type React from 'react';
 
 /**
- * Row padding. `compact` is a dense scanning list (`GroupListItem`, `MemberRow`);
- * `comfortable` is a rich card with badges and a meta line (`AppListItem`,
- * `RuleCard`).
+ * Row padding, named for the spacing role it resolves to. `row` is a dense scanning
+ * list (`GroupListItem`, `MemberRow`) on `--sp-row-y`/`--sp-row-x`; `card` is a rich
+ * card with badges and a meta line (`AppListItem`, `RuleCard`) on `--sp-card`.
  *
- * This is a **content-density** selector, not a width one: it composes with the
- * `--sp-*` spacing system rather than competing with it. `compact` resolves to
- * the row role (`--sp-row-y`/`--sp-row-x`), `comfortable` to the card role
- * (`--sp-card`), so both still move together as the panel resizes.
+ * The values are not the panel's width scopes (`compact`, `default`, `comfortable` in
+ * `docs/design-system.md`): both paddings still move with the panel as it resizes.
  */
-export type ListRowDensity = 'compact' | 'comfortable';
+export type ListRowDensity = 'row' | 'card';
 
 /**
  * Resting appearance.
@@ -64,7 +62,7 @@ export interface ListRowSelection {
 export interface ListRowProps {
   /** The row's content, owned by the feature, not by this component. */
   children: React.ReactNode;
-  /** Padding scale. Defaults to `comfortable`. */
+  /** Padding scale. Defaults to `card`. */
   density?: ListRowDensity;
   /**
    * `card` (default): the row is its own bordered card. `flush`: one of several

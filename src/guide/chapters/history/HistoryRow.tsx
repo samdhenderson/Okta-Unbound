@@ -102,7 +102,7 @@ const HistoryRow: React.FC<HistoryRowProps> = ({ action, isExpanded, onToggle, o
 
   return (
     <ListRow
-      density="compact"
+      density="row"
       body={
         <div
           id={disclosureId}

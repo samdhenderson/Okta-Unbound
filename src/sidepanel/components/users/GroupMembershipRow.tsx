@@ -112,7 +112,7 @@ const GroupMembershipRow: React.FC<GroupMembershipRowProps> = ({
 
   return (
     <ListRow
-      density="compact"
+      density="row"
       state={isCurrentGroup ? 'highlighted' : selected ? 'selected' : 'default'}
       flash={flash}
       selection={

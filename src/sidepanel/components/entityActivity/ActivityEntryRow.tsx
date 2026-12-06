@@ -146,7 +146,7 @@ const ActivityEntryRow: React.FC<ActivityEntryRowProps> = ({
   return (
     <ListRow
       as="li"
-      density="compact"
+      density="row"
       state={current ? 'highlighted' : 'default'}
       ariaCurrent={current}
       className={className}

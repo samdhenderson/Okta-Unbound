@@ -53,7 +53,7 @@ const AttributeFilterList: React.FC<AttributeFilterListProps> = ({
           <li key={attribute.key}>
             <ListRow
               as="button"
-              density="compact"
+              density="row"
               state={active ? 'selected' : 'default'}
               onClick={() => onSelect(attribute.key)}
               /* The visible text is the attribute name alone, which does not

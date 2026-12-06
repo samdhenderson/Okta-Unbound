@@ -51,7 +51,7 @@ const RuleLinkRow: React.FC<RuleLinkRowProps> = ({ name, trailing, detail, onSel
 
   if (!onSelect) {
     return (
-      <ListRow density="compact" className={rowLayout}>
+      <ListRow density="row" className={rowLayout}>
         {body}
       </ListRow>
     );
@@ -60,7 +60,7 @@ const RuleLinkRow: React.FC<RuleLinkRowProps> = ({ name, trailing, detail, onSel
   return (
     <ListRow
       as="button"
-      density="compact"
+      density="row"
       onClick={onSelect}
       ariaLabel={`Open rule ${name} in the Rules tab`}
       className={rowLayout}

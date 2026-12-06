@@ -35,7 +35,7 @@ const meta = {
       description: {
         component:
           'Compact, clickable list of user search results with per-user status badges, under one quiet `Eyebrow` reading the match count.\n\n' +
-          'Presentational: each row is a `ListRow` at `compact` density showing a name, an email and a shared `Badge` coloured by `userStatusVariant`. It renders nothing when there are no results; the parent owns the search itself. The whole-row click target is a `StretchedButton` overlay rather than `ListRow as="button"`, because a row that holds a checkbox cannot also *be* a button (axe reports `nested-interactive`). Passing `onToggleSelect` adds the checkbox column that feeds the panel-wide selection basket; there is no Select-all, and a tick survives the next query wiping the list.',
+          'Presentational: each row is a `ListRow` at `row` density showing a name, an email and a shared `Badge` coloured by `userStatusVariant`. It renders nothing when there are no results; the parent owns the search itself. The whole-row click target is a `StretchedButton` overlay rather than `ListRow as="button"`, because a row that holds a checkbox cannot also *be* a button (axe reports `nested-interactive`). Passing `onToggleSelect` adds the checkbox column that feeds the panel-wide selection basket; there is no Select-all, and a tick survives the next query wiping the list.',
       },
     },
   },

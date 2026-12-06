@@ -36,7 +36,7 @@ border and transition are fixed there with no prop to override them.
 
 | Prop        | Values                                                                                                                |
 | ----------- | --------------------------------------------------------------------------------------------------------------------- |
-| `density`   | `compact` (`--sp-row-y`/`--sp-row-x`) · `comfortable` (`--sp-card`, default)                                          |
+| `density`   | `row` (`--sp-row-y`/`--sp-row-x`) · `card` (`--sp-card`, default). Named for the spacing role, not a width scope      |
 | `state`     | `default` · `selected` · `highlighted`                                                                                |
 | `tone`      | `added` · `removed`: a staged change (queued, not yet applied), which overrides `state`'s paint                       |
 | `frame`     | `card` (default) · `flush`: no border or radius, one of several rows in one container; takes no `body` or `selection` |

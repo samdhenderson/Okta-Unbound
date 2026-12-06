@@ -33,7 +33,7 @@ export const InventoryRow: React.FC<{ app: OktaAppListItem }> = ({ app }) => {
 
   return (
     <ListRow
-      density="comfortable"
+      density="card"
       className="group/item"
       body={
         <div

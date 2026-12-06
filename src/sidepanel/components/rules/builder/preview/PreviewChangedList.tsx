@@ -52,7 +52,7 @@ const ChangedRow: React.FC<{
   return (
     <ListRow
       as="li"
-      density="compact"
+      density="row"
       body={
         user ? (
           <div id={bodyId} className="disclose" data-open={open} inert={!open || undefined}>

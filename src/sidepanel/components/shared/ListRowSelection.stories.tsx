@@ -31,7 +31,7 @@ const PersonRow: FC<{
   mode?: boolean;
 }> = ({ person, ticked, onToggle, open, onOpen, mode }) => (
   <ListRow
-    density="compact"
+    density="row"
     selection={{
       checked: ticked,
       onToggle,

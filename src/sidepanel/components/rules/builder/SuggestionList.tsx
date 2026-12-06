@@ -81,7 +81,7 @@ const SuggestionList: React.FC<SuggestionListProps> = ({
               role="option"
               id={optionId(index)}
               ariaSelected={isCurrent}
-              density="compact"
+              density="row"
               state={isCurrent ? 'selected' : 'default'}
               // Pointer-down rather than click: the click lands after the blur that
               // would already have closed the list. Default prevented so focus and

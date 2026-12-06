@@ -98,7 +98,7 @@ const CantMoveSection: React.FC<CantMoveSectionProps> = ({
                     <GroupName groupId={group.groupId} resolveGroupName={resolveGroupName} />
                   );
                 return (
-                  <ListRow as="li" key={group.groupId ?? 'held'} density="comfortable">
+                  <ListRow as="li" key={group.groupId ?? 'held'} density="card">
                     <div className="min-w-0 space-y-(--sp-field)">
                       <p className="text-sm font-semibold text-neutral-900">
                         {where}

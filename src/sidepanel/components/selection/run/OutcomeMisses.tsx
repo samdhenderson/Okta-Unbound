@@ -97,11 +97,7 @@ const OutcomeMisses: React.FC<OutcomeMissesProps> = ({ misses, withCsv = true })
             <p className="text-xs text-neutral-600">{MISS_NOTE[reason]}</p>
             <ul className="space-y-px">
               {listed.map((miss) => (
-                <ListRow
-                  as="li"
-                  density="compact"
-                  key={`${miss.subject.id}:${miss.target?.id ?? ''}`}
-                >
+                <ListRow as="li" density="row" key={`${miss.subject.id}:${miss.target?.id ?? ''}`}>
                   <span className="flex min-w-0 items-center gap-(--sp-inline) text-sm text-neutral-800">
                     <RefText value={miss.subject} />
                     {miss.target && (

@@ -97,7 +97,7 @@ const LintRow: React.FC<LintRowProps> = ({
   const label = fixLabel(finding);
   const ruleIds = ruleIdsOf(finding);
   return (
-    <ListRow as="li" density="compact">
+    <ListRow as="li" density="row">
       <div className="flex items-start gap-2">
         <Icon
           type={SEVERITY_ICON[finding.severity]}

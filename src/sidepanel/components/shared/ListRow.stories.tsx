@@ -28,8 +28,7 @@ const meta = {
   argTypes: {
     children: { description: "The row's content, owned by the feature." },
     density: {
-      description:
-        'Content density: `compact` resolves the row spacing role, `comfortable` the card role.',
+      description: 'Padding, named for the spacing role it resolves to: `row` or `card`.',
     },
     state: { description: 'Resting appearance: `default`, `selected`, or `highlighted`.' },
     tone: {
@@ -69,7 +68,7 @@ const RowBody = ({ title = 'Engineering', meta: metaLine = 'Okta group · 248 me
   </div>
 );
 
-/** The default: comfortable padding, resting state. */
+/** The default: `card` padding, resting state. */
 export const Default: Story = {
   args: {
     children: <RowBody />,
@@ -83,11 +82,11 @@ export const Densities: Story = {
   },
   render: () => (
     <div className="space-y-3">
-      <ListRow density="compact">
-        <RowBody title="compact — py-(--sp-row-y) px-(--sp-row-x)" meta="Dense scanning list" />
+      <ListRow density="row">
+        <RowBody title="row: py-(--sp-row-y) px-(--sp-row-x)" meta="Dense scanning list" />
       </ListRow>
-      <ListRow density="comfortable">
-        <RowBody title="comfortable — p-(--sp-card)" meta="Rich card with badges and a meta line" />
+      <ListRow density="card">
+        <RowBody title="card: p-(--sp-card)" meta="Rich card with badges and a meta line" />
       </ListRow>
     </div>
   ),
@@ -122,10 +121,10 @@ export const Current: Story = {
   args: { children: null },
   render: () => (
     <ul className="space-y-3">
-      <ListRow as="li" density="compact">
+      <ListRow as="li" density="row">
         <RowBody title="Removed from Payroll" meta="09:02 AM" />
       </ListRow>
-      <ListRow as="li" density="compact" state="highlighted" ariaCurrent>
+      <ListRow as="li" density="row" state="highlighted" ariaCurrent>
         <RowBody title="Removed from VPN Users" meta="09:03 AM · selected on the picture" />
       </ListRow>
     </ul>
@@ -200,7 +199,7 @@ export const InAList: Story = {
   render: () => (
     <ul className="space-y-3">
       {['Engineering', 'Design', 'Support'].map((name) => (
-        <ListRow key={name} as="li" density="compact">
+        <ListRow key={name} as="li" density="row">
           <RowBody title={name} meta="Okta group" />
         </ListRow>
       ))}
@@ -271,14 +270,14 @@ export const Tones: Story = {
   },
   render: () => (
     <ul className="space-y-3">
-      <ListRow as="li" density="compact">
+      <ListRow as="li" density="row">
         <div className="text-sm font-semibold text-neutral-900">Engineering</div>
         <div className="mt-0.5 text-xs text-neutral-600">248 members</div>
       </ListRow>
-      <ListRow as="li" density="compact" tone="added">
+      <ListRow as="li" density="row" tone="added">
         <StagedBody name="Engineering Managers" change="Added" />
       </ListRow>
-      <ListRow as="li" density="compact" tone="removed">
+      <ListRow as="li" density="row" tone="removed">
         <StagedBody name="Contractors" change="Removed" />
       </ListRow>
     </ul>
@@ -305,7 +304,7 @@ export const AsListboxOptions: Story = {
       <ListRow
         as="li"
         role="option"
-        density="compact"
+        density="row"
         id="suggestion-0"
         state="selected"
         ariaSelected
@@ -316,7 +315,7 @@ export const AsListboxOptions: Story = {
       <ListRow
         as="li"
         role="option"
-        density="compact"
+        density="row"
         id="suggestion-1"
         ariaSelected={false}
         onMouseDown={args.onMouseDown}
@@ -353,7 +352,7 @@ export const Flush: Story = {
           key={label}
           as="button"
           frame="flush"
-          density="compact"
+          density="row"
           onClick={args.onClick}
           className="min-h-14"
         >
@@ -361,7 +360,7 @@ export const Flush: Story = {
           <span className="block text-xs text-neutral-600">Rule, direct add or app.</span>
         </ListRow>
       ))}
-      <ListRow as="div" frame="flush" density="compact" className="min-h-14">
+      <ListRow as="div" frame="flush" density="row" className="min-h-14">
         <span className="block text-sm text-neutral-900">A plain row: no control.</span>
       </ListRow>
     </div>

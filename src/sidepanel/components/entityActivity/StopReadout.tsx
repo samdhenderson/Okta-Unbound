@@ -62,7 +62,7 @@ export interface StopReadoutProps {
 const MarkRows: React.FC<{ stop: InstrumentStop }> = ({ stop }) => (
   <ul className="space-y-1">
     {[...stop.marks].reverse().map((mark) => (
-      <ListRow key={mark.key} as="li" density="compact">
+      <ListRow key={mark.key} as="li" density="row">
         <div className="flex items-start gap-(--sp-inline) text-sm text-neutral-900">
           <span className="min-w-0 flex-1 break-words">{mark.label}</span>
           <span className="shrink-0 text-xs text-neutral-600 tabular-nums">

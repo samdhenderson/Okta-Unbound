@@ -94,7 +94,7 @@ export const MemberRow: React.FC<MemberRowProps> = ({
   const nameId = useId();
   const created = getRelativeTime(rule.created);
   return (
-    <ListRow density="compact" state={kept ? 'selected' : 'default'} className="relative">
+    <ListRow density="row" state={kept ? 'selected' : 'default'} className="relative">
       {onKeep && (
         <StretchedButton
           label={`Keep ${rule.name}`}
@@ -198,7 +198,7 @@ export const ExclusionsDifferCard: React.FC<ExclusionsDifferCardProps> = ({
       </p>
       <ul className="space-y-(--sp-inline)">
         {set.rules.map((rule) => (
-          <ListRow key={rule.id} as="li" density="compact">
+          <ListRow key={rule.id} as="li" density="row">
             <div className="flex items-start justify-between gap-(--sp-inline)">
               <div className="min-w-0 space-y-0.5">
                 <div className="flex flex-wrap items-center gap-(--sp-inline)">

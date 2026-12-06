@@ -71,7 +71,7 @@ const FitGroupsSection: React.FC<FitGroupsSectionProps> = ({
           // preflight's to read.
           const refusal = fit.groupType === null ? null : addRefusal(fit.groupType, name);
           return (
-            <ListRow as="li" key={fit.groupId} density="comfortable">
+            <ListRow as="li" key={fit.groupId} density="card">
               <div className="min-w-0 space-y-(--sp-field)">
                 <div>
                   <p className="text-sm font-semibold text-neutral-900">

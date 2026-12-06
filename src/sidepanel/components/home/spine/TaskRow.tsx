@@ -172,7 +172,7 @@ const TaskRow: React.FC<TaskRowProps> = ({
     <ListRow
       as={onPress ? 'button' : 'div'}
       frame="flush"
-      density="compact"
+      density="row"
       onClick={onPress ? () => onPress(row) : undefined}
       elementRef={rowRef}
       ariaExpanded={onPress && opensChooser ? (expanded ?? false) : undefined}

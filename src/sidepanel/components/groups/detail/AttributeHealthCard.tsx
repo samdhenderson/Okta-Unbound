@@ -185,7 +185,7 @@ const AttributeHealthCard: React.FC<AttributeHealthCardProps> = ({
               <li key={row.value}>
                 <ListRow
                   as="button"
-                  density="compact"
+                  density="row"
                   onClick={() => onSelectValue(row)}
                   /* Names its destination and its filter before it is taken:
                     this list leaves the tab. */

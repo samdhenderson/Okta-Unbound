@@ -66,7 +66,7 @@ const AccessGroupRow: React.FC<AccessGroupRowProps> = ({
   return (
     <ListRow
       as="li"
-      density="compact"
+      density="row"
       dataAttributes={{ 'data-group-id': row.groupId }}
       body={
         <div

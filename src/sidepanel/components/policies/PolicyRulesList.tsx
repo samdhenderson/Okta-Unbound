@@ -71,7 +71,7 @@ const PolicyRulesList: React.FC<PolicyRulesListProps> = ({
   return (
     <ul className="space-y-2" data-testid="policy-rules-list">
       {rules.map((rule) => (
-        <ListRow key={rule.id} as="li" density="compact" testId={`policy-rule-${rule.id}`}>
+        <ListRow key={rule.id} as="li" density="row" testId={`policy-rule-${rule.id}`}>
           <div className="flex items-center gap-3">
             <span
               className="shrink-0 rounded-md border border-neutral-200 bg-neutral-50 px-2 py-0.5 font-mono text-xs text-neutral-600"

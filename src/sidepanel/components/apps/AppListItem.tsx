@@ -8,7 +8,7 @@
  *   nothing expands in place. The id, timestamps and assignment counts are the rung's header
  *   facts and Access pane.
  * - Memoised, so unaffected rows skip re-render.
- * - The card is a {@link sidepanel/components/shared/ListRow} at `comfortable` density. This
+ * - The card is a {@link sidepanel/components/shared/ListRow} at `card` density. This
  *   row owns its interior only, never its chrome. The header is covered by a shared
  *   `StretchedButton` overlay whose short label reads the app label from `aria-describedby`.
  * - Ticking is the row's `selection`: the shared row draws the mark, and in the list's Select
@@ -51,7 +51,7 @@ const AppListItem: React.FC<AppListItemProps> = memo(
 
     return (
       <ListRow
-        density="comfortable"
+        density="card"
         state={selected ? 'selected' : 'default'}
         dataAttributes={{ 'data-app-id': app.id }}
         selection={

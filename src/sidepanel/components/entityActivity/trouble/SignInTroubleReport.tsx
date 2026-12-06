@@ -171,7 +171,7 @@ const SignInTroubleReport: React.FC<SignInTroubleReportProps> = ({ readLogQuerie
                   isSafeScope({ by: 'user-about', id: person.person.id }) ? (
                     <ListRow
                       as="button"
-                      density="compact"
+                      density="row"
                       onClick={() =>
                         navigateTo({ type: 'user', id: person.person.id, pane: 'activity' })
                       }
@@ -179,7 +179,7 @@ const SignInTroubleReport: React.FC<SignInTroubleReportProps> = ({ readLogQuerie
                       {content}
                     </ListRow>
                   ) : (
-                    <ListRow density="compact">{content}</ListRow>
+                    <ListRow density="row">{content}</ListRow>
                   )}
                 </li>
               );

@@ -125,7 +125,7 @@ const GroupListItem: React.FC<GroupListItemProps> = memo(
 
     return (
       <ListRow
-        density="compact"
+        density="row"
         state={selected ? 'selected' : 'default'}
         className="group/row"
         dataAttributes={{ 'data-group-id': group.id }}

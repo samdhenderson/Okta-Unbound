@@ -162,7 +162,7 @@ const RuleTargetsEditor: React.FC<RuleTargetsEditorProps> = ({
         <div className="space-y-(--sp-field)">
           <ul className="space-y-(--sp-inline)" aria-label={`Target groups of ${rule.name}`}>
             {collapseKept && keptCount > 0 && (
-              <ListRow as="li" density="compact">
+              <ListRow as="li" density="row">
                 <p className="text-sm font-semibold text-neutral-900">
                   {pluralize(keptCount, 'unchanged group')}
                 </p>

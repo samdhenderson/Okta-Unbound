@@ -29,7 +29,7 @@ const badgeVariant: Record<NonNullable<PreflightRow['tone']>, 'success' | 'dange
 
 /** One entity line. `data-row-primary` is what a `removed` tone strikes through. */
 const Row: React.FC<{ row: PreflightRow }> = ({ row }) => (
-  <ListRow as="li" density="compact" tone={row.tone}>
+  <ListRow as="li" density="row" tone={row.tone}>
     <span className="flex items-center justify-between gap-(--sp-inline)">
       {row.label ? (
         <span data-row-primary className="min-w-0 truncate text-sm text-neutral-900">

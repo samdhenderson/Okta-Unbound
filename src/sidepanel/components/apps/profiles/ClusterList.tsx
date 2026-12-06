@@ -32,7 +32,7 @@ const ClusterList: React.FC<ClusterListProps> = ({ rows, label, attributeTitle }
         .map(([name, cell]) => `${attributeTitle(name)} = ${cellText(cell)}`)
         .join(' · ');
       return (
-        <ListRow as="li" key={cluster.signature} density="comfortable">
+        <ListRow as="li" key={cluster.signature} density="card">
           <div className="min-w-0 space-y-(--sp-field)">
             <div>
               <p className="text-sm font-semibold text-neutral-900">

@@ -115,7 +115,7 @@ const SelectionPane: React.FC<SelectionPaneProps> = ({
             <DetailSection title="Shape the selection">
               <div className="space-y-(--sp-inline)">
                 {runnableConverters.map((verb) => (
-                  <ListRow key={verb.id} density="compact">
+                  <ListRow key={verb.id} density="row">
                     <div className="flex items-start justify-between gap-(--sp-field)">
                       <span className="min-w-0">
                         <span className="block text-sm font-semibold text-neutral-900">
@@ -173,7 +173,7 @@ const SelectionPane: React.FC<SelectionPaneProps> = ({
                 )}
                 <div className="space-y-(--sp-inline)">
                   {shown.map((ref) => (
-                    <ListRow key={ref.id} density="compact">
+                    <ListRow key={ref.id} density="row">
                       <div className="flex items-center justify-between gap-(--sp-inline)">
                         <span className="flex min-w-0 items-center gap-(--sp-inline)">
                           <Icon

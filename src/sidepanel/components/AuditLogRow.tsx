@@ -221,7 +221,7 @@ const AuditLogRow: React.FC<AuditLogRowProps> = ({
 
   return (
     <ListRow
-      density="compact"
+      density="row"
       dataAttributes={{ 'data-action-id': action.id }}
       body={
         // `.disclose` animates `grid-template-rows` 0fr → 1fr with no JS

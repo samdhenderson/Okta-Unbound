@@ -76,7 +76,7 @@ const CoveredSection: React.FC<CoveredSectionProps> = ({
     <div className="space-y-(--sp-field)">
       <ul aria-label="Covered users, by group" className="space-y-3">
         {sets.map((set) => (
-          <ListRow as="li" key={set.key} density="comfortable">
+          <ListRow as="li" key={set.key} density="card">
             <div className="min-w-0 space-y-(--sp-field)">
               <p className="text-sm font-semibold text-neutral-900">
                 {set.groupIds.map((groupId, index) => (

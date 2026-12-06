@@ -30,7 +30,7 @@ export type {
 /** A list row's card: border, radius, hover, padding, and resting state. */
 const ListRow: React.FC<ListRowProps & ListRowFrameRule> = ({
   children,
-  density = 'comfortable',
+  density = 'card',
   frame = 'card',
   state = 'default',
   tone,

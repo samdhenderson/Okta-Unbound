@@ -57,7 +57,7 @@ function RulePickerModal<T extends MembershipRule>({
           <ul className="max-h-80 space-y-1 overflow-y-auto" aria-label="Rules">
             {shown.map((rule) => (
               <li key={rule.id}>
-                <ListRow as="button" density="compact" onClick={() => onPick(rule)}>
+                <ListRow as="button" density="row" onClick={() => onPick(rule)}>
                   <span className="flex w-full items-center justify-between gap-2">
                     <span
                       className="min-w-0 flex-1 truncate text-left text-sm text-neutral-900"

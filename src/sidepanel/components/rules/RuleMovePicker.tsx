@@ -76,7 +76,7 @@ const Candidate: React.FC<{ rule: FormattedRule; chosen: boolean; onChoose: () =
 }) => {
   const nameId = useId();
   return (
-    <ListRow density="compact" state={chosen ? 'selected' : 'default'} className="relative">
+    <ListRow density="row" state={chosen ? 'selected' : 'default'} className="relative">
       <StretchedButton
         label={`Move to ${rule.name}`}
         checked={chosen}

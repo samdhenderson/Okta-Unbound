@@ -173,7 +173,7 @@ const BlastRadiusRuleRow: React.FC<BlastRadiusRuleRowProps> = ({
   return (
     <ListRow
       as="li"
-      density="compact"
+      density="row"
       body={
         discloses ? (
           <div

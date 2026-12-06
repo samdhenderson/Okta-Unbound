@@ -48,7 +48,7 @@ const RequestLogRow: React.FC<RequestLogRowProps> = ({ entry, isExpanded, onTogg
 
   return (
     <ListRow
-      density="compact"
+      density="row"
       dataAttributes={{ 'data-request-log-id': entry.id }}
       body={
         // `.disclose` animates `grid-template-rows` 0fr → 1fr with no JS

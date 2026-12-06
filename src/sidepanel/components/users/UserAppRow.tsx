@@ -87,7 +87,7 @@ const UserAppRow: React.FC<UserAppRowProps> = ({
   return (
     <ListRow
       as="li"
-      density="compact"
+      density="row"
       state={selected ? 'selected' : 'default'}
       selection={
         onToggleSelect

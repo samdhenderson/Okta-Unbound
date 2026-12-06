@@ -26,7 +26,7 @@ const PeopleRows: FC = () => {
       {PEOPLE.map((person) => (
         <ListRow
           key={person.id}
-          density="compact"
+          density="row"
           selection={{
             checked: ticked.has(person.id),
             onToggle: () => toggle(person.id),

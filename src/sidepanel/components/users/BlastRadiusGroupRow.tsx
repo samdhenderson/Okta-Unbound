@@ -159,7 +159,7 @@ const BlastRadiusGroupRow: React.FC<BlastRadiusGroupRowProps> = ({
   return (
     <ListRow
       as="li"
-      density="compact"
+      density="row"
       body={
         discloses ? (
           /* `.disclose` animates `grid-template-rows` 0fr→1fr, so the panel

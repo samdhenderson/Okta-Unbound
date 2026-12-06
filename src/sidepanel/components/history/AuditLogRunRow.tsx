@@ -78,7 +78,7 @@ const AuditLogRunRow: React.FC<AuditLogRunRowProps> = ({
 
   return (
     <ListRow
-      density="compact"
+      density="row"
       dataAttributes={{ 'data-run-key': run.key }}
       body={
         <div

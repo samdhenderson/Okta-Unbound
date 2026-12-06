@@ -314,7 +314,7 @@ const SelectionChapter: React.FC = () => {
                 <div className="space-y-(--sp-inline)">
                   {collections.map((collection) => (
                     <div key={collection.id} data-testid="guide-collection">
-                      <ListRow density="compact">
+                      <ListRow density="row">
                         <div className="flex items-center justify-between gap-2">
                           <span className="flex min-w-0 flex-col">
                             <span className="truncate text-sm font-semibold text-neutral-900">

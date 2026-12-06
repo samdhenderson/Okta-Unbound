@@ -62,7 +62,7 @@ const EntityPicker: React.FC<EntityPickerProps> = ({ descriptors, onSelect }) =>
                   <li key={descriptor.id}>
                     <ListRow
                       as="button"
-                      density="compact"
+                      density="row"
                       onClick={() => onSelect(descriptor.id)}
                       ariaLabel={descriptor.displayName}
                       describedBy={descriptionId}

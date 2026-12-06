@@ -62,7 +62,7 @@ const RuleTargetRow: React.FC<RuleTargetRowProps> = ({
   return (
     <ListRow
       as="li"
-      density="compact"
+      density="row"
       tone={change === 'kept' ? undefined : change}
       className={change === 'added' ? 'animate-rise-in' : undefined}
     >

@@ -31,7 +31,7 @@ const meta = {
       <div className="flex flex-col gap-2">
         <Marker n={1}>
           <div className="overflow-hidden rounded-md border border-neutral-200 bg-white">
-            <ListRow density="compact">
+            <ListRow density="row">
               <span className="text-sm">Amara Okonkwo</span>
               <Badge variant="success">Active</Badge>
             </ListRow>
@@ -39,7 +39,7 @@ const meta = {
         </Marker>
         <Marker n={2}>
           <div className="overflow-hidden rounded-md border border-neutral-200 bg-white">
-            <ListRow density="compact">
+            <ListRow density="row">
               <span className="text-sm">Priya Natarajan</span>
               <Badge variant="warning">Suspended</Badge>
             </ListRow>
@@ -80,7 +80,7 @@ export const Choreographed: Story = {
       <div className="flex flex-col gap-2">
         <Marker n={1}>
           <div className="overflow-hidden rounded-md border border-neutral-200 bg-white">
-            <ListRow density="compact">
+            <ListRow density="row">
               <span className="text-sm">Amara Okonkwo</span>
               <Badge variant="success">Active</Badge>
             </ListRow>
@@ -88,7 +88,7 @@ export const Choreographed: Story = {
         </Marker>
         <Marker n={2}>
           <div className="overflow-hidden rounded-md border border-neutral-200 bg-white">
-            <ListRow density="compact">
+            <ListRow density="row">
               <span className="text-sm">Priya Natarajan</span>
               <Badge variant="warning">Suspended</Badge>
             </ListRow>
@@ -96,7 +96,7 @@ export const Choreographed: Story = {
         </Marker>
         <Marker n={3}>
           <div className="overflow-hidden rounded-md border border-neutral-200 bg-white">
-            <ListRow density="compact">
+            <ListRow density="row">
               <span className="text-sm">2 people</span>
             </ListRow>
           </div>

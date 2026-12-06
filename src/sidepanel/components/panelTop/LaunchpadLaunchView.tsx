@@ -65,7 +65,7 @@ const VerbItem: React.FC<{ verb: LaunchpadVerb; onClick: () => void }> = ({ verb
         as="button"
         role="menuitem"
         tabIndex={-1}
-        density="compact"
+        density="row"
         frame="flush"
         onClick={onClick}
       >

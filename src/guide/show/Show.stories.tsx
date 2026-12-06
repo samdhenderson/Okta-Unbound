@@ -29,7 +29,7 @@ const ToyStage: React.FC<{ beat: number }> = ({ beat }) => {
               key={name}
               className="overflow-hidden rounded-md border border-neutral-200 bg-white"
             >
-              <ListRow density="compact">
+              <ListRow density="row">
                 <span className="text-sm">{name}</span>
                 <Badge variant="success">Active</Badge>
               </ListRow>

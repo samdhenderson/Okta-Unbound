@@ -104,7 +104,7 @@ everyday or conflicting meaning, the entry says so.
 - **boundary, the**: Where Okta's data is checked before the rest of the code sees it: the content script, with zod ([development.md](./development.md)). The scheduler's "message boundary" is the hop between contexts.
 - **content script**: Code Chrome injects into Okta pages. It holds the live Okta session, so it is the only place that calls Okta ([architecture.md](./architecture.md)).
 - **CSP**: Content Security Policy, the manifest setting that limits what code the extension may run ([security.md](./security.md)).
-- **density**: How tight the spacing is: compact, default or comfortable, derived from panel width and never chosen ([design-system.md](./design-system.md)). `ListRow` also takes a `density` prop.
+- **density**: How tight the spacing is: compact, default or comfortable, derived from panel width and never chosen ([design-system.md](./design-system.md)). `ListRow`'s `density` prop is a different thing: it picks the row or the card padding role, with the values `row` and `card`.
 - **eyebrow**: The small uppercase label above a section ([design-system.md](./design-system.md)).
 - **glyph**: An icon from the `Icon` registry. "Glyph only" means no text label.
 - **knip**: A tool that finds unused files, exports and dependencies ([development.md](./development.md)).

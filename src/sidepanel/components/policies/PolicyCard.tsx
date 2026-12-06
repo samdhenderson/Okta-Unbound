@@ -48,7 +48,7 @@ const PolicyCard: React.FC<PolicyCardProps> = memo(
 
     return (
       <ListRow
-        density="comfortable"
+        density="card"
         state={selected ? 'selected' : 'default'}
         testId={`policy-${policy.id}`}
         selection={

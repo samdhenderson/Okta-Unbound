@@ -12,8 +12,8 @@ import type {
 } from './ListRowTypes';
 
 const densityClasses: Record<ListRowDensity, string> = {
-  compact: 'py-(--sp-row-y) px-(--sp-row-x)',
-  comfortable: 'p-(--sp-card)',
+  row: 'py-(--sp-row-y) px-(--sp-row-x)',
+  card: 'p-(--sp-card)',
 };
 
 const stateClasses: Record<ListRowState, string> = {

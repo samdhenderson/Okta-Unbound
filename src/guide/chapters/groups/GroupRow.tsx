@@ -26,7 +26,7 @@ interface GroupRowProps {
 export const GroupRow: React.FC<GroupRowProps> = ({ group, breakdown }) => {
   const model = useMemo(() => summarizeGroupRow(group, breakdown), [group, breakdown]);
   return (
-    <ListRow density="compact" headerClassName="flex items-start gap-(--sp-field)">
+    <ListRow density="row" headerClassName="flex items-start gap-(--sp-field)">
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-(--sp-inline)">
           <h3 className="min-w-0 truncate text-sm font-semibold text-neutral-900">{group.name}</h3>

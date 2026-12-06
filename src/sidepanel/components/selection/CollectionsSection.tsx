@@ -206,7 +206,7 @@ const CollectionsSection: React.FC<CollectionsSectionProps> = ({
                   if (collection.id === exitingId) commitDelete(collection.id);
                 }}
               >
-                <ListRow density="compact">
+                <ListRow density="row">
                   {isEditing ? (
                     <div className="flex items-start gap-(--sp-field)">
                       <Input

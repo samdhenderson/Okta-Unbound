@@ -6,7 +6,7 @@
  * @remarks
  * - The match count is a quiet {@link sidepanel/components/shared/Eyebrow} rendered as a `div`:
  *   it labels the region rather than titling a section, so it stays out of the document outline
- *   under the page's `<h1>`. Rows are `ListRow` at `compact` density.
+ *   under the page's `<h1>`. Rows are `ListRow` at `row` density.
  * - The count line never states a total it does not have. One search fetches one capped page, so
  *   `results.length` is the number of rows on screen and not the number of people who match. When
  *   `truncated` says Okta held rows back, the line says so and claims no total. Otherwise the
@@ -123,7 +123,7 @@ const UserSearchResults: React.FC<UserSearchResultsProps> = ({
               // name colour — `ListRow` owns every other piece of the chrome.
               <ListRow
                 key={user.id}
-                density="compact"
+                density="row"
                 state={selected ? 'selected' : 'default'}
                 className="group/row relative"
                 headerClassName="relative"

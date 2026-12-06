@@ -72,7 +72,7 @@ const HistoryRow: React.FC<HistoryRowProps> = ({
 }) => (
   <ListRow
     as="li"
-    density="compact"
+    density="row"
     selection={
       onToggleSelect
         ? {
