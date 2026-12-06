@@ -157,54 +157,6 @@ describe('getAllGroups', () => {
   });
 });
 
-describe('getGroupMemberCount', () => {
-  it('returns the first-page count when there are more pages', async () => {
-    const makeApiRequest = vi.fn().mockResolvedValue({
-      success: true,
-      data: new Array(200).fill({ id: 'u' }),
-      headers: { link: '<https://fake.okta.example.com/next>; rel="next"' },
-    });
-    const core = makeCore({ makeApiRequest });
-
-    const count = await createGroupDiscoveryOperations(core).getGroupMemberCount('g1');
-
-    expect(count).toBe(200);
-    expect(makeApiRequest).toHaveBeenCalledWith('/api/v1/groups/g1/users?limit=200', {
-      reason: 'Get group member count',
-    });
-  });
-
-  it('returns the first-page count when there is only one page (capital-L header)', async () => {
-    const core = makeCore({
-      makeApiRequest: vi.fn().mockResolvedValue({
-        success: true,
-        data: [{ id: 'a' }, { id: 'b' }],
-        headers: { Link: '<https://fake.okta.example.com/self>; rel="self"' },
-      }),
-    });
-
-    const count = await createGroupDiscoveryOperations(core).getGroupMemberCount('g1');
-
-    expect(count).toBe(2);
-  });
-
-  it('returns 0 when the request is unsuccessful', async () => {
-    const core = makeCore({
-      makeApiRequest: vi.fn().mockResolvedValue({ success: false }),
-    });
-
-    expect(await createGroupDiscoveryOperations(core).getGroupMemberCount('g1')).toBe(0);
-  });
-
-  it('returns 0 when the transport throws', async () => {
-    const core = makeCore({
-      makeApiRequest: vi.fn().mockRejectedValue(new Error('network down')),
-    });
-
-    expect(await createGroupDiscoveryOperations(core).getGroupMemberCount('g1')).toBe(0);
-  });
-});
-
 describe('getGroupRulesForGroup', () => {
   it('serves a completed snapshot without fetching', async () => {
     seedSnapshotRules([rule('r1', { actions: { assignUserToGroups: { groupIds: ['g1'] } } })]);
@@ -902,16 +854,14 @@ describe('getGroupById', () => {
  * segment, or it addresses a different endpoint than the operation names.
  */
 describe('hostile ids reach the transport as one encoded segment', () => {
-  it('encodes the group id on the member-count and by-id reads', async () => {
+  it('encodes the group id on the by-id read', async () => {
     const hostile = 'x/lifecycle/deactivate';
     const makeApiRequest = vi.fn().mockResolvedValue({ success: true, data: [], headers: {} });
     const ops = createGroupDiscoveryOperations(makeFakeCore({ makeApiRequest }));
 
-    await ops.getGroupMemberCount(hostile);
     await ops.getGroupById(hostile);
 
     expect(makeApiRequest.mock.calls.map(([endpoint]) => endpoint)).toEqual([
-      '/api/v1/groups/x%2Flifecycle%2Fdeactivate/users?limit=200',
       '/api/v1/groups/x%2Flifecycle%2Fdeactivate',
     ]);
   });

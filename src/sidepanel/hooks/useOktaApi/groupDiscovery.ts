@@ -44,32 +44,6 @@ export function createGroupDiscoveryOperations(coreApi: CoreApi, oktaOrigin?: st
     );
 
   /**
-   * Approximate a group's member count from the first page of members.
-   *
-   * @param groupId - Group to size.
-   * @returns The first-page member count (max 200), or `0` on failure.
-   * @remarks Intentionally does NOT walk pagination. For groups larger than one
-   * page this returns the page size (200), i.e. a floor, not the exact total.
-   */
-  const getGroupMemberCount = async (groupId: string): Promise<number> => {
-    try {
-      const usersResponse = await coreApi.makeApiRequest(
-        `/api/v1/groups/${encodeURIComponent(groupId)}/users?limit=${OKTA_PAGE_SIZE}`,
-        { reason: 'Get group member count' },
-      );
-      if (usersResponse.success && usersResponse.data) {
-        return usersResponse.data.length;
-      }
-
-      return 0;
-    } catch {
-      // Throws: the request path through the scheduler; its message can be Okta's errorSummary. Fixed string only.
-      log.error(`Failed to get member count for group ${groupId}`);
-      return 0;
-    }
-  };
-
-  /**
    * The org's rules through the panel's one org-rules source
    * ({@link loadOrgRules}): the snapshot when it can answer, otherwise one walk
    * shared by every concurrent caller for this org.
@@ -215,7 +189,6 @@ export function createGroupDiscoveryOperations(coreApi: CoreApi, oktaOrigin?: st
 
   return {
     getAllGroups,
-    getGroupMemberCount,
     ensureGroupRulesLoaded,
     getOrgGroupRules,
     getGroupRulesForGroup,

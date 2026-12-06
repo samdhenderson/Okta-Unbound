@@ -339,35 +339,6 @@ export function createUserOperations(coreApi: CoreApi) {
   };
 
   /**
-   * Count a user's group memberships.
-   *
-   * @param userId - User to inspect.
-   * @returns Exact membership count, read from the `x-total-count` header of a
-   * `limit=1` request (avoids paging the full list); `0` on error.
-   */
-  const getUserGroupMemberships = async (userId: string): Promise<number> => {
-    try {
-      const response = await coreApi.makeApiRequest(
-        `/api/v1/users/${encodeURIComponent(userId)}/groups?limit=1`,
-        {
-          reason: 'Count user group memberships',
-        },
-      );
-      if (response.success && response.headers?.['x-total-count']) {
-        return parseInt(response.headers['x-total-count'], 10);
-      }
-      return 0;
-    } catch (error) {
-      // Can throw: makeApiRequest rejects; parseInt does not throw. Identifier and message only; never the error object.
-      log.error('Failed to get group memberships', {
-        userId,
-        message: error instanceof Error ? error.message : 'unknown',
-      });
-      return 0;
-    }
-  };
-
-  /**
    * Search users by name, email, or login via Okta's `q` query (capped at 20).
    *
    * @param query - Search text; queries shorter than 2 chars short-circuit to `[]`.
@@ -520,7 +491,6 @@ export function createUserOperations(coreApi: CoreApi) {
     getUserApps,
     batchGetUserDetails,
     scanGroupMfa,
-    getUserGroupMemberships,
     searchUsers,
     getUserById,
     suspendUser,

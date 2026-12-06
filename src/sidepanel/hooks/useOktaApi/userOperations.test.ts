@@ -52,13 +52,12 @@ describe('catch-block logging', () => {
     await ops.getUserApps('00uFAKE1');
     await ops.batchGetUserDetails(['00uFAKE1']);
     await ops.scanGroupMfa(['00uFAKE1']);
-    await ops.getUserGroupMemberships('00uFAKE1');
     await ops.searchUsers('ada');
     await ops.getUserById('00uFAKE1');
 
     const calls = spy.mock.calls;
     spy.mockRestore();
-    expect(calls).toHaveLength(7);
+    expect(calls).toHaveLength(6);
     for (const args of calls) {
       expect(args.some((a) => a instanceof Error)).toBe(false);
       expect(JSON.stringify(args)).not.toContain('stack');
@@ -314,39 +313,6 @@ describe('scanGroupMfa', () => {
     expect(map.get('00uFAKE1')?.factorCount).toBe(1);
     expect(map.get('00uFAKE2')?.enrolled).toBe(false);
     expect(map.get('00uFAKE3')?.enrolled).toBe(false);
-  });
-});
-
-describe('getUserGroupMemberships', () => {
-  it('reads the exact count from the x-total-count header', async () => {
-    const core = makeCore({
-      makeApiRequest: vi.fn().mockResolvedValue({
-        success: true,
-        headers: { 'x-total-count': '42' },
-      }),
-    });
-    const { getUserGroupMemberships } = createUserOperations(core);
-
-    const count = await getUserGroupMemberships('00uFAKE1');
-
-    expect(core.makeApiRequest).toHaveBeenCalledWith('/api/v1/users/00uFAKE1/groups?limit=1', {
-      reason: 'Count user group memberships',
-    });
-    expect(count).toBe(42);
-  });
-
-  it('returns 0 when the header is absent', async () => {
-    const core = makeCore({
-      makeApiRequest: vi.fn().mockResolvedValue({ success: true, headers: {} }),
-    });
-    const { getUserGroupMemberships } = createUserOperations(core);
-    expect(await getUserGroupMemberships('00uFAKE1')).toBe(0);
-  });
-
-  it('returns 0 on a thrown error', async () => {
-    const core = makeCore({ makeApiRequest: vi.fn().mockRejectedValue(new Error('nope')) });
-    const { getUserGroupMemberships } = createUserOperations(core);
-    expect(await getUserGroupMemberships('00uFAKE1')).toBe(0);
   });
 });
 
@@ -832,7 +798,6 @@ describe('hostile ids reach the transport as one encoded segment', () => {
     await ops.getUserApps(hostile);
     await ops.batchGetUserDetails([hostile]);
     await ops.scanGroupMfa([hostile]);
-    await ops.getUserGroupMemberships(hostile);
     await ops.getUserById(hostile);
     await ops.suspendUser(hostile);
     await ops.unsuspendUser(hostile);
@@ -843,7 +808,6 @@ describe('hostile ids reach the transport as one encoded segment', () => {
       '/api/v1/apps?filter=user.id+eq+"x%2Flifecycle%2Fdeactivate"&limit=200&expand=user/x%2Flifecycle%2Fdeactivate',
       '/api/v1/users/x%2Flifecycle%2Fdeactivate',
       '/api/v1/users/x%2Flifecycle%2Fdeactivate/factors',
-      '/api/v1/users/x%2Flifecycle%2Fdeactivate/groups?limit=1',
       '/api/v1/users/x%2Flifecycle%2Fdeactivate',
       '/api/v1/users/x%2Flifecycle%2Fdeactivate/lifecycle/suspend',
       '/api/v1/users/x%2Flifecycle%2Fdeactivate/lifecycle/unsuspend',

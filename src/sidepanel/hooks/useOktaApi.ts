@@ -260,7 +260,6 @@ export function useOktaApi({ targetTabId, oktaOrigin, onResult, onProgress }: Us
       measureDeprovisioned: groupCleanupOps.measureDeprovisioned,
       removeDeprovisionedMembers: groupCleanupOps.removeDeprovisionedMembers,
       getAllGroups: groupDiscoveryOps.getAllGroups,
-      getGroupMemberCount: groupDiscoveryOps.getGroupMemberCount,
       ensureGroupRulesLoaded: groupDiscoveryOps.ensureGroupRulesLoaded,
       getOrgGroupRules: groupDiscoveryOps.getOrgGroupRules,
       getGroupRulesForGroup: groupDiscoveryOps.getGroupRulesForGroup,
@@ -273,7 +272,6 @@ export function useOktaApi({ targetTabId, oktaOrigin, onResult, onProgress }: Us
       getUserApps: userOps.getUserApps,
       batchGetUserDetails: userOps.batchGetUserDetails,
       scanGroupMfa: userOps.scanGroupMfa,
-      getUserGroupMemberships: userOps.getUserGroupMemberships,
       searchUsers: userOps.searchUsers,
       getUserById: userOps.getUserById,
       // Org-wide, not per-user: the full profile-attribute definition, including

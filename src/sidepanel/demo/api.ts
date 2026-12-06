@@ -266,11 +266,6 @@ export async function demoGetGroupById(groupId: string): Promise<OktaGroup | nul
   return asOktaGroup(groupId);
 }
 
-/** How many members a group has. */
-export async function demoGetGroupMemberCount(groupId: string): Promise<number> {
-  return demoGroupMembers().get(groupId)?.length ?? 0;
-}
-
 /** Search users by name/email/login. */
 export async function demoSearchUsers(query: string): Promise<FlatUser[]> {
   if (query.trim().length < 2) return [];
@@ -297,11 +292,6 @@ export async function demoGetUserProfileSchema(): Promise<OktaUserProfileSchema>
 /** The whole validated user, profile included, as a profile editor needs it. */
 export async function demoGetUserRaw(userId: string): Promise<OktaUser | null> {
   return currentUserById(userId) ?? null;
-}
-
-/** How many groups a user belongs to. */
-export async function demoGetUserGroupMemberships(userId: string): Promise<number> {
-  return demoUserGroups().get(userId)?.length ?? 0;
 }
 
 /** A user's last sign-in, or `null` when they have never signed in. */
