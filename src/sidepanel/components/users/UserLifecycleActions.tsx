@@ -67,6 +67,28 @@ const MODAL_TITLE: Record<LifecycleAction, string> = {
   resetPassword: 'Reset Password',
 };
 
+/** The two actions confirmed with a sentence. A password change shows its own fields. */
+type StatusAction = Exclude<LifecycleAction, 'resetPassword'>;
+
+/** The confirm button and the sentence above it, per status action. */
+const STATUS_CONFIRM: Record<
+  StatusAction,
+  { label: string; variant: 'danger' | 'primary'; lead: string; consequence: string }
+> = {
+  suspend: {
+    label: 'Suspend',
+    variant: 'danger',
+    lead: 'Are you sure you want to suspend',
+    consequence: 'They will be unable to sign in until unsuspended.',
+  },
+  unsuspend: {
+    label: 'Unsuspend',
+    variant: 'primary',
+    lead: 'Unsuspend',
+    consequence: 'They will regain the ability to sign in.',
+  },
+};
+
 /**
  * The disclosure tier's body: the account-state verbs valid for this user's status,
  * and the confirmation modal that arms each of them. A deprovisioned user sees
@@ -123,11 +145,11 @@ const UserLifecycleActions: React.FC<UserLifecycleActionsProps> = ({
   };
 
   const isPassword = pendingLifecycleAction === 'resetPassword';
-  const confirmLabel = isPassword
-    ? CONFIRM_LABEL[passwordMode]
-    : pendingLifecycleAction === 'suspend'
-      ? 'Suspend'
-      : 'Unsuspend';
+  const statusConfirm =
+    pendingLifecycleAction && pendingLifecycleAction !== 'resetPassword'
+      ? STATUS_CONFIRM[pendingLifecycleAction]
+      : null;
+  const confirmLabel = isPassword ? CONFIRM_LABEL[passwordMode] : (statusConfirm?.label ?? '');
   const confirmDisabled = isPassword && !canRunPasswordChange(passwordMode, password);
 
   return (
@@ -207,7 +229,7 @@ const UserLifecycleActions: React.FC<UserLifecycleActionsProps> = ({
               Cancel
             </Button>
             <Button
-              variant={pendingLifecycleAction === 'suspend' ? 'danger' : 'primary'}
+              variant={statusConfirm?.variant ?? 'primary'}
               size="sm"
               disabled={confirmDisabled}
               onClick={handleConfirm}
@@ -227,25 +249,15 @@ const UserLifecycleActions: React.FC<UserLifecycleActionsProps> = ({
             disabled={isLifecycleLoading}
           />
         ) : (
-          <p className="text-sm text-neutral-700">
-            {pendingLifecycleAction === 'suspend' ? (
-              <>
-                Are you sure you want to suspend{' '}
-                <strong className="text-neutral-900">
-                  {user.profile.firstName} {user.profile.lastName}
-                </strong>
-                ? They will be unable to sign in until unsuspended.
-              </>
-            ) : (
-              <>
-                Unsuspend{' '}
-                <strong className="text-neutral-900">
-                  {user.profile.firstName} {user.profile.lastName}
-                </strong>
-                ? They will regain the ability to sign in.
-              </>
-            )}
-          </p>
+          statusConfirm && (
+            <p className="text-sm text-neutral-700">
+              {statusConfirm.lead}{' '}
+              <strong className="text-neutral-900">
+                {user.profile.firstName} {user.profile.lastName}
+              </strong>
+              ? {statusConfirm.consequence}
+            </p>
+          )
         )}
       </Modal>
 
