@@ -5,7 +5,7 @@
  * picker it has open.
  *
  * Not `ListRow`: that is the chrome for a row in a scrolling list of entities,
- * with a fixed density and the list typography contract (`docs/surfaces.md`).
+ * with a fixed density and the list typography contract (`docs/component-primitives.md`).
  * A sentence row is an editor: a token run of fields, selects and chips that
  * wraps to several lines, nested inside a group's rail, with pickers opening in
  * flow beneath it. Neither the density nor the typography fits, and `ListRow`

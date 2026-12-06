@@ -3,7 +3,7 @@
  * @description The people a Profiles section names: the first few, then
  * *Show all N users* in place.
  *
- * A dense list inside one bordered container (`divide-y`, `docs/surfaces.md`),
+ * A dense list inside one bordered container (`divide-y`, `docs/component-primitives.md`),
  * because it sits inside a row that already owns the card chrome. A person the
  * scan has no name for shows their id in mono — never dressed up as a name.
  * Names and emails are **PII**: rendered, never logged.

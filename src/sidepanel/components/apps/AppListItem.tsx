@@ -4,7 +4,7 @@
  *
  * The row shows the app's display label, its status and sign-on mode in the
  * words the rung's header uses, the app key and the created date. It has one
- * action — opening the app — and nothing expands in place (`docs/list-controls.md`,
+ * action — opening the app — and nothing expands in place (`docs/component-primitives.md`,
  * ADR-0024): the id, timestamps and assignment counts the old in-place preview
  * showed are the rung's header facts and Access pane. Memoised so unaffected rows
  * skip re-render.

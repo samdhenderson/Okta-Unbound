@@ -1,198 +1,136 @@
 # Claims
 
-What the panel is allowed to tell an admin, and how it says it.
+What the panel is allowed to tell an admin, and how it says it. An answer it gives has to be
+one an admin can take to a change board, so read this before you put a fact on screen that
+the app worked out (deduced) rather than read off an Okta response, and before you write
+user-facing copy. To withhold a claim is to decline it and name the absence and its reason.
 
-This is the product's differentiator, not a style preference. Anyone can list
-groups. The panel is worth using because an answer it gives can be taken to a
-change board. Every rule here exists to keep that true.
-
-Read this when you are about to put a fact on screen that the app worked out
-rather than read directly off an Okta response.
+Unfamiliar word? See the [glossary](./README.md#glossary).
 
 ## The rule
 
 **Assert or withhold. Never hedge.**
 
-An answer is either backed by evidence — in which case state it plainly, with no
-qualifier — or it is not, in which case say that it is not, and why. There is no
-third register. The panel does not say "probably", "likely", "approximately", or
-append a `?` to a label it is unsure of.
+An answer is either backed by evidence, in which case state it plainly, with no
+qualifier, or it is not, in which case say that it is not, and why. The panel does not say "probably",
+"likely", "approximately", or append a `?` to a label it is unsure of.
 
 The rule covers what the panel shows and the facts a doc states about the code.
 It is not a prose style: an explanation in a doc or a comment may say "usually"
 when that is the truth.
 
-Hedging fails both readers. An admin who trusts the hedge is being handed a
-judgement call the app was better placed to make. An admin who ignores it is
-reading an assertion the app did not intend. Neither one is served by the word.
-
 ### Uncertainty is a defect, not a disclosure
 
-This is the rule the others follow from, and it governs what you build, not just
-what you write.
+If a feature cannot state its answer with certainty, the feature is not finished. Wanting to
+write "likely" means the feature does not know something it needs to know, so the work is to
+find out. When the certain answer is not available yet, the order of preference is:
 
-**If a feature cannot state its answer with certainty, the feature is not
-finished.** Wanting to write "likely" is not a copy problem to be solved with a
-better sentence — it is the feature telling you it does not yet know something it
-needs to know. The work is to go and find out: fetch the field that was missing,
-call the endpoint that settles it, narrow the question until it is answerable.
-
-The disclaimer is the easy exit, and it is closed: it converts the app's unsolved
-problem into the admin's interpretation problem, silently, because a shipped hedge
-looks like diligence.
-
-When the certain answer is not available yet, the order of preference is:
-
-1. **Make it certain.** Fetch, compute, or verify whatever is missing. This is
-   the default and it is usually possible.
-2. **Narrow the question** until what remains is certain, and answer that. A true
-   smaller claim beats a hedged larger one — `Checked 3 of 12 apps` is worth more
-   than `12 apps (approximate)`.
+1. **Make it certain.** Fetch, compute, or verify whatever is missing.
+2. **Narrow the question** until what remains is certain, and answer that. `Checked 3 of 12
+apps` beats `12 apps (approximate)`.
 3. **Withhold**, naming the absence and its reason, and file the gap as work.
 
-Shipping the claim with a qualifier attached is not on the list, and neither is
-shipping it bare and hoping.
-
-The three shapes this takes:
+Shipping the claim with a qualifier attached is not on the list, and neither is shipping it
+bare and hoping.
 
 | Situation                      | What ships                                                     |
 | ------------------------------ | -------------------------------------------------------------- |
 | Evidence supports the claim    | The claim, stated flat: `Added`, `Rule`, `12 members`          |
 | Evidence is missing or deduced | A named absence: `Not predicted`, `Unresolved`, and the reason |
-| The fact was never loaded      | Nothing at all — see **Absent is not zero**                    |
+| The fact was never loaded      | Nothing at all (see **Absent is not zero**)                    |
 
 ### Going and finding out has a written cost
 
-"Make it certain" would be an unbounded instruction without a stopping point, so
-rule assessment states its own. An attribution claim comes from the first rung
-that can answer, and no rung may be skipped:
+An attribution claim (which rule or path put someone in a group) comes from the first rung that
+can answer, and no rung may be skipped. Here a rung is a step in a fixed order of evidence, not
+a screen:
 
-1. **Okta's own embed** — `_embedded['group-rules']` where the roster carried it.
-   Free.
-2. **The evaluator, given the user's complete group list.** No API traffic, and
-   where nearly every answer should come from. A miss here is a defect _here_.
-3. **The org rules listing** — one paginated `GET /api/v1/groups/rules`, shared
-   org-wide through the entity cache, so the org pays once.
-4. **`GET /groups/{gid}/users/{uid}/group-rules`, automatically**, for what
-   survives rungs 1–3 unsettled. One call per unsettled row, once per row, only
-   while the surface is on screen.
+1. **Okta's own embed**: `_embedded['group-rules']` where the roster (the group's members) carried it. Free.
+2. **The evaluator (the code that decides whether a rule's condition matches a user), given the user's complete group list.** No API traffic, and where nearly
+   every answer should come from. A miss here is a defect here.
+3. **The org rules listing**: one paginated `GET /api/v1/groups/rules`, shared org-wide through
+   the entity cache (the panel's shared store of fetched entities).
+4. **`GET /groups/{gid}/users/{uid}/group-rules`, automatically**, for what survives rungs 1 to
+   3 unsettled. One call per unsettled row, once per row, only while the surface is on screen.
 
-Rung 4 is the only one that scales with the row count. **If it fires often, fix
-rung 2** — the cost is a symptom, never a budget to spend. The reasoning behind
-each rung, and the API budget it commits to, is
-[ADR-0001](adr/0001-rule-assessment-certainty.md).
+Rung 4 is the only one that scales with the row count. If it fires often, fix rung 2
+([ADR-0001](adr/0001-rule-assessment-certainty.md), an architecture decision record).
 
-### Blank, absent, and "we cannot read it" are three facts, not one
+### Blank, absent, and "we cannot read it" are three facts
 
-The line that matters is **what the org holds** versus **what we can see**, and the
-evaluator keeps those apart:
+The evaluator keeps what the org holds apart from what we can see:
 
 | The attribute is…                              | The answer is                      |
 | ---------------------------------------------- | ---------------------------------- |
 | Present, holding a value                       | That value                         |
-| Present holding `""`                           | `""` — a value, and not "no value" |
+| Present holding `""`                           | `""`, a value and not "no value"   |
 | Present and explicitly `null`                  | `null`                             |
-| **Absent from the profile**                    | **`null`** — see below             |
+| **Absent from the profile**                    | **`null`**                         |
 | A top-level field missing from the response    | `unevaluable`, `field-not-fetched` |
 | A top-level field we deliberately do not carry | `unevaluable`, `field-not-fetched` |
 | Present but not a scalar                       | `unevaluable`, `operand-type`      |
 
-**An absent profile attribute is `null`, because that is how Okta says "no value".**
-Okta's wire format has no other way to express it — a null attribute is simply not
-present in the profile object — and Okta EL is SpEL, so `null == "x"` is `false` and
-`null != "x"` is `true`. Absence is therefore a fact about the org, and it resolves.
-Treating it as a gap in our knowledge is what put ~200 unreadable rules in front of an
-admin who had asked what one profile edit would change ([ADR-0004](adr/0004-absent-attribute-is-null.md)).
+An absent profile attribute is `null` because that is how Okta says "no value": its wire format
+(what goes over the network) omits a null attribute, and Okta EL (the language inside group rule
+conditions) is SpEL (the Spring Expression Language), so `null == "x"` is `false`
+([ADR-0004](adr/0004-absent-attribute-is-null.md)). The absence that is ours still withholds. A
+top-level Okta user field (`status`, `created`, `lastLogin`, …) resolves from the user root
+through an explicit allow-list, because it is not on the profile. A field on that list but
+missing from the response, or one we strip at the boundary (`credentials`), declines as
+`field-not-fetched`, because the org may hold a value we cannot read.
 
-The absence that is genuinely **ours** still withholds. A top-level Okta user field
-(`status`, `created`, `lastLogin`, …) resolves from the user root through an explicit
-allow-list, because it is real Okta EL and is not on the profile; reading such a field
-off the profile would return `no-match` for every user. A field on that allow-list but missing
-from the response, or one we strip at the boundary (`credentials`) and therefore never
-see, declines under `field-not-fetched`: the org may well hold a value we cannot read,
-and `null` would assert otherwise.
+This split rests on the zod boundary (where the content script checks each Okta response against a schema) preserving org-custom attributes (`oktaProfileSchema` is
+`.passthrough()`) and on no path handing the evaluator a projected profile. If a trimmed
+profile ever reaches the evaluator, that is the bug.
 
-This split is only sound while "absent" reliably means "the org holds no value". It
-rests on the zod boundary preserving org-custom attributes (`oktaProfileSchema` is
-`.passthrough()`) and on no path handing the evaluator a projected profile. **If a
-trimmed profile ever reaches the evaluator, that is the bug** — the guarantee above is
-what would be wrong, not the table.
+The same three facts appear at a **list**: an empty collection, a refused read, and a read that
+has not happened are different answers, and a surface prints only the one that happened. A 403
+flattened into `[]` asserts something the app never knew.
 
-The same three facts appear one level up, at a **list** rather than an attribute, and
-the same rule applies: an empty collection, a refused read, and a read that has not
-happened are three different answers, and a surface may print only the one that
-happened. A 403 flattened into `[]` is the worst of the three, because it reads as an
-assertion about the org that the app was never in a position to make.
-
-`listPolicies` is the reference shape
-([`hooks/useOktaApi/policyOperations.ts`](../src/sidepanel/hooks/useOktaApi/policyOperations.ts)):
-it returns `listed` / `forbidden` / `failed` rather than rows-or-nothing, the
-status comes off the response that already failed the walk, and
-[`usePoliciesData`](../src/sidepanel/hooks/usePoliciesData.ts) keeps the verdict as
-a three-valued `readState` all the way to the empty state. Two properties are worth
-copying: a refusal is **not cached**, because it is a fact about the signed-in role
-and not about the org, so a widened role is picked up by the next load; and a
-refusal does **not** go through the error banner, because a standing fact is not a
-transient failure to dismiss. A caller that genuinely cannot act on the difference
-collapses it at the call site through a named helper, so the collapse is visible
-rather than implied by a `?? []`.
+`listPolicies` ([`policyOperations.ts`](../src/sidepanel/hooks/useOktaApi/policyOperations.ts))
+is the reference shape: it returns `listed` / `forbidden` / `failed`, and
+[`usePoliciesData`](../src/sidepanel/hooks/usePoliciesData.ts) keeps the verdict as a
+three-valued `readState`. A refusal is not cached, because it is a fact about the signed-in
+role, and it does not go through the error banner, because it is a standing fact.
 
 ### Never guess a function's semantics
 
-Expression coverage grows only where Okta's behaviour is exactly pinnable. A
-function whose contract we would have to infer is not a gap to fill: a guess
-produces a confident wrong answer, which is strictly worse than the
-`unevaluable` it replaces. `shared/ruleEvaluator.ts`'s allow-list carries the
-reason for each refusal beside it, so a settled refusal stays distinguishable
-from a stale one.
-
+Expression coverage grows only where Okta's behaviour is exactly pinnable, because a guess
+produces a confident wrong answer, which is worse than the `unevaluable` it replaces.
 `isMemberOfGroupNameRegex` resolves through `shared/rules/safeRegex.ts`
-(ADR-0002), which never constructs a `RegExp` from tenant text: a hand-written
-linear-time engine (Thompson NFA, no backtracking) evaluates the pattern under
-hard caps on length, state count, and step budget. A pattern outside its supported syntax
-subset, or over a cap, declines rather than guesses: `unevaluable` with reason
-`regex-unsupported-syntax` or `regex-too-complex`. The reason sentence still
-says the check was not performed. It never says the user failed it.
+([ADR-0002](adr/0002-linear-time-tenant-regex.md)), which never constructs a `RegExp` from
+tenant text: a linear-time engine (a Thompson NFA, which tracks every possible state at once and never backtracks) runs the pattern under hard
+caps on length, state count and step budget. A pattern outside its syntax subset or over a cap
+is `unevaluable` with `regex-unsupported-syntax` or `regex-too-complex`, and the reason
+sentence says the check was not performed, never that the user failed it.
 
 ## Evidence is structural, never lexical
 
-**A decision about correctness never reads a string meant for a human.**
+**A decision about correctness never reads a string meant for a human.** If code branches on
+whether a label says `Rule` or `Rule?`, editing the copy changes correctness and no test
+notices. Evidence is carried in the type, next to the answer it qualifies:
 
-This is the rule that keeps the one above safe. If the code branches on whether a
-label says `Rule` or `Rule?`, then the epistemics live in the copy — and the day
-someone edits the copy, the correctness changes silently and no test notices.
-
-Evidence is carried in the type, next to the answer it qualifies:
-
-- `membershipVerdict()` returns a `deduced: boolean` alongside `label` and
-  `variant`. `isMembershipAttributionDeduced()` is the predicate callers gate on.
+- `membershipVerdict()` returns a `deduced: boolean` alongside `label` and `variant`.
+  `isMembershipAttributionDeduced()` is the predicate (a true or false check) callers gate on, to decide whether something may happen.
 - `GroupEffect` carries `kind` plus, when withheld, a `WithheldReason` code.
-- `RuleMatchOutcome` is a three-valued union, not a boolean with a caveat.
+- `RuleMatchOutcome` is a three-valued union.
 
-Copy is then free to be plain, because nothing depends on its wording. Rename a
-badge whenever the wording improves; no gate moves.
-
-Corollary: **a reason code is never a sentence.** `blastRadius.ts` ships codes
-only — the prose lives in `shared/rules/unevaluableReasonText` and the components.
-Every string that module touches (rule names, conditions, group names, drafted
-values) is end-user-controllable tenant data, which is also why it imports no
-logger and must never gain one.
+A reason code is never a sentence. `blastRadius.ts` ships codes only, and the prose lives in
+`shared/rules/unevaluableReasonText` and the components. That module touches end-user-controllable
+tenant data (rule names, conditions, group names), so it imports no logger and must never gain
+one.
 
 ## The vocabularies
 
-Four unions carry every claim the panel makes. Extend these rather than inventing
-a parallel scheme.
+Four unions carry every claim the panel makes. Extend these rather than inventing a parallel
+scheme.
 
 **Rule evaluation is three-valued.** `RuleMatchOutcome` is
-`'match' | 'no-match' | 'unevaluable'`. There is no boolean entry point, and
-`unevaluable` is **never** rounded to `no-match` — "we could not tell" and "it
-does not hold" are different answers and an admin acts on them differently.
+`'match' | 'no-match' | 'unevaluable'`. There is no boolean entry point, and `unevaluable` is
+never rounded to `no-match`.
 
 **A predicted access change asserts or withholds.** `GroupEffectKind` is
-`'added' | 'removed' | 'not-predicted'`. `not-predicted` always carries a
-`WithheldReason`.
-
-**Withholding is always explained.** `WithheldReason` names seven causes:
+`'added' | 'removed' | 'not-predicted'`, and `not-predicted` always carries a `WithheldReason`:
 
 | Code                                | Meaning                                                                                             |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------- |
@@ -204,74 +142,53 @@ does not hold" are different answers and an admin acts on them differently.
 | `app-mastered-group`                | An `APP_GROUP` roster is managed by its application                                                 |
 | `rule-excludes-user`                | Every implicated rule's exclusion list names the user, or a group they are in; it never placed them |
 
-**A membership states its source.** `membershipVerdict()` returns `Rule`,
-`Rule · N`, `Direct`, `App`, or `Unresolved`, each with `deduced` set truthfully.
+**A membership states its source.** `membershipVerdict()` returns `Rule`, `Rule · N`, `Direct`,
+`App`, or `Unresolved`, each with `deduced` set truthfully.
 
-**A qualification verdict is never rendered from `RuleMatchResult` alone.**
-`RuleUserHeadline` is `'grants' | 'inactive-would-match' | 'does-not-match' |
-'excluded' | 'undetermined'`, with precedence excluded → undetermined →
-does-not-match → (active ? grants : inactive-would-match): the rule's status, its
-exclusion list and the user's existing memberships are facts the expression
-cannot carry, so they ride beside the condition verdict on `RuleUserVerdict`
-rather than being folded into it. `GroupUserVerdict` puts provenance first —
-`already-member`, `app-managed`, `inventory-unavailable`, `no-feeding-rule` —
-before `would-be-added`, `not-qualified`, `undetermined`. Both live in
-`shared/membership/qualificationTypes.ts` (ADR-0010).
+**A qualification verdict is never rendered from `RuleMatchResult` alone.** `RuleUserHeadline`
+is `'grants' | 'inactive-would-match' | 'does-not-match' | 'excluded' | 'undetermined'`, with
+precedence excluded, undetermined, does-not-match, then (active ? grants :
+inactive-would-match). Rule status, the exclusion list and the user's memberships ride beside
+the condition verdict on `RuleUserVerdict`. `GroupUserVerdict` puts provenance (where a membership came from) first
+(`already-member`, `app-managed`, `inventory-unavailable`, `no-feeding-rule`) before
+`would-be-added`, `not-qualified`, `undetermined`. Both live in
+`shared/membership/qualificationTypes.ts` ([ADR-0010](adr/0010-a-subject-on-a-subjectless-rung.md)).
 
 ## What may be asserted
 
-- **A membership's source**, when Okta's own provenance names it or the
-  classification is `exact`.
-- **An access change**, when the rule attribution behind it was established, the
-  rule is active, no other active rule still matches, and every implicated rule
-  evaluated. A deduced cause cannot support an asserted consequence.
-- **A profile source**, read off the app row carrying `features:
-PROFILE_MASTERING` — a fact about the user, not a guess from the schema.
-- **The group that grants an app**, when the embedded response names it. Where
-  scope is `GROUP` and it does not, spend a visible, cancellable call — or say
-  the row is unresolved. Never infer it.
-- **A dormant-access finding** may assert that no membership write landed, and
-  measures age from `groups.lastFullWalkAt`, never from `now`.
+- **A membership's source**, when Okta's own provenance names it or the classification is
+  `exact`.
+- **An access change**, when the attribution behind it was established, the rule is active, no
+  other active rule still matches, and every implicated rule evaluated.
+- **A profile source**, read off the app row carrying `features: PROFILE_MASTERING`.
+- **The group that grants an app**, when the embedded response names it. Where scope is `GROUP`
+  and it does not, spend a visible, cancellable call or say the row is unresolved.
+- **A dormant-access finding** may assert that no membership write landed, and measures age
+  from `groups.lastFullWalkAt` (when the last full walk, a read through every page of the groups list, finished), never from `now`.
 
 ## What must be withheld
 
-- **That nobody maintains an access path.** Absence of a write is not absence of
-  an owner. The dormant finding states the former and never implies the latter.
-- **A removal predicted from a deduced attribution.** An addition that is wrong
-  costs an admin a second look; a removal that is wrong costs them access.
-- **Anything downstream of an `unevaluable`.** One unevaluable condition
-  poisons every conclusion that depended on it.
-- **A second-order effect.** Prediction runs one pass. A rule that fires because
-  another rule fired is not chased — compounding a model's own error does not
-  make it more certain, and the panel says plainly that it stops at one hop.
-- **Any `isMemberOf*` clause without a complete group list.** All seven forms,
-  including `isMemberOfGroupNameRegex` (ADR-0002), resolve only from a
-  **complete** supplied group list, in both directions — a partial list is
-  worse than none.
-- **A regex clause outside the safe engine's supported subset.** A pattern the
-  linear-time matcher declines (`regex-unsupported-syntax`) or that exceeds its
-  length/state/step caps (`regex-too-complex`) stays `unevaluable`; the engine
-  never falls back to `RegExp` on tenant text.
+- **That nobody maintains an access path.** Absence of a write is not absence of an owner.
+- **A removal predicted from a deduced attribution.** A wrong addition costs an admin a second
+  look, and a wrong removal costs them access.
+- **Anything downstream of an `unevaluable`.**
+- **A second-order effect.** Prediction runs one pass, and the panel says it stops at one hop.
+- **Any `isMemberOf*` clause without a complete group list**, all seven forms, in both
+  directions.
+- **A regex clause outside the safe engine's subset or caps.** It stays `unevaluable`.
 
 ## Voice
 
-The copy follows from the rule. Neither hedge nor oversell.
-
-- **State the fact, not your confidence in it.** `12 members`, not `about 12
-members`. `Added`, not `Likely added`.
-- **Name the absence, not the anxiety.** `Not predicted — the rule is inactive`
-  beats `results may be incomplete`. A reader can act on the first.
-- **Never bolt a disclaimer onto a number.** If a number needs a caveat to be
-  honest, the caveat is the fact — show `Checked 3 of 12 apps`, not `12 apps
-(approximate)`.
-- **Say what happened, not what was attempted.** An unconfirmed write outcome is
-  `unknown`, never `failed` — reporting a failure that did not happen is its own
-  false claim.
+- **State the fact, not your confidence in it.** `12 members`, not `about 12 members`. `Added`,
+  not `Likely added`.
+- **Name the absence.** `Not predicted: the rule is inactive` beats `results may be incomplete`.
+- **Say what happened, not what was attempted.** An unconfirmed write outcome is `unknown`,
+  never `failed`.
 
 ## One word per concept
 
-The same fact reads the same way on every surface — row, header, filter pill,
-filter chip, button and prose — because a reader who meets two words assumes two
+The same fact reads the same way on every surface (row, header, filter pill,
+filter chip, button and prose), because a reader who meets two words assumes two
 facts. Each word below comes from one map keyed by the type, so a gate never reads
 it and a rewrite moves every surface at once (ADR-0024).
 
@@ -287,7 +204,8 @@ it and a rewrite moves every surface at once (ADR-0024).
 | A computed answer written in place      | **Download CSV**                                                       |
 
 **A check is named for its counterpart.** The label names what the admin picks;
-the `title` says what is answered and what it costs.
+the `title` says what is answered and what it costs. In the table below a rung is a screen
+inside a tab, the detail page of one entity.
 
 | Rung  | Check       | Answers                                          |
 | ----- | ----------- | ------------------------------------------------ |
@@ -303,66 +221,44 @@ A filter chip prints the label of the pill that set it (`Size: 1-50`,
 
 ## Absent is not zero
 
-A fact that has not loaded renders as **absent**, never as `0`, `—`, or `None`.
-Zero is an answer; blank is the absence of one, and collapsing them tells an
-admin a group is empty when the app simply has not looked.
-
-The same discipline applies one level up: a verb with no wired handler is
-**omitted**, not shipped permanently `disabled`. A section that cannot answer its
-question says so, and nothing is promoted to fill the empty slot.
+A fact that has not loaded renders as **absent**, never as `0`, `—`, or `None`. Zero is an
+answer, and blank is the absence of one. A verb with no wired handler is **omitted**, not
+shipped permanently `disabled`. A section that cannot answer its question says so, and nothing
+is promoted to fill the empty slot.
 
 ## A page is not a total
 
-Rows on screen and people who match are two different numbers, and a capped fetch
-knows only the first. Counting the array and printing it as "N matches" turns a
-page size into a population: an org where five hundred people match `smith` reads
-**"20 matches"** — not a truncated answer but a false one, and the kind this whole
-doc exists to forbid.
+Rows on screen and people who match are different numbers, and a capped fetch knows only the
+first. **A count line states the population only when the app knows it.**
 
-The rule: **a count line states the population only when the app knows it.**
+- Okta's answer arrives with the data: `Link; rel="next"` says rows were held back, and
+  `X-Total-Count`, where the endpoint sends it, gives the population. Read them
+  ([`shared/utils/oktaPagination.ts`](../src/shared/utils/oktaPagination.ts),
+  [`shared/snapshot/syncMeta.ts`](../src/shared/snapshot/syncMeta.ts)) rather than inferring
+  from `results.length`.
+- Nothing held back: the page is the answer, and the count is stated flat.
+- Rows held back: say how many are on screen and that there are more, and invent no total:
+  _"Showing the first 20 matches — narrow the search to see the rest"_. "About 500" is a
+  hedge wearing a number.
+- The truncation flag is **required, not defaulted**, so a host that has not worked it out
+  fails to compile ([`users/UserSearchResults.tsx`](../src/sidepanel/components/users/UserSearchResults.tsx)).
+  Every path that replaces the rows clears it.
 
-- Okta's own answer is in the response. `Link; rel="next"` says rows were held
-  back; `X-Total-Count`, where the endpoint sends it, gives the population
-  outright. Both ride in with the data, so establishing this costs no request.
-  Read them ([`shared/utils/oktaPagination.ts`](../src/shared/utils/oktaPagination.ts),
-  [`shared/snapshot/syncMeta.ts`](../src/shared/snapshot/syncMeta.ts)) rather than
-  inferring from `results.length`, which cannot tell a complete page of twenty
-  from the first twenty of five hundred.
-- Nothing held back ⇒ the page _is_ the answer, and the count is stated flat.
-- Rows held back ⇒ say how many are on screen and that there are more, and invent
-  no total: _"Showing the first 20 matches — narrow the search to see the rest"_.
-  A total nobody counted is never written, not even approximately — "about 500"
-  is the hedge this doc bans, wearing a number.
-- The truncation flag is **required, not defaulted**. A host that has not worked
-  the answer out must fail to compile rather than silently publish "these are all
-  of them" ([`users/UserSearchResults.tsx`](../src/sidepanel/components/users/UserSearchResults.tsx)).
-  It travels with the rows it describes and is cleared by every path that
-  replaces them, so a stale `true` cannot outlive its page.
-
-The same holds for any capped read: a member walk stopped at its bound, a
-findings list cut to fit. State the cap, never the guess.
+The same holds for any capped read: state the cap, never the guess.
 
 ## Every withheld answer is scheduled work
 
-A withheld answer is a placeholder, not a resting state. It is the third choice
-of three, taken because the first two were not available _yet_ — so it comes with
-an obligation: file the gap, so that the feature gets refined into one that can
-guarantee its answer rather than sitting behind a reason code forever.
+A withheld answer is the third choice of three, taken because the first two were not available
+_yet_, so file the gap and refine the feature until it can guarantee its answer. Closing a gap
+is better than loosening a rule here.
 
-What remains permanently withheld, on the never-guess grounds above, is Okta EL's `Time.*` and
-`Convert.*` functions (rejected by Okta itself inside a group-rule condition),
-`Instant`/`DateTime` (the org's timezone is not readable from where the panel
-evaluates), `String.replaceFirst` (its target is a Java regex — the same
-tenant-pattern hazard ADR-0002 solved for `isMemberOfGroupNameRegex`, not yet
-extended to this function), `Arrays.add`/`Arrays.remove`/`Arrays.clear`/`Arrays.flatten`
-(they return a collection, which is not an operand any comparison here accepts),
-`Groups.*` (Okta documents its contains, startsWith and endsWith functions
-for group claims only), `Version.greaterThan`/`Version.lessThan` (Identity Engine
-EL's version-comparison methods, which Classic EL has no spelling
-for), and `isMemberOfCriteria`/`getGroupsCriteria` (Identity Engine group-membership
-criteria with no single Classic membership function), and `Within.days`/`Within.hours`/
-`Within.minutes`/`Within.seconds` (Identity Engine's date-time tests, likewise without a Classic
-spelling). Each reason
-is a stated limit, not an oversight — see ADR-0001 §3. Closing a gap is always the
-better answer than loosening a rule here: the rule is what keeps the gap visible
-until someone closes it.
+What remains permanently withheld in a group rule condition is Okta EL's `Time.*` and `Convert.*`
+functions (Okta rejects them there), `Instant` and `DateTime` (the org's time zone is not readable
+from where the panel evaluates), `String.replaceFirst` (its target is a Java regex),
+`Arrays.add`, `Arrays.remove`, `Arrays.clear` and `Arrays.flatten` (they return a collection, which
+no comparison here accepts), `Groups.*` (documented for group claims only), and the Identity Engine
+functions with no Classic spelling: `Version.greaterThan`, `Version.lessThan`, `isMemberOfCriteria`,
+`getGroupsCriteria`, `Within.days`, `Within.hours`, `Within.minutes` and `Within.seconds`.
+
+`src/shared/rules/dialect/groupRule.test.ts` checks that paragraph against the code, and the
+reason code for each is in [rule-expression.md](./rule-expression.md#catalog-and-surfaces).

@@ -13,7 +13,7 @@
  * other: pieces landing, a frame tilting in, a value wiping across. Both fill
  * `backwards`, never `forwards`: a forwards fill keeps a settled element a
  * stacking context and a containing block, which would trap a `Modal` opened
- * inside a stage (`docs/motion-recipes.md`, the sticky stack).
+ * inside a stage (`docs/motion.md`, the sticky stack).
  */
 :root {
   --guide-frame-w: 440px;

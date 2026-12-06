@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Checks three house rules that ESLint cannot see. The rules themselves are in
+ * Checks four house rules that ESLint cannot see. The rules themselves are in
  * CLAUDE.md and CONTRIBUTING.md; the exception list is scripts/rule-exceptions.json.
  *
  * 1. Component size. A component file (a `.tsx` under src/, tests and stories
@@ -10,6 +10,9 @@
  * 2. Raw hex. No hex colour outside the token and palette files and the
  *    content script, which draws on Okta's page where the tokens do not exist.
  * 3. Shared stories. Every component in components/shared has a story beside it.
+ * 4. Doc length. A doc in docs/ stays under its word limit, counted as `wc -w`
+ *    counts. ADRs are not counted, and neither is the backlog, which is moving
+ *    to issues.
  *
  *   node scripts/check-rules.mjs          check
  *   node scripts/check-rules.mjs --list   also print every file over 400 lines
@@ -69,6 +72,17 @@ for (const file of tracked) {
   ) {
     const story = file.replace(/\.tsx$/, '.stories.tsx');
     if (!existsSync(story)) failures.push(`${file}: no story beside it (${story}).`);
+  }
+}
+
+const docs = execFileSync('git', ['ls-files', 'docs/*.md'], { encoding: 'utf8' })
+  .split('\n')
+  .filter((file) => file && existsSync(file) && !exceptions.docsNotCounted.includes(file));
+for (const file of docs) {
+  const words = readFileSync(file, 'utf8').split(/\s+/).filter(Boolean).length;
+  const limit = exceptions.docWordLimits[file] ?? exceptions.docWordLimits.default;
+  if (words > limit) {
+    failures.push(`${file}: ${words} words, limit ${limit}. Cut it; see docs/README.md.`);
   }
 }
 

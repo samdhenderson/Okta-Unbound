@@ -27,7 +27,7 @@
  * `size` follows where the reference sits: `sm` (the default) inside a
  * sentence or a meta line, `md` as a list row's primary line, which the row
  * contract sets at `text-sm font-semibold text-neutral-900`
- * (`docs/surfaces.md`).
+ * (`docs/component-primitives.md`).
  *
  * Entity names are end-user-controllable Okta data: rendered as escaped React
  * text, truncating rather than overflowing their row.

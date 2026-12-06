@@ -13,7 +13,7 @@
  * change about to be written.
  *
  * The primary line follows the row contract (`text-sm font-semibold
- * text-neutral-900`, `docs/surfaces.md`) through `EntityLink`'s `md` size.
+ * text-neutral-900`, `docs/component-primitives.md`) through `EntityLink`'s `md` size.
  */
 import React from 'react';
 import { Badge, EntityLink, ListRow } from '../shared';

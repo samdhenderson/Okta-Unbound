@@ -1,236 +1,164 @@
 # State management & component decomposition
 
+Unfamiliar word? See the [glossary](./README.md#glossary).
+
 ## Hook vs context vs local state
 
-- **Local `useState`** — state used by one component and its immediate children.
-- **Custom hook** (`src/sidepanel/hooks/`) — reusable logic, data fetching, or any
-  cluster of related state + effects. This is the default home for logic.
-- **Context** (`src/sidepanel/contexts/`) — genuinely global, cross-tree state.
-  There are exactly seven: `SchedulerContext`, `ProgressContext`,
-  `NavigationContext` (cross-entity jumps), `OrgEntityIndexContext`
-  (the panel's single mount of the org snapshot index), `OktaIntentContext`
-  (whether the reader is pointing at an action that opens an Okta tab),
-  `PanelAddressContext` (the active tab's address, published for the panel top) and
-  `PanelHistoryContext` (the panel's memory-only Back history, fed by that address
-  and read by the panel top's path line).
-  `scripts/check-cited-paths.mjs` fails when this list and
-  `src/sidepanel/contexts/*Context.tsx` disagree. Add an eighth only when
-  state is needed by distant, unrelated parts of the tree — or, as with the
-  index, when a _cost_ must be paid once for parts of the tree that cannot share
-  a parent below the shell — Home and the launchpad's search are siblings, and a copy of
-  `useOrgEntityIndex` each would mean duplicate IndexedDB reads and broadcast
-  listeners for one org's collections.
+- **Local `useState`** is for state used by one component and its immediate children.
+- **A custom hook** (`src/sidepanel/hooks/`) is the default home for reusable logic, data
+  fetching, and any cluster of related state and effects.
+- **Context** (`src/sidepanel/contexts/`; React's way to share one value with every component
+  below a provider, not the extension's four contexts) is for genuinely global, cross-tree state. There are
+  exactly seven: `SchedulerContext`, `ProgressContext`, `NavigationContext` (cross-entity
+  jumps), `OrgEntityIndexContext` (the one mount of the org snapshot index; the snapshot is the background's saved copy of the
+  org's groups, apps, rules and assignments),
+  `OktaIntentContext` (whether the reader is pointing at an action that opens an Okta tab),
+  `PanelAddressContext` (the active tab's address, for the panel top) and
+  `PanelHistoryContext` (the memory-only Back history). `scripts/check-cited-paths.mjs` fails
+  when this list and `src/sidepanel/contexts/*Context.tsx` disagree. Add an eighth only when
+  distant, unrelated parts of the tree need the state, or when parts of the tree that share
+  no parent below the shell must pay a cost once. Home and the launchpad's search are
+  siblings, and a copy of `useOrgEntityIndex` each would duplicate IndexedDB (browser database) reads. A context that owns a cost still answers to the visibility rule below:
+  `OrgEntityIndexProvider` takes an `enabled` that `App` sets to the union of its readers (Home
+  on screen, or the launchpad open).
 
-  A context that owns a cost, rather than only a value, still answers to the
-  visibility rule below: `OrgEntityIndexProvider` takes an `enabled` that `App`
-  sets to the union of its readers (Home on screen, or the launchpad open), so a
-  provider mounted for the whole session drives no traffic for a surface nobody
-  is looking at.
+  Panel-wide state the panel top reads is a **module store (state held in a plain module outside React's tree), not another context**, when the
+  reader is a sibling of the tree that writes it: `App` draws `PanelTopChrome` (the panel top) beside every tab,
+  so a provider inside `App`'s tree could not be read by `App`'s own body.
+  `sidepanel/cache/entityCache`, `hooks/useRefreshSubject` and `sidepanel/selection/selectionStore`
+  ([ADR-0005](adr/0005-session-chrome.md)) take this shape.
 
-  Panel-wide state that the panel top needs to read is a **module store, not
-  another context**, when the reader is a sibling of the tree that writes it: `App`
-  draws `PanelTopChrome` beside every tab, so a provider mounted inside `App`'s
-  tree could not be read by `App`'s own body.
-  `sidepanel/cache/entityCache`, `hooks/useRefreshSubject` (the app's one
-  refresh control) and `sidepanel/selection/selectionStore` (the entity-selection
-  basket behind the panel top's Selection count, [ADR-0005](adr/0005-session-chrome.md))
-  all take this shape for exactly that reason.
+  `entityCache` also holds a **partial** entry. A long walk (a read that follows Okta's pages to the end of a list) publishes the rows it has read
+  through the `FetchFlight` its fetcher receives (`setPartial`), which repaints subscribers page
+  by page but is never a hit: `peek` and `getOrFetch` miss on it, `peekEntry` reports
+  `complete: false`, and `useEntityQuery` serves nothing until the whole value lands. Only rows
+  may render from a partial entry; a count, a verdict or a verb's scope waits for the whole
+  value ([claims.md](./claims.md)). A flight invalidated part-way does not store its result,
+  so a walk that began before a membership write never paints over the post-write value; its
+  callers still receive it, so a reader that needs the current value re-reads
+  (`useGroupSource`'s `readCurrentRoster`). Anything that builds a record (an export, a
+  comparison) waits for the walk, as `useGroupMembersCache` does.
 
-  `entityCache` holds two more shapes of entry than fresh and stale. A long walk
-  publishes the rows it has read through the `FetchFlight` its fetcher receives
-  (`setPartial`); that **partial** entry repaints subscribers page by page, but it
-  is never a hit — `peek` and `getOrFetch` miss on it, a second caller joins the
-  walk's flight, `peekEntry` reports `complete: false`, and `useEntityQuery`
-  serves nothing until the whole value lands. A partial write is a no-op once its
-  flight is invalidated or superseded, never shrinks a complete entry, and is
-  dropped if the walk fails. Only rows may render from it: a count, a verdict or a
-  verb's scope waits for the complete value ([claims.md](./claims.md)).
+  A store that must **survive a reload** follows `shared/storage/workingSetStore`: one
+  `chrome.storage.local` key holding a `{ version, origins }` envelope (the wrapper object around the stored data), a `normalizeFile()` that
+  treats what it reads as untrusted and degrades to empty, pure exported reducers (state-in, state-out functions), and a
+  `select(file, origin)` that is the sole read path, so no caller can forget the org scoping. `sidepanel/selection/collectionStore` ([ADR-0006](adr/0006-saved-collections.md))
+  copies it, and sits beside the basket (the users, groups and rules you tick as you browse) because a row's `kind` is a `SelectionKind` and
+  `src/shared/` must not import `src/sidepanel/`.
 
-  A flight invalidated part-way does not store its result: a membership write
-  invalidates the key and writes the post-write value, and a walk that began
-  before the write must not paint over it. The flight's callers still receive
-  the result, so a reader that needs the current value re-reads when the cache
-  holds something else (`useGroupSource`'s `readCurrentRoster`).
+A component with more than about 8 `useState`s is a smell (a sign of a design problem): extract a hook.
 
-  The group roster uses both. `useGroupSource.provisionalRoster` paints rows
-  before the source analysis can answer: on a revisit past the TTL, the stale
-  roster at once, labelled with when it was read and that it is refreshing; on a
-  cold read, each page as it lands. Either way no skeleton, no meter, no facets
-  and no verb until one walk lands the current set and the analysis runs once on
-  it. Anything that builds a record (an export, a comparison) never reads a stale value,
-  which is why `useGroupMembersCache` waits for the walk.
-
-  A store that also has to **survive a reload** takes one further shape, and
-  `shared/storage/workingSetStore` is the reference: one `chrome.storage.local`
-  key holding a `{ version, origins }` envelope, a `normalizeFile()` that treats
-  what it reads as untrusted and degrades to empty rather than throwing, pure
-  exported reducers that the class only sequences, and a `select(file, origin)`
-  that is the sole read path — so no caller can forget the org scoping.
-  `sidepanel/selection/collectionStore` (saved collections,
-  [ADR-0006](adr/0006-saved-collections.md)) copies it exactly. It sits beside the
-  basket rather than under `shared/storage/` for a layering reason worth stating:
-  a row's `kind` is a `SelectionKind`, and `src/shared/` must not import
-  `src/sidepanel/`.
-
-If a component has more than ~8 `useState`s, that's a smell — extract a hook.
-
-## God-component decomposition (how we decomposed)
+## Component size and decomposition
 
 **A component file aims for 300 lines, may stretch to 400, and may not pass 500.**
-`npm run lint:rules` fails a component over 500 and reports the ones over 400
-(`--list` prints them). The files that were already over 500 are listed in
-`scripts/rule-exceptions.json`, each locked at its line count. A locked file may
-not grow, and a change that touches one is responsible for splitting it. When a
-file drops to 500 or under, the check asks for its entry to be removed.
+`npm run lint:rules` fails a component over 500 and reports the ones over 400 (`--list` prints
+them). The files that were already over 500 are listed in `scripts/rule-exceptions.json`, each
+locked at its line count. A locked file may not grow, and a change that touches one is
+responsible for splitting it. When a file drops to 500 or under, the check asks for its entry to
+be removed.
 
-Decompose **tests-first and incrementally**, never as a big-bang rewrite:
+Decompose tests-first and incrementally, never as a big-bang rewrite:
 
-1. **Pin behavior** — RTL tests around the component, mocked at the `useOktaApi`
-   facade (see [testing.md](./testing.md)), so refactors are verifiable.
-2. **Extract logic into hooks** — data fetching, business logic and derived state
-   into `use*` hooks, mirroring the `useOktaApi/` module split.
-3. **Extract helpers** — formatting and pure functions to `shared/utils`.
-4. **Split UI into subcomponents** — one concern each (row, filter panel, header),
-   like `components/members/` does.
-5. **Verify** tests still green after each step; land one component per PR.
+1. **Pin behavior** with RTL (React Testing Library) tests around the component, mocked at the `useOktaApi` facade (the single object fronting its modules; see
+   [testing.md](./testing.md)).
+2. **Extract logic into hooks** (data fetching, business logic, derived state), mirroring the
+   `useOktaApi/` module split.
+3. **Extract helpers** (formatting, pure functions) to `shared/utils`.
+4. **Split UI into subcomponents**, one concern each (row, filter panel, header), like
+   `components/members/`.
+5. **Verify** tests are green after each step, and land one component per PR.
 
-## Reference patterns already in the repo
+## Patterns to follow
 
-- Good: `useOktaApi/` (module split), `components/members/` (small focused
-  components), `ProgressContext` (documented, `useMemo`d).
-- **One context engine, and a selector over it.** `useUserContext` still wraps its
-  own `useOktaTabContext` instance — a worked example of extract-a-hook.
-  `useGroupContext` went further and is the shape to copy: **a pure selector over
-  the panel's single `useOktaPageContext`** (`hooks/useGroupContext.ts`), one
-  `useMemo` and nothing else — no second probe, no listener, no state. Two engines
-  cost two round trips per navigation and can disagree about the active tab. The
-  two fields answer different questions and stay distinct: `pageType` is only
-  meaningful when `connectionStatus === 'connected'`, so **a failed probe reports
-  `unknown`, never `admin`** — `admin` is the _successful_ answer "a console page
-  carrying no entity", and reading it out of a dead probe conflates the two.
-- **Lift only what a neighbour reads.** `useUserDetailPanes` owns the user rung's
-  three panes but lifts exactly one thing: _which_ pane is on screen, because the
-  action bar and the header both read it. Every filter, pill and disclosure inside a
-  pane stays local — panes are hidden rather than unmounted, so local state survives.
-- **One hook serving two differently-shaped surfaces keys on the domain identifier,
-  not on the row type.** `useProfileEdit` drives both the Users tab's flat attribute
-  list and the Compare view's two-column parity rows. It returns
-  `cells: Record<string, AttributeEditCell>` keyed by the bare Okta attribute
-  **name** — the same key as the draft and the patch — so each surface indexes
-  `cells[attribute.name]` from whatever row type it has. Widening a derived row type
-  to carry edit state would couple the hook to one surface. It holds no module
-  state, so the Compare view instantiates two.
-- **A config that is read differently from how it is stored** keeps both copies.
-  `useProfileDisplayConfig` holds the stored config (written back verbatim) beside a
-  reconciled one (projected onto what exists right now); the second is what renders,
-  the first is what survives a failed load. [architecture.md](./architecture.md)
-  has why the reconciliation must not write back.
+- **One context engine, and a selector over it.** `useGroupContext` is a pure selector (a function that reads from existing state) over the
+  panel's single `useOktaPageContext`, with no second probe, listener or state, so two engines
+  never disagree about the active tab. `pageType` is meaningful only when
+  `connectionStatus === 'connected'`, so a failed probe reports `unknown`, never `admin`.
+- **Lift only what a neighbour reads.** `useUserDetailPanes` lifts one thing, which pane is on
+  screen, because the action bar and the header both read it. Every filter, pill and disclosure
+  inside a pane stays local.
+- **A hook serving two differently shaped screens keys on the domain identifier, not the row
+  type.** `useProfileEdit` keys `cells: Record<string, AttributeEditCell>` by the bare Okta
+  attribute name and holds no module state, so the Users attribute list and Compare's rows
+  each instantiate it.
+- **A config read differently from how it is stored keeps both copies.**
+  `useProfileDisplayConfig` holds the stored config beside a reconciled one; the second renders,
+  the first survives a failed load.
 
 ## Sub-navigation inside a tab: the view stack
 
-`useViewStack` (`hooks/useViewStack.ts`) is a hook, not a context, because
-sub-navigation has one owner and one subtree, and each tab needs its **own** stack.
-Instantiate it once per tab shell; it returns `currentEntry`, `depth`, `isRoot`, a
-breadcrumb `trail`, and `push`/`pop`/`popTo`/`reset`.
+`useViewStack` (`hooks/useViewStack.ts`) is a hook, not a context, because sub-navigation has
+one owner and one subtree, and each tab needs its own stack. Instantiate it once per tab shell.
 
-**It preserves navigation state only.** What a consumer must do so `pop` looks like a
-real "back", in order of preference:
+It preserves navigation state only. So that `pop` looks like a real back, a consumer does one
+of these, in order of preference:
 
-1. **Keep the list mounted and hide it** (`hidden` / `className="hidden"`), rendering
-   the pushed view as its **sibling**. Every `useState` inside the list survives,
-   however deep, and so does the element focus is restored to.
-2. **Lift the state** into a hook owned by the tab shell — needed per piece, and it
-   cannot reach state owned by a row, which is why option 1 is preferred.
+1. **Keep the list mounted and hide it**, rendering the pushed view as its sibling
+   ([page-shell.md](./page-shell.md)). Every `useState` inside the list survives, and so does
+   the element focus is restored to.
+2. **Lift the state** into a hook owned by the tab shell, piece by piece. It cannot reach
+   state owned by a row, which is why option 1 is preferred.
 
-**Scroll is the exception either way.** `display: none` destroys the scroll box, so
-`scrollTop` returns `0`; `useScrollPreservation(ref, visible)` captures it before
-the hide and restores it in a layout effect on the way back.
+Hiding destroys the scroll box, so `useScrollPreservation(ref, visible)` restores `scrollTop`.
 
-## Scroll across a top-level tab switch — already handled
+## Scroll across a top-level tab switch is already handled
 
-Do **not** add scroll handling to a new tab. `ScrollableList` is the component that
-can own a scroll box, and these use it: the Rules and Policies list panels,
-`MemberList`, and two modals (`BreakdownDetailsModal`, `MemberSourceNotes`). The
-Groups and Apps list panels pass `scrolls={false}`, so their rows scroll the root
-instead, and the Users tab does not use it. The rest of the panel scrolls the single
-`h-screen overflow-y-auto` root div in `App`, shared by all of them.
-`TabPanel` (`components/TabPanel.tsx`)
-wraps every panel and runs `useScrollPreservation` against that shared element, so
-each tab banks and restores its own offset and a first visit opens at the top. A tab
-reaching for `window.scrollY` / `window.scrollTo` is a bug: the window never scrolls
-here, so both are inert. Focus moves into the pushed view and is restored to the
-trigger on `pop`, with **no focus trap** — see
-[ux-guidelines.md](./ux-guidelines.md).
+Do not add scroll handling to a new tab. `TabPanel` (`components/TabPanel.tsx`) runs
+`useScrollPreservation` against the single `overflow-y-auto` root div in `App`, so each tab
+banks and restores its own offset and a first visit opens at the top. `ScrollableList` is the component that can own a scroll box (the Rules
+and Policies list panels, `MemberList`); the Groups and Apps list panels use it with
+`scrolls={false}`, so their rows scroll the root. A tab reaching for `window.scrollY` or
+`window.scrollTo` is a bug, since the window never scrolls here. Focus handling on push and
+pop is in [ux-guidelines.md](./ux-guidelines.md).
 
 ## Gating background work on visibility
 
-**A tab mounts once and is hidden, never unmounted**, so the nine reachable tabs
-mean nine sets of live effects and the whole design rests on hidden tabs being inert. **Every tab
-receives `isActive` and must gate on it anything that issues an Okta request, polls,
-re-probes page context, or attaches a listener to a shared global (`window`,
-`document`).** A tab that does not is a background API caller, spending the shared
-scheduler's budget on a screen nobody is looking at, and a new tab or mount effect
-is not done until it answers "what does this do while hidden?".
+A panel tab mounts (React builds it once and keeps its state) and is hidden, never unmounted, so its effects stay alive. **Every tab receives `isActive` and must
+gate on it (do nothing while hidden) anything that issues an Okta request, polls, re-probes page context, or attaches a
+listener to a shared global (`window`, `document`).** A tab that does not spends the
+scheduler's budget on a screen nobody is looking at. A new tab or mount effect is not done
+until it answers "what does this do while hidden?".
 
-**Gating lives at the hook or tab that owns the effect — never as a
-`useEntityQuery` option** such as `visible` / `revalidateOnShow`: a show-time
-boolean cannot express work that happens on _hide_
-(`useUserComparison` clears itself when its surface goes off-screen), and the
-identity worth latching on is not always the cache key — `useAppsData` latches on
-`(targetTabId, oktaOrigin)` while caching on origin alone, deliberately, so two
-Chrome tabs on one org share an inventory.
+**Gate at the hook or tab that owns the effect, never as a `useEntityQuery` option** such as
+`visible` or `revalidateOnShow`. A show-time boolean cannot express work that happens on hide
+(`useUserComparison` clears itself when its screen goes off-screen), and the identity worth
+latching on is not always the cache key (`useAppsData` latches on `(targetTabId, oktaOrigin)`
+but caches on origin alone). `useEntityQuery` call sites pass `enabled` for key-readiness
+only and need no gate of their own.
 
-**Check upstream before adding a gate.** The `useEntityQuery` call sites pass
-`enabled` for key-readiness only and are correctly ungated: what would change their
-key is the live probe itself (`useOktaTabContext`/`useOktaPageContext`) — there is
-no second identity to select between one level up — so a second gate below that
-buys nothing.
+`isActive` arrives at a hook as `enabled?: boolean` (default `true`). There are five shapes, and only the first two trigger loads:
 
-`isActive` arrives at a hook as `enabled?: boolean` (default `true`, so standalone
-and story use are unaffected). There are **five** shapes; only the first two
-trigger loads, and anything generalising visibility behaviour has to account for
-the other three.
+| Pattern                    | Behaviour                                                                                                     | Example                                 |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
+| **Owed-load latch**        | fires once per real input change; deferred while hidden; never on a bare reshow                               | `useOwedLoad` in `useAppsData`          |
+| **Refetch-on-every-show**  | no idempotency (safe repeat) beyond a debounce (a short wait that merges rapid calls); re-runs whenever shown | `useAddToGroup`                         |
+| **Reset-on-hide**          | does work when the screen goes **invisible**                                                                  | `useUserComparison`                     |
+| **Bookkeeping-on-arrival** | fires per arrival; no data, no cache, nothing to key                                                          | `markTabVisited` in `useRulesListState` |
+| **Dual-axis owed-resync**  | gated on `enabled` **and** `document.hidden`; a navigation observed while suppressed is owed on the next show | `useOktaTabContext`                     |
 
-| Pattern                    | Behaviour                                                                                                     | Sites                                                                                                                 |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| **Owed-load latch**        | fires once per real input change; deferred while hidden; never on a bare reshow                               | `useOwedLoad` — `useAppsData`, `useGroupRuleReferences`, `useGroupAccessGrants`, `GroupDetailView`, `AuthPoliciesTab` |
-| **Refetch-on-every-show**  | no idempotency beyond a debounce; re-runs whenever shown                                                      | `useExportTab`'s match-count probe, `useGroupLiveSearch`, `useDebouncedUserSearch`, `useAddToGroup`                   |
-| **Reset-on-hide**          | does work when the surface goes **invisible**                                                                 | `useUserComparison`                                                                                                   |
-| **Bookkeeping-on-arrival** | fires per arrival; no data, no cache, nothing to key                                                          | `RulesTab`'s `markTabVisited`                                                                                         |
-| **Dual-axis owed-resync**  | gated on `enabled` **and** `document.hidden`; a navigation observed while suppressed is owed on the next show | `useOktaTabContext`                                                                                                   |
+The latch is the one shape extracted: `useOwedLoad(identity, ready, run)` (`hooks/useOwedLoad.ts`)
+acts again only when its input differs from the last one it acted on, so gating on `isActive`
+does not turn every tab revisit into a refetch. Both load rows defer by putting `enabled` in
+the effect's guard and dependency array, so work is deferred rather than dropped, and it
+nests: `useUserDetailPanes` passes `pane === 'apps'` and `pane === 'profile'` down so opening
+a user pays for the default pane only.
 
-The latch is the one shape extracted:
-`useOwedLoad(identity, ready, run)` (`hooks/useOwedLoad.ts`) remembers which input
-it last acted on and acts again only when that input differs. Without it, "gate on
-`isActive`" silently turns every tab revisit into a refetch. The **deferred
-re-arm** underneath both load rows is `enabled` in the effect's guard _and_ its
-dependency array, so work is deferred rather than dropped; it nests, as when
-`useUserDetailPanes` passes `pane === 'apps'` / `pane === 'profile'` down so
-opening a user pays for the default pane only.
-
-The dual-axis gate is live, with one production caller: `useUsersTabState` passes
-the Users tab's `isActive` to `useUserContext(isActive)`, which hands it to
-`useOktaTabContext`'s `enabled`. `useOktaPageContext` — the panel top's single
-always-on engine, which also carries connection health — takes no `enabled` at
-all, so nothing suspends it. A navigation observed while the gate is shut is owed
-(an internal ref, not a returned flag) and applied on the next show.
+The dual-axis gate has one production caller: `useUsersTabState` passes `isActive` through
+`useUserContext` to `useOktaTabContext`. `useOktaPageContext`, the panel top's always-on
+engine, takes no `enabled`.
 
 ## One skeleton per pane
 
-A **pane** — a tab's content region on a detail rung, whose parent owns the tab
-state — renders one `Skeleton` for its whole layout and swaps once. The full rule,
-including which query states hold the skeleton, is in
-[ux-guidelines.md](./ux-guidelines.md). Two consequences for the hooks side: the
-settle set is an explicit opt-in list named beside where the statuses are read, and
-the predicate is `status === 'loading'` (`status !== 'done'` is banned). A fact
-already in hand is not a query and never joins the set, and a secondary read inside
-an already-resolved tile is that tile's layout problem, not the pane's.
+A pane (a tab's content region on a detail rung (a screen inside a tab), whose parent owns the tab state) renders one
+`Skeleton` (a gray placeholder shaped like the content) for its whole layout and swaps once ([ux-guidelines.md](./ux-guidelines.md) has the
+rule). On the hooks side, the settle set is an explicit opt-in list named beside where the
+statuses are read, and the predicate is `status === 'loading'` (`status !== 'done'` is
+banned). A fact already in hand never joins the set.
 
 ## Effects & subscriptions
 
-Guard against stale async results (request-id/abort guards — already done in the
-context hooks). Clean up intervals/listeners on unmount. Prefer a single source of
-truth over polling + push for the same data: `SchedulerContext` subscribes to
-`schedulerStateChanged` push messages with no polling interval (only a 1s local
-cooldown countdown). Rules for the pipeline these hooks call into — cancellation,
-batch runs, rate-limit buckets — live in [scheduler.md](./scheduler.md).
+Guard against stale async results with request-id or abort guards, and clean up intervals and
+listeners on unmount. Prefer one source of truth over polling plus push for the same data:
+`SchedulerContext` subscribes to `schedulerStateChanged` push messages and does not poll.
+Pipeline rules (cancellation, batch runs, rate-limit buckets) are in
+[scheduler.md](./scheduler.md).

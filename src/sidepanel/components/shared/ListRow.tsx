@@ -41,7 +41,7 @@
  * alone; a ticked row's `state` is `selected` whatever the caller passed.
  *
  * `frame="flush"` is the same row inside one bordered container rather than a
- * card of its own — the `divide-y` surface `docs/surfaces.md` sanctions, owned
+ * card of its own — the `divide-y` surface `docs/component-primitives.md` sanctions, owned
  * here so no list hand-rolls it. The row drops its border and radius, draws a
  * `neutral-100` divider inset to its text edge (none under the last row), paints
  * its hover as a colour, and draws its focus ring inside itself so the

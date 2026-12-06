@@ -404,7 +404,7 @@ reaches an app.
 
 _"Why does this user get this app, and what does it ask of them?"_ A read-only trace in
 four steps: assignment, the app's authentication policy, its rules in priority order,
-and the winning rule's demand. Owning spec: [access-trace.md](./access-trace.md).
+and the winning rule's demand.
 Decision: [ADR-0021](./adr/0021-access-trace-resolver.md) (Proposed).
 
 - **Depends on items L (shipped) and N.** L reads a custom expression, and N evaluates
@@ -458,8 +458,7 @@ Identity Engine spellings, with the evaluator's three-valued result. Access Trac
 ## O. `[x]` Apps › Assignment profiles — direct assignments a group could hold
 
 _"Which of this app's individually assigned users already get, or would get, their
-app profile from a group?"_ One app, on demand. The plan and its four PRs:
-`docs/plans/assignment-profiles.md`. Built: the data layer and the analysis
+app profile from a group?"_ One app, on demand. Built: the data layer and the analysis
 (PR 3), and the app rung's **Profiles** pane with the **Add N users to group X**
 verb (PR 4).
 
@@ -708,7 +707,7 @@ Carried forward from the A/B build (surfaced while working, none blocking):
   (`src/shared/rules/builder/lint/`) now exists to build it from; parked.
 - **Name-based group clause preview** — built, withheld behind the pending
   `groupSearchCoversEveryType` fact: a group search finds the named groups and the
-  preview reads their rosters, at most 50 per name ([rule-preview.md](./rule-preview.md)).
+  preview reads their rosters, at most 50 per name ([rule-builder.md](./rule-builder.md)).
   Until the fact is verified those clauses get no candidates and stay `unevaluable`.
 - **Exclusion editing** — add or remove `conditions.people.users.exclude` entries in
   the builder. The builder preserves exclusions and shows their count; editing them

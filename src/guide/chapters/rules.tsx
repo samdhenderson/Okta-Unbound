@@ -355,7 +355,7 @@ const RuleList: React.FC<{ bind: Bind }> = ({ bind }) => (
 /**
  * One rule's ledger inside the panel's own card.
  *
- * `DetailSection` is that card (`docs/surfaces.md`), and it is what the rule
+ * `DetailSection` is that card (`docs/component-primitives.md`), and it is what the rule
  * rung puts a ledger in, so the border, the radius and the padding are the
  * panel's rather than this chapter's. The rule's name leads the body on the
  * row-primary line from the typography contract.

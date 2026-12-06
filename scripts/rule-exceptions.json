@@ -15,5 +15,12 @@
     "src/sidepanel/components/shared/Icon.tsx": 577,
     "src/guide/chapters/parts/ruleBuilder.tsx": 571,
     "src/guide/chapters/parts/groupHealth.tsx": 561
-  }
+  },
+  "docWordLimits": {
+    "default": 2900,
+    "docs/features.md": 5400,
+    "docs/component-primitives.md": 4500,
+    "docs/security.md": 4400
+  },
+  "docsNotCounted": ["docs/features-plan.md"]
 }

@@ -28,21 +28,21 @@ write to that org.
 
 Every name below is a script in `package.json`.
 
-| Command                    | What it does                                                           |
-| -------------------------- | ---------------------------------------------------------------------- |
-| `npm run dev`              | Dev build into `dist/`                                                 |
-| `npm run build`            | Production build                                                       |
-| `npm run type-check`       | `tsc --noEmit`                                                         |
-| `npm run lint`             | ESLint (`lint:fix` repairs what it can)                                |
-| `npm run format`           | Prettier over `src/` and the root config files                         |
-| `npm run test:run`         | Unit tests once (jsdom, no browser)                                    |
-| `npm run test`             | Unit tests in watch mode                                               |
-| `npm run test:storybook`   | Every story as a headless-browser render test                          |
-| `npm run test:coverage`    | Unit tests with the coverage thresholds enforced                       |
-| `npm run knip`             | Unused files, exports and dependencies                                 |
-| `npm run knip:circular`    | Circular imports                                                       |
-| `npm run lint:cited-paths` | Check that every path cited in the docs still exists                   |
-| `npm run lint:rules`       | Component size, raw hex colours, a story beside every shared component |
+| Command                    | What it does                                                                       |
+| -------------------------- | ---------------------------------------------------------------------------------- |
+| `npm run dev`              | Dev build into `dist/`                                                             |
+| `npm run build`            | Production build                                                                   |
+| `npm run type-check`       | `tsc --noEmit`                                                                     |
+| `npm run lint`             | ESLint (`lint:fix` repairs what it can)                                            |
+| `npm run format`           | Prettier over `src/` and the root config files                                     |
+| `npm run test:run`         | Unit tests once (jsdom, no browser)                                                |
+| `npm run test`             | Unit tests in watch mode                                                           |
+| `npm run test:storybook`   | Every story as a headless-browser render test                                      |
+| `npm run test:coverage`    | Unit tests with the coverage thresholds enforced                                   |
+| `npm run knip`             | Unused files, exports and dependencies                                             |
+| `npm run knip:circular`    | Circular imports                                                                   |
+| `npm run lint:cited-paths` | Check that every path cited in the docs still exists                               |
+| `npm run lint:rules`       | Component size, raw hex colours, a story beside every shared component, doc length |
 
 The commit hook (`.husky/pre-commit`) runs `lint-staged`. On staged `.ts` and
 `.tsx` files that means ESLint with `--fix`, Prettier, and the unit tests related
@@ -64,14 +64,14 @@ merge.
 - Circular imports (`npm run knip:circular`)
 - No raw control bytes in source files (`npm run lint:control-chars`)
 - Cited paths resolve (`npm run lint:cited-paths`)
-- Component size, raw hex and shared stories (`npm run lint:rules`)
+- Component size, raw hex, shared stories and doc length (`npm run lint:rules`)
 - The Storybook build, the user guide build, and the story browser tests
 
 **Advisory.** These two run with `continue-on-error`, so they report and do not
 block:
 
 - `npm run knip`, which lists unused code. It is advisory while a known backlog
-  of unused code is cleared ([docs/dead-code.md](./docs/dead-code.md)).
+  of unused code is cleared ([docs/development.md](./docs/development.md)).
 - `npm run knip:production`. Some exports exist only as test seams, so a person
   decides what its report means.
 
@@ -113,7 +113,7 @@ change. The linked doc owns each rule and gives the reasoning.
   ([docs/components.md](./docs/components.md)).
 - **Never hand-roll a list-row container.** Use the shared `ListRow` (`density`,
   `state`, `as`). Row interiors follow the typography contract in
-  [docs/surfaces.md](./docs/surfaces.md).
+  [docs/component-primitives.md](./docs/component-primitives.md).
 - **Never call the shared `ActionBar` directly from a detail page.** Wrap it in an
   `<Entity>ActionBar` component, even for one action (`UserActionBar` is the
   reference shape). A verb goes in the row if it is reversible or read-only. It

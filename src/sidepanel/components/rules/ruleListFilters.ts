@@ -3,7 +3,7 @@
  * @description The Rules list's two filter axes — `Status` and `Show` — and the
  * pure helpers that apply them and restore them from a saved tab state.
  *
- * The two axes combine, as Groups' and Apps' do (`docs/list-controls.md`): a
+ * The two axes combine, as Groups' and Apps' do (`docs/component-primitives.md`): a
  * reader can ask for the inactive rules that feed the current group. The status
  * words come from {@link shared/ruleUtils.ruleStatusBadge}, so the pill, the row
  * badge and the header fact say the same word (`docs/claims.md`).

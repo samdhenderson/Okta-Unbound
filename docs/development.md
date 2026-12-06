@@ -1,86 +1,70 @@
 # Development practices
 
+Unfamiliar word? See the [glossary](./README.md#glossary).
+
 ## Commands
 
-| Script                      | Purpose                                                 |
-| --------------------------- | ------------------------------------------------------- |
-| `npm run dev`               | Vite dev build (load `dist/` as an unpacked extension)  |
-| `npm run build`             | Production build                                        |
-| `npm run type-check`        | `tsc --noEmit`                                          |
-| `npm run lint` / `lint:fix` | ESLint                                                  |
-| `npm run format`            | Prettier                                                |
-| `npm run test` / `test:run` | Vitest jsdom `unit` project (watch / once)              |
-| `npm run test:storybook`    | Run every story as a headless-browser render test       |
-| `npm run test:coverage`     | Coverage gate — thresholds in `vitest.config.ts`        |
-| `npm run docs`              | TypeDoc → Markdown + bundle for the Storybook Internals |
-| `npm run docs:clean`        | Delete the generated `.storybook/generated/`            |
-| `npm run storybook`         | Component + docs explorer dev server (`:6006`)          |
-| `npm run build-storybook`   | Static docs-site build (`storybook-static/`, CI gate)   |
+The command list is in `CLAUDE.md` and `AGENTS.md`, and the `package.json` scripts are the
+authority. `npm run docs:clean` deletes the generated `.storybook/generated/`. Keep the
+`AGENTS.md` command list in step with `package.json`.
 
 ## Logging policy (hard rule)
 
-- **No raw `console.*` in committed code.** Use the level-gated `logger` util.
-  `no-console` is an ESLint **`error`**, with narrow exceptions only for the logger
-  module itself (inline `eslint-disable`) and test files, which may spy on console
-  (config override). A new `console.*` fails `npm run lint` and cannot merge.
-- **Never log secrets or payloads** — no XSRF tokens, no request/response bodies,
-  no user PII. `apiRequest.ts` logs only whether a token is `{ present: boolean }`,
-  never its value.
-- Log levels are gated by build mode; debug logs must not ship enabled in production.
+- **No raw `console.*` in committed code.** Use the level-gated `logger` util
+  (`src/shared/utils/logger.ts`). `no-console` is an ESLint `error`, excepted only in the
+  logger module and in test files, which may spy on console. A new `console.*` fails
+  `npm run lint` and cannot merge.
+- **Never log secrets or payloads**: no XSRF tokens (Okta's request-forgery tokens), request or response bodies, or user PII (personal data such as names and emails).
+  `apiRequest.ts` logs only whether a token is `{ present: boolean }`.
+- `debug` and `info` are emitted only in dev builds; `warn` and `error` always emit.
 
 ## Type safety policy
 
-- `strict` is on. **No new `any`.** `@typescript-eslint/no-explicit-any` is an
-  ESLint **`error`** (test/setup files are excepted by config override, mirroring
-  `no-console`). The few intentional survivors carry reason-annotated inline
-  `eslint-disable`s and are all raw payloads validated at the zod boundary.
-- Validate external data (Okta responses) at the boundary with **zod**; use inferred
-  types instead of hand-written `any`-laden interfaces.
+- `strict` is on. **No new `any`.** `@typescript-eslint/no-explicit-any` is an ESLint `error`,
+  with test and setup files excepted. The few intentional survivors carry reason-annotated
+  inline `eslint-disable`s and are raw payloads validated at the zod boundary.
+- Validate external data (Okta responses) at the boundary (the content script, before the rest of the code sees the data) with **zod** (a TypeScript validation library), and use inferred types
+  instead of hand-written `any`-laden interfaces.
 
 ## Documentation comments (TypeDoc)
 
-API docs are generated from source comments with **TypeDoc** (`npm run docs`), which
-emits **Markdown** surfaced in Storybook's **Internals** section. The config
-(`typedoc.json`) covers the **non-component** code
-(hooks, contexts, cache, `shared/`, background, content) **except** `*.test`/`*.spec`
-/`*.stories` files; components are documented via their story autodocs instead. When
-you add or move a module, document it in the same change — treat it like the
-type-check gate, not a follow-up.
+API docs are generated from source comments by TypeDoc (`npm run docs`) as Markdown in
+Storybook's **Internals** section. `typedoc.json` covers the non-component code (hooks,
+contexts, cache, `shared/`, background, content) except `*.test`, `*.spec` and `*.stories`
+files, and components are documented through their story autodocs (the Storybook tag that builds a docs page from a component's stories). When you add or move a
+module, document it in the same change.
 
 - **Every source file** keeps a short module header: `@module <path within src>`, a
-  `@description` of two lines at most, and a pointer to the doc in `docs/` that owns
-  the area.
-- **Exported functions, hooks, and components** get a summary sentence; add
-  `@param`/`@returns` where they carry signal and `@example` for non-obvious helpers.
-- **An exported field** gets a comment only when its name does not already say what
-  it is.
-- **The reasoning behind a design lives in `docs/`.** A comment carries only what the
-  code cannot show, such as a `CHARACTERIZED:` or intentional-quirk note that stops
-  the next reader "fixing" a deliberate behaviour (see `useGroupLiveSearch.ts`,
-  `useGroupFilters.ts` and `useAddToGroup.ts` in `src/sidepanel/hooks/`).
-- `.storybook/generated/` is **generated output** — never hand-edit it. Change the
-  source comment and re-run `npm run docs`.
+  `@description` of two lines at most, and a pointer to the doc in `docs/` that owns the area.
+- **Exported functions, hooks and components** get a summary sentence. Add `@param` and
+  `@returns` where they carry signal, and `@example` for non-obvious helpers.
+- **An exported field** gets a comment only when its name does not already say what it is.
+- **The reasoning behind a design lives in `docs/`.** A comment carries only what the code
+  cannot show, such as a `CHARACTERIZED:` or intentional-quirk note that stops the next reader
+  "fixing" a deliberate behaviour (see `useGroupLiveSearch.ts`, `useGroupFilters.ts` and
+  `useAddToGroup.ts` in `src/sidepanel/hooks/`).
+- `.storybook/generated/` is generated output. Change the source comment and re-run
+  `npm run docs`.
 
 ## Quality gates
 
-- **Prettier is the single formatting authority.** Settings live in the Prettier
-  config, not in prose; it runs in `lint-staged` and CI, and ESLint keeps only
-  code-quality rules. Don't fight it with manual formatting.
-- **Husky + lint-staged** run `eslint --fix`, `prettier --write`, and
-  `vitest related --run --project unit` on staged `*.{ts,tsx}` (the `unit` scope keeps
-  the pre-commit browser-free).
+A gate is a check that must pass before a change merges.
+
+- **Prettier is the single formatting authority.** Its settings live in `.prettierrc.json`, it
+  runs in `lint-staged` and CI, and ESLint keeps only code-quality rules.
+- **Husky + lint-staged** (Git hooks that run checks on the files you are committing) run `eslint --fix`, `prettier --write` and
+  `vitest related --run --project unit` on staged `*.{ts,tsx}`. The `unit` scope keeps the
+  pre-commit browser-free.
 - **CI runs two jobs on every pull request and on pushes to `main`**
-  (`.github/workflows/ci.yml`), and green CI is required to merge. In the `verify`
-  job, these gates block: `npm run format:check`, `npm run lint` (0 errors
-  required), `npm run type-check`, `npm run test:coverage` (thresholds live in
-  `vitest.config.ts`), `npm run knip:circular`, `npm run lint:control-chars` and
-  `npm run lint:cited-paths`. Two steps are advisory (`continue-on-error: true`):
-  `npm run knip` and `npm run knip:production`. The parallel `storybook` job
-  blocks too: it runs `npm run build-storybook`, `npm run build-guide` and
-  `npm run test:storybook`, so a broken story fails the PR. The docs site deploys
-  from `main` through `deploy-pages.yml`. The `--max-warnings=0` lint mode stays
-  deferred while a small number of warn-level legacy lint items remain: **the gate
-  is 0 _errors_, not 0 warnings.**
+  (`.github/workflows/ci.yml`), and green CI is required to merge. In the `verify` job these
+  block: `npm run format:check`, `npm run lint` (0 errors required), `npm run type-check`,
+  `npm run test:coverage` (thresholds in `vitest.config.ts`), `npm run knip:circular` (import cycles, modules that import each other in a loop),
+  `npm run lint:control-chars`, `npm run lint:cited-paths` and `npm run lint:rules`. Two steps
+  are advisory (`continue-on-error: true`, so they report but never block a merge): `npm run knip` and `npm run knip:production`. The
+  parallel `storybook` job blocks too: it runs `npm run build-storybook`, `npm run build-guide`
+  and `npm run test:storybook`. The docs site deploys from `main` through `deploy-pages.yml`.
+  The `--max-warnings=0` lint mode stays deferred while a small number of warn-level legacy
+  lint items remain: **the gate is 0 _errors_, not 0 warnings.**
 - `release.yml` runs only when a version tag is pushed. Don't repurpose it for PRs.
 
 ## Versioning and releases
@@ -115,18 +99,101 @@ request.
 
 ## Conventions
 
-- Feature-based folders; separation of concerns (components render, hooks hold
-  logic, `shared/utils` holds pure helpers). See [state-management.md](./state-management.md).
-- One error model: async ops return `{ success, error }` envelopes at boundaries;
-  don't mix throw/return/swallow for the same layer.
-- Deduplicate shared logic (`isOktaUrl`, date formatting) into `shared/utils` — don't
-  copy-paste.
+- Feature-based folders; components render, hooks hold logic, `shared/utils` holds pure
+  helpers. See [state-management.md](./state-management.md).
+- One error model: async operations return `{ success, error }` envelopes at boundaries. Do
+  not mix throw, return and swallow for the same layer.
+- Deduplicate shared logic (`isOktaUrl`, date formatting) into `shared/utils`.
 
 ## `AGENTS.md` (cross-tool portability)
 
-The repo root carries an **`AGENTS.md`**, the emerging cross-tool convention other
-coding agents look for. It is a **thin pointer**, not a second source of truth: it
-holds a one-paragraph project description, a command list and a line directing readers
-to CLAUDE.md and `docs/` for the routing table, hard rules and subagent definitions.
-Keep its command list in step with `package.json`'s `scripts`, and never let it grow
-into a parallel copy of the guidance, which belongs in CLAUDE.md and here.
+The repo root carries an `AGENTS.md`, the cross-tool convention other coding agents look for.
+It is a thin pointer to `CLAUDE.md` and `docs/`: a one-paragraph project description, the
+command list, and a line directing readers to the routing table, hard rules and subagent
+definitions. Never let it grow into a parallel copy of that guidance.
+
+## Dead-code detection
+
+`tsconfig`'s `noUnusedLocals` and ESLint's `no-unused-vars` are file-local, so neither can flag
+an unused export. [knip](https://knip.dev) closes that gap and `madge` covers import cycles.
+
+```
+npm run knip                 # unused files, exports, and dependencies
+npm run knip:production      # reachability from the entry points only
+npm run knip:circular        # import cycles (madge)
+npm run lint:control-chars   # no raw control bytes
+npm run lint:cited-paths     # every path a doc cites still exists
+```
+
+### Two configs, two questions
+
+- **`knip.json` → `npm run knip`** asks whether anything references this at all. Tests and
+  stories count as consumers, because they are legitimate entry points. It catches modules
+  nothing imports, unused exports and unused dependencies.
+- **`knip.production.json` → `npm run knip:production`** asks whether a build entry point
+  reaches this. The entry points (the files a build starts from) are `src/background/index.ts`, `src/content/index.ts`,
+  `src/sidepanel/main.tsx`, the user guide (`src/guide/main.tsx`, a fourth Vite input) and the
+  export descriptors. Tests and stories are excluded from the project. It exists because the
+  first config cannot find a module with no production callers that stays referenced only by
+  its own test. Dependency and duplicate-export checks are off here, since they would report
+  every test-only devDependency as unused.
+
+### Acting on the output
+
+`npm run knip` findings are actionable: an unused file or export is dead until someone shows
+otherwise. `npm run knip:production` findings need judgment, which is why it is advisory. An
+export appears there for one of three reasons:
+
+1. **A testing seam**, an internal helper exported so a unit test can reach it
+   (`checkRuleOverlap`, `rulesAreSimilar`, `resetEntityCache`). Consider whether the test should
+   use the public surface instead.
+2. **A public API with no current caller**, such as a shared primitive or type kept for
+   symmetry. Check the barrel (`components/shared/index.ts`, the one place shared components are imported from); an unexported sibling is usually the bug.
+3. **Genuinely dead**: the only thing keeping it alive is its own test. Delete both. Deleting
+   a test whose subject is deleted is not test tampering ([testing.md](./testing.md)).
+
+**Known false positives.** Export descriptors (`src/sidepanel/export/descriptors/*.ts`, each defining one export's fields and filter) load
+through `import.meta.glob` in `src/sidepanel/export/registry.ts`, so both configs declare them
+as entry points. Their named exports have no production consumer (the registry uses the default
+export) and surface as duplicate exports. `tailwindcss` is consumed through the
+`@tailwindcss/vite` plugin and a CSS `@import`, so it is in `ignoreDependencies`.
+`.storybook/` is in `knip.json`'s `ignore`, and `tsconfig.json` includes only `src`, so
+`npm run type-check` does not cover `.storybook/` either.
+
+**CI.** `npm run knip` and `npm run knip:production` run in the `verify` job with
+`continue-on-error: true`. `npm run knip:circular` is a hard gate, and there are no cycles.
+`npm run knip` becomes a hard gate once its backlog reaches zero; drop its `continue-on-error`
+then. `knip:production` stays advisory.
+
+### Standing backlog
+
+`npx knip --include files` reports no unused files, only four configuration hints about
+`knip.json` itself. Without `--include`, it reports 49 unused exports, 99 unused exported types
+and 12 duplicate exports, which is what has to clear before it becomes a gate.
+
+`npx knip --config knip.production.json --include files` reports 25 files, each imported only
+from tests, stories or one another. Do not delete them on the strength of that list. Eighteen
+are story and test support (fixtures, harnesses, and `sidepanel/demo/api.ts` with
+`sidepanel/demo/control.ts`, which only `scenes.stories.tsx` imports). Seven are
+production-folder files (paths relative to `src/`) with no production importer, each needing a person to decide whether to
+delete it with its test or wire it in: `shared/rules/builder/tree/joinEdits.ts`,
+`sidepanel/components/groups/detail/MemberSourceMeter.tsx`,
+`sidepanel/components/members/CompositionReports.tsx`,
+`sidepanel/components/members/AttributeFacet.tsx`,
+`sidepanel/components/rules/builder/RuleConditionFactsContext.tsx`,
+`sidepanel/hooks/useEntitySelection.ts` and `sidepanel/hooks/useFly.ts`.
+
+### Why `lint:cited-paths` and `lint:control-chars` sit here
+
+Both guard a tool or reader from silently seeing nothing.
+
+- **`lint:cited-paths`** (`scripts/check-cited-paths.mjs`) fails CI when a backticked or
+  markdown-linked path in `docs/` (except `docs/adr/`), `.claude/`, `CLAUDE.md`, `AGENTS.md`,
+  `README.md`, `PRIVACY.md`, `CONTRIBUTING.md` or `SECURITY.md` names a file that does not
+  exist. Globs, directory references and fenced code blocks are skipped. When you delete or
+  rename a file, fix or drop the citation in the same change.
+- **`lint:control-chars`** (`scripts/check-control-chars.mjs`) fails CI on any tracked text
+  file carrying a raw control byte other than tab, newline or carriage return. A raw byte (a
+  literal NUL used as a key separator, say) makes the file binary to `grep(1)`, which skips it
+  without a warning, so every grep-based scan has a blind spot on that file. Write the escape
+  sequence instead; it compiles to the same string.

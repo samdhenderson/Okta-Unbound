@@ -395,7 +395,7 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
       {searchMode === 'cached' && (
         <FilterToggle
           open={showFilters}
-          // Counts the sort too, as Apps and Rules do (`docs/list-controls.md`).
+          // Counts the sort too, as Apps and Rules do (`docs/component-primitives.md`).
           activeCount={countDisclosedGroupAxes(filters)}
           onToggle={() => setShowFilters((prev) => !prev)}
           size="lg"

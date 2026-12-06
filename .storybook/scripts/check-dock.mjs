@@ -7,7 +7,7 @@
  *
  * Neither test suite can see this. jsdom has no layout, and the story runner
  * compiles no Tailwind, so `.dock-band`, its scroll timeline and the gutter tokens
- * do not exist there (`docs/storybook-infra.md`). This walks the whole panel —
+ * do not exist there (`docs/component-explorer.md`). This walks the whole panel —
  * the `Demo/Scenes` stage, real CSS, real scroller — in system Chrome with a classic scrollbar, as
  * Chrome's side panel has.
  *

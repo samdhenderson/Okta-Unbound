@@ -7,7 +7,7 @@
  *
  * The pills and the applied-filter chips render from the same option lists in
  * `groupFilters`, so a chip says what its pill said — `Type: Okta`, `Size: 1-50`,
- * `Push: Not pushed` — and never the stored value (`docs/list-controls.md`).
+ * `Push: Not pushed` — and never the stored value (`docs/component-primitives.md`).
  */
 import React from 'react';
 import type { Dispatch, SetStateAction } from 'react';

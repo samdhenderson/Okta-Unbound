@@ -1,205 +1,144 @@
 # Design system
 
-The "Odyssey" design system. Tokens are defined once in
-[`src/sidepanel/tailwind.css`](../src/sidepanel/tailwind.css) `@theme` block and
-consumed as Tailwind utilities (`bg-primary`, `text-neutral-700`) or CSS vars
-(`var(--color-success-text)`).
+The "Odyssey" design system. Tokens (named values for a color, a spacing role or a duration) are defined
+once in the `@theme` block of
+[`src/sidepanel/tailwind.css`](../src/sidepanel/tailwind.css) and consumed as Tailwind utilities
+(`bg-primary`, `text-neutral-700`) or CSS vars (`var(--color-success-text)`).
+
+Unfamiliar word? See the [glossary](./README.md#glossary).
 
 ## Hard rule: no raw hex
 
-**Never write a hex color outside `tailwind.css`.** Every color maps to a token.
-`npm run lint:rules` scans every `.ts` and `.tsx` file under `src/`, tests and
-stories excluded. Two places are exempt: the chart palette in
-`src/sidepanel/theme/`, and the content script (`src/content/`), which draws on
-Okta's page where the tokens do not exist. If you need a color that doesn't
-exist, add a token; don't inline a literal.
+**Never write a hex color outside `tailwind.css`.** Every color maps to a token. `npm run lint:rules`
+scans every `.ts` and `.tsx` file under `src/`, tests and stories excluded. Two places are exempt: the
+chart palette in `src/sidepanel/theme/`, and the content script (`src/content/`), which draws on Okta's
+page where the tokens do not exist. If you need a color that does not exist, add a token.
 
 ## Color tokens
 
-Semantic (each has base + variants where defined):
+| Token     | Base      | Variants                                 |
+| --------- | --------- | ---------------------------------------- |
+| `primary` | `#546be7` | `-text`, `-dark`, `-light`, `-highlight` |
+| `danger`  | `#e72500` | `-text`, `-light`                        |
+| `success` | `#16884a` | `-text`, `-light`                        |
+| `warning` | `#a16c03` | `-text`, `-light`                        |
+| `info`    | `#546be7` | `-light`                                 |
+| `accent`  | `#9333ea` | `-dark`                                  |
 
-| Token     | Base      | Variants                                             |
-| --------- | --------- | ---------------------------------------------------- |
-| `primary` | `#546be7` | `-text`, `-dark`, `-light`, `-highlight`             |
-| `danger`  | `#e72500` | `-text`, `-light`                                    |
-| `success` | `#16884a` | `-text`, `-light`                                    |
-| `warning` | `#a16c03` | `-text`, `-light`                                    |
-| `info`    | `#546be7` | `-light`                                             |
-| `accent`  | `#9333ea` | `-dark` — no consumer since `ContextBar` was removed |
+The neutral scale is `neutral-50, 100, 200, 300, 400, 500, 600, 700, 900` (no `800`). Use `neutral-900`
+for headings, `neutral-700` for body text, `neutral-200` for borders and `neutral-50` for surfaces (painted layers).
+`neutral-400` is for disabled controls and decoration only (see Contrast).
 
-Neutral scale: `neutral-50, 100, 200, 300, 400, 500, 600, 700, 900`
-(note: no `800`). Use for text (`neutral-900` headings, `neutral-700` body,
-`neutral-400` **disabled controls and decoration only** — see Contrast below),
-borders (`neutral-200`), and surfaces (`neutral-50`).
+The visual status vocabulary is `'success' | 'warning' | 'danger' | 'info'`, and it is `danger`, not
+`error`. The rule covers tone, variant and badge props, and an operation's result may still be called
+`error`.
 
 ## Contrast, and the muted register
 
-Measured 2026-09-17 against the surfaces these strings actually render on — the
-diff row (`bg-white`, hover `bg-neutral-50/70`), `ListRow`'s default (`bg-white`)
-and selected (`bg-primary-light`) states, and the canvas (`bg-canvas`, the same
-value as `neutral-50`):
+Contrast ratios of the text tokens on the surfaces they render on (`white`, `neutral-50` which is also
+`bg-canvas`, and `primary-light`, `ListRow`'s selected state):
 
 | Text token    | on `white` | on `neutral-50` / `canvas` | on `primary-light` |
 | ------------- | ---------- | -------------------------- | ------------------ |
 | `neutral-400` | 2.22:1     | 2.02:1                     | 2.01:1             |
 | `neutral-600` | 5.10:1     | 4.64:1                     | 4.62:1             |
 
-**`neutral-600` is the floor for a non-answer.** A string that tells a reader the
-app does _not_ know something — `Source unknown`, `Source not compared`, a
-deduction that must not be read as proven — is the text a reader most needs to
-notice, so it clears 4.5:1 on every surface above. `AppScopeIndicator` and
-`GroupSourceIndicator` set the register: `italic text-neutral-600`, un-chipped,
-beside a `neutral-100` chip for the proven answer. Muted means "not a chip", never
-"hard to read".
+**`neutral-600` is the floor for a non-answer.** A string that tells a reader the app does not know
+something (`Source unknown`, `Source not compared`, a deduction that must not be read as proven) is the
+text a reader most needs to notice, so it clears 4.5:1 on every surface above. `AppScopeIndicator` and
+`GroupSourceIndicator` set the muted register (the look of text saying the app does not know): `italic text-neutral-600`, un-chipped, beside a `neutral-100`
+chip for the proven answer. `neutral-400` is not a text colour on these surfaces. It stays correct on
+`disabled:` variants (WCAG 1.4.3, the Web Content Accessibility Guidelines' contrast rule, exempts disabled controls) and on `aria-hidden` decoration.
 
-`neutral-400` is not a text colour on any of those surfaces. It remains correct on
-`disabled:` variants (WCAG 1.4.3 exempts disabled controls) and on `aria-hidden`
-decoration.
+Not settled: whether the wider `neutral-500` (secondary) and `neutral-400` (tertiary) hierarchy keeps
+both tones, and at what size and weight each is allowed. `neutral-500` is 3.02:1 on `neutral-50`. Only
+the two non-answer sites above have been measured against their rendered background.
 
-**Open, and deliberately not settled here:** whether the wider `neutral-500`
-(secondary) / `neutral-400` (tertiary) two-step hierarchy — 168 and 58 uses
-respectively across the panel — keeps its two tones, and at what size and weight
-each is allowed. `neutral-500` is 3.02:1 on `neutral-50`, so the question is real,
-but re-tuning a hierarchy is a visual-design decision for the design-polish pass,
-not a find-and-replace. Only the two non-answer sites above have been measured
-against their rendered background.
+**The story a11y gate does not check contrast.** `.storybook/preview.tsx` sets `a11y.test: 'error'` (a11y is
+short for accessibility), so an axe violation (axe is an automated accessibility checker) fails the browser
+suite, but the vitest browser runner applies no Tailwind. Every story (a Storybook example of one component
+in one state) renders as unstyled black on white, and axe measures 21:1 on text whose real ratio is 2.22:1. Establish
+contrast by measurement against the surface token the component renders on, never from a green story
+run. For the same reason a story assertion about layout, spacing or colour proves nothing.
 
-## The story a11y gate does not check contrast
+## Chart palettes
 
-`.storybook/preview.tsx` sets `a11y.test: 'error'`, and a story with an axe
-violation does fail the browser suite. It fails on **structural** rules only.
-
-Proven by probe on 2026-09-17: a temporary story rendering
-`text-neutral-400` on `bg-white` was run through `npm run test:storybook`, with a
-play function calling `axe.run(canvasElement, { runOnly: ['color-contrast'] })`
-directly. Axe reported `passes: 1` — not a violation, and not `incomplete`. The
-same story logged `getComputedStyle`: `color: rgb(0, 0, 0)`,
-`background-color: rgba(0, 0, 0, 0)`, `font-size: 16px`, and
-`--color-neutral-400` resolving to the empty string, with three stylesheets and 79
-rules in the document (Storybook's own chrome). **The vitest browser runner
-applies no Tailwind**, so every story renders as unstyled black-on-default-white
-and axe measures 21:1 on text whose real ratio is 2.22:1. A control story in the
-same run (`<button type="button" />`) did fail on `button-name`, which is what
-confirms the gate itself is live.
-
-So: **contrast is established by measurement, never inferred from a green story
-run.** Compute the ratio against the surface token the component actually renders
-on, the way the table above was built. This also voids any story assertion about
-layout, spacing or colour — the classes are not applied in that environment.
-
-## Surfaces
-
-The canvas/card model, card elevation and `.lift`, the docking band's resting shape,
-and `ListRow`'s chrome and interior contract live in [surfaces.md](./surfaces.md).
-
-Two colour/type rules that live here rather than there:
-
-- Field labels (label-above-value) are `text-xs font-medium text-neutral-600`; uppercase
-  section eyebrows go through the shared `Eyebrow` primitive — see Typography below.
-- **Visual status vocabulary is `danger`, not `error`.** The status union is
-  `'success' | 'warning' | 'danger' | 'info'`. The rule covers tone, variant and
-  badge props; an operation's result may still be called `error`.
-
-## Chart / dataviz palettes
-
-Sequential ramps for data visualization (e.g. `AttributeFacet`) are the one place
-a multi-stop palette is legitimate. They live as named exported constants in
-[`src/sidepanel/theme/chartPalette.ts`](../src/sidepanel/theme/chartPalette.ts)
-(outside `components/**`, so the hex gate does not apply) — never inline hex in a
-component. Stops reference Odyssey tokens via CSS vars where an equivalent exists;
-the genuinely chart-only tints (`INDIGO_RAMP`) are documented in that module.
+Sequential ramps for data visualization (`AttributeFacet`) are the one place a multi-stop palette is
+legitimate. They live as named exported constants in
+[`src/sidepanel/theme/chartPalette.ts`](../src/sidepanel/theme/chartPalette.ts), outside `components/**`,
+so the hex gate does not apply. Stops reference Odyssey tokens through CSS vars where an equivalent
+exists, and the chart-only tints (`INDIGO_RAMP`) are documented in that module. Never inline hex in a
+component.
 
 ## Typography
 
-- `--font-primary` / `--font-heading`: Inter (UI + headings)
-- `--font-mono`: Roboto Mono (IDs, tokens, code)
+`--font-primary` and `--font-heading` are Inter. `--font-mono` is Roboto Mono (ids, tokens, code). The
+scale is `text-xs` (chips, meta), `text-sm` (body), `text-base` (emphasis) and `text-lg` (modal and
+section titles), with `font-medium` for secondary and `font-semibold` for primary text and headings.
+Field labels (label above value) are `text-xs font-medium text-neutral-600`.
 
-Type scale via Tailwind: `text-xs` (chips/meta), `text-sm` (body), `text-base`
-(emphasis), `text-lg` (modal/section titles). Weights: `font-medium` (secondary),
-`font-semibold` (primary/headings).
-
-**There is exactly one eyebrow recipe: `text-xs font-semibold uppercase tracking-wide
-text-neutral-600`**, and it lives in the shared `Eyebrow` component
-(`components/shared/Eyebrow.tsx`) — never hand-roll it. `Eyebrow` has no colour,
-size or tracking prop by design; a section that wants a different treatment is the
-drift it exists to stop.
+**There is exactly one eyebrow recipe**, `text-xs font-semibold uppercase tracking-wide text-neutral-600`,
+in the shared `Eyebrow` component (`components/shared/Eyebrow.tsx`). An eyebrow is the small uppercase label
+above a section. Never hand-roll it. `Eyebrow` has no
+colour, size or tracking prop, so a section that wants a different treatment changes the component.
 
 ## Panel width
 
-**Design for 480px.** The panel is a Chrome side panel the reader drags to width, and
-no extension API sets that width, so 480px is the width a layout is drawn, reviewed
-and screenshotted at — not one the code enforces. **360px is the floor** and **720px
-the ceiling**: a layout holds at both, by wrapping, truncating or moving a control
-behind **More**, never by dropping a fact or a verb. A comment or spec that cites
-360px is naming the floor a layout must survive, not the width it is designed for.
-The three widths are Storybook's `sidepanelCompact` / `sidepanelDefault` /
-`sidepanelWide` presets ([storybook-infra.md](./storybook-infra.md)).
+**Design for 480px.** The panel (the extension's UI) is a Chrome side panel the reader drags to width, and no extension API
+sets that width, so 480px is the width a layout is drawn, reviewed and screenshotted at. The code does not
+enforce it. **360px is the floor** and **720px the ceiling**: a layout holds at both by wrapping,
+truncating or moving a control behind **More**, never by dropping a fact or a verb. A comment or spec that
+cites 360px names the floor a layout must survive. The three widths are Storybook's `sidepanelCompact`,
+`sidepanelDefault` and `sidepanelWide` presets ([component-explorer.md](./component-explorer.md)).
 
 ## Spacing
 
-**Consume a role, never a raw step.** Seven semantic roles resolve against the
-panel's measured width, so the same class gets tighter at 360px and roomier at 720px
-without a prop, a setting, or a second code path:
+**Consume a role, never a raw step.** Seven roles resolve against the panel's measured width, so the same
+class tightens at 360px and loosens at 720px with no prop or second code path:
 
-| Token                       | Role                        | Consume as               |
-| --------------------------- | --------------------------- | ------------------------ |
-| `--sp-gutter`               | Panel horizontal padding    | `px-(--sp-gutter)`       |
-| `--sp-rung`                 | Gap between stacked cards   | `space-y-(--sp-rung)`    |
-| `--sp-card`                 | Inside a `DetailSection`    | `p-(--sp-card)`          |
-| `--sp-row-y` / `--sp-row-x` | `ListRow` padding           | `py-(--sp-row-y)`        |
-| `--sp-inline`               | Between chips, pills, icons | `gap-(--sp-inline)`      |
-| `--sp-field`                | Between form controls       | `gap-(--sp-field)`       |
-| `--sp-toolbar`              | Inside a toolbar cluster    | `space-y-(--sp-toolbar)` |
+| Token                       | Role                                                        | Consume as               |
+| --------------------------- | ----------------------------------------------------------- | ------------------------ |
+| `--sp-gutter`               | Panel horizontal padding                                    | `px-(--sp-gutter)`       |
+| `--sp-rung`                 | Gap between stacked cards (`rung` is only the token's name) | `space-y-(--sp-rung)`    |
+| `--sp-card`                 | Inside a `DetailSection`                                    | `p-(--sp-card)`          |
+| `--sp-row-y` / `--sp-row-x` | `ListRow` padding                                           | `py-(--sp-row-y)`        |
+| `--sp-inline`               | Between chips, pills, icons                                 | `gap-(--sp-inline)`      |
+| `--sp-field`                | Between form controls                                       | `gap-(--sp-field)`       |
+| `--sp-toolbar`              | Inside a toolbar cluster                                    | `space-y-(--sp-toolbar)` |
 
-`--sp-toolbar` is defined in `tailwind.css` and sits strictly between `--sp-rung` and
-`--sp-inline` at every density (12px default and comfortable, 8px compact). It
-spaces the stacked pieces of a tab's toolbar cluster: in `AppsTab` the action bar
-(search and filter toggle), the disclosed filter panel and the alert; in `GroupsTab`
-the filter panel and the alert; in `AuthPoliciesTab` the action bar and its
-last-updated line. It also separates `ListCountRow` from the list below it and spaces two stacks inside
-`Launchpad`. Selection furniture is not part of the
-cluster — it sits in the list panel's count row. The Rules list (`RulesListRung`)
-is deliberately not converted: its action bar must stay a direct child of the rung
-so `sticky` and the `.dock-sentinel` timeline keep working, the same reason
-`GroupsTab` keeps its own action bar outside the wrapper.
+`--sp-toolbar` sits strictly between `--sp-rung` and `--sp-inline` at every density (how tight the
+spacing is: 12px at default and comfortable, 8px at compact). It spaces the stacked pieces of a tab's
+toolbar cluster (the action bar of verbs under a page header,
+the disclosed filter panel and the alert in `AppsTab`, `GroupsTab` and `AuthPoliciesTab`) and separates
+`ListCountRow` from the list below it. The Rules list (`RulesListRung`) is not converted: its action bar
+must stay a direct child of the rung (the list screen) so `sticky` (held in place while content scrolls) and the `.dock-sentinel` timeline keep working.
 
-`--sp-gutter` covers both axes — a tab root is `px-(--sp-gutter) py-(--sp-gutter)`.
-There is no separate vertical role; `gutter` and `card` resolve to the same value at
-every density, so a fourth would render identically and only invite disagreement.
+`--sp-gutter` covers both axes, so a tab root is `px-(--sp-gutter) py-(--sp-gutter)`. There is no
+separate vertical role: `gutter` and `card` resolve to the same value at every density.
 
-Three density scopes — `compact` below 400px, `default` 400–559, `comfortable` at 560+.
-**Density is derived from panel width, never chosen**, and it changes space only: type
-never scales. `--sp-rung` is the one role that does not widen at `comfortable`: it holds
-at 16px across `default` and `comfortable`, because a 24px gap between stacked cards read
-as drift rather than as breathing room. `[data-density='…']` pins a scope for a story or a test and wins over the
-width query.
+There are three density scopes: `compact` below 400px, `default` from 400 to 559px, and `comfortable` at
+560px and up. **Density is derived from panel width, never chosen**, and it changes space only: type never
+scales. `--sp-rung` is the one role that does not widen at `comfortable` (it holds at 16px, because 24px
+read as drift). `[data-density='…']` pins a scope for a story or a test and wins over the width query.
 
-A raw `p-4` on a card is a defect the same way a raw duration literal is. Radius is
-still `rounded-md`. Component sizing goes through the size props, not ad-hoc padding:
-`sm|md|lg` for most primitives, with `Icon` (`xs`…`xl`) and `LoadingSpinner`
-(`sm`…`2xl`) carrying extra steps and sharing size names with each other — see
-`docs/components.md`.
+A raw `p-4` on a card is a defect, the same way a raw duration literal is. Radius is `rounded-md`.
+Component sizing goes through the size props (`sm|md|lg`, with `Icon` and `LoadingSpinner` carrying extra
+steps; see [components.md](./components.md)).
 
-## Token violations
+## Surfaces
 
-No known token violations. Every color in `components/**` maps to an Odyssey token;
-the `ActivityBar` and `AttributeFacet` (palette in `theme/chartPalette.ts`) are
-token-based.
+The canvas/card model, elevation (shadow depth), `.lift`, the docking band (the action strip merged into
+the page header) and `ListRow`'s chrome (its border and hover styling) and interior contract
+are in [component-primitives.md](./component-primitives.md#surfaces-and-elevation).
 
 ## Motion
 
-Durations and easings live in their own `@theme static` block in the same
-`tailwind.css` file, under the identical hard rule: never write a raw `ms` or
-`cubic-bezier()` outside it. Full token table, the nine animation primitives, the
-reduced-motion contract, and the skeleton-vs-spinner rule are in
-[motion.md](./motion.md); the scroll-driven and sticky-stack choreography is in
-[motion-recipes.md](./motion-recipes.md). This section is just the pointer.
+Durations and easings live in their own `@theme static` block in `tailwind.css`, under the same hard
+rule: never write a raw `ms` or `cubic-bezier()` outside it. The token table, the animation primitives,
+the reduced-motion contract and the skeleton-vs-spinner rule (a skeleton is a gray placeholder shaped like loading content) are in [motion.md](./motion.md).
 
-One cross-cutting gotcha worth flagging here rather than only in the motion doc:
-`Modal.tsx`'s `EXIT_MS`, `useCountUp`'s `COUNT_UP_MS` and `PageHeader.tsx`'s
-`SWAP_MS` are hand-kept mirrors of `--dur-quick`, `--dur-tell` and `--dur-move`
-respectively, not runtime reads of the CSS custom property —
-`getComputedStyle().getPropertyValue('--dur-*')` returns `''` in jsdom, so the
-duration cannot be sourced from CSS at the point these components need it in every
-environment this code runs in. If any of those tokens in `tailwind.css` moves, its
-hand-kept mirror must move with it; there is no lint gate for this today.
+Four JS constants are hand-kept mirrors of tokens, because `getComputedStyle().getPropertyValue('--dur-*')`
+returns `''` in jsdom (the simulated browser unit tests run in): `Modal.tsx`'s `EXIT_MS` (`--dur-quick`), `useCountUp`'s `COUNT_UP_MS`
+(`--dur-tell`), `PageHeader.tsx`'s `SWAP_MS` (`--dur-move`) and `Tooltip.tsx`'s `HOVER_INTENT_MS`
+(`--dur-hover-intent`). If a token in `tailwind.css` moves, its mirror must move with it. No lint gate
+checks this.

@@ -206,7 +206,7 @@ export function computeActiveFilterCount(
  * the number on the strip's `FilterToggle` badge. The five filter axes, plus one
  * for a non-default sort: a reader who left `Size, descending` on has a list
  * whose order they cannot otherwise explain with the panel shut
- * (`docs/list-controls.md`). `name` ascending is the list's default order.
+ * (`docs/component-primitives.md`). `name` ascending is the list's default order.
  *
  * @param state - The rung's filter and sort state.
  * @returns The badge count, 0–6.

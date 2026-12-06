@@ -18,7 +18,7 @@
  * - **One action: the row opens the group** (`View group details`). Nothing
  *   expands in place — the inline preview and its chevron are gone, and what the
  *   preview showed (id, timestamps, push) is the detail rung's header and Access
- *   pane (`docs/list-controls.md`, ADR-0024). The two section controls on the row
+ *   pane (`docs/component-primitives.md`, ADR-0024). The two section controls on the row
  *   (Analyze, Open in Okta) name themselves.
  * - **Progressive controls.** The action icons are revealed on hover, on
  *   `:focus-within` (so keyboard users see them), and permanently on touch
@@ -31,7 +31,7 @@
  * The card around all of that — border, radius, hover, `compact` padding and the
  * selected/highlighted state — is the shared
  * {@link module:sidepanel/components/shared/ListRow}, with no `body`: an entity
- * row never expands (`docs/surfaces.md`).
+ * row never expands (`docs/component-primitives.md`).
  *
  * The meter renders only from a breakdown that has **already** been computed and
  * banked in {@link module:sidepanel/cache/memberSourceCache} — the row reads it
@@ -225,7 +225,7 @@ const GroupListItem: React.FC<GroupListItemProps> = memo(
           {/*
             The two interior lines the row typography contract names: a secondary
             line for the description, and the identifier treatment for the id
-            fallback (`docs/surfaces.md`).
+            fallback (`docs/component-primitives.md`).
           */}
           <p
             className={`mt-0.5 truncate text-xs ${

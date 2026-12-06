@@ -3,7 +3,7 @@
  * @description One app authentication policy as a list row: a click opens the
  * policy's rung, where its rules are read.
  *
- * A row in an entity list has one action, and it opens (`docs/list-controls.md`,
+ * A row in an entity list has one action, and it opens (`docs/component-primitives.md`,
  * ADR-0024): no disclosure, no chevron. The rules this card used to expand in
  * place are the policy rung's body ({@link PolicyDetailView}), read once the rung
  * is on screen. The card renders only validated scalar fields, as text through
@@ -12,7 +12,7 @@
  * The row opens through a shared `StretchedButton` overlay, whose short label
  * reads the policy's name from `aria-describedby`. Ticking is the row's own: it
  * passes `selection` and `ListRow` draws the mark, so in the list's Select mode a
- * tap anywhere ticks instead of opening (`docs/surfaces.md`). No `onToggleSelect`
+ * tap anywhere ticks instead of opening (`docs/component-primitives.md`). No `onToggleSelect`
  * means no mark.
  */
 import React, { memo, useId } from 'react';

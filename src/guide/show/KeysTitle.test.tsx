@@ -17,7 +17,7 @@
  * what this pins.
  *
  * The story suite cannot cover this. It runs in a real browser but loads no
- * Tailwind (`docs/storybook-infra.md`), so `display: none` never applies and
+ * Tailwind (`docs/component-explorer.md`), so `display: none` never applies and
  * the card always measures as visible.
  */
 import { describe, expect, it } from 'vitest';

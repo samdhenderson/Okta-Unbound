@@ -9,7 +9,7 @@
  *
  * Axes route through the shared {@link FilterPill} and the sort row through
  * {@link SortPill}, in the same container recipe the Groups and Apps panels use,
- * so the three rungs read as one pattern (`docs/list-controls.md`). The status
+ * so the three rungs read as one pattern (`docs/component-primitives.md`). The status
  * words are the row badge's — Active, Inactive, Broken (`docs/claims.md`).
  */
 import React from 'react';

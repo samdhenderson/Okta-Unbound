@@ -250,7 +250,7 @@ const GroupRow: React.FC<GroupRowProps> = ({ group, breakdown }) => {
             </span>
           )}
         </div>
-        {/* The row's two interior lines, as `docs/surfaces.md` sets them: the
+        {/* The row's two interior lines, as `docs/component-primitives.md` sets them: the
             description in secondary text, and the id fallback in the
             identifier treatment the panel gives it. */}
         <p

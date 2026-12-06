@@ -8,7 +8,7 @@
  * to `document.body`, animated with the Web Animations API and removed when it
  * lands. Nothing on the page itself moves, and because the ghost lives outside
  * every rung no transform ever sits between a sticky band and the header (the
- * sticky-stack trap in `docs/motion-recipes.md`).
+ * sticky-stack trap in `docs/motion.md`).
  *
  * A flight is skipped — the promise resolves at once and the caller just pops
  * the destination — when motion is reduced or unavailable, when either end is

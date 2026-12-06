@@ -32,7 +32,7 @@ const SENTENCE = chapterById('welcome').headline;
  * The explorer's canvas is wide, so `guide.css` would hide it here; the
  * decorator's inline width is what puts it below the breakpoint, and an inline
  * width is also the only kind the headless runner can see
- * (`docs/storybook-infra.md`).
+ * (`docs/component-explorer.md`).
  */
 const meta = {
   component: KeysMark,
