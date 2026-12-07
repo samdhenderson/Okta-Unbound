@@ -364,8 +364,8 @@ and do not block.
 
 Release automation ([`release.yml`](.github/workflows/release.yml)) runs when a version tag
 is pushed. It refuses unless the tag matches `package.json`, then zips the build and attaches
-it to a GitHub release. The documentation site is
-deployed to GitHub Pages ([`deploy-pages.yml`](.github/workflows/deploy-pages.yml)).
+it to a GitHub release. The documentation site and the guide are
+deployed to this repository's GitHub Pages ([`deploy-pages.yml`](.github/workflows/deploy-pages.yml)).
 
 ---
 

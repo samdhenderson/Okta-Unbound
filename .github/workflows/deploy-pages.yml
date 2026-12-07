@@ -1,37 +1,18 @@
 name: Deploy docs site
 
-# Builds the Storybook static site (component explorer + Internals API reference
-# + Documentation) and the user guide, and publishes both to the PUBLIC mirror's
-# `gh-pages` branch.
+# Builds the Storybook static site (component explorer, Internals API reference
+# and Documentation) and the user guide from one commit, and deploys both to this
+# repository's GitHub Pages. The explorer is the root; the guide is served at
+# /guide/ (it is built with `base: './'`, and the copy step below decides the
+# subpath).
 #
-# Two sites, one push. The explorer is the root; the user guide (`src/guide`,
-# built by `vite.guide.config.ts`) is `/guide/`. They go together because they
-# are one artifact from one commit: a guide showing a component the explorer no
-# longer documents would be a lie a reader has no way to detect. The guide's
-# bundle is built with `base: './'`, so it is agnostic about the subpath, and
-# the copy step below is the only place that decides what that subpath is.
-#
-# Why it publishes across repositories: this repo is private, and serving a
-# public Pages site from a private repo requires a paid plan. The mirror is
-# public and already owns the URL readers know. It cannot build the site
-# itself — its source is comment-free, so TypeDoc there would emit an empty
-# Code reference. The comments only exist here, so the build only works
-# here, and the artifact is pushed to where it can be served.
-#
-# One-time setup, both of which a human has to do:
-#   1. A fine-grained PAT with `Contents: read and write` on
-#      samdhenderson/Okta-Unbound ONLY, stored in this repo as the
-#      `PUBLIC_REPO_TOKEN` secret.
-#   2. On samdhenderson/Okta-Unbound: Settings → Pages → Source = "Deploy from
-#      a branch", Branch = `gh-pages`, folder = `/ (root)`.
+# One-time setup, in the repository settings: Pages, Source = "GitHub Actions".
 
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
-# Only what the build needs. The cross-repo push authenticates with the PAT,
-# never with GITHUB_TOKEN, which has no reach outside this repository.
 permissions:
   contents: read
 
@@ -39,12 +20,8 @@ concurrency:
   group: docs-site
   cancel-in-progress: false
 
-env:
-  TARGET_REPO: samdhenderson/Okta-Unbound
-  TARGET_BRANCH: gh-pages
-
 jobs:
-  publish:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -57,19 +34,14 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      # The deploy gate, before either build so a leak fails in seconds rather
-      # than after two Vite runs. The guide is chrome-free by rule
-      # (`docs/guide.md`); the rule pays off exactly here, because a page served
-      # from github.io has no extension runtime to reach for. CI runs this test
-      # too; it runs again here because this is the job that makes the page
-      # public.
+      # The deploy gate, before either build so a leak fails in seconds. The
+      # guide is chrome-free by rule (`docs/guide.md`); a page served from
+      # github.io has no extension runtime to reach for.
       - name: Frame rule (the guide is chrome-free)
         run: npx vitest run --project unit src/guide/frameRule.test.ts
 
-      # `build-storybook` runs `npm run docs` (TypeDoc JSON → one Internals page
-      # per module) and the doc-page generator before the static build. This is
-      # the step that needs the source comments, and the reason the site is
-      # built here rather than in the mirror.
+      # `build-storybook` runs `npm run docs` (TypeDoc JSON, one Internals page
+      # per module) and the doc-page generator before the static build.
       - name: Build docs site
         run: npm run build-storybook -- --quiet
 
@@ -77,41 +49,33 @@ jobs:
         run: npm run build-guide
 
       # A copy rather than building straight into place, so a failed guide build
-      # cannot leave a half-written directory inside a site that is about to be
-      # force-pushed.
+      # cannot leave a half-written directory inside the site.
       - name: Place the guide at /guide/
         run: |
           mkdir -p storybook-static/guide
           cp -R guide-static/. storybook-static/guide/
 
-      # Pages is served by a plain web server, not Jekyll. Without this, any
-      # asset directory Storybook emits with a leading underscore is dropped.
-      # One file at the published root covers every subdirectory, `/guide/`
-      # included, so this stays a single touch.
+      # Pages serves plain files, not Jekyll output. Without this, asset
+      # directories with a leading underscore are dropped.
       - name: Disable Jekyll processing
         run: touch storybook-static/.nojekyll
 
-      - name: Publish to the public mirror
-        env:
-          PUBLIC_REPO_TOKEN: ${{ secrets.PUBLIC_REPO_TOKEN }}
-        run: |
-          if [ -z "$PUBLIC_REPO_TOKEN" ]; then
-            echo "::error::PUBLIC_REPO_TOKEN is not set. See the header of this workflow."
-            exit 1
-          fi
+      - uses: actions/configure-pages@v5
 
-          # A single orphan commit each time: the site is a build artifact, so
-          # its history is noise and would grow this branch without bound.
-          cd storybook-static
-          git init -q -b "$TARGET_BRANCH"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -q -m "docs: site + guide built from ${GITHUB_SHA}"
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: storybook-static
 
-          # The token is passed via the credential helper's stdin rather than
-          # embedded in the remote URL, so it cannot leak into the run log or
-          # into .git/config on the runner.
-          git remote add origin "https://github.com/${TARGET_REPO}.git"
-          git config credential.helper '!f() { echo "username=x-access-token"; echo "password=${PUBLIC_REPO_TOKEN}"; }; f'
-          git push --force origin "$TARGET_BRANCH"
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -215,6 +215,6 @@ scope. The rationale for each control is in the module header of the file that i
 ## 3. Reporting a vulnerability
 
 Report suspected vulnerabilities privately through a
-[GitHub security advisory](https://github.com/samdhenderson/okta-unbound/security/advisories/new)
+[GitHub security advisory](https://github.com/samdhenderson/Okta-Unbound/security/advisories/new)
 rather than a public issue, with reproduction steps and the affected version.
 [`../SECURITY.md`](../SECURITY.md) is the full policy.

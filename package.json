@@ -48,7 +48,7 @@
   "license": "GPL-3.0-only",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/samdhenderson/okta-unbound.git"
+    "url": "git+https://github.com/samdhenderson/Okta-Unbound.git"
   },
   "devDependencies": {
     "@crxjs/vite-plugin": "^2.2.1",
@@ -93,9 +93,9 @@
     "node": ">=20.19.0"
   },
   "bugs": {
-    "url": "https://github.com/samdhenderson/okta-unbound/issues"
+    "url": "https://github.com/samdhenderson/Okta-Unbound/issues"
   },
-  "homepage": "https://github.com/samdhenderson/okta-unbound#readme",
+  "homepage": "https://github.com/samdhenderson/Okta-Unbound#readme",
   "chromeWebStoreId": "pjgofecdjgljhpokbpjjbnbelcpkgibn",
   "dependencies": {
     "@tailwindcss/vite": "^4.1.18",
