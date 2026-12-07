@@ -191,6 +191,73 @@ export const groupTypeSchema = z.enum(['OKTA_GROUP', 'APP_GROUP', 'BUILT_IN']);
 export const oktaUserListItemSchema = oktaUserSchema.passthrough();
 
 /**
+ * The identity fields a user lookup flattens, and nothing else: unlisted keys are
+ * stripped. Every field but `id` degrades to absent, so a sparse profile never
+ * costs the row.
+ */
+export const oktaUserIdentitySchema = z.object({
+  id: z.string(),
+  status: z.string().optional().catch(undefined),
+  lastLogin: z.string().nullish().catch(undefined),
+  profile: z
+    .object({
+      email: z.string().optional().catch(undefined),
+      firstName: z.string().optional().catch(undefined),
+      lastName: z.string().optional().catch(undefined),
+      login: z.string().optional().catch(undefined),
+    })
+    .optional()
+    .catch(undefined),
+});
+
+/** The one field the last-login lookup reads off `GET /api/v1/users/{id}`. */
+export const oktaUserLastLoginSchema = z.object({ lastLogin: z.string().nullish() });
+
+/**
+ * A user's profile where the four identity fields may be absent. Okta lets an org
+ * make `firstName` and `lastName` optional, and a lookup must still find that user.
+ */
+const sparseProfileSchema = oktaProfileSchema.extend({
+  login: optionalProfileText,
+  email: optionalProfileText,
+  firstName: optionalProfileText,
+  lastName: optionalProfileText,
+});
+
+/**
+ * One user looked up by id: {@link oktaUserSchema}, credential stripping included,
+ * with the sparse profile.
+ */
+export const oktaUserLookupSchema = oktaUserSchema.extend({ profile: sparseProfileSchema });
+
+/** A user search hit: {@link oktaUserLookupSchema}, keeping org-specific extras. */
+export const oktaUserSearchHitSchema = oktaUserLookupSchema.passthrough();
+
+/**
+ * The name and type of a group, and nothing else: unlisted keys are stripped. A
+ * `type` outside Okta's three fails the parse; a missing one is kept as absent.
+ */
+export const oktaGroupMetaSchema = z.object({
+  type: groupTypeSchema.optional(),
+  profile: z
+    .object({
+      name: z.string().optional().catch(undefined),
+      description: z.string().optional().catch(undefined),
+    })
+    .optional()
+    .catch(undefined),
+});
+
+/**
+ * {@link oktaGroupMetaSchema} with `type` required, for a reader that gates a
+ * write on `APP_GROUP`: a group with no readable type fails the parse.
+ */
+export const oktaGroupTypedSchema = oktaGroupMetaSchema.extend({ type: groupTypeSchema });
+
+/** A group search hit: {@link oktaGroupMetaSchema} plus the id. */
+export const oktaGroupHitSchema = oktaGroupMetaSchema.extend({ id: z.string() });
+
+/**
  * A group as it appears in a *list* response (search results, membership).
  *
  * Lenient so a real list row is almost never dropped: only `id` is required, and
@@ -318,34 +385,32 @@ export type OktaFactorListItem = z.infer<typeof oktaFactorSchema>;
  * `GET /api/v1/apps/{appId}/users`.
  *
  * Lenient: only `id` is required; the assignment lifecycle fields and the
- * embedded `credentials.userName` are optional, and unknown fields
- * `.passthrough()`. Shared with the App Users export descriptor. Use with
- * {@link parseOktaList}.
+ * embedded `credentials.userName` are optional. Unlisted keys are stripped at
+ * every level, so nothing else on the assignment (its `credentials` block
+ * included) reaches side-panel state. Shared with the App Users export
+ * descriptor. Use with {@link parseOktaList}.
  */
-export const oktaAppUserSchema = z
-  .object({
-    id: z.string(),
-    status: z.string().optional(),
-    scope: z.string().optional(),
-    syncState: z.string().optional(),
-    created: z.string().nullish(),
-    lastUpdated: z.string().nullish(),
-    credentials: z.object({ userName: z.string().optional() }).passthrough().optional(),
-    // Typed because `expand=user/{userId}` embeds this object, and when an
-    // assignment reaches the user through a group Okta names that group as
-    // `_links.group.href` — so `getUserApps` can say WHICH group grants an app
-    // without a request per app. The `.catch(undefined)` is load-bearing: a
-    // malformed link must degrade to "Okta named no group", never to a dropped
-    // app row.
-    _links: z
-      .object({
-        group: z.object({ href: z.string().optional() }).passthrough().optional(),
-      })
-      .passthrough()
-      .optional()
-      .catch(undefined),
-  })
-  .passthrough();
+export const oktaAppUserSchema = z.object({
+  id: z.string(),
+  status: z.string().optional(),
+  scope: z.string().optional(),
+  syncState: z.string().optional(),
+  created: z.string().nullish(),
+  lastUpdated: z.string().nullish(),
+  credentials: z.object({ userName: z.string().optional() }).optional(),
+  // Typed because `expand=user/{userId}` embeds this object, and when an
+  // assignment reaches the user through a group Okta names that group as
+  // `_links.group.href` — so `getUserApps` can say WHICH group grants an app
+  // without a request per app. The `.catch(undefined)` is load-bearing: a
+  // malformed link must degrade to "Okta named no group", never to a dropped
+  // app row.
+  _links: z
+    .object({
+      group: z.object({ href: z.string().optional() }).optional(),
+    })
+    .optional()
+    .catch(undefined),
+});
 
 /** Inferred type of a validated {@link oktaAppUserSchema} row. */
 export type OktaAppUser = z.infer<typeof oktaAppUserSchema>;
@@ -363,7 +428,7 @@ export type OktaAppUser = z.infer<typeof oktaAppUserSchema>;
  */
 export const oktaAppUserProfileSchema = oktaAppUserSchema.extend({
   profile: z.record(z.unknown()).optional().catch(undefined),
-  _embedded: z.object({ user: z.unknown().optional() }).passthrough().optional().catch(undefined),
+  _embedded: z.object({ user: z.unknown().optional() }).optional().catch(undefined),
 });
 
 /**
@@ -1070,6 +1135,22 @@ export function oktaErrorCauses(body: unknown): string[] {
     .map((cause) => clipErrorText(cause.errorSummary.trim()))
     .filter((cause) => cause.length > 0)
     .slice(0, OKTA_ERROR_CAUSES_MAX);
+}
+
+/**
+ * The summary line of an Okta error body: `errorSummary`, else `message`. A body
+ * that carries neither as a non-empty string yields `undefined`.
+ */
+export function oktaErrorSummary(body: unknown): string | undefined {
+  const parsed = z
+    .object({
+      errorSummary: z.string().optional().catch(undefined),
+      message: z.string().optional().catch(undefined),
+    })
+    .safeParse(body);
+  if (!parsed.success) return undefined;
+  const text = parsed.data.errorSummary || parsed.data.message;
+  return text ? text.slice(0, OKTA_ERROR_TEXT_MAX) : undefined;
 }
 
 /**

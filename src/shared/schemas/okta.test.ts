@@ -17,6 +17,9 @@ import {
   parseOktaList,
   extractPolicyRuleCustomExpression,
   extractAccessPolicyKind,
+  OKTA_ERROR_TEXT_MAX,
+  oktaErrorSummary,
+  oktaGroupTypedSchema,
 } from './okta';
 
 const validUser = {
@@ -156,10 +159,18 @@ describe('oktaGroupSchema', () => {
 });
 
 describe('oktaAppUserSchema', () => {
-  it('accepts a minimal row (only id required) and preserves unknown fields', () => {
-    const parsed = oktaAppUserSchema.parse({ id: '00uFAKE1', orgSpecific: 'kept' });
-    expect(parsed.id).toBe('00uFAKE1');
-    expect((parsed as Record<string, unknown>).orgSpecific).toBe('kept');
+  it('accepts a minimal row (only id required) and strips unlisted keys at every level', () => {
+    const parsed = oktaAppUserSchema.parse({
+      id: '00uFAKE1',
+      orgSpecific: 'dropped',
+      credentials: { userName: 'user@example.com', password: { value: 'dropped' } },
+      _links: { group: { href: '/api/v1/groups/00gFAKE1', name: 'dropped' }, app: {} },
+    });
+    expect(parsed).toEqual({
+      id: '00uFAKE1',
+      credentials: { userName: 'user@example.com' },
+      _links: { group: { href: '/api/v1/groups/00gFAKE1' } },
+    });
   });
 
   it('accepts an assignment carrying embedded credentials and surfaces userName', () => {
@@ -876,5 +887,20 @@ describe('extractPolicyRuleCustomExpression on an empty condition', () => {
     expect(extractPolicyRuleCustomExpression({ elCondition: { condition } })).toEqual({
       kind: 'blank',
     });
+  });
+});
+
+describe('oktaGroupTypedSchema', () => {
+  it('fails a group with no type, so an app-group guard cannot read it as native', () => {
+    expect(oktaGroupTypedSchema.safeParse({}).success).toBe(false);
+    expect(oktaGroupTypedSchema.safeParse({ profile: { name: 'Sales' } }).success).toBe(false);
+    expect(oktaGroupTypedSchema.safeParse({ type: 'OKTA_GROUP' }).success).toBe(true);
+  });
+});
+
+describe('oktaErrorSummary', () => {
+  it('cuts the summary at the error-text cap', () => {
+    const summary = oktaErrorSummary({ errorSummary: 'x'.repeat(OKTA_ERROR_TEXT_MAX + 50) });
+    expect(summary).toHaveLength(OKTA_ERROR_TEXT_MAX);
   });
 });

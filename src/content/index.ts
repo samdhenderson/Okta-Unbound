@@ -195,8 +195,9 @@ async function handleGetAppInfo(): Promise<MessageResponse<AppInfo>> {
             hasLabel: Boolean(appLabel),
           });
         }
-      } catch (e) {
-        log.warn('Failed to fetch app details from API', e);
+      } catch {
+        // Throws: the request and parseOkta; its message can echo Okta field values. Fixed string only.
+        log.warn('Failed to fetch app details from API');
       }
     }
 
@@ -216,7 +217,8 @@ async function handleGetAppInfo(): Promise<MessageResponse<AppInfo>> {
       data: result,
     };
   } catch (error) {
-    log.error('getAppInfo error', error);
+    // Fixed string only: the message can echo Okta field values.
+    log.error('getAppInfo error');
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Unknown error',
@@ -274,8 +276,9 @@ async function handleGetPolicyInfo(): Promise<MessageResponse<PolicyInfo>> {
           policyName = policy.name || null;
           log.debug('Fetched policy details from API', { hasName: Boolean(policyName) });
         }
-      } catch (e) {
-        log.warn('Failed to fetch policy details from API', e);
+      } catch {
+        // Throws: the request and parseOkta; its message can echo Okta field values. Fixed string only.
+        log.warn('Failed to fetch policy details from API');
       }
     }
 
@@ -290,7 +293,8 @@ async function handleGetPolicyInfo(): Promise<MessageResponse<PolicyInfo>> {
       data: result,
     };
   } catch (error) {
-    log.error('getPolicyInfo error', error);
+    // Fixed string only: the message can echo Okta field values.
+    log.error('getPolicyInfo error');
     return {
       success: false,
       error: error instanceof Error ? error.message : 'Unknown error',

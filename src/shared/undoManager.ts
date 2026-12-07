@@ -4,7 +4,7 @@
  *
  * @remarks
  * - Entries live in `chrome.storage.local`, newest first, capped at 50 runs. A run is the entries one verb press wrote under a shared `runId`; an entry with no `runId` is a run of its own. {@link MAX_UNDO_ENTRIES} backstops the entry count.
- * - Every writer of the history key goes through one serialized queue, because `chrome.storage.local` has no transaction.
+ * - Every writer of the history key goes through one serialized queue and a Web Lock shared by the panel and the background, because `chrome.storage.local` has no transaction.
  * - Storage is plaintext, so profile-update capture is bounded ({@link MAX_CAPTURED_VALUE_CHARS}, {@link MAX_CAPTURED_ATTRIBUTES}). An over-cap prior value is omitted outright, never truncated.
  * - Never log an entry or a field value to the console: entries carry emails, names and profile values.
  * - Type definitions live in `shared/undoTypes`.
@@ -100,6 +100,14 @@ export const MAX_CAPTURED_BULK_VALUE_CHARS = 256;
  */
 export const MAX_CAPTURED_COHORT = 100;
 
+/**
+ * How long an entry is kept, in days. An older entry is dropped on read and
+ * removed from storage by the background's daily cleanup.
+ */
+export const UNDO_RETENTION_DAYS = 30;
+
+const UNDO_RETENTION_MS = UNDO_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+
 /** How many attribute names a profile-update description lists before eliding. */
 const DESCRIPTION_NAME_LIMIT = 3;
 
@@ -107,7 +115,8 @@ const DESCRIPTION_NAME_LIMIT = 3;
  * The current action history, or an empty one when nothing is stored or the read fails.
  *
  * Every stored entry is validated with {@link parseUndoAction}; one that fails is
- * dropped whole and the valid ones are kept. A stored `maxSize` can only narrow the
+ * dropped whole and the valid ones are kept. An entry older than
+ * {@link UNDO_RETENTION_DAYS} is left out. A stored `maxSize` can only narrow the
  * cap, never widen it past {@link MAX_UNDO_SIZE}.
  *
  * @remarks A drop logs one counts-only warning (`{ dropped, total }`), never the
@@ -121,16 +130,18 @@ export async function getUndoHistory(): Promise<UndoHistory> {
     if (typeof stored === 'object' && stored !== null && 'actions' in stored) {
       const { actions, maxSize } = stored as { actions: unknown; maxSize?: unknown };
       if (Array.isArray(actions)) {
-        const valid = actions.flatMap((raw): UndoAction[] => {
+        const parsed = actions.flatMap((raw): UndoAction[] => {
           const action = parseUndoAction(raw);
           return action ? [action] : [];
         });
-        if (valid.length < actions.length) {
+        if (parsed.length < actions.length) {
           log.warn('Dropped malformed undo entries on read', {
-            dropped: actions.length - valid.length,
+            dropped: actions.length - parsed.length,
             total: actions.length,
           });
         }
+        const oldestKept = Date.now() - UNDO_RETENTION_MS;
+        const valid = parsed.filter((action) => action.timestamp >= oldestKept);
         return {
           actions: valid,
           // Clamped, not trusted: a stored value can only narrow the cap, never widen it.
@@ -143,10 +154,26 @@ export async function getUndoHistory(): Promise<UndoHistory> {
     }
 
     return { actions: [], maxSize: MAX_UNDO_SIZE };
-  } catch (error) {
-    log.error('Failed to get history:', error);
+  } catch {
+    // Fixed string: a storage error is not known to be free of entry content.
+    log.error('Failed to get history');
     return { actions: [], maxSize: MAX_UNDO_SIZE };
   }
+}
+
+/**
+ * Remove expired entries from storage. {@link getUndoHistory} already hides
+ * them; this is what takes them off disk when no write has happened since.
+ */
+export async function pruneExpiredUndoHistory(): Promise<void> {
+  await serializeHistoryWrite(async () => {
+    const raw: unknown = (await chrome.storage.local.get([UNDO_STORAGE_KEY]))[UNDO_STORAGE_KEY];
+    const stored = (raw as { actions?: unknown } | null | undefined)?.actions;
+    if (!Array.isArray(stored)) return;
+    // The read drops expired and malformed entries; saving it back removes them.
+    const kept = await getUndoHistory();
+    if (kept.actions.length < stored.length) await saveUndoHistory(kept);
+  });
 }
 
 /** Persist the action history; `false` when nothing was stored. */
@@ -154,8 +181,8 @@ async function saveUndoHistory(history: UndoHistory): Promise<boolean> {
   try {
     await chrome.storage.local.set({ [UNDO_STORAGE_KEY]: history });
     return true;
-  } catch (error) {
-    log.error('Failed to save history:', error);
+  } catch {
+    log.error('Failed to save history');
     return false;
   }
 }
@@ -168,10 +195,13 @@ let historyQueue: Promise<unknown> = Promise.resolve();
  *
  * `chrome.storage.local` has no transaction, so two writers that each read, edit
  * and write back would drop one another's change. Every writer of the history key
- * goes through here, so they run one at a time, in call order.
+ * goes through here, so they run one at a time, in call order. The queue orders
+ * one context; the Web Lock orders the side panel against the background.
  */
 function serializeHistoryWrite<T>(task: () => Promise<T>): Promise<T> {
-  const run = historyQueue.then(task);
+  const locks = typeof navigator === 'undefined' ? undefined : navigator.locks;
+  const locked = locks ? () => locks.request(UNDO_STORAGE_KEY, task) as Promise<T> : task;
+  const run = historyQueue.then(locked);
   historyQueue = run.catch(() => undefined);
   return run;
 }
@@ -345,7 +375,7 @@ export async function logBulkRemoveAction(
 
   const metadata: BulkRemoveUsersMetadata = {
     type: 'BULK_REMOVE_USERS_FROM_GROUP',
-    users,
+    users: captureBulkUsers(users),
     groupId,
     groupName,
     operationType,
@@ -353,6 +383,17 @@ export async function logBulkRemoveAction(
   };
 
   return logAction(description, metadata, 'completed', options);
+}
+
+/**
+ * Apply the capture policy to a membership run's users: every id is kept, and a
+ * display name only for the first {@link MAX_CAPTURED_COHORT}. Applied by the
+ * loggers, so no caller can persist a full roster of names by forgetting to.
+ */
+function captureBulkUsers(users: readonly BulkUserInfo[]): BulkUserInfo[] {
+  return users.map(({ userId, userName }, index) =>
+    index < MAX_CAPTURED_COHORT && userName !== undefined ? { userId, userName } : { userId },
+  );
 }
 
 /**
@@ -374,7 +415,7 @@ export async function logBulkAddAction(
 ): Promise<UndoAction> {
   const metadata: BulkAddUsersMetadata = {
     type: 'BULK_ADD_USERS_TO_GROUP',
-    users,
+    users: captureBulkUsers(users),
     groupId,
     groupName,
   };
@@ -516,11 +557,15 @@ export interface AttributeChange {
  * with **no** `beforeDisplay`/`beforeRaw` at all.
  * @remarks `undefined` says "not captured"; `''` says "was empty". Renderers
  * must branch on `restorable`/`omitted`, never on truthiness of `beforeDisplay`.
- * `afterDisplay` is kept in every case, since it is what a drift check compares
- * against.
+ * `afterDisplay` is what a drift check compares against. A new value over the
+ * cap is checked first: neither value is kept, and the change is unrestorable.
  */
 export function captureAttribute(change: AttributeChange, index: number): CapturedAttribute {
   const { name, label, afterDisplay } = change;
+
+  if (afterDisplay.length > MAX_CAPTURED_VALUE_CHARS) {
+    return { name, label, restorable: false, omitted: 'new-too-large' };
+  }
 
   if (index >= MAX_CAPTURED_ATTRIBUTES) {
     return { name, label, afterDisplay, restorable: false, omitted: 'too-many' };

@@ -40,6 +40,17 @@ describe('getUserGroupsRequest', () => {
     });
   });
 
+  it('drops a row that is not a group', async () => {
+    const makeApiRequest = vi
+      .fn()
+      .mockResolvedValue(ok([group('g1'), { profile: { name: 'No id' } }, 'not-an-object']));
+
+    const result = await getUserGroupsRequest(makeApiRequest, '00uFAKE1');
+
+    expect(result.data?.map((membership) => membership.group.id)).toEqual(['g1']);
+    expect(result.count).toBe(1);
+  });
+
   it('follows Link rel="next" pagination across pages', async () => {
     const makeApiRequest = vi
       .fn()

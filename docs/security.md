@@ -6,7 +6,7 @@ kept. Written for security professionals evaluating the extension before enterpr
 approval. Unfamiliar word? See the [glossary](./README.md#glossary).
 
 **Scope:** the extension source under [`../src/`](../src/) and [`../manifest.json`](../manifest.json).
-**Status:** point-in-time, re-verified against source on **2026-12-05**; symbols are cited
+**Status:** point-in-time, re-verified against source on **2026-12-06**; symbols are cited
 by name because line numbers drift. To check the claims yourself, see
 [How to verify](./security-risks.md#2-how-to-verify-independently).
 
@@ -19,15 +19,15 @@ signed-in administrator, only against that administrator's own Okta tenant, only
 life of the browser session. It has no backend, stores no credentials, and opens no
 external message surface.
 
-| Domain           | Posture                                                                                                                                                                             |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Authentication   | Reuses the existing Okta session; no credentials requested, stored, or transmitted                                                                                                  |
-| Secret handling  | XSRF (request-forgery) token read from the page DOM per request, never persisted/logged/messaged                                                                                    |
-| Trust boundary   | Same-origin + method allow-list enforced independently at the background entry and the content-script fetch site                                                                    |
-| Code execution   | No `eval`/`new Function`/`innerHTML`/`dangerouslySetInnerHTML` in production; rule expressions use a real parser; explicit pinned CSP (Content Security Policy)                     |
-| Response data    | Every Okta response validated with zod (a schema validator) at the content-script/handler boundary; only six allow-listed response headers cross the message boundary               |
-| Data at rest     | No credentials in storage; TTL'd (time-limited) caches, capped undo history (holds prior profile values, risk #10), capped/redacted request log, 90-day audit retention, no control |
-| External surface | No `externally_connectable`, no `onMessageExternal`; host access scoped to three Okta domains                                                                                       |
+| Domain           | Posture                                                                                                                                                                         |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Authentication   | Reuses the existing Okta session; no credentials requested, stored, or transmitted                                                                                              |
+| Secret handling  | XSRF (request-forgery) token read from the page DOM per request, never persisted/logged/messaged                                                                                |
+| Trust boundary   | Same-origin + method allow-list enforced independently at the background entry and the content-script fetch site                                                                |
+| Code execution   | No `eval`/`new Function`/`innerHTML`/`dangerouslySetInnerHTML` in production; rule expressions use a real parser; explicit pinned CSP (Content Security Policy)                 |
+| Response data    | Every Okta response validated with zod (a schema validator) before any field is read; only six allow-listed response headers cross the message boundary                         |
+| Data at rest     | No credentials in storage; request log and tab state in memory only; undo history capped and expired after 30 days (holds prior profile values, risk 2); 90-day audit retention |
+| External surface | No `externally_connectable`, no `onMessageExternal`; host access scoped to three Okta domains                                                                                   |
 
 The gaps a reviewer should weigh are in [`security-risks.md`](./security-risks.md); none
 is a credential- or session-exfiltration risk.
@@ -112,10 +112,11 @@ All controls below are in [`background/index.ts`](../src/background/index.ts) un
 - **Tab-origin rejection.** `rejectIfFromTab` rejects any message with `sender.tab` set, so a
   content script (a page context) can never drive an authenticated Okta request. It fronts
   `scheduleApiRequest`, `pauseScheduler`, `resumeScheduler`, `clearSchedulerQueue`,
-  `saveTabState`, `loadTabState`, `clearTabState`, `updateOperationPlan` and `syncSnapshot`.
-  The only unguarded actions are the two data-free reads `getSchedulerState` and
-  `getSchedulerMetrics`. Pinned by `background/index.test.ts` ("rejects tab-originated
-  privileged actions").
+  `updateOperationPlan` and `syncSnapshot`. The only unguarded actions are the two data-free
+  reads `getSchedulerState` and `getSchedulerMetrics`. Pinned by `background/index.test.ts`
+  ("rejects tab-originated privileged actions"). The side panel's own listeners
+  (`SchedulerContext`, `snapshotReader`) take a broadcast only from the extension's
+  background, never from a tab.
 - **Structural validation.** `isValidScheduleRequest` requires `endpoint` to be a string
   beginning with a single `/` (no absolute or `//` URL) and an integer `tabId`. When present,
   `method` must be in `{GET, POST, PUT, PATCH, DELETE}`, `priority` in
@@ -209,12 +210,12 @@ Enforced at the single fetch choke point,
   `code`, never the received value. Single-entity reads and writes validate strictly; list,
   search and membership responses go through `parseOktaList()`, which drops and logs
   malformed items (counts only). Every Okta response is untrusted and is validated before any
-  field is read or branched on. `oktaUserSchema`'s `credentials` block is deliberately not
-  `.passthrough()`, because Okta returns `credentials.password` and
-  `credentials.recovery_question` on that object. The one exception is `oktaAppUserSchema`
-  (app-assignment rows), which keeps a `.passthrough()` `credentials` object. Only
-  `credentials.userName` is ever read or exported (`export/descriptors/appUsers.ts`); the rest
-  is unread payload in memory ([risk #11](./security-risks.md)).
+  field is read or branched on. The content script passes a scheduled request's JSON through
+  untouched, and the side panel validates it where it is read. The compiler holds that line:
+  `data` on the scheduler's result is typed `unknown`, and `fetchAllPages` requires a schema.
+  `oktaUserSchema` and `oktaAppUserSchema` (app-assignment rows) strip the keys they do not
+  name, because Okta returns `credentials.password` and `credentials.recovery_question` on a
+  user's `credentials` object.
 - **The content script's own handlers validate too.** `handleGetPolicyInfo` validates
   `GET /api/v1/policies/{id}` with `oktaPolicyListItemSchema`, and `handleGetAppInfo`
   validates `GET /api/v1/apps/{id}` with `oktaAppListItemSchema`
@@ -273,6 +274,9 @@ Enforced at the single fetch choke point,
 - **XSS-safe rendering.** Rendering relies on React's escaping. External Okta links use
   [`OpenInOktaLink`](../src/sidepanel/components/shared/OpenInOktaLink.tsx): a validated
   origin and ID, `target="_blank" rel="noopener noreferrer"`, and `null` if unbuildable.
+  `oktaAdminEntityUrl` builds a link only from an origin that parses as an Okta org and an id
+  that is one URL-safe path segment, and the panel keeps the tab's origin only when
+  `oktaOriginOf` accepts it.
 
 ---
 
@@ -282,17 +286,17 @@ Enforced at the single fetch choke point,
   `matches` and `host_permissions` to `*.okta.com`, `*.oktapreview.com` and
   `*.okta-emea.com`, with no `<all_urls>`, and pins an explicit `content_security_policy`.
   The seven `permissions` each map to a real consumer:
-  - `storage`: `chrome.storage.local` (undo history, request log, working set, saved
-    collections, selected tab, per-tab UI state, two first-run flags),
-    `chrome.storage.session` (the rate-limit memo) and one install-time `chrome.storage.sync`
-    write (`version`, `operationDelay`) that nothing reads.
+  - `storage`: `chrome.storage.local` (undo history, working set, saved collections,
+    selected tab, two first-run flags), `chrome.storage.session` (the request log, the Rules
+    tab's state and the rate-limit memo, all memory only) and one install-time
+    `chrome.storage.sync` write (`version`, `operationDelay`) that nothing reads.
   - `sidePanel`: `chrome.sidePanel.open`, from the toolbar click and the context menu.
   - `contextMenus`: one "Open Unbound for Okta" page item, limited by `documentUrlPatterns`
     to the three Okta domains.
   - `notifications`: the one notice shown when the toolbar icon is clicked on a non-Okta page.
   - `activeTab`: the toolbar-click flow reads the active tab's URL on non-Okta pages, which
     host permissions do not cover.
-  - `alarms`: the daily audit-retention sweep, the hourly tab-state cleanup and the periodic
+  - `alarms`: the daily audit-retention and undo-history sweep, the hourly tab-state cleanup and the periodic
     org-snapshot attempt.
   - `scripting`: used in exactly one place,
     [`reinjectContentScripts.ts`](../src/background/reinjectContentScripts.ts), to re-inject
@@ -303,36 +307,45 @@ Enforced at the single fetch choke point,
     non-fatal, and only tab ids and outcomes are logged.
 - **No secrets at rest.** No credential, cookie, session or XSRF value is written to any
   storage API. `chrome.storage.local` holds the items in the `storage` row above;
-  `chrome.storage.session` holds one rate-limit integer per org; IndexedDB holds the audit
-  trail, export presets, profile display config and org snapshot.
+  `chrome.storage.session` holds the request log, the Rules tab's state and one rate-limit
+  integer per org; IndexedDB holds the audit trail, export presets, profile display config
+  and org snapshot.
 - **TTL'd and bounded caches.**
   - [`entityCache`](../src/sidepanel/cache/entityCache.ts) is in memory, with a 5-minute
     default TTL and a separate `MAX_ENTRIES` (500) bound. Expired entries are evicted first,
     then least-recently-read, never a key with a live subscriber or in-flight fetch. It holds
     the org's group rules per origin (`cacheKeys.orgRules`).
   - The Rules tab keeps the rule list it last loaded, match expressions included, in
-    `chrome.storage.local` under `tab_state_rules` for 30 minutes (`shared/tabState/`).
+    `chrome.storage.session` under `tab_state_rules` (`shared/tabState/`). It is never
+    written to disk. It expires 30 minutes after the tab was last visited and is gone when
+    the browser closes.
   - The org snapshot is IndexedDB-backed and not TTL'd: it is reconciled by walk-and-sweep,
     and whether it needs a TTL or a clear-on-sign-out is an open question. Its collections
     are `groups`, `apps`, `rules` and `appGroups`
     ([`shared/snapshot/types.ts`](../src/shared/snapshot/types.ts)), so it holds no user rows,
-    emails or profiles, and every row is a zod-parsed entity keyed by org origin, never a raw
-    response body.
+    emails or profiles. Every row is validated and keyed by org origin, but the schemas keep
+    fields they do not name, so an app row holds Okta's whole app object
+    ([risk 3](./security-risks.md#risk-3-the-org-snapshot-stores-each-apps-whole-okta-object)).
 - **Undo history** ([`shared/undoManager.ts`](../src/shared/undoManager.ts)) is capped at 50
   runs, `MAX_RUN_ENTRIES` (100) entries a run and `MAX_UNDO_ENTRIES` (200) in all. An entry
   without a `runId` is its own run, only membership entries share one, and the stored
   `maxSize` is clamped to 50 on read, so at most 50 profile entries are held.
   - A single-user profile-update entry carries the **prior and new values** of the attributes
-    it touched, bounded at `MAX_CAPTURED_ATTRIBUTES` (25) and `MAX_CAPTURED_VALUE_CHARS`
-    (1024). An over-cap value is omitted entirely rather than truncated, since a prefix is
-    still PII (personal data) with none of the restore utility.
+    it touched. Prior values are kept for the first `MAX_CAPTURED_ATTRIBUTES` (25) attributes,
+    and every value is bounded at `MAX_CAPTURED_VALUE_CHARS` (1024). An over-cap value is omitted entirely rather than truncated, since
+    a prefix is still PII (personal data) with none of the restore utility, and the change is
+    then marked unrestorable.
   - A bulk profile-set entry carries one prior value per user, for at most
     `MAX_CAPTURED_COHORT` (100) users and `MAX_CAPTURED_BULK_VALUE_CHARS` (256) characters
     each. A run over the cohort cap is refused before it writes.
+  - A bulk membership entry carries every user's id and a display name for the first
+    `MAX_CAPTURED_COHORT` users. It carries no email.
   - `UPDATE_RULE_CONDITION` entries carry a rule's name, target group ids and full match
     expression before and after the edit ([`shared/undoTypes.ts`](../src/shared/undoTypes.ts)).
     The audit trail's `update_rule_condition` and `create_rule` rows have no expression field.
-  - There is no time-based retention ([risk #10](./security-risks.md)).
+  - An entry older than `UNDO_RETENTION_DAYS` (30) is left out of every read and removed
+    from storage by the daily cleanup alarm
+    ([risk 2](./security-risks.md#risk-2-undo-history-holds-prior-profile-values)).
 - **Audit trail** ([`shared/storage/auditStore.ts`](../src/shared/storage/auditStore.ts)):
   90-day retention (the default `getSettings` returns; no screen writes another), pruned by
   the daily `auditRetentionCleanup` alarm in `background/index.ts`. The store supports
@@ -340,21 +353,25 @@ Enforced at the single fetch choke point,
   calls either, and no screen displays the trail.
 - **Credential fields** (password, credentials, recovery Q/A) are excluded from rendering by
   `EXCLUDED_PROFILE_FIELDS` ([`shared/utils/profileFields.ts`](../src/shared/utils/profileFields.ts)),
-  and the same set is refused at the write boundary: `assertNoExcludedKeys` throws before any
+  matched by name without regard to case or underscores, and the same set is refused at the write
+  boundary: `assertNoExcludedKeys` throws before any
   profile patch is scheduled, so no caller can reach the endpoint with a credential key and
   none can be captured for undo.
 - **API request log (bounded and redacted).**
   [`shared/requestLog.ts`](../src/shared/requestLog.ts) persists a rolling log of every
-  settled Okta request to `chrome.storage.local` under `apiRequestLog`, captured in the
-  scheduler so it sees side-panel and background traffic. Endpoints pass through
-  [`shared/utils/redact.ts`](../src/shared/utils/redact.ts) before they reach storage
-  (Okta-id-shaped and email-shaped substrings become placeholders). The log holds 50 entries
-  by default (`MAX_REQUEST_LOG_SIZE`), a batch of any size taking one slot, with the stored
-  `maxSize` read back unvalidated, and at most `MAX_LOGGED_ENDPOINTS` (20) distinct endpoints
-  per entry, with truncation declared. An entry holds a reason, method, redacted endpoint,
-  counts and timings; no request or response body is recorded. Redaction is pattern-based and
-  cannot catch unstructured PII with no matching shape ([risk #12](./security-risks.md)), and
-  it never URL-decodes. So a request whose query is wholly admin-typed is scheduled with
+  settled Okta request to `chrome.storage.session` under `apiRequestLog`, captured in the
+  scheduler so it sees side-panel and background traffic. Session storage is memory only, so
+  the log is never on disk and is gone when the browser closes. Endpoints pass through
+  `redactEndpoint` ([`shared/utils/redact.ts`](../src/shared/utils/redact.ts)) before they
+  reach storage: each path segment and query value is percent-decoded, then Okta-id-shaped,
+  email-shaped and phone-shaped substrings become placeholders. The log holds at most 50
+  entries (`MAX_REQUEST_LOG_SIZE`), a batch of any size taking one slot; a stored `maxSize`
+  can lower that cap and never raise it. An entry holds at most `MAX_LOGGED_ENDPOINTS` (20)
+  distinct endpoints of at most 512 characters, with truncation declared, plus a reason,
+  method, counts and timings; no request or response body is recorded. Redaction is
+  pattern-based and cannot catch unstructured PII with no matching shape
+  ([risk 4](./security-risks.md#risk-4-request-log-redaction-works-by-pattern)). So a
+  request whose query is wholly admin-typed is scheduled with
   `logQuery: false` (`MakeApiRequestOptions` → `scheduleApiRequest` → `QueuedRequest` →
   `recordRequest`) and stored as its redacted path plus `?<withheld>`. The rule preview's two
   searches (`useOktaApi/rulePreviewReads.ts`) set it on every page, `next` links included,
@@ -402,10 +419,11 @@ Enforced at the single fetch choke point,
   list, so none is written. Users are the exception, because the snapshot holds no user rows
   and each name costs its own request, so the admin decides per save whether to store the
   name (`Remember display names`). No email, status, profile or member list is stored either
-  way. The caps are 20 collections per org and 2,000 rows per collection (equal to
-  `SELECTION_LIMIT`), enforced in the writer and re-applied on read, and an over-cap save is
-  refused whole. There is no TTL, so the worst case is 40,000 display names in plaintext per
-  org. That is registered as [risk #9](./security-risks.md) and argued in
+  way, and the store drops a name from any row that is not a user. The caps are 20
+  collections per org and 2,000 rows per collection (equal to `SELECTION_LIMIT`), enforced in
+  the writer and re-applied on read, and an over-cap save is refused whole. There is no TTL,
+  so the worst case is 40,000 display names in plaintext per org. That is registered as
+  [risk 1](./security-risks.md#risk-1-data-on-disk-is-not-encrypted) and argued in
   [ADR-0006](./adr/0006-saved-collections.md).
 - **Activity events and recorded request ids (memory only, session only).** The Activity
   panes ([`activity.md`](./activity.md)) render System Log events, which carry IP addresses,
@@ -432,7 +450,9 @@ Enforced at the single fetch choke point,
 - **Logging discipline.** [`shared/utils/logger.ts`](../src/shared/utils/logger.ts) emits
   `debug` and `info` only in dev builds; `no-console` is an ESLint `error` with the logger as
   the only exception. Fetch call sites log path (query stripped), method, and
-  `hasBody`/`present` booleans, never tokens, bodies or PII.
+  `hasBody`/`present` booleans, never tokens, bodies or PII. A `catch` in the content
+  script or in `useOktaTabContext` logs a fixed string, never the caught error, because a
+  validation error can echo field values.
 - **Secrets hygiene.** No real secrets, org URLs or tokens appear in source, tests, fixtures
   or docs. Placeholders are obviously fake (`00gFAKE…`, `*@example.com`).
 
@@ -440,6 +460,6 @@ Enforced at the single fetch choke point,
 
 ## 8. Residual risks & known gaps
 
-The findings register is [`security-risks.md`](./security-risks.md). It carries all twelve
-findings with severity, location and what was re-verified, the reproducible checks a reviewer
-can run, and how to report a vulnerability.
+The findings register is [`security-risks.md`](./security-risks.md). It lists each risk that remains
+with its severity, why it remains, what limits it and what covers the rest, then the
+reproducible checks a reviewer can run and how to report a vulnerability.

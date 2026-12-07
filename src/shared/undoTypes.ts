@@ -170,11 +170,15 @@ export interface AddUserMetadata {
   groupName: string;
 }
 
-/** Minimal per-user record captured for bulk operations. */
+/**
+ * Minimal per-user record captured for bulk operations. The id is kept for every
+ * user; the display name only for the first `MAX_CAPTURED_COHORT`
+ * (`shared/undoManager`) of an entry, so a large run does not put a roster of
+ * names on disk. No email is kept: nothing reads one.
+ */
 export interface BulkUserInfo {
   userId: string;
-  userEmail: string;
-  userName: string;
+  userName?: string;
 }
 
 /** Metadata for a bulk user-removal action. */
@@ -359,8 +363,10 @@ export interface UpdateRuleConditionMetadata {
  *   (`shared/undoManager`).
  * - `too-many`: the edit changed more than `MAX_CAPTURED_ATTRIBUTES`
  *   (`shared/undoManager`) attributes, and this one fell outside the cap.
+ * - `new-too-large`: the value the write set exceeded `MAX_CAPTURED_VALUE_CHARS`,
+ *   so neither value is kept and no drift check could be made.
  */
-export type CaptureOmission = 'too-large' | 'too-many';
+export type CaptureOmission = 'too-large' | 'too-many' | 'new-too-large';
 
 /**
  * One attribute changed by a profile write, with enough prior state to put it
@@ -384,8 +390,11 @@ export interface CapturedAttribute {
   beforeDisplay?: string;
   /** The untouched prior value, for the restoring write. Absent when `omitted` is set. */
   beforeRaw?: unknown;
-  /** The value after the write, stringified. This is what a drift check compares against. */
-  afterDisplay: string;
+  /**
+   * The value after the write, stringified. This is what a drift check compares
+   * against. Absent only when `omitted` is `new-too-large`.
+   */
+  afterDisplay?: string;
   /** `false` when prior state was not captured faithfully; the row says so and offers no restore. */
   restorable: boolean;
   /** Why prior state was not captured. Present iff `restorable` is `false`. */
@@ -552,7 +561,7 @@ const ruleTargetsStateSchema = z.object({ groupIds: z.array(z.string()), name: z
 
 const ruleDefinitionStateSchema = ruleTargetsStateSchema.extend({ expression: z.string() });
 
-const captureOmissionSchema = z.enum(['too-large', 'too-many']);
+const captureOmissionSchema = z.enum(['too-large', 'too-many', 'new-too-large']);
 
 const passwordChangeModeSchema = z.enum(['email-reset', 'set', 'set-and-expire', 'temp']);
 
@@ -561,7 +570,7 @@ const capturedAttributeSchema = z.object({
   label: z.string(),
   beforeDisplay: z.string().optional(),
   beforeRaw: z.unknown().optional(),
-  afterDisplay: z.string(),
+  afterDisplay: z.string().optional(),
   restorable: z.boolean(),
   omitted: captureOmissionSchema.optional(),
 });
@@ -573,10 +582,10 @@ const bulkProfileUserCaptureSchema = z.object({
   omitted: captureOmissionSchema.optional(),
 });
 
+// Strips the `userEmail` an older version stored: the next write drops it from disk.
 const bulkUserInfoSchema = z.object({
   userId: z.string(),
-  userEmail: z.string(),
-  userName: z.string(),
+  userName: z.string().optional(),
 });
 
 const singleUserMembership = {

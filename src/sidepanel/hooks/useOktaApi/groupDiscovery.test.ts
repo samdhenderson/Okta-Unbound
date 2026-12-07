@@ -128,6 +128,19 @@ describe('getAllGroups', () => {
     expect(groups.map((g) => g.id)).toEqual(['only']);
   });
 
+  it('drops a row that is not a group, so no unvalidated row reaches a reader', async () => {
+    const core = makeCore({
+      makeApiRequest: vi.fn().mockResolvedValue({
+        success: true,
+        data: [{ id: 'g1' }, { profile: { name: 'No id' } }, { id: 42 }, 'not-an-object'],
+      }),
+    });
+
+    const groups = await createGroupDiscoveryOperations(core).getAllGroups();
+
+    expect(groups.map((g) => g.id)).toEqual(['g1']);
+  });
+
   it('treats a missing data array as an empty page', async () => {
     const core = makeCore({
       makeApiRequest: vi.fn().mockResolvedValue({ success: true }),
@@ -749,6 +762,22 @@ describe('searchGroups', () => {
     expect(await ops.searchGroups('')).toEqual([]);
     expect(await ops.searchGroups('a')).toEqual([]);
     expect(core.makeApiRequest).not.toHaveBeenCalled();
+  });
+
+  it('drops a hit with no id and keeps only the four fields it reads', async () => {
+    const core = makeCore({
+      makeApiRequest: vi.fn().mockResolvedValue({
+        success: true,
+        data: [
+          { profile: { name: 'No id' } },
+          { id: 'g1', profile: { name: 'Admins' }, _embedded: { stats: { usersCount: 3 } } },
+        ],
+      }),
+    });
+
+    const results = await createGroupDiscoveryOperations(core).searchGroups('adm');
+
+    expect(results).toEqual([{ id: 'g1', name: 'Admins', description: '', type: 'OKTA_GROUP' }]);
   });
 
   it('maps hits and applies fallbacks for missing profile fields', async () => {

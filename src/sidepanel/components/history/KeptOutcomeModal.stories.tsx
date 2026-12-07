@@ -14,7 +14,7 @@ const run: UndoAction[] = [
     runId: 'run_FAKE_kept',
     metadata: {
       type: 'BULK_REMOVE_USERS_FROM_GROUP',
-      users: [{ userId: '00uFAKE0004', userEmail: 'user@example.com', userName: 'Kai Tanaka' }],
+      users: [{ userId: '00uFAKE0004', userName: 'Kai Tanaka' }],
       groupId: '00gFAKE0101',
       groupName: 'AWS Prod - Admin',
       operationType: 'selection',
@@ -40,7 +40,7 @@ const run: UndoAction[] = [
     runId: 'run_FAKE_kept',
     metadata: {
       type: 'BULK_REMOVE_USERS_FROM_GROUP',
-      users: [{ userId: '00uFAKE0005', userEmail: 'user@example.com', userName: 'Lena Fischer' }],
+      users: [{ userId: '00uFAKE0005', userName: 'Lena Fischer' }],
       groupId: '00gFAKE0102',
       groupName: 'Contractors - All',
       operationType: 'selection',

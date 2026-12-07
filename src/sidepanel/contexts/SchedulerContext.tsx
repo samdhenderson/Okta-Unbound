@@ -106,7 +106,12 @@ export const SchedulerProvider: React.FC<{ children: ReactNode }> = ({ children 
   // The broadcast carries a metrics snapshot alongside the state, so the
   // failed/coalesced counters stay live rather than freezing at mount time.
   useEffect(() => {
-    const listener = (message: Partial<SchedulerStateChangedMessage> & { action?: string }) => {
+    const listener = (
+      message: Partial<SchedulerStateChangedMessage> & { action?: string },
+      sender: chrome.runtime.MessageSender,
+    ) => {
+      // Only the extension's own background broadcasts this; a tab never does.
+      if (sender?.id !== chrome.runtime.id || sender?.tab) return;
       if (message.action === 'schedulerStateChanged') {
         setState(message.state ?? null);
         if (message.metrics) {

@@ -37,10 +37,8 @@ vi.mock('../shared/scheduler/apiScheduler', () => ({
 }));
 
 const tabStateMethods = {
-  saveTabState: vi.fn(async () => undefined),
-  loadTabState: vi.fn(async () => ({})),
-  clearTabState: vi.fn(async () => undefined),
   cleanupExpiredStates: vi.fn(async () => undefined),
+  removeLegacyDiskStates: vi.fn(async () => undefined),
 };
 
 vi.mock('../shared/tabState/tabStateManager', () => ({
@@ -148,34 +146,18 @@ describe('rejects tab-originated privileged actions', () => {
     expect(schedulerMethods.pause).not.toHaveBeenCalled();
   });
 
-  it('rejects a tab-originated saveTabState and never touches the store', () => {
-    const { returned, sendResponse } = send(
-      { action: 'saveTabState', tabName: 'home', state: { x: 1 } },
-      CONTENT_SCRIPT,
-    );
+  it.each([['resumeScheduler', {}] as const, ['clearSchedulerQueue', {}] as const])(
+    'rejects a tab-originated %s',
+    (action, extra) => {
+      const { returned, sendResponse } = send({ action, ...extra }, CONTENT_SCRIPT);
 
-    expect(returned).toBe(true);
-    expect(sendResponse).toHaveBeenCalledWith({
-      success: false,
-      error: 'saveTabState not allowed from tabs',
-    });
-    expect(tabStateMethods.saveTabState).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    ['resumeScheduler', {}] as const,
-    ['clearSchedulerQueue', {}] as const,
-    ['loadTabState', { tabName: 'home' }] as const,
-    ['clearTabState', { tabName: 'home' }] as const,
-  ])('rejects a tab-originated %s', (action, extra) => {
-    const { returned, sendResponse } = send({ action, ...extra }, CONTENT_SCRIPT);
-
-    expect(returned).toBe(true);
-    expect(sendResponse).toHaveBeenCalledWith({
-      success: false,
-      error: `${action} not allowed from tabs`,
-    });
-  });
+      expect(returned).toBe(true);
+      expect(sendResponse).toHaveBeenCalledWith({
+        success: false,
+        error: `${action} not allowed from tabs`,
+      });
+    },
+  );
 });
 
 describe('tab state cleanup alarm', () => {
@@ -277,19 +259,6 @@ describe('accepts side-panel (no sender.tab) calls', () => {
 
     expect(returned).toBe(true);
     expect(schedulerMethods.pause).toHaveBeenCalledTimes(1);
-    expect(sendResponse).toHaveBeenCalledWith({ success: true });
-  });
-
-  it('saveTabState from the side panel persists via TabStateManager', async () => {
-    const { returned, sendResponse } = send(
-      { action: 'saveTabState', tabName: 'home', state: { x: 1 } },
-      SIDE_PANEL,
-    );
-
-    expect(returned).toBe(true);
-    expect(tabStateMethods.saveTabState).toHaveBeenCalledTimes(1);
-    // Allow the resolved save promise to flush before asserting the response.
-    await Promise.resolve();
     expect(sendResponse).toHaveBeenCalledWith({ success: true });
   });
 });

@@ -194,7 +194,13 @@ function restorableChanges(changes: readonly CapturedAttribute[]): RestorableCha
   for (const change of changes) {
     // `restorable` is the contract; the `undefined` check is what proves it to
     // the type system, and guards a hand-written entry that disagrees with itself.
-    if (!change.restorable || change.beforeDisplay === undefined) continue;
+    if (
+      !change.restorable ||
+      change.beforeDisplay === undefined ||
+      change.afterDisplay === undefined
+    ) {
+      continue;
+    }
     restorable.push({
       name: change.name,
       label: change.label,

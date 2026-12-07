@@ -4,8 +4,9 @@
  * {@link TabStateManager} to save or load one tab's state.
  *
  * @remarks
- * - Each tab's state lives in `chrome.storage.local` under a per-tab key with an embedded
- *   `_metadata` envelope (version, last-updated, expiry).
+ * - Each tab's state lives in `chrome.storage.session` under a per-tab key with an embedded
+ *   `_metadata` envelope (version, last-updated, expiry). Session storage is memory only: the
+ *   state is never written to disk and is gone when the browser closes.
  * - A version mismatch or a passed expiry clears the record on read. That is the whole
  *   migration story.
  */
@@ -28,7 +29,7 @@ const DEFAULT_TTL = 30 * 60 * 1000; // 30 minutes
 
 /**
  * Static API for reading and writing persisted per-tab UI state. All methods are
- * keyed by {@link TabName} and operate on `chrome.storage.local`.
+ * keyed by {@link TabName} and operate on `chrome.storage.session`.
  */
 export class TabStateManager {
   /**
@@ -55,13 +56,13 @@ export class TabStateManager {
     };
 
     try {
-      await chrome.storage.local.set({ [storageKey]: storageValue });
+      await chrome.storage.session.set({ [storageKey]: storageValue });
       log.debug(`Saved state for tab: ${tabName}`, {
         ttl: ttl ? `${ttl / 1000}s` : 'forever',
         expiresAt: metadata.expiresAt ? new Date(metadata.expiresAt).toISOString() : 'never',
       });
     } catch {
-      // Throws: chrome.storage.local failures only. Fixed string only.
+      // Throws: chrome.storage.session failures only. Fixed string only.
       log.error(`Failed to save state for tab: ${tabName}`);
     }
   }
@@ -73,7 +74,7 @@ export class TabStateManager {
     const storageKey = `${STORAGE_KEY_PREFIX}${tabName}`;
 
     try {
-      const result = await chrome.storage.local.get([storageKey]);
+      const result = await chrome.storage.session.get([storageKey]);
       const stored = result[storageKey] as
         ({ _metadata: StoredStateMetadata } & Record<string, unknown>) | undefined;
 
@@ -108,7 +109,7 @@ export class TabStateManager {
 
       return state as unknown as T;
     } catch {
-      // Throws: chrome.storage.local failures only. Fixed string only.
+      // Throws: chrome.storage.session failures only. Fixed string only.
       log.error(`Failed to load state for tab: ${tabName}`);
       return null;
     }
@@ -121,11 +122,28 @@ export class TabStateManager {
     const storageKey = `${STORAGE_KEY_PREFIX}${tabName}`;
 
     try {
-      await chrome.storage.local.remove([storageKey]);
+      await chrome.storage.session.remove([storageKey]);
       log.debug(`Cleared state for tab: ${tabName}`);
     } catch {
-      // Throws: chrome.storage.local failures only. Fixed string only.
+      // Throws: chrome.storage.session failures only. Fixed string only.
       log.error(`Failed to clear state for tab: ${tabName}`);
+    }
+  }
+
+  /**
+   * Remove the tab state an earlier version kept on disk in the local storage
+   * area. Run once on update.
+   */
+  static async removeLegacyDiskStates(): Promise<void> {
+    try {
+      // The one use of the on-disk area this module still makes.
+      const onDisk = chrome.storage.local;
+      const allKeys = await onDisk.get(null);
+      const legacyKeys = Object.keys(allKeys).filter((key) => key.startsWith(STORAGE_KEY_PREFIX));
+      if (legacyKeys.length > 0) await onDisk.remove(legacyKeys);
+    } catch {
+      // Throws: storage failures only. Fixed string only.
+      log.error('Failed to remove on-disk tab states');
     }
   }
 
@@ -134,15 +152,15 @@ export class TabStateManager {
    */
   static async clearAllTabStates(): Promise<void> {
     try {
-      const allKeys = await chrome.storage.local.get(null);
+      const allKeys = await chrome.storage.session.get(null);
       const tabStateKeys = Object.keys(allKeys).filter((key) => key.startsWith(STORAGE_KEY_PREFIX));
 
       if (tabStateKeys.length > 0) {
-        await chrome.storage.local.remove(tabStateKeys);
+        await chrome.storage.session.remove(tabStateKeys);
         log.debug(`Cleared ${tabStateKeys.length} tab states`);
       }
     } catch {
-      // Throws: chrome.storage.local failures only. Fixed string only.
+      // Throws: chrome.storage.session failures only. Fixed string only.
       log.error('Failed to clear all tab states');
     }
   }
@@ -182,7 +200,7 @@ export class TabStateManager {
    */
   static async cleanupExpiredStates(): Promise<void> {
     try {
-      const allKeys = await chrome.storage.local.get(null);
+      const allKeys = await chrome.storage.session.get(null);
       const now = Date.now();
       const keysToRemove: string[] = [];
 
@@ -196,11 +214,11 @@ export class TabStateManager {
       }
 
       if (keysToRemove.length > 0) {
-        await chrome.storage.local.remove(keysToRemove);
+        await chrome.storage.session.remove(keysToRemove);
         log.debug(`Cleaned up ${keysToRemove.length} expired states`);
       }
     } catch {
-      // Throws: chrome.storage.local failures only. Fixed string only.
+      // Throws: chrome.storage.session failures only. Fixed string only.
       log.error('Failed to cleanup expired states');
     }
   }
@@ -212,7 +230,7 @@ export class TabStateManager {
     const storageKey = `${STORAGE_KEY_PREFIX}${tabName}`;
 
     try {
-      const result = await chrome.storage.local.get([storageKey]);
+      const result = await chrome.storage.session.get([storageKey]);
       const stored = result[storageKey] as { _metadata?: StoredStateMetadata } | undefined;
 
       if (!stored || !stored._metadata) {
@@ -221,7 +239,7 @@ export class TabStateManager {
 
       return Date.now() - stored._metadata.lastUpdated;
     } catch {
-      // Throws: chrome.storage.local failures only. Fixed string only.
+      // Throws: chrome.storage.session failures only. Fixed string only.
       log.error(`Failed to get state age for tab: ${tabName}`);
       return null;
     }
@@ -244,7 +262,7 @@ export class TabStateManager {
     states: Array<{ tabName: string; age: number; size: number }>;
   }> {
     try {
-      const allKeys = await chrome.storage.local.get(null);
+      const allKeys = await chrome.storage.session.get(null);
       const tabStateEntries = Object.entries(allKeys).filter(([key]) =>
         key.startsWith(STORAGE_KEY_PREFIX),
       );
@@ -266,7 +284,7 @@ export class TabStateManager {
         states,
       };
     } catch {
-      // Throws: chrome.storage.local failures only. Fixed string only.
+      // Throws: chrome.storage.session failures only. Fixed string only.
       log.error('Failed to get storage info');
       return { totalStates: 0, totalBytes: 0, states: [] };
     }

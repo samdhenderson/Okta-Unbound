@@ -9,19 +9,20 @@
  * - A batch reaches storage only via {@link flushAllPending}, which the scheduler calls the
  *   moment it goes fully idle. That is also the moment the MV3 worker may suspend, so an open
  *   batch is never lost to suspension.
- * - Entries live in `chrome.storage.local` under `apiRequestLog`, newest-first, capped at 50
- *   entries. One batch occupies one slot regardless of size.
- * - Endpoint strings are redacted with `shared/utils/redact` before reaching storage, because
- *   an admin-typed query string can carry PII. Redaction is pattern-based and never
- *   URL-decodes, so a request whose query is wholly admin-typed (the rule preview's user
- *   search) is scheduled with `logQuery: false` and recorded by its path alone
+ * - Entries live in `chrome.storage.session` under `apiRequestLog`, newest-first, capped at
+ *   50 entries. Session storage is memory only: the log is never written to disk and is gone
+ *   when the browser closes. One batch occupies one slot regardless of size.
+ * - Endpoint strings are redacted with `redactEndpoint` before reaching storage, because an
+ *   admin-typed query string can carry PII. Redaction decodes each part first, but it is
+ *   still pattern-based, so a request whose query is wholly admin-typed (the rule preview's
+ *   user search) is scheduled with `logQuery: false` and recorded by its path alone
  *   ({@link WITHHELD_QUERY}).
  * - A GET coalesced onto an in-flight identical GET is not separately recorded. Only the leader
  *   that hit the network is.
  */
 
 import { createLogger } from './utils/logger';
-import { redactJson } from './utils/redact';
+import { redactEndpoint } from './utils/redact';
 import type {
   RequestLogEndpoint,
   RequestLogEntry,
@@ -40,6 +41,9 @@ const MAX_REQUEST_LOG_SIZE = 50;
  * sample and {@link RequestLogEntry.endpointsTruncated} says so.
  */
 export const MAX_LOGGED_ENDPOINTS = 20;
+
+/** Longest endpoint string kept; a longer one is cut and marked with an ellipsis. */
+const MAX_LOGGED_ENDPOINT_CHARS = 512;
 
 const FALLBACK_REASON = 'Unlabeled request';
 
@@ -100,7 +104,11 @@ export function recordRequest(request: SettledRequest): void {
   const reason = (request.reason?.trim() || FALLBACK_REASON).slice(0, MAX_REASON_LENGTH);
   const loggedEndpoint =
     request.logQuery === false ? withholdQuery(request.endpoint) : request.endpoint;
-  const redactedEndpoint = redactJson(loggedEndpoint).data as string;
+  const redacted = redactEndpoint(loggedEndpoint);
+  const redactedEndpoint =
+    redacted.length > MAX_LOGGED_ENDPOINT_CHARS
+      ? `${redacted.slice(0, MAX_LOGGED_ENDPOINT_CHARS - 1)}…`
+      : redacted;
 
   let batch = pending.get(reason);
   if (!batch) {
@@ -173,25 +181,33 @@ async function appendEntries(newEntries: RequestLogEntry[]): Promise<void> {
   // Newest-first, oldest evicted — same ordering/cap convention as `undoManager`.
   history.entries = [...newEntries.reverse(), ...history.entries].slice(0, history.maxSize);
   try {
-    await chrome.storage.local.set({ [REQUEST_LOG_STORAGE_KEY]: history });
-  } catch (error) {
-    log.error('Failed to save request log:', error);
+    await chrome.storage.session.set({ [REQUEST_LOG_STORAGE_KEY]: history });
+  } catch {
+    log.error('Failed to save request log');
   }
 }
 
-/** Gets the current request log from chrome.storage. */
+/**
+ * Gets the current request log. A stored `maxSize` can only lower the cap, never
+ * raise it, and the entries are cut to the cap on every read.
+ */
 export async function getRequestLog(): Promise<RequestLogHistory> {
   try {
-    const result = await chrome.storage.local.get([REQUEST_LOG_STORAGE_KEY]);
+    const result = await chrome.storage.session.get([REQUEST_LOG_STORAGE_KEY]);
     const history = result[REQUEST_LOG_STORAGE_KEY] as RequestLogHistory | undefined;
 
     if (history && Array.isArray(history.entries)) {
-      return history;
+      const stored = history.maxSize;
+      const maxSize =
+        Number.isInteger(stored) && stored > 0
+          ? Math.min(stored, MAX_REQUEST_LOG_SIZE)
+          : MAX_REQUEST_LOG_SIZE;
+      return { entries: history.entries.slice(0, maxSize), maxSize };
     }
 
     return { entries: [], maxSize: MAX_REQUEST_LOG_SIZE };
-  } catch (error) {
-    log.error('Failed to get request log:', error);
+  } catch {
+    log.error('Failed to get request log');
     return { entries: [], maxSize: MAX_REQUEST_LOG_SIZE };
   }
 }
@@ -199,10 +215,22 @@ export async function getRequestLog(): Promise<RequestLogHistory> {
 /** Clears the entire request log. */
 export async function clearRequestLog(): Promise<void> {
   try {
-    await chrome.storage.local.set({
+    await chrome.storage.session.set({
       [REQUEST_LOG_STORAGE_KEY]: { entries: [], maxSize: MAX_REQUEST_LOG_SIZE },
     });
-  } catch (error) {
-    log.error('Failed to clear request log:', error);
+  } catch {
+    log.error('Failed to clear request log');
+  }
+}
+
+/**
+ * Remove the log an earlier version kept on disk in `chrome.storage.local`. Run
+ * once on update; a failure leaves the old copy for the next update to remove.
+ */
+export async function removeLegacyRequestLog(): Promise<void> {
+  try {
+    await chrome.storage.local.remove(REQUEST_LOG_STORAGE_KEY);
+  } catch {
+    log.error('Failed to remove the on-disk request log');
   }
 }

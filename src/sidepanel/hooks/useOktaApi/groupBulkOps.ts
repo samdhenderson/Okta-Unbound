@@ -11,6 +11,7 @@ import { newRunId } from '@/shared/undoManager';
 import type { OktaUser } from './types';
 import type { BulkOperation, BulkOperationResult } from '../../../shared/types';
 import type { RequestResult } from '../../../shared/scheduler/types';
+import { oktaGroupMetaSchema } from '@/shared/schemas/okta';
 import { OperationCancelledError } from '../../../shared/scheduler/cancellation';
 
 /** A bulk-operation result, extended with the member list some operations return. */
@@ -82,7 +83,8 @@ export function createGroupBulkOperations(
             reason: 'Load group name for bulk operation',
           },
         );
-        const groupName = groupResponse.data?.profile?.name || groupId;
+        const parsedGroup = oktaGroupMetaSchema.safeParse(groupResponse.data);
+        const groupName = (parsedGroup.success && parsedGroup.data.profile?.name) || groupId;
 
         onProgress?.(i + 1, totalGroups, groupName);
 

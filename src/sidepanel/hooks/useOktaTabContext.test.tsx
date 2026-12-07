@@ -79,6 +79,19 @@ describe('useOktaTabContext (via context hooks)', () => {
     expect(result.current.error).toBeNull();
   });
 
+  it('keeps no origin when the tab answers with one that is not an Okta org', async () => {
+    mockOktaTab((action) =>
+      action === 'getOktaOrigin'
+        ? { success: true, data: 'https://okta.com.evil.example.com' }
+        : { success: false },
+    );
+
+    const { result } = renderHook(() => useGroupContextEngine());
+
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(result.current.oktaOrigin).toBeNull();
+  });
+
   it('reports connected-with-null when on Okta admin but not a group page', async () => {
     mockOktaTab(origin); // getGroupInfo → { success: false }
 

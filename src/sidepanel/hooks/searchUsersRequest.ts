@@ -18,6 +18,7 @@ import type { CoreApi } from './useOktaApi/core';
 import { parseNextLink } from '../../shared/utils/oktaPagination';
 import { createLogger } from '../../shared/utils/logger';
 import { readFailureOf } from '../../shared/readFailure';
+import { oktaUserSearchHitSchema, parseOktaList } from '../../shared/schemas/okta';
 
 const log = createLogger('searchUsersRequest');
 
@@ -133,13 +134,14 @@ export async function searchUsersRequest(
     // Awaited in preference order, so a throw surfaces exactly where the serial
     // chain would have thrown: `q=` first, then `search=` only if it was needed.
     let response = await qRequest;
-    if (response.success && response.data && response.data.length > 0) {
-      users = response.data;
+    const qUsers = response.success && response.data ? readUsers(response.data, 'q') : [];
+    if (qUsers.length > 0) {
+      users = qUsers;
       winningHeaders = response.headers;
     } else {
       response = await searchRequest;
       if (response.success && response.data) {
-        users = response.data;
+        users = readUsers(response.data, 'search');
         winningHeaders = response.headers;
       }
     }
@@ -153,7 +155,7 @@ export async function searchUsersRequest(
         reason: 'Search users',
       });
       if (response.success && response.data) {
-        users = response.data;
+        users = readUsers(response.data, 'filter');
         winningHeaders = response.headers;
       }
     }
@@ -176,4 +178,10 @@ export async function searchUsersRequest(
       error: error instanceof Error ? error.message : 'Failed to search users',
     };
   }
+}
+
+/** Validate one strategy's rows; a malformed row is dropped, never rendered. */
+function readUsers(data: unknown, strategy: 'q' | 'search' | 'filter'): OktaUser[] {
+  // Validated rows; a profile's identity fields may be absent, as they were before validation.
+  return parseOktaList(oktaUserSearchHitSchema, data, `GET /users?${strategy}`) as OktaUser[];
 }

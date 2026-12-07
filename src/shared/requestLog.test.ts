@@ -21,12 +21,12 @@ import {
   WITHHELD_QUERY,
 } from './requestLog';
 
-const storage = chrome.storage.local as unknown as {
+const storage = chrome.storage.session as unknown as {
   get: ReturnType<typeof vi.fn>;
   set: ReturnType<typeof vi.fn>;
 };
 
-/** An in-memory `chrome.storage.local` so writes are visible to later reads. */
+/** An in-memory `chrome.storage.session` so writes are visible to later reads. */
 let store: Record<string, unknown> = {};
 
 beforeEach(() => {
@@ -208,5 +208,35 @@ describe('recordRequest + flushAllPending', () => {
 
     await clearRequestLog();
     expect((await getRequestLog()).entries).toHaveLength(0);
+  });
+
+  it('redacts a percent-encoded email in a query string before storage', async () => {
+    recordRequest(settled({ endpoint: '/api/v1/users?q=user%40example.com&limit=20' }));
+    await flushAllPending();
+
+    const [logged] = (await getRequestLog()).entries[0].endpoints;
+    expect(logged.endpoint).toBe('/api/v1/users?q=<EMAIL>&limit=20');
+  });
+
+  it('cuts an endpoint longer than 512 characters', async () => {
+    recordRequest(settled({ endpoint: `/api/v1/groups?q=${'x'.repeat(600)}` }));
+    await flushAllPending();
+
+    const [logged] = (await getRequestLog()).entries[0].endpoints;
+    expect(logged.endpoint).toHaveLength(512);
+    expect(logged.endpoint.endsWith('…')).toBe(true);
+  });
+
+  it('never trusts a stored maxSize to raise or remove the 50-entry cap', async () => {
+    const entries = Array.from({ length: 60 }, (_, index) => ({ id: `e${index}` }));
+
+    store.apiRequestLog = { entries, maxSize: 5000 };
+    expect((await getRequestLog()).entries).toHaveLength(50);
+
+    store.apiRequestLog = { entries };
+    expect((await getRequestLog()).entries).toHaveLength(50);
+
+    store.apiRequestLog = { entries, maxSize: 10 };
+    expect((await getRequestLog()).entries).toHaveLength(10);
   });
 });

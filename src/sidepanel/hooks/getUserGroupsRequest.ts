@@ -14,6 +14,7 @@ import type { OktaGroup } from '../../shared/types';
 import type { CoreApi } from './useOktaApi/core';
 import { nextPageUrl } from './useOktaApi/utilities';
 import { createLogger } from '../../shared/utils/logger';
+import { oktaGroupListItemSchema, parseOktaList } from '../../shared/schemas/okta';
 
 const log = createLogger('getUserGroupsRequest');
 
@@ -75,12 +76,20 @@ export async function getUserGroupsRequest(
       });
 
       if (!response.success) {
-        return response;
+        // The failure as Okta gave it, minus the unvalidated error payload.
+        return { ...response, data: undefined };
       }
 
-      const page: OktaGroup[] = response.data || [];
+      // The cursor keys off the raw page length, so an all-malformed page still advances.
+      const rawPageSize = Array.isArray(response.data) ? response.data.length : 0;
+      // Validated rows; `type` is optional on a list row and every reader guards it.
+      const page = parseOktaList(
+        oktaGroupListItemSchema,
+        response.data ?? [],
+        'GET /users/{id}/groups',
+      ) as OktaGroup[];
       allGroups = allGroups.concat(page);
-      nextUrl = nextPageUrl(nextUrl, response.headers?.link, page.length);
+      nextUrl = nextPageUrl(nextUrl, response.headers?.link, rawPageSize);
       pagesFetched += 1;
       options.onPage?.(pagesFetched, nextUrl !== null);
     }

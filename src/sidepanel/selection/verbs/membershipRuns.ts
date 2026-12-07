@@ -42,7 +42,6 @@ const MEMBERSHIP: NounForms = { one: 'membership', other: 'memberships' };
 function bulkUserInfo(user: OktaUser): BulkUserInfo {
   return {
     userId: user.id,
-    userEmail: user.profile.email,
     userName: `${user.profile.firstName} ${user.profile.lastName}`,
   };
 }

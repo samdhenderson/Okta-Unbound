@@ -123,7 +123,6 @@ function nameOf(person: ScannedPerson | null): string | null {
 function bulkUserInfo(user: FitUser): BulkUserInfo {
   return {
     userId: user.id,
-    userEmail: user.person?.email ?? '',
     userName: nameOf(user.person) ?? user.id,
   };
 }

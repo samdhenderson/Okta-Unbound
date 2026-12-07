@@ -12,6 +12,7 @@
 
 import { useCallback, useRef } from 'react';
 import type { OktaUser } from '../../shared/types';
+import { oktaUserLookupSchema } from '../../shared/schemas/okta';
 import { createLogger } from '../../shared/utils/logger';
 import { useOktaApi } from './useOktaApi';
 
@@ -108,7 +109,11 @@ export function useDetectedUser({
           throw new Error(userResponse.error || 'Failed to fetch user details');
         }
 
-        const user: OktaUser = userResponse.data;
+        const parsedUser = oktaUserLookupSchema.safeParse(userResponse.data);
+        if (!parsedUser.success) {
+          throw new Error('Okta returned a user the panel cannot read');
+        }
+        const user = parsedUser.data as OktaUser;
         onSelectUser(user);
 
         // Then load memberships (drives isLoadingMemberships/error via callbacks).

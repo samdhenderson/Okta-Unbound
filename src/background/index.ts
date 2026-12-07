@@ -1,11 +1,11 @@
 /**
  * @module background/index
  * @description The MV3 service worker. It owns the global API scheduler, relays its state to the
- * side panel, persists tab state, and runs the retention and cleanup alarms.
+ * side panel, and runs the retention and cleanup alarms.
  *
  * @remarks
  * - Every message is dropped unless `sender.id` is this extension.
- * - Any action that drives authenticated Okta traffic or touches tab state is rejected when it
+ * - Any action that drives authenticated Okta traffic is rejected when it
  *   originates from a tab (a content script).
  *
  * @see {@link ApiScheduler}
@@ -20,6 +20,8 @@ import { TabStateManager } from '../shared/tabState/tabStateManager';
 import type { SchedulerStateChangedMessage, UpdateOperationPlanMessage } from '../shared/types';
 import { createLogger } from '../shared/utils/logger';
 import { isOktaUrl } from '../shared/utils/oktaUrl';
+import { removeLegacyRequestLog } from '../shared/requestLog';
+import { pruneExpiredUndoHistory } from '../shared/undoManager';
 import { createLazyThrottledRelay } from './throttledRelay';
 import { reinjectContentScripts } from './reinjectContentScripts';
 import { syncSnapshot } from './snapshotBridge';
@@ -422,67 +424,6 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
       sendResponse({ success: true });
       return true;
 
-    case 'saveTabState':
-      // Tab-state persistence is side-panel-only: a content script must not be
-      // able to read or write another tab's UI state.
-      if (rejectIfFromTab(sender, 'saveTabState', sendResponse)) {
-        return true;
-      }
-      if (!request.tabName || !request.state) {
-        sendResponse({ success: false, error: 'Missing tabName or state' });
-        return true;
-      }
-
-      TabStateManager.saveTabState(request.tabName, request.state, request.options)
-        .then(() => {
-          sendResponse({ success: true });
-        })
-        .catch((error) => {
-          sendResponse({ success: false, error: error.message });
-        });
-
-      return true;
-
-    case 'loadTabState':
-      // Tab-state persistence is side-panel-only.
-      if (rejectIfFromTab(sender, 'loadTabState', sendResponse)) {
-        return true;
-      }
-      if (!request.tabName) {
-        sendResponse({ success: false, error: 'Missing tabName' });
-        return true;
-      }
-
-      TabStateManager.loadTabState(request.tabName)
-        .then((state) => {
-          sendResponse({ success: true, state });
-        })
-        .catch((error) => {
-          sendResponse({ success: false, error: error.message });
-        });
-
-      return true;
-
-    case 'clearTabState':
-      // Tab-state persistence is side-panel-only.
-      if (rejectIfFromTab(sender, 'clearTabState', sendResponse)) {
-        return true;
-      }
-      if (!request.tabName) {
-        sendResponse({ success: false, error: 'Missing tabName' });
-        return true;
-      }
-
-      TabStateManager.clearTabState(request.tabName)
-        .then(() => {
-          sendResponse({ success: true });
-        })
-        .catch((error) => {
-          sendResponse({ success: false, error: error.message });
-        });
-
-      return true;
-
     default:
       return false;
   }
@@ -508,6 +449,10 @@ chrome.runtime.onInstalled.addListener((details) => {
     log.info(`Extension updated from ${previousVersion} to ${version}`);
 
     setupAuditRetentionAlarm();
+    // The request log and tab state moved to session storage; drop the copies an older
+    // version left on disk.
+    void removeLegacyRequestLog();
+    void TabStateManager.removeLegacyDiskStates();
     // Only a minor or major release has something new to read on the roadmap.
     if (crossesMinorVersion(previousVersion, version)) {
       openGuideInBackground('roadmap');
@@ -598,6 +543,9 @@ chrome.alarms.onAlarm.addListener(async (alarm) => {
     } catch (error) {
       log.error('Audit retention cleanup failed', error);
     }
+
+    // The same daily tick takes expired undo entries off disk.
+    await pruneExpiredUndoHistory();
   }
 
   if (alarm.name === 'tabStateCleanup') {

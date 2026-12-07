@@ -54,6 +54,18 @@ describe('getCustomProfileFields', () => {
     expect(keys).toEqual(['safe']);
   });
 
+  it('excludes a security key in any casing or underscore spelling', () => {
+    const keys = getCustomProfileFields({
+      safe: 'ok',
+      securityquestion: 'secret',
+      SECURITYQUESTION: 'secret',
+      Security_Question_Answer: 'secret',
+      recovery_question: 'secret',
+      RecoveryAnswer: 'secret',
+    }).map(([k]) => k);
+    expect(keys).toEqual(['safe']);
+  });
+
   it('excludes every standard field', () => {
     const profile: Record<string, unknown> = {};
     for (const key of STANDARD_PROFILE_FIELDS) profile[key] = 'x';

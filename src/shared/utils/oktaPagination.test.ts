@@ -97,6 +97,9 @@ describe('nextPageUrl', () => {
   });
 });
 
+/** Any row with an id: the walk tests are about paging, not row shape. */
+const rowSchema = z.object({ id: z.string() }).passthrough();
+
 describe('fetchAllPages', () => {
   const page1Url = '/api/v1/users?limit=200';
   const page2Url = '/api/v1/users?limit=200&after=cursor2';
@@ -111,7 +114,7 @@ describe('fetchAllPages', () => {
       [page2Url]: { success: true, data: [{ id: '00uFAKE3' }] },
     });
 
-    const rows = await fetchAllPages<{ id: string }>(request, page1Url);
+    const rows = await fetchAllPages(request, page1Url, { schema: rowSchema });
 
     expect(rows.map((r) => r.id)).toEqual(['00uFAKE1', '00uFAKE2', '00uFAKE3']);
     expect(request).toHaveBeenCalledTimes(2);
@@ -130,7 +133,8 @@ describe('fetchAllPages', () => {
     });
     const seen: Array<[string[], number]> = [];
 
-    const rows = await fetchAllPages<{ id: string }>(request, page1Url, {
+    const rows = await fetchAllPages(request, page1Url, {
+      schema: rowSchema,
       accumulate: false,
       onPage: (items, total) => seen.push([items.map((item) => item.id), total]),
     });
@@ -147,7 +151,7 @@ describe('fetchAllPages', () => {
       [page1Url]: { success: true, data: [], headers: { link: nextLink(page2Url) } },
     });
 
-    const rows = await fetchAllPages(request, page1Url);
+    const rows = await fetchAllPages(request, page1Url, { schema: rowSchema });
 
     expect(rows).toEqual([]);
     expect(request).toHaveBeenCalledTimes(1);
@@ -162,7 +166,7 @@ describe('fetchAllPages', () => {
       },
     });
 
-    const rows = await fetchAllPages<{ id: string }>(request, page1Url);
+    const rows = await fetchAllPages(request, page1Url, { schema: rowSchema });
 
     expect(rows).toHaveLength(1);
     expect(request).toHaveBeenCalledTimes(1);
@@ -177,7 +181,7 @@ describe('fetchAllPages', () => {
       },
     });
 
-    const rows = await fetchAllPages(request, page1Url);
+    const rows = await fetchAllPages(request, page1Url, { schema: rowSchema });
 
     expect(rows).toEqual([]);
     expect(request).toHaveBeenCalledTimes(1);
@@ -193,21 +197,26 @@ describe('fetchAllPages', () => {
       [page2Url]: { success: false, error: 'rate limited' },
     });
 
-    await expect(fetchAllPages(request, page1Url)).rejects.toThrow('rate limited');
+    await expect(fetchAllPages(request, page1Url, { schema: rowSchema })).rejects.toThrow(
+      'rate limited',
+    );
   });
 
   it('throws the caller-supplied errorMessage when a failed page carries no error', async () => {
     const request = routedRequest({ [page1Url]: { success: false } });
 
     await expect(
-      fetchAllPages(request, page1Url, { errorMessage: 'Failed to fetch group members' }),
+      fetchAllPages(request, page1Url, {
+        schema: rowSchema,
+        errorMessage: 'Failed to fetch group members',
+      }),
     ).rejects.toThrow('Failed to fetch group members');
   });
 
   it('throws a default message naming the endpoint when a failed page carries no error', async () => {
     const request = routedRequest({ [page1Url]: { success: false } });
 
-    await expect(fetchAllPages(request, page1Url)).rejects.toThrow(
+    await expect(fetchAllPages(request, page1Url, { schema: rowSchema })).rejects.toThrow(
       'Paginated fetch failed (/api/v1/users)',
     );
   });
@@ -258,7 +267,7 @@ describe('fetchAllPages', () => {
       [page2Url]: { success: true, data: [{ id: '00uFAKE3' }] },
     });
 
-    await fetchAllPages<{ id: string }>(request, page1Url, { onPage });
+    await fetchAllPages(request, page1Url, { schema: rowSchema, onPage });
 
     expect(onPage).toHaveBeenCalledTimes(2);
     expect(onPage).toHaveBeenNthCalledWith(1, [{ id: '00uFAKE1' }, { id: '00uFAKE2' }], 2);
@@ -278,7 +287,8 @@ describe('fetchAllPages', () => {
         : { success: true, data: [{ id: '00uFAKE2' }] };
     });
 
-    await fetchAllPages<{ id: string }>(request, page1Url, {
+    await fetchAllPages(request, page1Url, {
+      schema: rowSchema,
       onBeforePage: (pageNumber) => calls.push(`before:${pageNumber}`),
     });
 
@@ -304,7 +314,8 @@ describe('fetchAllPages', () => {
         [restoredNext]: { success: true, data: [{ id: '00uFAKE2' }] },
       });
 
-      const rows = await fetchAllPages<{ id: string }>(request, firstUrl, {
+      const rows = await fetchAllPages(request, firstUrl, {
+        schema: rowSchema,
         preserveParams: ['expand'],
       });
 
@@ -326,7 +337,7 @@ describe('fetchAllPages', () => {
         [statsNext]: { success: true, data: [{ id: '00gFAKE2' }] },
       });
 
-      await fetchAllPages<{ id: string }>(request, statsFirst, { preserveParams: ['expand'] });
+      await fetchAllPages(request, statsFirst, { schema: rowSchema, preserveParams: ['expand'] });
 
       expect(request).toHaveBeenNthCalledWith(2, statsNext);
       expect(statsNext.match(/expand=/g)).toHaveLength(1);
@@ -342,7 +353,7 @@ describe('fetchAllPages', () => {
         [page2Url]: { success: true, data: [{ id: '00uFAKE2' }] },
       });
 
-      await fetchAllPages<{ id: string }>(request, page1Url, { preserveParams: ['expand'] });
+      await fetchAllPages(request, page1Url, { schema: rowSchema, preserveParams: ['expand'] });
 
       expect(request).toHaveBeenNthCalledWith(2, page2Url);
     });
@@ -361,12 +372,12 @@ describe('fetchAllPages', () => {
       };
 
       const withoutOption = routedRequest(routes);
-      await fetchAllPages<{ id: string }>(withoutOption, page1Url);
+      await fetchAllPages(withoutOption, page1Url, { schema: rowSchema });
 
       // Same walk with an empty preserveParams list, to pin that the opt-in
       // plumbing itself never rewrites a URL.
       const withEmptyOption = routedRequest(routes);
-      await fetchAllPages<{ id: string }>(withEmptyOption, page1Url, { preserveParams: [] });
+      await fetchAllPages(withEmptyOption, page1Url, { schema: rowSchema, preserveParams: [] });
 
       for (const request of [withoutOption, withEmptyOption]) {
         expect(request).toHaveBeenNthCalledWith(1, page1Url);
@@ -385,7 +396,8 @@ describe('fetchAllPages', () => {
         },
       });
 
-      const rows = await fetchAllPages<{ id: string }>(request, firstUrl, {
+      const rows = await fetchAllPages(request, firstUrl, {
+        schema: rowSchema,
         preserveParams: ['expand'],
       });
 
@@ -408,7 +420,7 @@ describe('fetchAllPages', () => {
       },
     });
 
-    const rows = await fetchAllPages<{ id: string }>(request, page1Url, { maxPages: 2 });
+    const rows = await fetchAllPages(request, page1Url, { schema: rowSchema, maxPages: 2 });
 
     expect(rows.map((r) => r.id)).toEqual(['00uFAKE1', '00uFAKE2']);
     expect(request).toHaveBeenCalledTimes(2);

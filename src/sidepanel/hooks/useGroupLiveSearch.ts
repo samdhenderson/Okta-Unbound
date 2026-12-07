@@ -11,10 +11,11 @@
 import { useState, useEffect, useCallback } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import type { GroupSummary } from '../../shared/types';
-import { liveSearchToGroupSummary } from '../components/groups/groupSummary';
+import { liveSearchToGroupSummary, type RawOktaGroup } from '../components/groups/groupSummary';
 import { useDebouncedValue } from './useDebouncedValue';
 import { useOktaApi } from './useOktaApi';
 import { readFailureOf, type ReadFailure } from '../../shared/readFailure';
+import { oktaGroupListItemSchema, parseOktaList } from '../../shared/schemas/okta';
 
 /** Inputs to {@link useGroupLiveSearch}. */
 interface UseGroupLiveSearchOptions {
@@ -97,7 +98,13 @@ export function useGroupLiveSearch({
         });
 
         if (response.success) {
-          const results = (response.data || []).map(liveSearchToGroupSummary);
+          // Validated rows; the mapper guards every field the list schema leaves optional.
+          const groups = parseOktaList(
+            oktaGroupListItemSchema,
+            response.data ?? [],
+            'GET /groups?q (live search)',
+          ) as RawOktaGroup[];
+          const results = groups.map(liveSearchToGroupSummary);
           setLiveSearchResults(results);
         } else {
           setError(response.error || 'Failed to search groups');

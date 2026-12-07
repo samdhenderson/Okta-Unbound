@@ -27,7 +27,12 @@ import type { BatchItemResult } from '../../../shared/scheduler/runBatch';
 import { logBulkRemoveAction, logFailedMembershipRun, newRunId } from '../../../shared/undoManager';
 import { auditStore } from '../../../shared/storage/auditStore';
 import { fetchAllPages, OKTA_PAGE_SIZE } from '@/shared/utils/oktaPagination';
-import { oktaUserListItemSchema, type OktaUserListItem } from '@/shared/schemas/okta';
+import {
+  oktaGroupTypedSchema,
+  oktaUserListItemSchema,
+  parseOkta,
+  type OktaUserListItem,
+} from '@/shared/schemas/okta';
 import { createLogger } from '../../../shared/utils/logger';
 
 const log = createLogger('useOktaApi');
@@ -104,8 +109,10 @@ export function createGroupCleanupOperations(
       { reason: 'Check group type before removing deprovisioned users' },
     );
     if (!groupDetails.success) throw new Error('Could not read the group.');
-    const groupName: string = groupDetails.data?.profile?.name || groupId;
-    if (groupDetails.data?.type === 'APP_GROUP') return { kind: 'app-group', groupName };
+    // An unreadable group cannot be cleared of being an app group, so it stops here.
+    const group = parseOkta(oktaGroupTypedSchema, groupDetails.data, 'GET /groups/{id}');
+    const groupName: string = group.profile?.name || groupId;
+    if (group.type === 'APP_GROUP') return { kind: 'app-group', groupName };
 
     const members: OktaUser[] = await fetchAllPages<OktaUserListItem>(
       (url) => coreApi.makeApiRequest(url, { reason: 'Load group members for cleanup' }),
@@ -166,7 +173,6 @@ export function createGroupCleanupOperations(
       if (item.status === 'fulfilled') {
         removedUsers.push({
           userId: item.item.id,
-          userEmail: item.item.profile.email,
           userName: `${item.item.profile.firstName} ${item.item.profile.lastName}`,
         });
       } else {

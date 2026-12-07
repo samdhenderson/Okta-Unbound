@@ -65,6 +65,11 @@ globalThis.chrome = {
       set: vi.fn(),
       remove: vi.fn(),
     },
+    session: {
+      get: vi.fn(),
+      set: vi.fn(),
+      remove: vi.fn(),
+    },
     // `workingSetStore.subscribe` and `AuditLogViewer` both register here; a spy is
     // enough, and a missing member would make them throw on mount.
     onChanged: {

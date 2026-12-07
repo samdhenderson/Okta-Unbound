@@ -135,4 +135,35 @@ describe('SchedulerContext', () => {
       sendMessage.mock.calls.filter((c) => c[0]?.action === 'getSchedulerMetrics').length,
     ).toBe(1);
   });
+
+  it('ignores a schedulerStateChanged that a tab or another extension sent', async () => {
+    const runtime = chrome.runtime as { id?: string };
+    const previousId = runtime.id;
+    runtime.id = 'this-extension';
+    try {
+      render(
+        <SchedulerProvider>
+          <Probe />
+        </SchedulerProvider>,
+      );
+      await waitFor(() => expect(screen.getByTestId('probe')).toHaveTextContent('idle:0'));
+
+      const listener = addListener.mock.calls.at(-1)?.[0] as (m: unknown, s: unknown) => void;
+      const spoofed = {
+        action: 'schedulerStateChanged',
+        state: { ...baseState, status: 'processing', queueLength: 9 },
+      };
+      // From a content script: the extension's id, but a tab.
+      act(() => listener(spoofed, { id: 'this-extension', tab: { id: 7 } }));
+      // From another extension.
+      act(() => listener(spoofed, { id: 'another-extension' }));
+      expect(screen.getByTestId('probe')).toHaveTextContent('idle:0');
+
+      // From the background: taken.
+      act(() => listener(spoofed, { id: 'this-extension' }));
+      expect(screen.getByTestId('probe')).toHaveTextContent('processing:9');
+    } finally {
+      runtime.id = previousId;
+    }
+  });
 });

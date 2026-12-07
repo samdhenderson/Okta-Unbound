@@ -144,12 +144,12 @@ There is no router. `App.tsx` owns the active tab, and navigation happens at two
 
 ## Persistence
 
-- **`chrome.storage.local`** holds per-tab UI state (`shared/tabState/`, keys `tab_state_*`),
-  the selected tab (`sidepanel/App.tsx`), undo history (`shared/undoManager.ts`), the request
-  log (`shared/requestLog.ts`), the working set (pinned and recently viewed entities, `shared/storage/workingSetStore.ts`), saved
+- **`chrome.storage.local`** holds the selected tab (`sidepanel/App.tsx`), undo history
+  (`shared/undoManager.ts`), the working set (pinned and recently viewed entities, `shared/storage/workingSetStore.ts`), saved
   collections (`sidepanel/selection/collectionStore.ts`), and the welcome and greeting flags
-  (`shared/storage/welcomeStore.ts`, `greetingStore.ts`). **`chrome.storage.session`** holds one
-  rate-limit memo per org (`background/rateLimitThreshold.ts`). **`chrome.storage.sync`** has
+  (`shared/storage/welcomeStore.ts`, `greetingStore.ts`). **`chrome.storage.session`**, which is memory only, holds
+  per-tab UI state (`shared/tabState/`, keys `tab_state_*`), the request log
+  (`shared/requestLog.ts`) and one rate-limit memo per org (`background/rateLimitThreshold.ts`). **`chrome.storage.sync`** has
   exactly one write and no reader; decide sync semantics before building on it.
 - **IndexedDB (via `idb`)** holds the audit log (`shared/storage/auditStore.ts`), export
   presets (`presetStore.ts`), the per-org profile display config (`profileDisplayStore.ts`) and

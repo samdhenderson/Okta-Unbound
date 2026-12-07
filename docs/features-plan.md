@@ -665,14 +665,10 @@ Carried forward from the A/B build (surfaced while working, none blocking):
   `grep -rl "uppercase tracking" src/sidepanel/components`. Mechanical and exempt from
   the plan-and-approval gate, but do it as its own PR: it is what stops the recipe drift
   returning, and each swap is a visual diff worth seeing on its own.
-- **Dead-code pass over `src/shared/tabState/`.** `TabStateManager` writes
-  `chrome.storage.local` directly, so the background's `saveTabState` / `loadTabState` /
-  `clearTabState` message actions (the three `case` labels in `src/background/index.ts`)
-  have no sender anywhere in the codebase — three validated message actions maintained for
-  nobody. `useRulesListState` is the module's only consumer while its `TabName` union names
-  five tabs. While there: the lone `chrome.storage.sync.set` in the `onInstalled` listener
-  of `src/background/index.ts` has no reader either. Run `npm run knip` and remove what it confirms; removing a
-  message action is a security-surface reduction, so review it as one.
+- **Dead-code pass over `src/shared/tabState/`.** `useRulesListState` is the module's only
+  consumer while its `TabName` union names five tabs. While there: the lone
+  `chrome.storage.sync.set` in the `onInstalled` listener of `src/background/index.ts` has no
+  reader either. Run `npm run knip` and remove what it confirms.
 
 ---
 

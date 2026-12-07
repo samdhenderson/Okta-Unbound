@@ -118,6 +118,23 @@ describe('normalizeFile', () => {
     expect(file.origins[ORG_A]).toEqual([collection()]);
   });
 
+  it('keeps a name on a user row only, and drops an over-long one or an over-long id', () => {
+    const stored = collection({
+      rows: [
+        { kind: 'user', id: '00uFAKE0000000000001', name: 'Ada Example' },
+        { kind: 'group', id: '00gFAKE0000000000001', name: 'Engineering' },
+        { kind: 'user', id: '00uFAKE0000000000002', name: 'x'.repeat(201) },
+        { kind: 'user', id: 'x'.repeat(65), name: 'No such id' },
+      ],
+    });
+    const file = normalizeFile({ version: 1, origins: { [ORG_A]: [stored] } });
+    expect(file.origins[ORG_A][0].rows).toEqual([
+      { kind: 'user', id: '00uFAKE0000000000001', name: 'Ada Example' },
+      { kind: 'group', id: '00gFAKE0000000000001' },
+      { kind: 'user', id: '00uFAKE0000000000002' },
+    ]);
+  });
+
   it('re-applies the collection cap to an over-sized stored file', () => {
     const many = Array.from({ length: COLLECTION_LIMIT + 5 }, (_, i) =>
       collection({ id: `c${i}`, name: `Collection ${i}` }),
@@ -144,6 +161,22 @@ describe('applySave', () => {
     expect(outcome.refused).toBeNull();
     expect(outcome.saved).toEqual(collection());
     expect(outcome.collections).toEqual([collection()]);
+  });
+
+  it('writes a name for a user row only, whatever the caller passes', () => {
+    const outcome = applySave(
+      [],
+      collection({
+        rows: [
+          { kind: 'user', id: '00uFAKE0000000000001', name: 'Ada Example' },
+          { kind: 'app', id: '0oaFAKE0000000000001', name: 'Payroll' },
+        ],
+      }),
+    );
+    expect(outcome.saved?.rows).toEqual([
+      { kind: 'user', id: '00uFAKE0000000000001', name: 'Ada Example' },
+      { kind: 'app', id: '0oaFAKE0000000000001' },
+    ]);
   });
 
   it('refuses a blank name, leaving the collections unchanged', () => {

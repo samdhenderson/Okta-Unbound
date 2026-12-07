@@ -298,8 +298,10 @@ const chromeFake = {
     getCurrent: () => Promise.resolve({ id: 1, focused: true, tabs: [] }),
   },
   storage: {
-    local: storageArea,
-    sync: storageArea,
+    // One object each: a story that overrides `local.get` must not move `session.get`.
+    local: { ...storageArea },
+    sync: { ...storageArea },
+    session: { ...storageArea },
     // AuditLogViewer live-refreshes on storage changes.
     onChanged: listenerSlot,
   },

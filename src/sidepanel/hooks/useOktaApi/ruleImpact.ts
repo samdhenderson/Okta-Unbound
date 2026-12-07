@@ -23,7 +23,11 @@ import type { OktaUser, OktaGroupRule, GroupType } from '../../../shared/types';
 import { orgSnapshotStore } from '../../../shared/snapshot/orgSnapshotStore';
 import { OperationCancelledError } from '../../../shared/scheduler/cancellation';
 import { fetchAllPages, OKTA_PAGE_SIZE } from '@/shared/utils/oktaPagination';
-import { oktaGroupRuleSchema, type OktaGroupRuleResponse } from '@/shared/schemas/okta';
+import {
+  oktaGroupMetaSchema,
+  oktaGroupRuleSchema,
+  type OktaGroupRuleResponse,
+} from '@/shared/schemas/okta';
 import { createLogger } from '../../../shared/utils/logger';
 import {
   toImpactRule,
@@ -146,10 +150,11 @@ export function createRuleImpactOperations(
           planId,
         },
       );
-      if (response.success && response.data) {
+      const parsed = response.success ? oktaGroupMetaSchema.safeParse(response.data) : undefined;
+      if (parsed?.success) {
         return {
-          name: response.data.profile?.name || fallbackName,
-          type: response.data.type as GroupType | undefined,
+          name: parsed.data.profile?.name || fallbackName,
+          type: parsed.data.type,
         };
       }
     } catch {

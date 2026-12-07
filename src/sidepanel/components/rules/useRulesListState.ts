@@ -119,7 +119,7 @@ export function useRulesListState({
           if (savedState.sortMode) setSortMode(savedState.sortMode);
         }
       } catch {
-        // Throws: a TabStateManager read (chrome.storage.local); no Okta text. Fixed string only.
+        // Throws: a TabStateManager read (chrome.storage.session); no Okta text. Fixed string only.
         log.error('Failed to load persisted state');
       } finally {
         setRestoreAttempted(true);
@@ -139,7 +139,7 @@ export function useRulesListState({
   // Persist rules + UI state whenever they change.
   useEffect(() => {
     if (rules.length > 0) {
-      // Throws: a TabStateManager write (chrome.storage.local); no Okta text. Fixed string only.
+      // Throws: a TabStateManager write (chrome.storage.session); no Okta text. Fixed string only.
       saveRulesTabState({
         cachedRules: rules,
         cachedStats: stats,

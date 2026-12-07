@@ -83,6 +83,33 @@ describe('oktaAdminEntityUrl', () => {
     expect(oktaAdminEntityUrl(origin, { type: 'app', id: '0oa1', name: null })).toBeNull();
   });
 
+  it('builds no link from an id or type key that is not one path segment', () => {
+    for (const id of ['../../logout', '00g1/../x', '00g1#frag', '00g1?x=1', '00g 1', '..']) {
+      expect(oktaAdminEntityUrl(origin, { type: 'group', id })).toBeNull();
+      expect(oktaAdminEntityUrl(origin, { type: 'user', id })).toBeNull();
+      expect(oktaAdminEntityUrl(origin, { type: 'app', id, name: 'salesforce' })).toBeNull();
+    }
+    expect(oktaAdminEntityUrl(origin, { type: 'app', id: '0oa1', name: '../x' })).toBeNull();
+  });
+
+  it('keeps the hyphen a custom app type key can carry', () => {
+    expect(oktaAdminEntityUrl(origin, { type: 'app', id: '0oa1', name: 'dev-123_myapp_1' })).toBe(
+      `${origin}/admin/app/dev-123_myapp_1/instance/0oa1`,
+    );
+  });
+
+  it('builds no link from an origin that does not parse as an Okta org', () => {
+    for (const bad of [
+      'https://okta.com.evil.com',
+      'https://evil.example.com',
+      `${origin}/admin`,
+    ]) {
+      expect(oktaAdminEntityUrl(bad, { type: 'group', id: '00g1' })).toBeNull();
+      expect(oktaAdminEntityUrl(bad, { type: 'user', id: '00u1' })).toBeNull();
+      expect(oktaAdminEntityUrl(bad, { type: 'app', id: '0oa1', name: 'salesforce' })).toBeNull();
+    }
+  });
+
   it('returns null when the origin or id is missing', () => {
     expect(oktaAdminEntityUrl(null, { type: 'group', id: '00g1' })).toBeNull();
     expect(oktaAdminEntityUrl(undefined, { type: 'user', id: '00u1' })).toBeNull();

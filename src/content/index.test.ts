@@ -545,6 +545,8 @@ describe('makeApiRequest request construction', () => {
     const debug = vi.spyOn(console, 'debug').mockImplementation(() => {});
     const info = vi.spyOn(console, 'info').mockImplementation(() => {});
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     const { response } = send({
       action: 'makeApiRequest',
@@ -554,7 +556,13 @@ describe('makeApiRequest request construction', () => {
     });
     await response;
 
-    const logged = [...debug.mock.calls, ...info.mock.calls, ...logSpy.mock.calls]
+    const logged = [
+      ...debug.mock.calls,
+      ...info.mock.calls,
+      ...logSpy.mock.calls,
+      ...warn.mock.calls,
+      ...error.mock.calls,
+    ]
       .flat()
       .map((arg) => (typeof arg === 'string' ? arg : JSON.stringify(arg)))
       .join(' ');

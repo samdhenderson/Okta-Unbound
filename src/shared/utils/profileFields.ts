@@ -20,9 +20,18 @@ export const EXCLUDED_PROFILE_FIELDS = new Set([
   'security_answer',
   'recoveryQuestion',
   'recoveryAnswer',
+  'recovery_question',
+  'recovery_answer',
   'password',
   'credentials',
 ]);
+
+/** A field name reduced to what the exclusion compares: lower case, no underscores. */
+function normalizeFieldName(key: string): string {
+  return key.toLowerCase().replace(/_/g, '');
+}
+
+const EXCLUDED_NORMALIZED = new Set([...EXCLUDED_PROFILE_FIELDS].map(normalizeFieldName));
 
 /**
  * Profile keys the Users tab already renders in dedicated sections (Account,
@@ -58,12 +67,12 @@ export const STANDARD_PROFILE_FIELDS = new Set([
 
 /**
  * Whether a profile key is {@link EXCLUDED_PROFILE_FIELDS security-sensitive} and
- * must never be surfaced in the UI. Matches both the raw and lower-cased key.
+ * must never be surfaced in the UI. Compared case-insensitively, ignoring underscores.
  * Single source of truth for the exclusion, so every consumer (custom attributes
  * and the "All attributes" view) stays in sync.
  */
 export function isExcludedProfileField(key: string): boolean {
-  return EXCLUDED_PROFILE_FIELDS.has(key) || EXCLUDED_PROFILE_FIELDS.has(key.toLowerCase());
+  return EXCLUDED_NORMALIZED.has(normalizeFieldName(key));
 }
 
 /**

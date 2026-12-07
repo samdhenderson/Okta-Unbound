@@ -169,7 +169,7 @@ export interface FetchAllPagesOptions<T> {
    * Per-item zod schema applied to each page via `parseOktaList`. Lenient, so
    * malformed rows are dropped and counted in a log warning, never thrown on.
    */
-  schema?: z.ZodType<T, z.ZodTypeDef, unknown>;
+  schema: z.ZodType<T, z.ZodTypeDef, unknown>;
   /**
    * Query parameter names that must survive onto every page, because Okta does
    * not always echo a first-page parameter into its `rel="next"` link. Opt-in:
@@ -211,7 +211,7 @@ export interface FetchAllPagesOptions<T> {
  * @param request - Issues one page request; its result is any
  * {@link PaginatedPageResult}-shaped object.
  * @param firstUrl - Origin-relative URL of the first page.
- * @returns All items accumulated across pages, validated when `schema` is given.
+ * @returns All items accumulated across pages, each validated against `schema`.
  * @throws {@link PaginatedFetchError} when any page returns `success: false`,
  * carrying the response's HTTP status so a caller can tell why the walk
  * stopped. Callers that prefer partial results accumulate via `onPage` and
@@ -223,7 +223,7 @@ export interface FetchAllPagesOptions<T> {
 export async function fetchAllPages<T = unknown>(
   request: (url: string) => Promise<PaginatedPageResult>,
   firstUrl: string,
-  options: FetchAllPagesOptions<T> = {},
+  options: FetchAllPagesOptions<T>,
 ): Promise<T[]> {
   const { onPage, onBeforePage, onCursor, schema, maxPages, errorMessage, preserveParams } =
     options;
@@ -248,9 +248,7 @@ export async function fetchAllPages<T = unknown>(
     }
 
     const rawPageSize = Array.isArray(response.data) ? response.data.length : 0;
-    const items: T[] = schema
-      ? parseOktaList(schema, response.data, context)
-      : ((Array.isArray(response.data) ? response.data : []) as T[]);
+    const items: T[] = parseOktaList(schema, response.data, context);
     seen += items.length;
     if (accumulate) all.push(...items);
     onPage?.(items, seen);

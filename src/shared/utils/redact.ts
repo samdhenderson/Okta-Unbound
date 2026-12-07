@@ -142,6 +142,55 @@ function walk(value: unknown, orgHostname: string | null, bump: () => void): unk
 }
 
 /**
+ * Percent-decode one URL component; a malformed escape leaves it as it was.
+ * `+` is a space in a query value and a literal plus in a path segment.
+ */
+function decodeComponent(raw: string, plusIsSpace: boolean): string {
+  try {
+    return decodeURIComponent(plusIsSpace ? raw.replace(/\+/g, ' ') : raw);
+  } catch {
+    return raw;
+  }
+}
+
+/**
+ * Redact an origin-relative request URL. Each path segment and query value is
+ * percent-decoded before the patterns run, so an encoded email (`%40`) or a
+ * phone number with encoded separators (`%20`) is caught. A part the patterns
+ * change is kept decoded and redacted; an untouched part keeps its original
+ * encoding.
+ *
+ * @param endpoint - A path with an optional query string, e.g. `/api/v1/users?q=a%40b.co`.
+ * @returns The redacted endpoint.
+ */
+export function redactEndpoint(endpoint: string): string {
+  const redactPart = (raw: string, plusIsSpace: boolean): string => {
+    const decoded = decodeComponent(raw, plusIsSpace);
+    const redacted = redactString(decoded, null, () => undefined);
+    return redacted === decoded ? raw : redacted;
+  };
+
+  const queryStart = endpoint.indexOf('?');
+  const path = queryStart === -1 ? endpoint : endpoint.slice(0, queryStart);
+  const redactedPath = path
+    .split('/')
+    .map((segment) => redactPart(segment, false))
+    .join('/');
+  if (queryStart === -1) return redactedPath;
+
+  const redactedQuery = endpoint
+    .slice(queryStart + 1)
+    .split('&')
+    .map((pair) => {
+      const equals = pair.indexOf('=');
+      if (equals === -1) return redactPart(pair, true);
+      return `${pair.slice(0, equals)}=${redactPart(pair.slice(equals + 1), true)}`;
+    })
+    .join('&');
+  return `${redactedPath}?${redactedQuery}`;
+}
+
+/**
  * Redact PII and Okta entity ids from an arbitrary parsed JSON value.
  *
  * @param value - Parsed JSON (object, array, or primitive) to redact.

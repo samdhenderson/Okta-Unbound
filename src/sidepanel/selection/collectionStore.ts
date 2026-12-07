@@ -64,6 +64,12 @@ export const COLLECTION_ROW_LIMIT = 2000;
 /** The longest a collection name may be, in characters. */
 export const COLLECTION_NAME_MAX = 80;
 
+/** The longest a row's id may be. An Okta id is 20 characters; a longer one is no row. */
+export const ROW_ID_MAX = 64;
+
+/** The longest display name a user row keeps. A longer one is dropped, never cut. */
+export const ROW_NAME_MAX = 200;
+
 /** One saved entity. */
 export interface CollectionRow {
   /** Which partition it returns to, and which verbs can reach it. */
@@ -113,8 +119,22 @@ function isRow(value: unknown): value is CollectionRow {
     (KINDS as readonly string[]).includes(row.kind) &&
     typeof row.id === 'string' &&
     row.id.length > 0 &&
+    row.id.length <= ROW_ID_MAX &&
     (row.name === undefined || typeof row.name === 'string')
   );
+}
+
+/**
+ * A row as it may be stored: the kind and id, plus a display name for a user row
+ * only, and only within {@link ROW_NAME_MAX}. Enforced here, in the store, so the
+ * rule holds whatever a caller passes.
+ */
+function storableRow(row: CollectionRow): CollectionRow {
+  const keepsName =
+    row.kind === 'user' && row.name !== undefined && row.name.length <= ROW_NAME_MAX;
+  return keepsName
+    ? { kind: row.kind, id: row.id, name: row.name }
+    : { kind: row.kind, id: row.id };
 }
 
 /** Whether a stored value is shaped like a usable collection. */
@@ -159,7 +179,7 @@ export function normalizeFile(raw: unknown): CollectionFile {
         id: entry.id,
         name: entry.name,
         savedAt: entry.savedAt,
-        rows: entry.rows.filter(isRow).slice(0, COLLECTION_ROW_LIMIT),
+        rows: entry.rows.filter(isRow).map(storableRow).slice(0, COLLECTION_ROW_LIMIT),
       }))
       .slice(0, COLLECTION_LIMIT);
   }
@@ -219,7 +239,11 @@ export function applySave(collections: Collection[], candidate: Collection): Sav
   if (collections.length >= COLLECTION_LIMIT) return refuse('too-many');
   if (candidate.rows.length > COLLECTION_ROW_LIMIT) return refuse('too-big');
 
-  const saved: Collection = { ...candidate, name };
+  const saved: Collection = {
+    ...candidate,
+    name,
+    rows: candidate.rows.filter(isRow).map(storableRow),
+  };
   return { collections: [saved, ...collections], saved, refused: null };
 }
 

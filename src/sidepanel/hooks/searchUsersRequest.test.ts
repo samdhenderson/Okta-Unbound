@@ -324,4 +324,16 @@ describe('searchUsersRequest', () => {
       expect((await searchUsersRequest(makeApiRequest, 'ada@x.com')).truncated).toBe(true);
     });
   });
+
+  it('drops a row that is not a user, and reads past it to the next strategy', async () => {
+    const makeApiRequest = vi
+      .fn()
+      // q= answers with rows, none of them a user.
+      .mockResolvedValueOnce(ok([{ profile: { email: 'no-id@example.com' } }, 'not-an-object']))
+      .mockResolvedValueOnce(ok([user('u1'), { id: 7 }]));
+
+    const result = await searchUsersRequest(makeApiRequest, 'ada');
+
+    expect(result.data).toEqual([user('u1')]);
+  });
 });

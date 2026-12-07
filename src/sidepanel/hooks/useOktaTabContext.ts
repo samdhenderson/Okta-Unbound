@@ -25,7 +25,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { MessageResponse } from '../../shared/types';
 import { createLogger } from '../../shared/utils/logger';
-import { isOktaUrl } from '../../shared/utils/oktaUrl';
+import { isOktaUrl, oktaOriginOf } from '../../shared/utils/oktaUrl';
 
 /** Liveness of the side panel's link to the target Okta tab. */
 export type ConnectionStatus = 'connecting' | 'connected' | 'error';
@@ -205,9 +205,10 @@ export function useOktaTabContext<T>(config: OktaTabContextConfig<T>): OktaTabCo
           if (retryCount > MAX_RETRIES) throw new Error('Probe retry budget spent');
 
           const originResponse = await sendToTab<string>('getOktaOrigin');
-          if (originResponse.success && originResponse.data) {
-            setOktaOrigin(originResponse.data);
-          }
+          // The reply is a string from the content script; only an origin that parses
+          // as an Okta org is kept.
+          const origin = originResponse.success ? oktaOriginOf(originResponse.data) : null;
+          if (origin) setOktaOrigin(origin);
 
           if (isStale()) return;
 
@@ -253,7 +254,8 @@ export function useOktaTabContext<T>(config: OktaTabContextConfig<T>): OktaTabCo
           setError('Can’t reach the Okta tab — reload it to reconnect.');
         }
       } catch (err) {
-        log.error('Context fetch failed', err);
+        // Fixed string and the error's class: its message can echo Okta field values.
+        log.error('Context fetch failed', { name: err instanceof Error ? err.name : 'unknown' });
         // Terminal failure — see above; never leave a latch behind on a failure.
         lastEntityUrlRef.current = null;
         chainRef.current = null;

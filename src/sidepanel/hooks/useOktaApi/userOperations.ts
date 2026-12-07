@@ -19,6 +19,8 @@ import {
   isProfileSourceApp,
   type AppAssignmentScope,
   oktaFactorSchema,
+  oktaUserIdentitySchema,
+  oktaUserLastLoginSchema,
   oktaUserSchema,
   parseOktaList,
 } from '@/shared/schemas/okta';
@@ -112,10 +114,10 @@ export function createUserOperations(coreApi: CoreApi) {
       const response = await coreApi.makeApiRequest(`/api/v1/users/${encodeURIComponent(userId)}`, {
         reason: 'Load user last login',
       });
-      if (response.success && response.data?.lastLogin) {
-        return new Date(response.data.lastLogin);
-      }
-      return null;
+      if (!response.success) return null;
+      const parsed = oktaUserLastLoginSchema.safeParse(response.data);
+      const lastLogin = parsed.success ? parsed.data.lastLogin : null;
+      return lastLogin ? new Date(lastLogin) : null;
     } catch (error) {
       // Can throw: makeApiRequest rejects (transport/scheduler error); `new Date` never throws. Identifier and message only; never the error object.
       log.error('Failed to get last login', {
@@ -374,7 +376,8 @@ export function createUserOperations(coreApi: CoreApi) {
       );
 
       if (response.success && response.data) {
-        return response.data.map((user: OktaUser) => ({
+        const users = parseOktaList(oktaUserIdentitySchema, response.data, 'GET /users?q');
+        return users.map((user) => ({
           id: user.id,
           email: user.profile?.email || '',
           firstName: user.profile?.firstName || '',
@@ -415,7 +418,9 @@ export function createUserOperations(coreApi: CoreApi) {
         reason: 'Load user by id',
       });
       if (response.success && response.data) {
-        const user = response.data;
+        const parsed = oktaUserIdentitySchema.safeParse(response.data);
+        if (!parsed.success) return null;
+        const user = parsed.data;
         return {
           id: user.id,
           email: user.profile?.email || '',

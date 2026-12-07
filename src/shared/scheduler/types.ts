@@ -209,10 +209,8 @@ export interface SchedulerState {
 export interface RequestSuccess {
   /** Discriminant. */
   success: true;
-  // Raw transport payload — the scheduler is response-shape-agnostic; the actual
-  // Okta JSON is validated at the content-script zod boundary before use.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  data?: any;
+  /** Raw Okta JSON, unvalidated. The consumer parses it with a zod schema before reading. */
+  data?: unknown;
   /** Response headers (the rate-limit and `link` headers are read off these). */
   headers?: Record<string, string>;
   /** HTTP status of the successful response, when the producer supplied one. */
@@ -239,10 +237,8 @@ export interface RequestFailure {
   status: number;
   /** Human-readable failure summary. Never a response body or PII. */
   error?: string;
-  // Error payload as returned by Okta, when it parsed as JSON. Same untrusted
-  // status as `RequestSuccess['data']` — validate before reading.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  data?: any;
+  /** Okta's error payload when it parsed as JSON, unvalidated like `RequestSuccess['data']`. */
+  data?: unknown;
   /** Response headers, when the failure came with a response. */
   headers?: Record<string, string>;
   /**

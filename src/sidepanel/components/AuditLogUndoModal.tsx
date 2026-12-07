@@ -30,6 +30,7 @@ import { pluralNoun } from '../../shared/utils/plural';
 const OMISSION_REASON: Record<CaptureOmission, string> = {
   'too-large': 'Previous value was not captured (too large)',
   'too-many': 'Previous value was not captured (too many attributes changed at once)',
+  'new-too-large': 'Neither value was kept (the new value is too large)',
 };
 
 /**
@@ -70,7 +71,7 @@ const RestoreRow: React.FC<{ change: CapturedAttribute }> = ({ change }) => (
   <li>
     <p className="text-xs font-medium text-neutral-700">{change.label}</p>
     <p className="text-sm text-pretty break-words">
-      <Value text={change.afterDisplay} muted />
+      <Value text={change.afterDisplay ?? ''} muted />
       <span aria-hidden="true"> → </span>
       <span className="sr-only"> will be restored to </span>
       <Value text={change.beforeDisplay ?? ''} />

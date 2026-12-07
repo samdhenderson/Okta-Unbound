@@ -23,6 +23,9 @@ import {
   MAX_RUN_ENTRIES,
   MAX_UNDO_ENTRIES,
   logBulkAddAction,
+  MAX_CAPTURED_COHORT,
+  pruneExpiredUndoHistory,
+  UNDO_RETENTION_DAYS,
   newRunId,
   trimToRuns,
   type AttributeChange,
@@ -117,6 +120,30 @@ describe('captureAttribute', () => {
     expect(captured.beforeRaw).toBeUndefined();
     expect(captured.restorable).toBe(false);
     expect(captured.omitted).toBe('too-many');
+  });
+});
+
+describe('captureAttribute, new value over the cap', () => {
+  it('keeps neither value and marks the change unrestorable', () => {
+    const captured = captureAttribute(
+      change({ afterDisplay: 'x'.repeat(MAX_CAPTURED_VALUE_CHARS + 1) }),
+      0,
+    );
+
+    expect(captured).toEqual({
+      name: 'department',
+      label: 'Department',
+      restorable: false,
+      omitted: 'new-too-large',
+    });
+  });
+
+  it('keeps a new value exactly at the cap', () => {
+    const atCap = 'x'.repeat(MAX_CAPTURED_VALUE_CHARS);
+    expect(captureAttribute(change({ afterDisplay: atCap }), 0)).toMatchObject({
+      afterDisplay: atCap,
+      restorable: true,
+    });
   });
 });
 
@@ -289,7 +316,8 @@ describe('getUndoHistory read-back validation', () => {
   const stored = (id: string, metadata: Record<string, unknown>, extra = {}) => ({
     id,
     type: metadata.type,
-    timestamp: 1_700_000_000_000,
+    // Recent: an entry past the retention window is left out of the read.
+    timestamp: Date.now(),
     description: 'Something happened',
     metadata,
     status: 'completed',
@@ -305,7 +333,7 @@ describe('getUndoHistory read-back validation', () => {
     groupId: '00gFAKE1',
     groupName: 'Engineering',
   };
-  const bulkUsers = [{ userId: '00uFAKE1', userEmail: 'ada@example.com', userName: 'Ada' }];
+  const bulkUsers = [{ userId: '00uFAKE1', userName: 'Ada' }];
   const retired = { id: '0prFAKE2', name: 'Dup', expression: 'true', groupIds: ['00gFAKE1'] };
 
   /** One realistic entry per recorded type, including both CONSOLIDATE_RULE shapes. */
@@ -421,6 +449,22 @@ describe('getUndoHistory read-back validation', () => {
     },
   );
 
+  it('strips the email an older version stored on a bulk entry', async () => {
+    const legacy = stored('action_1_aaa', {
+      type: 'BULK_ADD_USERS_TO_GROUP',
+      users: [{ userId: '00uFAKE1', userEmail: 'ada@example.com', userName: 'Ada' }],
+      groupId: '00gFAKE1',
+      groupName: 'Engineering',
+    });
+    store.undoHistory = { actions: [legacy], maxSize: 50 };
+
+    const [entry] = (await getUndoHistory()).actions;
+
+    expect((entry.metadata as { users: unknown[] }).users).toEqual([
+      { userId: '00uFAKE1', userName: 'Ada' },
+    ]);
+  });
+
   it('drops a malformed entry among valid ones and keeps the rest', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const good1 = stored('action_1_aaa', realistic[0]);
@@ -473,7 +517,8 @@ describe('the history cap counts runs, not entries', () => {
   const entry = (id: string, runId?: string): UndoAction => ({
     id,
     type: 'ADD_USER_TO_GROUP',
-    timestamp: 1,
+    // Recent: an entry past the retention window is left out of a stored read.
+    timestamp: Date.now(),
     description: id,
     status: 'completed',
     metadata: {
@@ -583,5 +628,65 @@ describe('the history cap counts runs, not entries', () => {
     expect((await getUndoHistory()).maxSize).toBe(20);
     store.undoHistory = { actions: [], maxSize: Infinity };
     expect((await getUndoHistory()).maxSize).toBe(50);
+  });
+});
+
+describe('bulk membership entries keep ids, and names only up to the cohort cap', () => {
+  it('stores no email, and no name past the cap', async () => {
+    const users = Array.from({ length: MAX_CAPTURED_COHORT + 2 }, (_, index) => ({
+      userId: `00uFAKE${index}`,
+      userEmail: `user${index}@example.com`,
+      userName: `User ${index}`,
+    }));
+
+    await logBulkAddAction('00gFAKE1', 'Engineering', users);
+
+    const stored = JSON.stringify(store);
+    expect(stored).not.toContain('@example.com');
+    const [entry] = (await getUndoHistory()).actions;
+    const kept = (entry.metadata as { users: { userId: string; userName?: string }[] }).users;
+    expect(kept).toHaveLength(MAX_CAPTURED_COHORT + 2);
+    expect(kept[MAX_CAPTURED_COHORT - 1]).toEqual({
+      userId: `00uFAKE${MAX_CAPTURED_COHORT - 1}`,
+      userName: `User ${MAX_CAPTURED_COHORT - 1}`,
+    });
+    expect(kept[MAX_CAPTURED_COHORT]).toEqual({ userId: `00uFAKE${MAX_CAPTURED_COHORT}` });
+  });
+});
+
+describe('entries expire after the retention window', () => {
+  const DAY = 24 * 60 * 60 * 1000;
+
+  it('leaves an expired entry out of the read, and prune takes it off disk', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-01-01T00:00:00Z'));
+      await logBulkAddAction('00gFAKE1', 'Old', [{ userId: '00uFAKE1', userName: 'Ada' }]);
+      vi.setSystemTime(new Date(Date.now() + (UNDO_RETENTION_DAYS - 1) * DAY));
+      await logBulkAddAction('00gFAKE2', 'Recent', [{ userId: '00uFAKE2', userName: 'Bo' }]);
+
+      // One day short of the window for the old entry: both are still read.
+      expect((await getUndoHistory()).actions).toHaveLength(2);
+
+      vi.setSystemTime(new Date(Date.now() + 2 * DAY));
+      const read = (await getUndoHistory()).actions;
+      expect(read.map((action) => action.description)).toEqual(['Added 1 user to Recent']);
+      // The read hides it; storage still holds it until a write or the prune.
+      expect((store.undoHistory as { actions: unknown[] }).actions).toHaveLength(2);
+
+      await pruneExpiredUndoHistory();
+      expect((store.undoHistory as { actions: unknown[] }).actions).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('writes nothing when no entry has expired, so it cannot overwrite a newer write', async () => {
+    await logBulkAddAction('00gFAKE1', 'Recent', [{ userId: '00uFAKE1', userName: 'Ada' }]);
+    storage.set.mockClear();
+
+    await pruneExpiredUndoHistory();
+
+    expect(storage.set).not.toHaveBeenCalled();
   });
 });

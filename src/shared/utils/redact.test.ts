@@ -5,7 +5,7 @@
  * both are real correctness risks, not just style.
  */
 import { describe, it, expect } from 'vitest';
-import { redactJson } from './redact';
+import { redactEndpoint, redactJson } from './redact';
 
 describe('redactJson', () => {
   it('redacts an email address', () => {
@@ -100,5 +100,45 @@ describe('redactJson', () => {
   it('skips hostname redaction when no origin is given', () => {
     const { data } = redactJson({ href: 'https://acme.okta.com/api/v1/users/me' });
     expect(data).toEqual({ href: 'https://acme.okta.com/api/v1/users/me' });
+  });
+});
+
+describe('redactEndpoint', () => {
+  it('redacts a percent-encoded email in a query value', () => {
+    expect(redactEndpoint('/api/v1/users?q=jane%40example.com&limit=20')).toBe(
+      '/api/v1/users?q=<EMAIL>&limit=20',
+    );
+  });
+
+  it('redacts an encoded email inside an encoded search expression', () => {
+    const endpoint = '/api/v1/users?search=profile.email%20eq%20%22jane%40example.com%22&limit=20';
+    expect(redactEndpoint(endpoint)).toBe(
+      '/api/v1/users?search=profile.email eq "<EMAIL>"&limit=20',
+    );
+  });
+
+  it('redacts a phone number whose separators are encoded', () => {
+    expect(redactEndpoint('/api/v1/users?q=555%20123%204567')).toBe('/api/v1/users?q=<PHONE>');
+    expect(redactEndpoint('/api/v1/users?q=555+123+4567')).toBe('/api/v1/users?q=<PHONE>');
+  });
+
+  it('reads a plus in a path segment as a plus, so the whole login is redacted', () => {
+    expect(redactEndpoint('/api/v1/users/jane+sales@example.com')).toBe('/api/v1/users/<EMAIL>');
+  });
+
+  it('redacts an id and an encoded email login in the path', () => {
+    expect(redactEndpoint('/api/v1/groups/00gFAKEGROUP00000000/users')).toBe(
+      '/api/v1/groups/<GROUP_ID>/users',
+    );
+    expect(redactEndpoint('/api/v1/users/jane%40example.com')).toBe('/api/v1/users/<EMAIL>');
+  });
+
+  it('leaves a part the patterns do not touch exactly as it was encoded', () => {
+    const endpoint = '/api/v1/groups?q=Sales%20%26%20Marketing&limit=20';
+    expect(redactEndpoint(endpoint)).toBe(endpoint);
+  });
+
+  it('leaves a malformed escape alone', () => {
+    expect(redactEndpoint('/api/v1/users?q=100%')).toBe('/api/v1/users?q=100%');
   });
 });

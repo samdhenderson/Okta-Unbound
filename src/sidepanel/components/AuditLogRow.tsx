@@ -187,6 +187,10 @@ const ChangeRow: React.FC<{ change: CapturedAttribute }> = ({ change }) => (
           change.afterDisplay
         )}
       </span>
+    ) : change.afterDisplay === undefined ? (
+      <span className="text-xs text-neutral-600">
+        changed (neither value kept: the new value is too large)
+      </span>
     ) : (
       <span className="break-words text-neutral-900">
         {change.afterDisplay === '' ? (

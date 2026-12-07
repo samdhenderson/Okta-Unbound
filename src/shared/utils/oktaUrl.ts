@@ -95,13 +95,18 @@ export type OktaAdminTarget =
       tab?: 'assignments';
     };
 
+/** One path segment: letters, digits, `_` and `-`, so no `/`, `.`, `#` or `?`. */
+const ID_SEGMENT_RE = /^[A-Za-z0-9_-]+$/;
+
 /**
  * Build the Okta Admin Console deep link for a single entity, so every "Open in
  * Okta" affordance targets the same paths.
  *
  * @param origin - The Okta org origin (e.g. `https://acme.okta.com`), or nullish.
  * @returns The absolute admin URL, or `null` when any part of the target is
- * missing, since a link that cannot be built correctly is not rendered at all.
+ * missing or unsafe, since a link that cannot be built correctly is not rendered
+ * at all. The origin must parse as an Okta org and the id must be one URL-safe
+ * token, so neither can steer the link to another host or path.
  *
  * @example
  * oktaAdminEntityUrl('https://acme.okta.com', { type: 'user', id: '00u1' });
@@ -114,6 +119,8 @@ export function oktaAdminEntityUrl(
   target: OktaAdminTarget,
 ): string | null {
   if (!origin || !target.id) return null;
+  if (oktaOriginOf(origin) !== origin) return null;
+  if (!ID_SEGMENT_RE.test(target.id)) return null;
   switch (target.type) {
     case 'group':
       return `${origin}/admin/group/${target.id}`;
@@ -122,10 +129,10 @@ export function oktaAdminEntityUrl(
     case 'app':
       // No app type key, no link. The Admin Console has no id-only app route, so
       // the alternative is a URL that resolves to an error page.
-      if (!target.name) return null;
+      // The type key is a path segment too. A custom app's key can carry the org's
+      // subdomain, hyphen included (`dev-123_myapp_1`).
+      if (!target.name || !ID_SEGMENT_RE.test(target.name)) return null;
       if (target.tab === 'assignments') {
-        if (oktaOriginOf(origin) !== origin) return null;
-        if (target.id !== target.id.trim()) return null;
         if (oktaIdKind(target.id) !== 'app' || !APP_TYPE_KEY_RE.test(target.name)) return null;
         return `${origin}/admin/app/${target.name}/instance/${target.id}/#tab-assignments`;
       }

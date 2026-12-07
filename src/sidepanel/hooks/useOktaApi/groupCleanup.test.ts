@@ -151,6 +151,22 @@ describe('a deprovisioned removal in which nothing landed', () => {
  * An id is untrusted input: one holding `/` must stay a single encoded
  * segment, or it addresses a different endpoint than the operation names.
  */
+describe('an unreadable group stops the measurement', () => {
+  it('throws when the group type is not one Okta defines, never treating it as native', async () => {
+    const makeApiRequest = vi.fn(async (): Promise<RequestResult> => {
+      return { success: true, data: { type: 'SOMETHING_ELSE', profile: { name: 'Fake Group' } } };
+    });
+    const { measureDeprovisioned } = createGroupCleanupOperations(
+      makeCore({ makeApiRequest }),
+      vi.fn(),
+    );
+
+    await expect(measureDeprovisioned('00gFAKE1')).rejects.toThrow();
+    // The member walk never started.
+    expect(makeApiRequest).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('hostile ids reach the transport as one encoded segment', () => {
   it('encodes the group id on the type check and the member walk', async () => {
     const makeApiRequest = vi.fn(async (endpoint: string): Promise<RequestResult> => {

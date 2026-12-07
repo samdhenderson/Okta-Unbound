@@ -71,7 +71,6 @@ const bulkRemoval = entry('action_bulk', 'Removed 12 deprovisioned users from Co
   type: 'BULK_REMOVE_USERS_FROM_GROUP',
   users: Array.from({ length: 12 }, (_, index) => ({
     userId: `00uFAKEbulk${index}`,
-    userEmail: `user${index}@example.com`,
     userName: `User ${index}`,
   })),
   groupId: '00gFAKE0000000000002',
@@ -92,7 +91,6 @@ const bulkRun: UndoAction[] = ['Berlin Office', 'Austin Office', 'Contractors - 
       type: 'BULK_ADD_USERS_TO_GROUP',
       users: Array.from({ length: 4 }, (_, user) => ({
         userId: `00uFAKErun${index}${user}`,
-        userEmail: `user${user}@example.com`,
         userName: `User ${user}`,
       })),
       groupId: `00gFAKErun000000000${index}`,
@@ -128,8 +126,8 @@ const mixedHistory: UndoAction[] = [
 ];
 
 /**
- * Seeds `chrome.storage.local` with a given undo-action history and request
- * log before a story mounts, and restores the real getter on cleanup, so the
+ * Seeds the undo-action history (`chrome.storage.local`) and the request log
+ * (`chrome.storage.session`) before a story mounts, and restores the real getter on cleanup, so the
  * viewer's parallel `getUndoHistory()`/`getRequestLog()` reads (on mount)
  * resolve to the desired state without a service mock. Runs in `beforeEach`,
  * so the override is in place before the first render.
@@ -137,17 +135,21 @@ const mixedHistory: UndoAction[] = [
 const seedAll =
   (actions: UndoAction[], requestEntries: RequestLogEntry[] = []) =>
   async () => {
-    const previous = chrome.storage.local.get;
+    const previousLocal = chrome.storage.local.get;
+    const previousSession = chrome.storage.session.get;
     const undoHistory: UndoHistory = { actions, maxSize: 50 };
     const apiRequestLog: RequestLogHistory = { entries: requestEntries, maxSize: 50 };
-    chrome.storage.local.get = ((keys: string[]) => {
-      const result: Record<string, unknown> = {};
-      if (keys.includes('undoHistory')) result.undoHistory = undoHistory;
-      if (keys.includes('apiRequestLog')) result.apiRequestLog = apiRequestLog;
-      return Promise.resolve(result);
-    }) as typeof chrome.storage.local.get;
+    chrome.storage.local.get = ((keys: string[]) =>
+      Promise.resolve(
+        keys.includes('undoHistory') ? { undoHistory } : {},
+      )) as typeof chrome.storage.local.get;
+    chrome.storage.session.get = ((keys: string[]) =>
+      Promise.resolve(
+        keys.includes('apiRequestLog') ? { apiRequestLog } : {},
+      )) as typeof chrome.storage.session.get;
     return () => {
-      chrome.storage.local.get = previous;
+      chrome.storage.local.get = previousLocal;
+      chrome.storage.session.get = previousSession;
     };
   };
 

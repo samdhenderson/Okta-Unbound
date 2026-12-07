@@ -10,6 +10,7 @@ import type { CoreApi } from './core';
 import type { OktaGroup, FormattedRule } from '../../../shared/types';
 import { loadOrgRules, resolveRulesOrigin } from '../fetchGroupRulesRequest';
 import { fetchAllPages, OKTA_PAGE_SIZE } from '@/shared/utils/oktaPagination';
+import { oktaGroupHitSchema, oktaGroupListItemSchema, parseOktaList } from '@/shared/schemas/okta';
 import { createLogger } from '../../../shared/utils/logger';
 
 const log = createLogger('useOktaApi');
@@ -33,15 +34,19 @@ export function createGroupDiscoveryOperations(coreApi: CoreApi, oktaOrigin?: st
    */
   const getAllGroups = async (
     onProgress?: (loaded: number, total: number) => void,
-  ): Promise<OktaGroup[]> =>
-    fetchAllPages<OktaGroup>(
+  ): Promise<OktaGroup[]> => {
+    const groups = await fetchAllPages(
       (url) => coreApi.makeApiRequest(url, { reason: 'List all groups' }),
       `/api/v1/groups?limit=${OKTA_PAGE_SIZE}&expand=stats`,
       {
+        schema: oktaGroupListItemSchema,
         errorMessage: 'Failed to fetch groups',
         onPage: (_pageGroups, totalSoFar) => onProgress?.(totalSoFar, totalSoFar),
       },
     );
+    // Validated rows; `type` and `profile` are optional on a list row, and every reader guards them.
+    return groups as OktaGroup[];
+  };
 
   /**
    * The org's rules through the panel's one org-rules source
@@ -138,7 +143,8 @@ export function createGroupDiscoveryOperations(coreApi: CoreApi, oktaOrigin?: st
       );
 
       if (response.success && response.data) {
-        return response.data.map((group: OktaGroup) => ({
+        const groups = parseOktaList(oktaGroupHitSchema, response.data, 'GET /groups?q');
+        return groups.map((group) => ({
           id: group.id,
           name: group.profile?.name || group.id,
           description: group.profile?.description || '',
@@ -171,7 +177,9 @@ export function createGroupDiscoveryOperations(coreApi: CoreApi, oktaOrigin?: st
         },
       );
       if (response.success && response.data) {
-        const group = response.data;
+        const parsed = oktaGroupHitSchema.safeParse(response.data);
+        if (!parsed.success) return null;
+        const group = parsed.data;
         return {
           id: group.id,
           name: group.profile?.name || group.id,
