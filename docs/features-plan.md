@@ -1,5 +1,7 @@
 # Features plan (living)
 
+Open work is tracked in GitHub Issues at https://github.com/samdhenderson/Okta-Unbound/issues. This file keeps the scoping notes behind those issues.
+
 Start here to scope or pick up **new feature** work (as opposed to maintainability
 work). This is
 a living catalog: add ideas, check items off, record why something was parked so it

@@ -1,0 +1,26 @@
+name: Task
+description: Planned work for the maintainers
+labels: ['type: chore']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Do not paste your org URL, user or group data, or tokens.** Describe the work in general terms.
+  - type: textarea
+    id: what
+    attributes:
+      label: What needs doing
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+    validations:
+      required: true

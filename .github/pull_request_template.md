@@ -1,3 +1,9 @@
+Closes #
+
+A PR without an issue says why in one line instead.
+
+The PR title becomes the commit subject on `main`, so it must be `type(scope): description`.
+
 ## What changed and why
 
 ## How it was verified
