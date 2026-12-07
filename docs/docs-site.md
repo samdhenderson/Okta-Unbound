@@ -136,10 +136,11 @@ fails `lint:doc-links`.
 
 `.github/workflows/deploy-pages.yml` builds the explorer and the user guide
 (`npm run build-guide`, copied under `storybook-static/guide/`) from one commit and
-pushes them to the public mirror's `gh-pages` branch, with one `.nojekyll` at the root.
-It builds here because the mirror's source is comment-free, so TypeDoc there would emit
-an empty Code section. Setup is a `PUBLIC_REPO_TOKEN` secret and Pages pointed at
-`gh-pages` on the mirror. The deploy also runs `src/guide/frameRule.test.ts` as its
+deploys them to this repository's GitHub Pages, with one `.nojekyll` at the root. The
+site is at https://samdhenderson.github.io/Okta-Unbound/ and the guide at `/guide/`.
+It uses `actions/configure-pages`, `actions/upload-pages-artifact` and
+`actions/deploy-pages`, and needs Pages set to the "GitHub Actions" source in the
+repository settings. The workflow also runs `src/guide/frameRule.test.ts` as its
 gate ([guide.md](./guide.md#the-hosted-guide)). Assets are content-hashed, but a page
-loaded just after a deploy can reference a chunk the push already replaced and render
+loaded just after a deploy can reference a chunk the deploy already replaced and render
 blank; a hard reload fixes it.
