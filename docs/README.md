@@ -168,7 +168,7 @@ everyday or conflicting meaning, the entry says so.
 ## Keeping the docs small
 
 A doc that is short enough to read in one sitting is one somebody can keep true.
-`npm run lint:rules` fails a doc that passes its word limit. The limit is 2,900
+`npm run lint:rules` fails a doc that passes its word limit. The limit is 3,200
 words, counted the way `wc -w` counts. Three reference docs have a higher limit
 because each is one lookup table that would be harder to use in pieces:
 `features.md`, `component-primitives.md` and `security.md`. The limits are in
