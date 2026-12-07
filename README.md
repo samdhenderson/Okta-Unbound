@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/samdhenderson/Okta-Unbound/actions/workflows/ci.yml/badge.svg)](https://github.com/samdhenderson/Okta-Unbound/actions/workflows/ci.yml)
 [![Coverage](https://img.shields.io/badge/coverage-gated-brightgreen)](vitest.config.ts)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue)](LICENSE)
 [![Chrome Web Store](https://img.shields.io/chrome-web-store/v/pjgofecdjgljhpokbpjjbnbelcpkgibn?label=chrome%20web%20store&logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/okta-unbound/pjgofecdjgljhpokbpjjbnbelcpkgibn)
 [![Docs](https://img.shields.io/badge/docs-storybook-FF4785?logo=storybook&logoColor=white)](https://samdhenderson.github.io/Okta-Unbound/)
 [![User guide](https://img.shields.io/badge/user%20guide-read-0F9D58)](https://samdhenderson.github.io/Okta-Unbound/guide/)
@@ -420,7 +420,14 @@ the live numbers — the repository's from `package.json`, the published extensi
 
 ## License
 
-MIT License — see [LICENSE](LICENSE) for details.
+Copyright (C) 2024–2026 Sam Henderson. Licensed under GPL-3.0-only. [LICENSE](LICENSE) holds
+the full text of the GNU General Public License, version 3.
+
+Releases published before the move to GPL-3.0-only were licensed under MIT. Copies obtained
+under those terms keep them.
+
+The Okta Odyssey design tokens and the Inter and Roboto Mono fonts are included under their
+own licenses, listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ---
 

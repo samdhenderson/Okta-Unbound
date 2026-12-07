@@ -1,10 +1,10 @@
 # Contributing to Unbound for Okta
 
 Unbound for Okta is a Chrome side-panel extension for Okta group and user
-administration. It is MIT licensed, and you are welcome to send fixes and
-features. This page covers how to get it running, what CI checks, the rules the
-code follows, and how to propose a change. If you found a security problem, do
-not open an issue: follow [SECURITY.md](./SECURITY.md).
+administration. It is licensed under GPL-3.0-only, and you are welcome to send
+fixes and features. This page covers how to get it running, what CI checks, the
+rules the code follows, and how to propose a change. If you found a security
+problem, do not open an issue: follow [SECURITY.md](./SECURITY.md).
 
 ## Setup
 
@@ -257,6 +257,13 @@ one", just send the change.
 When you open the pull request, fill in the template. It asks about Home's
 feature list, removed tests and the security surface because those are the rules
 above that reviewers check first.
+
+## Licensing of contributions
+
+Contributions are accepted under GPL-3.0-only, the license in
+[LICENSE](./LICENSE). There is no contributor license agreement (CLA) and no
+Developer Certificate of Origin (DCO) sign-off. You keep the copyright in what
+you contribute.
 
 ## Architecture decision records
 
