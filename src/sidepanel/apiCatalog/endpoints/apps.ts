@@ -4,8 +4,7 @@
  * which path.
  *
  * @remarks
- * - Transcribed from `.claude/skills/okta-api/references/apps-and-policies.md` and
- *   `references/request-optimization.md`. A change to either updates this file in the
+ * - Transcribed from Okta's public API reference. A change there updates this file in the
  *   same commit.
  * - An app-user's `scope` says `USER` when a direct assignment exists. Okta reports one
  *   scope per app-user, even when both a direct assignment and a group path exist.

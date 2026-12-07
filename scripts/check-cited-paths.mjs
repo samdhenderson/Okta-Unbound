@@ -1,13 +1,12 @@
 /**
  * Fail if a doc cites a repo file that does not exist on disk.
  *
- * Scanned: tracked `.md` files under `docs/` (except `docs/adr/`) and
- * `.claude/`, plus the root files CLAUDE.md, AGENTS.md, README.md, PRIVACY.md,
- * CONTRIBUTING.md and SECURITY.md when they exist.
+ * Scanned: tracked `.md` files under `docs/` (except `docs/adr/`), plus the root
+ * files README.md, PRIVACY.md, CONTRIBUTING.md and SECURITY.md when they exist.
  *
  * A citation is a backticked span (`` `src/foo/bar.ts` ``) or a markdown link
  * target (`[text](../src/foo/bar.ts)`) that names a file under `src/`,
- * `scripts/`, `docs/`, `.claude/`, `.storybook/` or `.github/`, or one of the
+ * `scripts/`, `docs/`, `.storybook/` or `.github/`, or one of the
  * known root files (including `package.json`, `manifest.json` and `LICENSE`).
  * It resolves relative to the citing file first, then from the repo root. A
  * line suffix (`:311`, `:103-125`, `:93,99-106`) is stripped before the check.
@@ -22,14 +21,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
 /** Root-level docs in scope. One that is absent from the checkout is skipped. */
-const ROOT_DOCS = [
-  'CLAUDE.md',
-  'AGENTS.md',
-  'README.md',
-  'PRIVACY.md',
-  'CONTRIBUTING.md',
-  'SECURITY.md',
-];
+const ROOT_DOCS = ['README.md', 'PRIVACY.md', 'CONTRIBUTING.md', 'SECURITY.md'];
 
 /** Root files a doc may cite. A citation of one that does not exist is reported. */
 const ROOT_TARGETS = [...ROOT_DOCS, 'package.json', 'manifest.json', 'LICENSE'];
@@ -40,15 +32,14 @@ const ROOT_TARGETS = [...ROOT_DOCS, 'package.json', 'manifest.json', 'LICENSE'];
  * stale path there is answered by a superseding record, not by an edit.
  */
 const IN_SCOPE = (f) =>
-  !f.startsWith('docs/adr/') &&
-  (ROOT_DOCS.includes(f) || f.startsWith('docs/') || f.startsWith('.claude/'));
+  !f.startsWith('docs/adr/') && (ROOT_DOCS.includes(f) || f.startsWith('docs/'));
 
 /**
  * A path rooted in a tracked source directory or a known root file. Directory
  * references and bare words never match: a path needs a `/` or an exact root
  * file name, and `HAS_EXTENSION_RE` below drops directories.
  */
-const KNOWN_ROOT_DIRS = 'src|scripts|docs|\\.claude|\\.storybook|\\.github';
+const KNOWN_ROOT_DIRS = 'src|scripts|docs|\\.storybook|\\.github';
 const KNOWN_ROOT_FILES = ROOT_TARGETS.map((f) => f.replace(/\./g, '\\.')).join('|');
 const SRC_PATH_RE = new RegExp(
   `^(?:\\.\\./)+(?:${KNOWN_ROOT_DIRS})/[\\w.-]+(?:/[\\w.-]+)*$` +

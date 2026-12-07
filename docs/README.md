@@ -1,7 +1,7 @@
 # Docs
 
 Each doc here has one job. Find the row that matches your task and read that doc;
-you rarely need more than one or two. `CLAUDE.md` routes to the same files.
+you rarely need more than one or two. `CONTRIBUTING.md` links the doc that owns each rule.
 
 <!-- doc-tables:start. Generated from docs/site.manifest.json: edit the manifest, then run `node .storybook/scripts/gen-doc-pages.mjs --write-readme`. -->
 
@@ -92,7 +92,7 @@ everyday or conflicting meaning, the entry says so.
 - **gate**: A check that decides whether something may happen. In a hook, gating on `isActive` means doing nothing while the tab is hidden. In the scheduler, a rate-limit gate holds a bucket's requests back ([scheduler.md](./scheduler.md)). In CI, a check that must pass.
 - **hedge**: A qualifier such as "probably", or a `?` on a label. The panel asserts or withholds and never hedges ([claims.md](./claims.md)).
 - **hole**: A `{name}` placeholder in an API path template, such as `{groupId}` ([api-explorer.md](./api-explorer.md)).
-- **plan**: In the scheduler, the request budget an operation declares before spending it ([scheduler.md](./scheduler.md)). Elsewhere, `features-plan.md` is the backlog, and `CLAUDE.md` asks for a short plan before a risky change.
+- **plan**: In the scheduler, the request budget an operation declares before spending it ([scheduler.md](./scheduler.md)). Elsewhere, `features-plan.md` is the backlog, and `CONTRIBUTING.md` asks for a short plan before a risky change.
 - **preflight**: The read a verb makes before it writes, so the confirm can quote what the write will change ([selection-verbs.md](./selection-verbs.md)).
 - **register**: Three uses. The selection register is the action strip's second row, for verbs on what you ticked ([action-bars.md](./action-bars.md)). The feature register is `features.md`. The muted register is the italic `neutral-600` look of text saying the app does not know something ([design-system.md](./design-system.md)).
 - **roster**: The people in a group, as its Members pane lists them ([home-feature-list.md](./home-feature-list.md)).
@@ -178,5 +178,5 @@ When a doc reaches its limit, cut before you split. History, incidents and
 rejected options belong in an ADR, and detail a reader can see by opening the
 file belongs in the file.
 
-New prose in this repo uses no em dashes. The voice is described in
-`.claude/skills/okta-prose/`.
+New prose in this repo uses no em dashes. The voice is first-hand and specific,
+with little jargon.

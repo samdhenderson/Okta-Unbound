@@ -2,7 +2,7 @@
  * Unit tests for the Auth Policies list's pure search filter.
  *
  * Mirrors `apps/appFilters.test.ts`. Fixtures use fake placeholders (`rstFAKE…`)
- * per CLAUDE.md.
+ * per CONTRIBUTING.md.
  */
 import { describe, it, expect } from 'vitest';
 import { filterPolicies } from './policyFilters';

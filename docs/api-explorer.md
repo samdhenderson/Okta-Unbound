@@ -39,9 +39,10 @@ ids throw at module load.
 - **No risk or provenance field.** A stored `source: 'undocumented'` invites a badge, and the
   app cannot stand behind that badge for an arbitrary org. Where an entry came from is in the
   owning file's module JSDoc.
-- **The references are the source.** Every file names the `.claude/skills/okta-api/references/*.md`
-  it was transcribed from, and a change to a reference updates the matching catalog file in the
-  same commit. They are not parsed at build time: `.claude/` is not in the extension bundle.
+- **The references are the source.** Every file names the part of Okta's public API
+  reference it was transcribed from, and a change to that reference updates the matching catalog
+  file in the same commit. Nothing parses the reference at build time: the catalog is plain data
+  in the bundle.
 
 ## The field
 

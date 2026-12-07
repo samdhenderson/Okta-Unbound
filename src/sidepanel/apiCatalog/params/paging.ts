@@ -4,10 +4,9 @@
  * accepts, plus the response header that counts a collection without walking it.
  *
  * @remarks
- * - Transcribed from `.claude/skills/okta-api/references/pagination-and-limits.md`. A
- *   change to that reference updates this file in the same commit. The two are one fact
- *   written twice, because `.claude/` is not in the extension bundle and those tables
- *   carry caveats a parser would flatten.
+ * - Transcribed from Okta's public API reference. A change there updates this file in the
+ *   same commit. The tables are written out by hand because they carry caveats a parser
+ *   would flatten.
  * - Per-endpoint `limit` defaults and maxima are corrected by `paramOverrides` on the
  *   endpoint, not restated here. The API-wide answer is 200, a group's members default to
  *   1000, and the System Log defaults to 100 with a maximum of 1000.

@@ -4,8 +4,8 @@
  * is allowed, and what it has to prove first.
  *
  * @remarks
- * - Transcribed from `.claude/skills/okta-api/references/apps-and-policies.md`. A change
- *   to that reference updates this file in the same commit.
+ * - Transcribed from Okta's public API reference. A change there updates this file in the
+ *   same commit.
  * - `type` is required on the list endpoint. There is no "every policy" listing, and
  *   omitting `type` is a 400, not an empty page.
  * - The whole family commonly answers 403 for an admin who is not a super admin. That is

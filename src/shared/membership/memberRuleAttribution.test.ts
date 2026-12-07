@@ -6,7 +6,7 @@
  * malformed shape degrades to `unknown` so the caller falls back to the
  * heuristic instead of dropping a member.
  *
- * Fixtures use only fake placeholders (`0prFAKE…`, `00uFAKE…`) per CLAUDE.md.
+ * Fixtures use only fake placeholders (`0prFAKE…`, `00uFAKE…`) per CONTRIBUTING.md.
  */
 import { describe, it, expect } from 'vitest';
 import {

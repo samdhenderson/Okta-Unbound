@@ -10,8 +10,7 @@
  * - Projection reads the spelling into the meaning through this table, and the printer
  *   writes it back the same way, so everything between them (the tree, the sentence lens,
  *   every edit) stays dialect-neutral.
- * - Every entry is taken from Okta's Identity Engine EL reference (okta-expression-language
- *   skill, `identity-engine-policies.md` §3-4). Nothing here is inferred from a name.
+ * - Every entry is taken from Okta's Identity Engine EL reference. Nothing here is inferred from a name.
  * - Where Okta is silent on grammar, SpEL, which Okta EL is built on, is the authority.
  *
  * @see docs/rule-expression.md

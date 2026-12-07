@@ -4,8 +4,8 @@
  * changed.
  *
  * @remarks
- * - Transcribed from `.claude/skills/okta-api/references/system-log.md`. A change to that
- *   reference updates this file in the same commit.
+ * - Transcribed from Okta's public API reference. A change there updates this file in the
+ *   same commit.
  * - The log retains 90 days and no more. Its `limit` goes to 1000 where the rest of the
  *   API stops at 200.
  * - Its `rel="next"` link always exists, even on an empty page, because polling is an

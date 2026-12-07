@@ -61,7 +61,10 @@ guide-static/
 shots/
 
 # Agent worktrees
-.claude/worktrees/
+# Local agent configuration; not part of the repository.
+.claude/
+CLAUDE.md
+AGENTS.md
 
 # Local archive: material pulled out of the product tree, kept on this machine
 # until it has a home of its own. Never committed.

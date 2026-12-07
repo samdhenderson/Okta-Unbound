@@ -83,7 +83,7 @@ export interface CatalogParam {
   readonly optional?: true;
 }
 
-/** A function whose parameters are pinned by the evaluator or the okta-api skill docs. */
+/** A function whose parameters are pinned by the evaluator or Okta's documentation. */
 interface PinnedFunction {
   readonly kind: 'function';
   readonly params: readonly CatalogParam[];
@@ -93,7 +93,7 @@ interface PinnedFunction {
 
 /**
  * A single function the panel knows by name and result, whose parameters no source in this
- * repo pins: the evaluator does not implement it and the okta-api skill lists it without an
+ * repo pins: the evaluator does not implement it and Okta's documentation lists it without an
  * argument list. It has no `params`, so no editor can offer argument slots for it until they
  * are pinned.
  */
@@ -662,7 +662,7 @@ const OIE_REFUSED = {
  *
  * - `groupRule`: a group rule's condition. Reads `user` only: Okta does not resolve `app.*`
  *   or `session.*` in a group-rule condition, and rejects the `Convert` and `Time` families
- *   there (okta-api skill, `groups-and-rules.md`). Its refusals mirror the
+ *   there (Okta's group rule documentation). Its refusals mirror the
  *   permanent-refusal list in `docs/claims.md` ("Every withheld answer is scheduled
  *   work"). It offers `+` string concatenation: Okta lists `+` among its general operators,
  *   and nothing this repo holds says a group rule rejects it.

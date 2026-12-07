@@ -9,7 +9,7 @@
  * down, by `useOktaApi/groupMembers.test.ts`.
  *
  * Fixtures use only fake placeholders (`00uFAKE…`, `00gFAKE…`, `example.com`)
- * per CLAUDE.md.
+ * per CONTRIBUTING.md.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { renderHook, act } from '@testing-library/react';

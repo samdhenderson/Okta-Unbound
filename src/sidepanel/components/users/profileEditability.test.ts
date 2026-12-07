@@ -7,7 +7,7 @@
  * externally-mastered attribute names its master, and `login` is decided by the
  * *account's* credential provider rather than by a per-attribute `master` block.
  *
- * Fixtures use only fake placeholders (`00uFAKE…`, `user@example.com`) per CLAUDE.md.
+ * Fixtures use only fake placeholders (`00uFAKE…`, `user@example.com`) per CONTRIBUTING.md.
  */
 import { describe, it, expect } from 'vitest';
 import { attributeEditability, profileMastering } from './profileEditability';

@@ -77,7 +77,7 @@ Ask: if the reasoning were lost, would someone re-litigate this? If yes, write
 the record. If the outcome can simply be stated as an instruction, state it in
 the owning doc and write nothing here.
 
-The bar is the plan-and-approval gate in `CLAUDE.md`: a change that commits to an
+The bar is the plan-and-approval gate in `CONTRIBUTING.md` ("Proposing a change"): a change that commits to an
 approach, is architecturally significant, is cross-cutting, touches the security
 surface, or changes an existing contract. A change that does not need a plan does
 not need a record.

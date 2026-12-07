@@ -22,8 +22,7 @@ export type AppStatusFilter = '' | 'ACTIVE' | 'INACTIVE';
  *
  * Okta offers no single listing of app→group assignments:
  * `GET /api/v1/apps` supports only `expand=user/{userId}`, so the per-app and
- * per-group routes are a fan-out either way. See
- * `.claude/skills/okta-api/references/apps-and-policies.md`.
+ * per-group routes are a fan-out either way.
  */
 export type AppGroupsFilter = '' | 'no-groups';
 

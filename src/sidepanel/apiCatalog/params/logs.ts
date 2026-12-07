@@ -4,8 +4,8 @@
  * decides whether a query is a report or a poll.
  *
  * @remarks
- * - Transcribed from `.claude/skills/okta-api/references/system-log.md`. A change to that
- *   reference updates this file in the same commit.
+ * - Transcribed from Okta's public API reference. A change there updates this file in the
+ *   same commit.
  * - The difference between the two query modes is `until`. A bounded query names both
  *   ends and returns a finite history. A polling query names `since`, omits `until`,
  *   sorts ASCENDING and follows `rel="next"` indefinitely. That is why this is the one

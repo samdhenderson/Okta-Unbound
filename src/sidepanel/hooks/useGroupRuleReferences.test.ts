@@ -9,7 +9,7 @@
  * pinned here is the hook's re-run contract, not the org-wide rules walk behind
  * it (which `groupDiscovery.test.ts` already covers).
  *
- * Fixtures use only fake placeholders (`00gFAKE…`, `0prFAKE…`) per CLAUDE.md.
+ * Fixtures use only fake placeholders (`00gFAKE…`, `0prFAKE…`) per CONTRIBUTING.md.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';

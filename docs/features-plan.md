@@ -155,7 +155,7 @@ group, all on the scheduler path — no per-member fan-out). The rule page's str
 impact-aware confirmation (`RuleImpactModal`) that lists the members only this rule accounts for.
 Deactivating removes nobody: those members stay in the group, no longer explained by any
 rule. Only deleting with `removeUsers=true` removes members (the app's delete omits it).
-See "Three verbs, three outcomes" in `.claude/skills/okta-api/references/groups-and-rules.md`.
+Okta's group-rule API reference describes the three verbs and their outcomes.
 
 **H. Clause-level rule explainer** `[x]` — _"why isn't this person in that group?"_
 `shared/rules/explainExpression.ts::explainRuleExpression` walks the same AST
@@ -215,7 +215,7 @@ members" in [features.md](./features.md). It builds on:
   entry of its own.
 
 **Open.** The sparse-patch merge behaviour of `POST /api/v1/users/{id}` has not been
-checked against a live org, and it is marked `U` in the `okta-api` index. The fallback
+checked against a live org. The fallback
 (send the full profile, strip everything not `READ_WRITE`) is one function body in
 `profileOperations.ts`. Closing this needs a live org. Value **templating**
 (find-replace, derive-from-existing) is not built.
@@ -237,7 +237,7 @@ emits text patches (ADR-0014).
     `expression` and a `pushStatus`.
   - The app user schema, `GET /api/v1/meta/schemas/apps/{appId}/default`, types the app
     side. Read by `appProfileOperations.getAppUserSchema` (feature O), cached under
-    `cacheKeys.appUserSchema`; its shape is recorded in the okta-api skill. The Okta→App
+    `cacheKeys.appUserSchema`; its shape is in Okta's public API reference. The Okta→App
     direction is already read by `getOktaToAppMappings` — reuse it, and add the App→Okta
     list beside it.
   - The Okta user schema (`getUserProfileSchema`, cached under `cacheKeys.userSchema`)
@@ -254,11 +254,9 @@ emits text patches (ADR-0014).
   narrows the list. That is the `mappingListByAppId` fact below.
 
 - **Write.** `POST /api/v1/mappings/{id}` with
-  `{ "properties": { "<attr>": { "expression", "pushStatus" } } }`. Okta's spec
-  describes this as a partial update (okta-expression-language skill, `profile-mappings.md`
-  §10). Okta's spec removes a mapping by sending `null` for both fields. No code here
-  calls this endpoint, and the okta-api skill's endpoint index marks `/api/v1/mappings`
-  `U`.
+  `{ "properties": { "<attr>": { "expression", "pushStatus" } } }`. Okta's profile mappings
+  documentation describes this as a partial update and removes a mapping by sending `null`
+  for both fields. No code here calls this endpoint.
 
   The verb:
   - re-reads the mapping, and refuses `changed-since` if the property's `expression` or
@@ -273,7 +271,7 @@ emits text patches (ADR-0014).
   - which group rules read the Okta attribute an App → Okta mapping writes
     ([product.md](./product.md), Unbind bar rule 4).
 
-- **Surface constraints** (okta-expression-language skill, `profile-mappings.md`).
+- **Surface constraints** (Okta's profile mappings documentation).
   - **Bindings depend on direction.** `user` is bound only Okta → App, and `appuser` only
     App → Okta. `source` works in either direction, and so does another app's profile,
     which is read by that app's name (`google.nameGivenName`). Today
@@ -349,8 +347,8 @@ The original scope follows.
 
 _"What does this rule's custom expression require, in words?"_ Show an `ACCESS_POLICY`
 rule's `conditions.elCondition.condition` as sentences, and draft a changed one to copy.
-**Read-and-draft first.** Any write onto a policy rule needs its own ADR and the
-`security-logging-reviewer` review before code, because a sign-in rule decides who
+**Read-and-draft first.** Any write onto a policy rule needs its own ADR and a
+security review before code, because a sign-in rule decides who
 reaches an app.
 
 - **Reads.** This extension's `AuthPoliciesTab` already reads policies on `main`, through
@@ -371,7 +369,7 @@ reaches an app.
     gains its top-level properties (`user.id`, `user.status`, …);
   - `oie` writers are filled;
   - a surface is declared `oie`, with a `boolean` result.
-- **Surface constraints** (okta-expression-language skill, `identity-engine-policies.md`):
+- **Surface constraints** (Okta's Identity Engine policy documentation):
   - **Connectives.** The writers emit `&&` and `||`, and parenthesise every mix of the two:
     Okta documents no precedence.
   - **What Identity Engine EL does not document.** `?:`, `matches` and `[i]` are read as
@@ -511,8 +509,8 @@ verb (PR 4).
   status), `unmapped`, or unchecked with a cause (`okta-profile-not-read`,
   `expression-not-evaluated`, `mapping-yields-null`). This applies to `PUSH`
   mappings as much as `DONT_PUSH`: Okta marks a hand-set value `manual` and
-  neither imports nor mapping updates overwrite it until it is reset (okta-api
-  skill, `apps-and-policies.md` § App user profiles).
+  neither imports nor mapping updates overwrite it until it is reset (Okta's
+  app user profile documentation).
 
 - **Cost.** The preflight reads the schema (one `/meta` request) and the mappings
   (one `/mappings` list page, one read per Okta→App mapping) and spends **no**

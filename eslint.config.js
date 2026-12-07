@@ -8,7 +8,7 @@ import prettier from 'eslint-config-prettier';
 
 // House rules enforced through `no-restricted-syntax`. One rule can hold only one
 // list, so each block below composes the selectors that apply to its files with
-// `restrict(...)`. The rules are stated in CLAUDE.md and CONTRIBUTING.md.
+// `restrict(...)`. The rules are stated in CONTRIBUTING.md.
 const SCHEDULER_BYPASS = {
   selector:
     "CallExpression[callee.property.name='sendMessage'][callee.object.property.name='tabs']",

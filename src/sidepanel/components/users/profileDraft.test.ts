@@ -6,7 +6,7 @@
  * (typing a character and deleting it is not an edit), `5` and `'5'` must be the
  * same value, and only `login` may claim to change how someone signs in.
  *
- * Fixtures use only fake placeholders (`user@example.com`) per CLAUDE.md.
+ * Fixtures use only fake placeholders (`user@example.com`) per CONTRIBUTING.md.
  */
 import { describe, it, expect } from 'vitest';
 import { coerceDraftValue, draftDiff, validateDraft } from './profileDraft';

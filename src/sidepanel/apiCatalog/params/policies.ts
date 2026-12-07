@@ -3,8 +3,8 @@
  * @description The policy listing's parameters, one of which is not optional.
  *
  * @remarks
- * - Transcribed from `.claude/skills/okta-api/references/apps-and-policies.md`. A change to
- *   that reference updates this file in the same commit.
+ * - Transcribed from Okta's public API reference. A change there updates this file in the
+ *   same commit.
  *
  * @see docs/api-explorer.md
  */

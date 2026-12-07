@@ -1,10 +1,9 @@
 /**
  * @module shared/rules/builder/sentence/sentence.oie.corpus.test
  * @description The proof for the Identity Engine dialect: every documented
- * app sign-in expression (Okta's Identity Engine EL reference and help center,
- * okta-expression-language skill `identity-engine-policies.md` §11) projects with
- * no island, reads as sentences with nothing kept as written, and prints back,
- * from its tree alone, to text that re-projects to the same tree.
+ * app sign-in expression (Okta's Identity Engine EL reference and help center)
+ * projects with no island, reads as sentences with nothing kept as written, and prints
+ * back, from its tree alone, to text that re-projects to the same tree.
  */
 
 import { describe, expect, it } from 'vitest';

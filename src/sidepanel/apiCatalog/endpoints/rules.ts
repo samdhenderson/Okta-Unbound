@@ -4,8 +4,8 @@
  * membership without anyone clicking Add.
  *
  * @remarks
- * - Transcribed from `.claude/skills/okta-api/references/groups-and-rules.md`. A change to
- *   that reference updates this file in the same commit.
+ * - Transcribed from Okta's public API reference. A change there updates this file in the
+ *   same commit.
  * - There is no "rules for group X" endpoint. Listing every rule and filtering on its
  *   targets is the only way to answer that, and it is what this app does.
  * - A rule must be INACTIVE before it can be edited. That is why the lifecycle pair sits

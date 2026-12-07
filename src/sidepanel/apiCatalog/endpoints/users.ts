@@ -4,9 +4,8 @@
  * sign in with, and the lifecycle transitions that move it.
  *
  * @remarks
- * - Transcribed from `.claude/skills/okta-api/references/endpoint-index.md` and
- *   `references/users-and-mfa.md`. A change to either reference updates this file in the same
- *   commit.
+ * - Transcribed from Okta's public API reference. A change there updates this file in the
+ *   same commit.
  * - A lifecycle transition is a POST with no body, and it answers with the moved user. Each
  *   one is a separate row rather than a `{action}` hole, because a hole the suggester cannot
  *   fill is a hole the reader has to already know.

@@ -232,7 +232,7 @@ review.
   comment only when its name does not already say what it is. The reasoning
   behind a choice lives in `docs/`, not in the code.
 - **Prose.** New prose (docs, comments, copy, pull request descriptions) uses no
-  em dashes and follows the voice guide in `.claude/skills/okta-prose/`.
+  em dashes and is first-hand and specific, with little jargon.
 - **The version comes from `package.json`** and is never hardcoded.
 
 ## Proposing a change

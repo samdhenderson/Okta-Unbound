@@ -74,7 +74,7 @@ manager over the channel.
 ## The Internals build
 
 `npm run docs` runs TypeDoc, whose entry points are in `typedoc.json`, to
-`.storybook/generated/api/typedoc.json`. `gen-internals.mjs` then reads that model and
+a model in `.storybook/generated/api/`. `gen-internals.mjs` then reads that model and
 each source file with the TypeScript compiler API, for the file-local declarations
 TypeDoc does not see, the signatures and the import graph. It writes one page per
 module (`Reference/Code/<stage>/<folder>/<module>`), an `Overview` per folder, and the A-Z

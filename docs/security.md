@@ -243,7 +243,7 @@ Enforced at the single fetch choke point,
   failure is a structured decline (`unsupported-syntax`, `parse-error`, `pattern-too-long`,
   `input-too-long`, `too-many-states`, `step-budget-exceeded`, `internal-error`) collapsed
   into `unevaluable` with reason `regex-unsupported-syntax` or `regex-too-complex`. Changes to
-  `safeRegex.ts` and its adversarial test corpus need `security-logging-reviewer` review.
+  `safeRegex.ts` and its adversarial test corpus need a security review.
 - **"Cannot evaluate" is never reported as "does not match."**
   `tryEvaluateRuleExpression()` returns `match | no-match | unevaluable` using three-valued
   logic, so an unresolved operand poisons only the sub-expressions that depend on it. These

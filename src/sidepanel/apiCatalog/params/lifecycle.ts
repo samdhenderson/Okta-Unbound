@@ -4,9 +4,8 @@
  * returns.
  *
  * @remarks
- * - Transcribed from `.claude/skills/okta-api/references/users-and-mfa.md` and
- *   `references/apps-and-policies.md`. A change to either updates this file in the same
- *   commit.
+ * - Transcribed from Okta's public API reference. A change there updates this file in the
+ *   same commit.
  * - These are the parameters most worth surfacing, because each has a default that
  *   decides whether a person receives an email. `sendEmail` turns a reset from "mail them
  *   a link" into "hand me the link". The endpoint's default is not the same on every

@@ -4,7 +4,7 @@
  * (accumulation, guard stops, error surfacing, schema validation, callbacks,
  * and the `maxPages` cap).
  *
- * Fixtures use only fake placeholders (`example.okta.com`, `00uFAKE…`) per CLAUDE.md.
+ * Fixtures use only fake placeholders (`example.okta.com`, `00uFAKE…`) per CONTRIBUTING.md.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { z } from 'zod';

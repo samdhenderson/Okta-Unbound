@@ -4,9 +4,8 @@
  * membership grants.
  *
  * @remarks
- * - Transcribed from `.claude/skills/okta-api/references/endpoint-index.md`,
- *   `references/groups-and-rules.md` and `references/request-optimization.md`. A change
- *   to any of those updates this file in the same commit.
+ * - Transcribed from Okta's public API reference. A change there updates this file in the
+ *   same commit.
  * - The member listing defaults its `limit` to 1000, not the API-wide 200. Okta describes
  *   that default as historical. It is a `paramOverrides` entry on the endpoint, not a
  *   line in the paging file, so each endpoint states one number.

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Checks five house rules that ESLint cannot see. The rules themselves are in
- * CLAUDE.md and CONTRIBUTING.md; the doc word limits are in scripts/rule-exceptions.json.
+ * CONTRIBUTING.md; the doc word limits are in scripts/rule-exceptions.json.
  *
  * 1. Component size. A component file (a `.tsx` under src/, tests and stories
  *    excluded) may not pass 500 lines. 300 is the target, and a file over 400

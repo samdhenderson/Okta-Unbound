@@ -7,7 +7,7 @@
  * the honest counterpart: a genuinely empty (but *readable*) roles list reports
  * `'available'`, never `'unavailable'` — the two must not be conflated.
  *
- * Fixtures use only fake placeholders (`00gFAKE…`, `0oaFAKE…`) per CLAUDE.md.
+ * Fixtures use only fake placeholders (`00gFAKE…`, `0oaFAKE…`) per CONTRIBUTING.md.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';

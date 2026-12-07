@@ -58,7 +58,7 @@ export type ConditionIssue =
 
 /**
  * The fewest characters a `co` operand may have. Okta requires three on the
- * Users, Groups and Devices APIs (okta-api skill, `search-filter-syntax.md`).
+ * Users, Groups and Devices APIs (Okta's search and filter documentation).
  */
 export const CONTAINS_MIN_LENGTH = 3;
 

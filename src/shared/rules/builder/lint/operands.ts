@@ -80,7 +80,7 @@ export function lintCompareTypes(doc: RuleDoc, ctx: LintContext = {}): Finding[]
  * `source-outside-surface`: a member read on an identifier that is not one of
  * the surface's sources: the tree's `outside-sources` island. A group-rule
  * condition reads `user` only: Okta does not resolve `app.*` or `session.*`
- * there (okta-api skill, `groups-and-rules.md`; `SURFACES.groupRule`).
+ * there (Okta's group rule documentation; `SURFACES.groupRule`).
  *
  * @param ctx - The lint context; only `schema` is read, to share the projection.
  * @returns One finding per such read, naming the identifier read from.

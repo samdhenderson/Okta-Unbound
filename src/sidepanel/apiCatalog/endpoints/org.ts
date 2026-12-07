@@ -4,8 +4,8 @@
  * sign-ins refer to by id.
  *
  * @remarks
- * - Transcribed from `.claude/skills/okta-api/references/admin-and-org-surfaces.md` and
- *   `references/users-and-mfa.md`. A change to either updates this file in the same commit.
+ * - Transcribed from Okta's public API reference. A change there updates this file in the
+ *   same commit.
  * - These are the endpoints an admin reaches for when a policy rule names something they
  *   cannot see: a zone id in a condition, a behaviour in a risk rule, or an IdP in a
  *   routing rule. Each answers "what is that thing".

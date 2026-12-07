@@ -7,7 +7,7 @@
  * labels come from the org's schema, an attribute the schema never mentioned
  * still appears, and a security-sensitive key never appears from any source.
  *
- * Fixtures use only fake placeholders (`00uFAKE…`, `user@example.com`) per CLAUDE.md.
+ * Fixtures use only fake placeholders (`00uFAKE…`, `user@example.com`) per CONTRIBUTING.md.
  */
 import { describe, it, expect } from 'vitest';
 import { allProfileAttributes } from './profileAttributes';

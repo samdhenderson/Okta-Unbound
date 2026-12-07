@@ -121,7 +121,7 @@ The gate is a ratchet (a floor that stops slipping backward) against regression,
 below actual coverage so a real drop trips it while routine work stays green. The
 `verify` job in CI runs `npm run test:coverage`. Raising the thresholds is separate work
 that must be preceded by writing the tests. Keep new code covered so the gate stays green
-(the `test-writer` agent owns this). Malformed-Okta-payload rejection is covered by the
+Malformed-Okta-payload rejection is covered by the
 zod schema tests.
 
 Coverage says nothing about whether code is reachable:

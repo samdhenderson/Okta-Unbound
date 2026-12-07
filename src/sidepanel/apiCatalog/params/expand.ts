@@ -3,8 +3,8 @@
  * @description The `expand` values that turn one-call-per-item into no extra calls at all.
  *
  * @remarks
- * - Transcribed from `.claude/skills/okta-api/references/request-optimization.md`. A change
- *   to that reference updates this file in the same commit.
+ * - Transcribed from Okta's public API reference. A change there updates this file in the
+ *   same commit.
  * - Every entry is named `expand`, scoped to the endpoints whose values it lists. The values
  *   differ per endpoint, and one merged enum would offer `stats` on a member listing that has
  *   never heard of it.

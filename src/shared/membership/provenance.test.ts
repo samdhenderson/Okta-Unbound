@@ -12,7 +12,7 @@
  *    `attribution`, so nothing that branches on the attribution union changes
  *    behaviour.
  *
- * Fixtures use only fake placeholders (`00gFAKE…`, `0prFAKE…`) per CLAUDE.md.
+ * Fixtures use only fake placeholders (`00gFAKE…`, `0prFAKE…`) per CONTRIBUTING.md.
  */
 import { describe, it, expect } from 'vitest';
 import { membershipProvenanceOf, withMembershipProvenance } from './provenance';

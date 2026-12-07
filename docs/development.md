@@ -4,9 +4,8 @@ Unfamiliar word? See the [glossary](./README.md#glossary).
 
 ## Commands
 
-The command list is in `CLAUDE.md` and `AGENTS.md`, and the `package.json` scripts are the
-authority. `npm run docs:clean` deletes the generated `.storybook/generated/`. Keep the
-`AGENTS.md` command list in step with `package.json`.
+The `package.json` scripts are the authority, and `CONTRIBUTING.md` lists the ones a
+contributor runs. `npm run docs:clean` deletes the generated `.storybook/generated/`.
 
 ## Logging policy (hard rule)
 
@@ -142,13 +141,6 @@ request.
   not mix throw, return and swallow for the same layer.
 - Deduplicate shared logic (`isOktaUrl`, date formatting) into `shared/utils`.
 
-## `AGENTS.md` (cross-tool portability)
-
-The repo root carries an `AGENTS.md`, the cross-tool convention other coding agents look for.
-It is a thin pointer to `CLAUDE.md` and `docs/`: a one-paragraph project description, the
-command list, and a line directing readers to the routing table, hard rules and subagent
-definitions. Never let it grow into a parallel copy of that guidance.
-
 ## Dead-code detection
 
 `tsconfig`'s `noUnusedLocals` and ESLint's `no-unused-vars` are file-local, so neither can flag
@@ -226,8 +218,8 @@ delete it with its test or wire it in: `shared/rules/builder/tree/joinEdits.ts`,
 Each guards a tool or reader from silently seeing nothing.
 
 - **`lint:cited-paths`** (`scripts/check-cited-paths.mjs`) fails CI when a backticked or
-  markdown-linked path in `docs/` (except `docs/adr/`), `.claude/`, `CLAUDE.md`, `AGENTS.md`,
-  `README.md`, `PRIVACY.md`, `CONTRIBUTING.md` or `SECURITY.md` names a file that does not
+  markdown-linked path in `docs/` (except `docs/adr/`), `README.md`,
+  `PRIVACY.md`, `CONTRIBUTING.md` or `SECURITY.md` names a file that does not
   exist. Globs, directory references and fenced code blocks are skipped. When you delete or
   rename a file, fix or drop the citation in the same change.
 - **`lint:doc-links`** (`.storybook/scripts/gen-doc-pages.mjs --check`) fails CI on a link or

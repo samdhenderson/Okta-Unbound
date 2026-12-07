@@ -4,7 +4,7 @@
  *
  * A caught error can carry a message or stack derived from an Okta response
  * (`errorSummary` interpolates the group or user that failed), and
- * `logger.error` emits in production. CLAUDE.md's rule is "identifiers and
+ * `logger.error` emits in production. The logging rule in CONTRIBUTING.md is "identifiers and
  * outcomes only", so each `log.error`/`log.warn` in these modules logs an
  * app-controlled payload. The behavioral pins live beside the modules that
  * have a cheap seam (`apiRequest`, `welcomeStore`, `useFirstRun`,

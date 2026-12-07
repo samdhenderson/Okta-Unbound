@@ -39,8 +39,7 @@ export const RULE_TARGET_FACTS = {
    *
    * Documented by Okta: `removeUsers` on `DELETE /api/v1/groups/rules/{ruleId}` is a
    * Boolean that defaults to `false`, "If set to true, removes users from groups
-   * assigned by this rule" (okta-management-openapi-spec; see the `okta-api` skill,
-   * `references/groups-and-rules.md`). Picks the retire copy.
+   * assigned by this rule" (okta-management-openapi-spec). Picks the retire copy.
    */
   deleteKeepsMembers: true,
   /**

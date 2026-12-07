@@ -354,7 +354,7 @@ Hard gates (a failure fails the CI run):
   (defined in [`vitest.config.ts`](vitest.config.ts))
 - **Circular dependencies**: `madge --circular` over `src`
 - **No control bytes in source**: a raw control byte makes a file binary to `grep`
-- **Cited paths resolve**: every `src/` path cited in docs, ADRs and `.claude/` files exists
+- **Cited paths resolve**: every `src/` path cited in docs and ADRs exists
 - **Doc links resolve**: every link and anchor between docs resolves, and the docs-site manifest names every doc
 - **Storybook** (parallel job): builds the component explorer, builds the user guide, and
   runs every story as a headless-browser render test

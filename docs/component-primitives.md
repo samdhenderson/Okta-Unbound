@@ -168,7 +168,7 @@ support and answer with every row. The compiled line under the conditions is exa
 row that cannot compile says why under its value (a typed `ConditionIssue`). Okta's 400 shows under the
 filter and turns Download off (`filter-rejected`). **Advanced** holds the expression as text, and editing
 it sets the conditions aside. The footer states an unknown count in words, never `0`. The
-contract for `fields` (a descriptor is plain data defining one export's fields and filter) is the `export-descriptor` skill (`references/descriptor-contract.md`).
+contract for `fields` (a descriptor is plain data defining one export's fields and filter) is the `EntityExport` type in `src/sidepanel/export/types.ts`.
 
 ## `EntityLink`
 

@@ -105,7 +105,7 @@ Exact truth ([claims.md](./claims.md)):
 - A row landing on a group's Members pane states the roster cost; Members walks
   (reads page after page to the end of) the whole roster.
 - No row implies that turning a rule off removes anyone: it removes nobody
-  (`.claude/skills/okta-api/references/groups-and-rules.md`). The rule page's
+  (Okta's group-rule API reference). The rule page's
   button reads "Preview impact"; the Home row says View.
 - No pronoun for a person: the panel reads none.
 
@@ -119,8 +119,8 @@ verb; and how buried it is today.
 
 ## Review
 
-`ui-reviewer` checks each changed row against its destination, and
-`docs-maintainer` checks the register against the list. The PR template's "Home's
+A reviewer checks each changed row against its destination and the register against
+the list. The PR template's "Home's
 feature list" section names the rows that changed, or why none did.
 
 ## What is checked

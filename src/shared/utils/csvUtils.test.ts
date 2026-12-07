@@ -1,7 +1,7 @@
 /**
  * Tests for csvUtils — the security-critical CSV builders used by every export.
  * These pin RFC-4180 quoting and the spreadsheet-formula-injection guard
- * (CLAUDE.md: "Escape all export output"), plus the date/filename helpers.
+ * (CONTRIBUTING.md: "Escape all export output"), plus the date/filename helpers.
  * Date-dependent helpers use fake timers so `new Date()` is deterministic.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
