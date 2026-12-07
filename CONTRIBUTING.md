@@ -68,6 +68,8 @@ merge.
 - Doc links resolve and the site manifest names every doc (`npm run lint:doc-links`)
 - Component size, raw hex, shared stories and doc length (`npm run lint:rules`)
 - The Storybook build, the user guide build, and the story browser tests
+- The pull request title, which must read `type(scope): description` (see
+  [Pull requests](#pull-requests))
 
 **Advisory.** These two run with `continue-on-error`, so they report and do not
 block:
@@ -254,9 +256,36 @@ The test is whether a reviewer would disagree with your approach once the code
 exists. If so, plan first. If the only possible disagreement is "you missed
 one", just send the change.
 
-When you open the pull request, fill in the template. It asks about Home's
-feature list, removed tests and the security surface because those are the rules
-above that reviewers check first.
+### Issues
+
+Work is tracked in [GitHub Issues](https://github.com/samdhenderson/Okta-Unbound/issues).
+Use the bug, feature or task template; each asks you to leave out org URLs, user
+data and tokens. Maintainers label every issue with a `type:`, an `area:` and a
+`priority:`, and put it in the milestone of the version it is planned for.
+
+### Pull requests
+
+`main` is protected. A change lands only by a pull request with CI green, and it
+is squash-merged, so history stays linear. Start the description with
+`Closes #123` for the issue it settles, or say in one line why there is none. Then
+fill in the rest of the template. It asks about Home's feature list, removed tests
+and the security surface because those are the rules above that reviewers check
+first.
+
+The pull request title becomes the commit subject on `main`, so it must read
+`type(scope): description`. The `pr-title` job in CI runs
+`scripts/check-pr-title.mjs` and fails a title that does not match:
+
+- **Type** is one of `feat`, `fix`, `docs`, `chore`, `refactor`, `perf`, `test`,
+  `ci` or `build`.
+- **Scope** is required: lower-case letters, digits and hyphens, such as `rules`
+  or `guide`.
+- **Description** starts with a lower-case letter, a digit or a backtick, has no
+  trailing period, and the whole title is at most 100 characters.
+
+For example, `feat(rules): edit a rule in place`. The type also labels the pull
+request, and the release notes group by that label. How releases are cut is in
+[docs/development.md](./docs/development.md#versioning-and-releases).
 
 ## Licensing of contributions
 
