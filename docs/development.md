@@ -111,27 +111,51 @@ runtime through `chrome.runtime.getManifest().version`. **Never hardcode a
 version.** While the major number is 0 the extension is a beta. That is a label
 on the release, and it is never part of the number.
 
-Between releases, `package.json` holds the last version released. To release:
+Between releases, `package.json` holds the last version released. Every release
+since 0.3.0 has an annotated tag `vX.Y.Z` and a GitHub release. The tags before
+0.12.0 were applied retroactively when the history was rewritten for publication;
+[CHANGELOG.md](../CHANGELOG.md) lists which of them reached the Chrome Web Store.
 
-1. On an up-to-date `main` with a clean tree, run `npm version minor` when the
-   release adds a feature, or `npm version patch` when it only fixes things. An
-   update that crosses a minor version opens the user guide for the admin, and
-   a patch opens nothing (`src/background/guideOnUpdate.ts`). The command updates `package.json` and
-   `package-lock.json`, commits, and creates the tag `vX.Y.Z`.
-2. Run `git push --follow-tags`.
+`main` is protected, so the version bump lands by pull request like any other
+change. To release:
+
+1. In a branch, run `npm version minor --no-git-tag-version` when the release adds
+   a feature, or `npm version patch --no-git-tag-version` when it only fixes things.
+   An update that crosses a minor version opens the user guide for the admin, and
+   a patch opens nothing (`src/background/guideOnUpdate.ts`). The command updates
+   `package.json` and `package-lock.json`. Open a pull request titled
+   `chore(release): X.Y.Z` and merge it.
+2. On the merged commit of an up-to-date `main`, create the tag and push it:
+   `git tag -a vX.Y.Z -m "vX.Y.Z"`, then `git push origin vX.Y.Z`.
 3. `release.yml` takes it from there. It refuses to continue unless the tag,
    `package.json` and the built `dist/manifest.json` name the same version
    (`scripts/check-version.mjs`). Then it zips the build and attaches it to a
-   GitHub release with notes generated from the merged pull requests. A 0.x
-   release is marked a prerelease.
+   GitHub release with notes generated from the merged pull requests, grouped by
+   their `type:` label (`.github/release.yml`). A 0.x release is marked a
+   prerelease.
 4. Download `okta-unbound-vX.Y.Z.zip` from that release and upload that file to
    the Chrome Web Store. Don't build a store zip by hand, because the release
    zip is the build the tag describes.
 
 The Chrome Web Store rejects a version that is not higher than the last one
-uploaded. [CHANGELOG.md](../CHANGELOG.md) lists the versions that reached the
-store before this process existed. CI runs the plain-number check on every pull
-request.
+uploaded. CI runs the plain-number check on every pull request.
+
+## Pull requests
+
+`main` is protected. A change lands only by a squash-merged pull request with CI
+green, so history stays linear and each commit on `main` is one pull request. The
+pull request title becomes the commit subject, so it must read
+`type(scope): description`; `scripts/check-pr-title.mjs` checks it in the `pr-title`
+job of `ci.yml`, and the `pr-label` job labels the pull request from the type for the
+release notes. The allowed types and the scope rules are in
+[CONTRIBUTING.md](../CONTRIBUTING.md#pull-requests).
+
+## Issues
+
+Work is tracked in GitHub Issues. Each issue carries a `type:` label (`type: bug`,
+`type: feature`, `type: chore`, `type: docs`, `type: refactor`), an `area:` label and a
+`priority:` label, and sits in the milestone of the version it is planned for. A pull
+request names the issue it closes (`Closes #123`) in its description.
 
 ## Conventions
 

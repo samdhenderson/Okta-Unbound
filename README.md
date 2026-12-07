@@ -392,7 +392,9 @@ deployed to GitHub Pages ([`deploy-pages.yml`](.github/workflows/deploy-pages.ym
 
 ## Contributing
 
-1. Branch from `main`; open a pull request.
+1. Find or open an [issue](https://github.com/samdhenderson/Okta-Unbound/issues), branch from
+   `main`, and open a pull request titled `type(scope): description` that names the issue it
+   closes.
 2. The hard CI gates above must pass before merge: format, lint (0 errors), type-check, the
    coverage gate, circular dependencies, control bytes, cited paths, doc links, and the Storybook
    builds and story tests.

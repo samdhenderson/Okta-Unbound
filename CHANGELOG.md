@@ -6,17 +6,19 @@ from the pull requests merged since the release before it. The process is in
 
 ## Before 0.12.0
 
-Versions before 0.12.0 were numbered by hand, and the number in the Chrome Web
-Store did not always have a matching tag in this repository. A tag with a
-`-beta.N` suffix built the plain number in front of the suffix.
+The tags up to `v0.11.1` were applied when the history was rewritten for publication
+in December 2026. Each marks the commit where that version's work was complete.
 
-| Version | Chrome Web Store                      | Tag that builds this number |
-| ------- | ------------------------------------- | --------------------------- |
-| 0.11.1  | Submitted, awaiting review (Dec 2026) | None                        |
-| 0.8.1   | Published                             | `v0.8.1`                    |
-| 0.7.0   | Published                             | `v0.7.0-beta.4`             |
-| 0.6.0   | Published                             | None                        |
-| 0.5.0   | Published                             | None                        |
-| 0.4.0   | Published                             | `v0.4.0-beta.1`             |
-
-The tag `v0.8.0-beta.5` was released on GitHub and never published to the store.
+| Version | Date       | Tag       | Chrome Web Store                           |
+| ------- | ---------- | --------- | ------------------------------------------ |
+| 0.11.1  | 2026-12-05 | `v0.11.1` | Submitted, awaiting review (December 2026) |
+| 0.11.0  | 2026-12-04 | `v0.11.0` | Not published                              |
+| 0.10.0  | 2026-10-26 | `v0.10.0` | Not published                              |
+| 0.9.0   | 2026-10-06 | `v0.9.0`  | Not published                              |
+| 0.8.1   | 2026-09-23 | `v0.8.1`  | Published                                  |
+| 0.8.0   | 2026-09-21 | `v0.8.0`  | Not published                              |
+| 0.7.0   | 2026-09-15 | `v0.7.0`  | Published                                  |
+| 0.6.0   | 2026-09-03 | `v0.6.0`  | Published                                  |
+| 0.5.0   | 2026-07-21 | `v0.5.0`  | Published                                  |
+| 0.4.0   | 2026-03-11 | `v0.4.0`  | Published                                  |
+| 0.3.0   | 2025-12-29 | `v0.3.0`  | Not published                              |
