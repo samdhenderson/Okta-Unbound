@@ -95,7 +95,7 @@ A gate is a check that must pass before a change merges.
   block: `npm run format:check`, `npm run lint` (0 errors required), `npm run type-check`,
   `npm run test:coverage` (thresholds in `vitest.config.ts`), `npm run knip:circular` (import cycles, modules that import each other in a loop),
   `npm run lint:control-chars`, `npm run lint:cited-paths`, `npm run lint:doc-links` and
-  `npm run lint:rules`. Two steps
+  `npm run lint:rules`, plus `npm run lint:agent-cites` (no tracked file names the optional agent files). Two steps
   are advisory (`continue-on-error: true`, so they report but never block a merge): `npm run knip` and `npm run knip:production`. The
   parallel `storybook` job blocks too: it runs `npm run build-storybook`, `npm run build-guide`
   and `npm run test:storybook`. The docs site deploys from `main` through `deploy-pages.yml`.
@@ -177,6 +177,7 @@ npm run knip:circular        # import cycles (madge)
 npm run lint:control-chars   # no raw control bytes
 npm run lint:cited-paths     # every path a doc cites still exists
 npm run lint:doc-links       # every doc link and anchor resolves; the manifest names every doc
+npm run lint:agent-cites     # no tracked file names the optional agent files
 ```
 
 ### Two configs, two questions

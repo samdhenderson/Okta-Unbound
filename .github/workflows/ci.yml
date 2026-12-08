@@ -90,6 +90,12 @@ jobs:
       - name: House rules
         run: npm run lint:rules
 
+      # The agent instruction files are optional and live on the `agents` branch.
+      # The repository has to stand without them, so no tracked file may name them
+      # (scripts/setup-agents.mjs, package.json, .gitignore and CONTRIBUTING.md excepted).
+      - name: No tracked file names the agent files
+        run: npm run lint:agent-cites
+
   # Component explorer build gate. Runs in parallel with `verify` (no
   # `needs:`), so it never delays the fast lint/type/test feedback. A broken or
   # mis-imported story fails the PR.
@@ -176,3 +182,41 @@ jobs:
             *) LABEL="type: chore" ;;
           esac
           gh pr edit "$PR_NUMBER" --add-label "$LABEL"
+
+  # The optional agent files on the `agents` branch cite paths on main, and
+  # scripts/setup-agents.mjs assembles them. This tells a PR that renames a cited
+  # path or changes the setup script that it broke them. Advisory: it never blocks.
+  # It runs the agents branch's own checks (code from this repository, not the PR)
+  # with the read-only token.
+  agents-drift:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch the agents branch
+        id: agents
+        run: |
+          if git ls-remote --exit-code --heads "https://github.com/${GITHUB_REPOSITORY}.git" agents > /dev/null; then
+            git fetch --no-tags --depth 1 "https://github.com/${GITHUB_REPOSITORY}.git" agents
+            git worktree add "$RUNNER_TEMP/agents-src" FETCH_HEAD
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "There is no agents branch yet; nothing to check."
+          fi
+
+      - uses: actions/setup-node@v4
+        if: steps.agents.outputs.present == 'true'
+        with:
+          node-version: 20
+
+      - name: Assemble both targets from the branch
+        if: steps.agents.outputs.present == 'true'
+        run: |
+          node scripts/setup-agents.mjs claude --from "$RUNNER_TEMP/agents-src" --out "$RUNNER_TEMP/out-claude" --yes
+          node scripts/setup-agents.mjs agents --from "$RUNNER_TEMP/agents-src" --out "$RUNNER_TEMP/out-agents" --yes
+
+      - name: The branch's checks against this commit
+        if: steps.agents.outputs.present == 'true'
+        working-directory: ${{ runner.temp }}/agents-src
+        run: node checks/run.mjs --main "$GITHUB_WORKSPACE"

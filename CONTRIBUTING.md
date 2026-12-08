@@ -24,6 +24,11 @@ open the side panel.
 The panel acts on whichever Okta org the open tab is signed in to, and its verbs
 write to that org.
 
+If you work with an AI coding agent, `npm run setup:claude` (Claude Code) or
+`npm run setup:agents` (tools that read AGENTS.md) installs the project's agent rules
+and skills from the `agents` branch. It is optional and writes only untracked files;
+read the hooks it shows you before you accept them.
+
 ## Commands
 
 Every name below is a script in `package.json`.
@@ -44,6 +49,7 @@ Every name below is a script in `package.json`.
 | `npm run lint:cited-paths` | Check that every path cited in the docs still exists                               |
 | `npm run lint:doc-links`   | Check every doc link and anchor, and that the manifest names every doc             |
 | `npm run lint:rules`       | Component size, raw hex colours, a story beside every shared component, doc length |
+| `npm run lint:agent-cites` | No tracked file names the optional agent files (see Setup)                         |
 
 The commit hook (`.husky/pre-commit`) runs `lint-staged`. On staged `.ts` and
 `.tsx` files that means ESLint with `--fix`, Prettier, and the unit tests related
@@ -67,6 +73,7 @@ merge.
 - Cited paths resolve (`npm run lint:cited-paths`)
 - Doc links resolve and the site manifest names every doc (`npm run lint:doc-links`)
 - Component size, raw hex, shared stories and doc length (`npm run lint:rules`)
+- No tracked file names the optional agent files (`npm run lint:agent-cites`)
 - The Storybook build, the user guide build, and the story browser tests
 - The pull request title, which must read `type(scope): description` (see
   [Pull requests](#pull-requests))
