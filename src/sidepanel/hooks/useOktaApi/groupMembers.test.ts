@@ -59,8 +59,8 @@ describe('getAllGroupMembers boundary validation', () => {
 
 /**
  * The member listing asks Okta for its own per-member rule attribution via the
- * private `expand=group-rules` parameter — the same one the admin console uses.
- * It rides along on a request the app already makes, so it costs nothing; the
+ * documented `expand=group-rules` parameter. It rides along on a request the
+ * app already makes, so it costs nothing; the
  * only subtlety is that Okta does NOT echo it into its `rel="next"` link, so it
  * has to be re-applied on every later page or attribution would be exact for the
  * first 200 members and inferred for everyone after them.

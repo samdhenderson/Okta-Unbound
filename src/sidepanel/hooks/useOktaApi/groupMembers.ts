@@ -180,10 +180,9 @@ export function createGroupMemberOperations(
    * `shared/membership/memberRuleAttribution`.
    * @remarks Emits per-page `onResult` progress. Throws on the first failed page.
    *
-   * Requests `expand=group-rules`, the private parameter the Okta admin console
-   * uses for its own "assigned by rule" column. It rides on the listing this
-   * method already issues, so attribution costs **no extra requests**, pinned by
-   * `useGroupSource.requestCount.test.ts`.
+   * Requests `expand=group-rules`, a documented parameter of the member listing.
+   * It rides on the listing this method already issues, so attribution costs
+   * **no extra requests**, pinned by `useGroupSource.requestCount.test.ts`.
    *
    * `options.onPage` receives every member read so far, as a new array, after each
    * page: a prefix of the roster for a list to paint, never the roster. It costs

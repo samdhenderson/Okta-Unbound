@@ -295,8 +295,8 @@ describe('fetchAllPages', () => {
     expect(calls).toEqual([`before:1`, `request:${page1Url}`, `before:2`, `request:${page2Url}`]);
   });
 
-  // Okta drops the admin console's private `expand=group-rules` from its
-  // rel="next" link, so page 2+ would arrive without the embed.
+  // Okta drops `expand=group-rules` from its rel="next" link, so page 2+
+  // would arrive without the embed.
   // `preserveParams` re-applies it, opt-in so every other call site keeps
   // issuing byte-identical URLs.
   describe('preserveParams', () => {
