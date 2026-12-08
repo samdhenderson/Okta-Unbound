@@ -30,6 +30,7 @@
  */
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { MODAL_LAYER_ID } from './components/shared/Modal';
+import { OverlayScrollbar } from './components/shared';
 import PanelTopChrome from './components/panelTop/PanelTopChrome';
 import { useLaunchpad } from './components/panelTop/useLaunchpad';
 import { useCommandPalette } from './hooks/useCommandPalette';
@@ -39,6 +40,7 @@ import { type TabType } from './tabs';
 import ActivityBar from './components/ActivityBar';
 import { AppTabs } from './app/AppTabs';
 import { useAppNavigation } from './app/useAppNavigation';
+import { scrollRootInsets } from './app/scrollInsets';
 import { useGroupContext } from './hooks/useGroupContext';
 import { useOktaPageContext } from './hooks/useOktaPageContext';
 import { useSessionRecheck } from './hooks/useSessionRecheck';
@@ -230,8 +232,9 @@ const App: React.FC = () => {
           left, fed by the address above and armed by a gesture inside the shell. */}
               <PanelHistoryProvider onNavigate={nav.showSection}>
                 {/* The shell does not scroll: it is a full-height flex column holding the
-          top chrome and, below it, the one scroller. The scrollbar therefore starts
-          where the content does, rather than claiming ~15px beside the panel top. */}
+          top chrome and, below it, the one scroller. The scroller draws its own
+          overlay scrollbar, so it is as wide as the panel top and a docked strip
+          meets the panel top's edges (docs/page-shell.md). */}
                 {
                   // `data-intro` reaches the rungs' facts rows (`.intro-reveal`), which
                   // fade in at the intro's reveal with the panel top's address.
@@ -304,6 +307,7 @@ const App: React.FC = () => {
 
                       <ActivityBar />
                     </div>
+                    <OverlayScrollbar scrollerRef={scrollRootRef} insets={scrollRootInsets} />
                   </div>
                 }
               </PanelHistoryProvider>

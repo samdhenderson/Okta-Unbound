@@ -11,7 +11,9 @@ import type { ActionDescriptor } from '../actionBarTypes';
 /* `.disclose` animates `grid-template-rows` between 0fr and 1fr, so the height
    animates with no JS measurement. Its direct child is the clipping row; padding
    and separator live one level further in so they are clipped rather than holding
-   the row open at 0fr.
+   the row open at 0fr. The padding is the band's `--dock-pad` and the wrapper is a
+   `.dock-reach`, so docked, the tier's controls travel to the column's edge with the
+   verbs above them.
 
    Rendered unconditionally, even with nothing to disclose: a region that appears
    only once it has content materialises under the pointer that just ticked a
@@ -33,7 +35,7 @@ export const DisclosureTier: React.FC<{
     inert={!open || !hasTier || undefined}
   >
     <div>
-      <div className="space-y-3 border-t border-neutral-200 px-2.5 py-3">
+      <div className="dock-reach space-y-3 border-t border-neutral-200 px-(--dock-pad) py-3">
         {overflowed.length > 0 && (
           <div className="flex flex-wrap items-center gap-2">
             {overflowed.map((action) => (

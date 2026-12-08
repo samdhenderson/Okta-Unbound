@@ -34,6 +34,19 @@ const HAND_DIALOG = {
   message:
     'Use the shared Modal, Popover or AnchoredPanel, which carry the dialog contract. See docs/ux-guidelines.md.',
 };
+// A rung's strip goes in `Rung`'s `strip` slot, the one place it can dock, and the
+// shared `ActionBar` is only ever rendered by an `<Entity>ActionBar` wrapper.
+const STRIP_OUTSIDE_RUNG = {
+  selector:
+    "JSXElement[openingElement.name.name=/^[A-Z]\\w+ActionBar$/]:matches(:not(JSXAttribute[name.name='strip'] JSXElement), :matches(JSXElement, JSXFragment) > JSXElement)",
+  message:
+    "An <Entity>ActionBar is a rung's strip: pass it as <Rung strip={…}>, the only place it docks and keeps the band's spacing.",
+};
+const RAW_ACTION_BAR = {
+  selector: "JSXOpeningElement[name.name='ActionBar']",
+  message:
+    'Render the shared ActionBar only from an <Entity>ActionBar wrapper (a *ActionBar.tsx file), and put that wrapper in <Rung strip={…}>.',
+};
 const restrict = (...selectors) => ({ 'no-restricted-syntax': ['error', ...selectors] });
 
 export default [
@@ -159,6 +172,25 @@ export default [
     files: ['src/**/*.tsx'],
     ignores: ['src/sidepanel/components/shared/**', '**/*.test.tsx', '**/*.stories.tsx'],
     rules: restrict(SCHEDULER_BYPASS, FAN_OUT, RAW_CONTROL, HAND_DIALOG),
+  },
+  // The side panel's rungs take their strip through `Rung`, and only an
+  // `<Entity>ActionBar` wrapper renders the shared `ActionBar`.
+  {
+    files: ['src/sidepanel/**/*.tsx'],
+    ignores: ['src/sidepanel/components/shared/**', '**/*.test.tsx', '**/*.stories.tsx'],
+    rules: restrict(
+      SCHEDULER_BYPASS,
+      FAN_OUT,
+      RAW_CONTROL,
+      HAND_DIALOG,
+      STRIP_OUTSIDE_RUNG,
+      RAW_ACTION_BAR,
+    ),
+  },
+  {
+    files: ['src/sidepanel/**/*ActionBar.tsx'],
+    ignores: ['src/sidepanel/components/shared/**', '**/*.test.tsx', '**/*.stories.tsx'],
+    rules: restrict(SCHEDULER_BYPASS, FAN_OUT, RAW_CONTROL, HAND_DIALOG, STRIP_OUTSIDE_RUNG),
   },
   // Grandfathered holders of raw `chrome.tabs.sendMessage` (see the guard above).
   // Sanctioned (keeps raw access): apiScheduler.ts (the rate-limited path's own

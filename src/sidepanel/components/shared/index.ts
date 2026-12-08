@@ -39,6 +39,7 @@ export { default as ProportionRow } from './ProportionRow';
 export { default as ChoiceCard } from './ChoiceCard';
 export { default as DisclosureRow } from './DisclosureRow';
 export { default as ActionBar } from './ActionBar';
+export { default as Rung } from './Rung';
 export { default as Badge } from './Badge';
 export { default as EntityIdentity } from './EntityIdentity';
 export { default as EntityLink } from './EntityLink';
@@ -58,6 +59,8 @@ export { default as BulkTargetList } from './BulkTargetList';
 export { default as SelectModeScope } from './SelectModeScope';
 export { useSelectMode, useSelectModeScope } from './selectMode';
 export { default as ScrollableList } from './ScrollableList';
+export { default as OverlayScrollbar } from './OverlayScrollbar';
+export type { OverlayScrollbarProps, ScrollInsets } from './OverlayScrollbar';
 export { default as SearchDropdown } from './SearchDropdown';
 export { default as Popover } from './Popover';
 export { default as AnchoredPanel } from './AnchoredPanel';
@@ -97,6 +100,7 @@ export type {
 export type { AlertMessageData, AlertAction } from './AlertMessage';
 export type { ReadFailureAlertProps } from './ReadFailureAlert';
 export type { DetailSectionProps } from './DetailSection';
+export type { RungProps } from './Rung';
 export type { InsightCardProps } from './InsightCard';
 export type { SpreadBarProps, SpreadBarSegment } from './SpreadBar';
 export type {

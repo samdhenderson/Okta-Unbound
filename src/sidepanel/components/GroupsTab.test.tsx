@@ -416,11 +416,11 @@ function seedPushEnrichment(groups: Record<string, any>[]) {
 /**
  * The group rows currently in the list, in render order. Keyed off each row's
  * select-checkbox rather than its heading, so an EmptyState heading is never
- * mistaken for a group.
+ * mistaken for a group. `hidden` includes a list hidden behind a pushed rung.
  */
-function renderedGroupNames() {
+function renderedGroupNames({ hidden = false }: { hidden?: boolean } = {}) {
   return screen
-    .queryAllByRole('checkbox')
+    .queryAllByRole('checkbox', { hidden })
     .map((c) => c.getAttribute('aria-label') ?? '')
     .filter((l) => l.startsWith('Select '))
     .map((l) => l.slice('Select '.length));
@@ -1956,8 +1956,9 @@ describe('a group deep link', () => {
       />,
     );
 
-    // The list loaded itself (no manual click) and the target appears...
-    await waitFor(() => expect(renderedGroupNames()).toContain('Engineering'));
+    // The list loaded itself (no manual click) and the target appears. The detail
+    // opens the moment it does, hiding the list, so the rows are read hidden...
+    await waitFor(() => expect(renderedGroupNames({ hidden: true })).toContain('Engineering'));
     // Exactly one walk, not one per render — the deep-link must not re-ask.
     expect(walkCalls.filter((e) => GROUPS_LIST_RE.test(e))).toHaveLength(1);
     // ...and its detail rung opened once it arrived.

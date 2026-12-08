@@ -17,7 +17,7 @@
  * @see docs/page-shell.md
  */
 import React from 'react';
-import { DetailSection } from '../shared';
+import { DetailSection, Rung } from '../shared';
 import PolicyActionBar from './PolicyActionBar';
 import PolicyRulesList from './PolicyRulesList';
 import { useCustomExpressionSchema } from './customExpressionSchema';
@@ -60,8 +60,10 @@ const PolicyDetailView: React.FC<PolicyDetailViewProps> = ({ policy, loadRules, 
   const expressionSchema = useCustomExpressionSchema(showsExpression);
 
   return (
-    <div className="space-y-(--sp-rung)" data-testid="policy-detail-view">
-      <PolicyActionBar policyName={policy.name ?? policy.id} />
+    <Rung
+      data-testid="policy-detail-view"
+      strip={<PolicyActionBar policyName={policy.name ?? policy.id} />}
+    >
       {/* Admin-written prose: the header's fact cells would truncate it. */}
       {policy.description && (
         <DetailSection title="About">
@@ -81,7 +83,7 @@ const PolicyDetailView: React.FC<PolicyDetailViewProps> = ({ policy, loadRules, 
           policyKind={extractAccessPolicyKind(policy._embedded)}
         />
       </DetailSection>
-    </div>
+    </Rung>
   );
 };
 

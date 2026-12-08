@@ -21,6 +21,9 @@
  * - **The docked verbs line up with the page** — the leftmost leading control
  *   and the rightmost trailing one sit on `PageHeader`'s content edges, which
  *   are the column's edges where the list rows sit (`docs/action-bars.md`, The band).
+ * - **…and with the panel top** — the rightmost docked control ends where the
+ *   Menu button does. A native scrollbar on the scroll root narrows the scroller
+ *   and breaks this, which is why the root draws its own (`docs/page-shell.md`).
  * - **Reduced motion moves nothing** — one page re-checked with
  *   `prefers-reduced-motion: reduce`: the verbs stay at their resting place.
  *
@@ -83,8 +86,11 @@ function measure() {
   );
   const bandRect = band.getBoundingClientRect();
   out.band = [bandRect.left, bandRect.right];
+  // Below the scroller's top edge while pinned; above it once a trapped strip scrolls away.
+  out.onScreen = bandRect.bottom > (root?.getBoundingClientRect().top ?? 0);
   out.lead = leading.length ? Math.min(...leading.map(({ r }) => r.left)) : null;
   out.trail = trailing.length ? Math.max(...trailing.map(({ r }) => r.right)) : null;
+  out.menu = document.querySelector('button[aria-label="Menu"]')?.getBoundingClientRect().right;
   const scope = band.closest('[data-header-scope]') ?? document;
   const header = [...scope.querySelectorAll('.intro-reveal')].find(shown);
   if (header) {
@@ -188,6 +194,12 @@ function judge(where, rest, docked) {
     blind.push(`${where}: the strip never docked (progress ${docked.progress})`);
     return;
   }
+  // A strip wrapped in a box its list is not in reaches full merge and then scrolls
+  // away with the wrapper: the timeline finished, the strip never pinned.
+  if (!docked.onScreen) {
+    violations.push(`${where} docked: the strip scrolled away instead of pinning under the header`);
+    return;
+  }
   // Read at rest: pinned, the header folds the region whose padding is measured.
   const header = rest.header;
   if (!header) {
@@ -204,6 +216,11 @@ function judge(where, rest, docked) {
       `${where} docked: last control ends at ${docked.trail}, the header's edge at ${header[1]}`,
     );
   }
+  if (docked.trail !== null && !near(docked.trail, docked.menu)) {
+    violations.push(
+      `${where} docked: last control ends at ${docked.trail}, the Menu button at ${docked.menu}`,
+    );
+  }
 }
 
 async function dock(page) {
@@ -216,10 +233,10 @@ async function dock(page) {
 }
 
 /**
- * Load the stage with a classic scrollbar on the app's scroller, as Chrome's side
- * panel has. Playwright hides scrollbars by default and macOS draws overlay ones,
- * and either way the scroller's right edge would sit 15px further out than it does
- * in the panel — the edge a trailing verb is checked against.
+ * Load the stage with a classic scrollbar styled onto the app's scroller, as
+ * Chrome's side panel has. The root hides its native scrollbar
+ * (`scrollbar-width: none`, which overrides this), so the scroller must keep its
+ * full width anyway; were it ever to show one, the Menu check above fails.
  */
 async function open(page) {
   page.setDefaultTimeout(10_000);

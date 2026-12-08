@@ -19,6 +19,12 @@ Menu button. Row two is `[Okta context] … [Selection] [Refresh]`, every item 3
 - **One root scroller**, the `flex-1 min-h-0 overflow-y-auto` div in `App`. No tab shadows
   it with a scroll box of its own; inner list scrollers use `.scrollable-list`. `min-h-0` is required: a flex item's default `min-height: auto`
   grows past the shell instead of scrolling.
+- **The scroll root draws its own scrollbar** (`OverlayScrollbar`, mounted in `App`). A
+  native one, where the platform draws classic scrollbars, would take 15px out of the scroller and leave a docked strip short of the panel
+  top's Menu button. The thumb's track runs below the pinned header and strip and above the
+  activity bar ([ADR-0034](./adr/0034-the-scroll-root-draws-its-own-scrollbar.md)).
+- **`PageHeader` closes on a 1px `neutral-200` rule**, the strip's border. A docked strip paints
+  over it, so a merged header and strip close on the strip's bottom border alone.
 - **The scroll root carries `overflow-anchor: none`.** Without it, Chrome's scroll anchoring
   un-pins the collapsing `PageHeader` and the panel grows and shrinks in a loop.
 - **The scroll root carries `overscroll-behavior-y: none`**, so a trackpad bounce cannot
@@ -153,8 +159,9 @@ Collections (ADR-0027).
 ## Sub-navigation is a view stack, not a router
 
 A tab shell instantiates one `useViewStack` (contract in the hook's header comment), which
-remembers where you are: drilling in pushes a view and Back pops it. A rung
-must follow these rules.
+remembers where you are: drilling in pushes a view and Back pops it. Every rung with a strip
+is a `Rung` (`components/shared/Rung.tsx`): its strip first, its body after, hidden rather than
+unmounted behind a pushed view. A rung must follow these rules.
 
 - **One `PageHeader` stays mounted per tab.** A pushed view never renders its own header; it
   feeds the existing one through `onBack`, `trail` and `descriptor`. Pass the whole `trail`

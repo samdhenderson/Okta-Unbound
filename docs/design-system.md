@@ -110,10 +110,10 @@ class tightens at 360px and loosens at 720px with no prop or second code path:
 
 `--sp-toolbar` sits strictly between `--sp-rung` and `--sp-inline` at every density (how tight the
 spacing is: 12px at default and comfortable, 8px at compact). It spaces the stacked pieces of a tab's
-toolbar cluster (the action bar of verbs under a page header,
-the disclosed filter panel and the alert in `AppsTab`, `GroupsTab` and `AuthPoliciesTab`) and separates
-`ListCountRow` from the list below it. The Rules list (`RulesListRung`) is not converted: its action bar
-must stay a direct child of the rung (the list screen) so `sticky` (held in place while content scrolls) and the `.dock-sentinel` timeline keep working.
+toolbar cluster (the disclosed filter panel and the alerts under a list's action bar) and separates
+`ListCountRow` from the list below it. The action bar itself never sits in that cluster: it is the
+rung's `strip`, a direct child of the screen's `Rung`, so `sticky` (held in place while
+content scrolls) and the `.dock-sentinel` timeline keep working.
 
 `--sp-gutter` covers both axes, so a tab root is `px-(--sp-gutter) py-(--sp-gutter)`. There is no
 separate vertical role: `gutter` and `card` resolve to the same value at every density.

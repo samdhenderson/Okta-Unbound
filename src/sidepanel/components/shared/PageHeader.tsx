@@ -16,7 +16,8 @@
  *   {@link sidepanel/contexts/PanelAddressContext.usePublishAddress}, which is what the address
  *   bar renders. Without a provider that is a no-op.
  * - Sticky, it pins to the top of the scroller, collapses, and publishes its measured height as
- *   `--header-h` for the action strip to dock under.
+ *   `--header-h` for the action strip to dock under. Its bottom border is counted in it, and a
+ *   docked strip covers that border with its own.
  * - While pinned it floors its tab's panel
  *   ({@link sidepanel/hooks/usePinFloor.usePinFloor}), so the collapse can never shorten the
  *   page back above the line it pinned at.
@@ -189,7 +190,14 @@ const PageHeader: React.FC<PageHeaderProps> = ({
         sticks to, the header is pinned. See `useStuck`.
       */}
       {sticky && <div ref={sentinelRef} aria-hidden="true" className="h-0" />}
-      <div ref={headerRef} className={`bg-white ${sticky ? 'sticky top-0 z-20' : ''}`}>
+      {/*
+        The bottom border is the strip's: same width, same colour. A docked strip paints over
+        it (`.dock-band` in tailwind.css), so a merged header and strip close on one rule.
+      */}
+      <div
+        ref={headerRef}
+        className={`border-b border-neutral-200 bg-white ${sticky ? 'sticky top-0 z-20' : ''}`}
+      >
         {/*
           `.intro-reveal`: during the first-run intro the facts row waits hidden and
           fades in two steps after the panel top's address (`--i: 2`). Inert at rest.

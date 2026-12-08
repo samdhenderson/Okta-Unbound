@@ -19,7 +19,7 @@
  *   `tailwind.css` derives from the measured bleed. The classes here only say which way each
  *   piece goes: `.dock-row` (leading items move toward the start), `.dock-trail` and
  *   `.dock-row-end` (**More** and the register move toward the end), and `.dock-reach` (the
- *   full-width sub-row widens). Every row's inline padding is `--dock-pad`, the variable the
+ *   full-width sub-row and the open tier widen). Every row's inline padding is `--dock-pad`, the variable the
  *   travel is computed from, so the two cannot drift.
  * - Sticky, the band publishes its measured height as `--strip-h` on its tab's
  *   `[data-header-scope]`, the way `PageHeader` publishes `--header-h`, so a row can be scrolled
@@ -38,7 +38,7 @@
  *
  * @see docs/action-bars.md
  */
-import React, { useCallback, useId, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import Button from './Button';
 import { useActionOverflow } from './useActionOverflow';
 import { usePublishedHeight } from '../../hooks/usePublishedHeight';
@@ -56,12 +56,22 @@ import { useActionBarSelectionSwap } from './useActionBarSelectionSwap';
 import { MeasureProbe } from './actionBar/MeasureProbe';
 import { RegisterRow } from './actionBar/RegisterRow';
 import { DisclosureTier } from './actionBar/DisclosureTier';
+import { createLogger } from '../../../shared/utils/logger';
 
 export type { ActionDescriptor, ActionPriority, ActionSelectionBar };
 export type { ActionBarProps, ActionRegister } from './actionBarProps';
 
 /** The strip's one descriptor-to-button renderer; see `ActionBarAction`. */
 const Action = ActionBarAction;
+
+/**
+ * The band's one vertical rhythm. Every row ends 12px above whatever follows it and
+ * the first row starts 12px below the border, so a band reads 12 · 12 · 12 whichever
+ * rows a caller fills. Rows never pick their own vertical padding.
+ */
+const rowPadding = (first: boolean): string => (first ? 'py-3' : 'pb-3');
+
+const log = createLogger('ActionBar');
 
 /**
  * The sticky strip of page-level actions, rendered beneath the header and above
@@ -90,7 +100,6 @@ const ActionBar: React.FC<ActionBarProps> = ({
   defaultTierOpen = false,
   onTierOpenChange,
   selectionBar,
-  className = '',
   testId,
 }) => {
   const tierId = useId();
@@ -122,6 +131,18 @@ const ActionBar: React.FC<ActionBarProps> = ({
    * out of flow, so it costs no `gap-2` step and does not move the wrap point.
    */
   const registerAnchorRef = useRef<HTMLElement | null>(null);
+
+  // A sticky strip docks only as the first child of the box its list is in, which
+  // is what `Rung` renders. Anything else scrolls away with its wrapper. Unit tests
+  // render wrappers alone on purpose; ESLint guards placement there.
+  useEffect(() => {
+    if (!import.meta.env.DEV || import.meta.env.MODE === 'test' || !sticky) return;
+    const host = sentinelRef.current?.parentElement;
+    if (host && !host.hasAttribute('data-rung')) {
+      // The test id, never the label: a label can carry a person's name.
+      log.warn(`${testId ?? 'A strip'} is sticky but not a Rung's strip, so it cannot dock.`);
+    }
+  }, [sticky, testId]);
 
   const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultTierOpen);
   // The page's tier is closed while the selection bar shows: its verbs act on the
@@ -194,7 +215,8 @@ const ActionBar: React.FC<ActionBarProps> = ({
     loaded is not `0`. The rows below take the top padding back when it goes.
   */
   const hasActionRow = inBarActions.length > 0 || hasTier || selectionBar !== undefined;
-  const topPadding = hasActionRow ? '' : 'pt-3';
+  // A register whose verbs all overflowed, or that has none yet, draws no row.
+  const hasRegisterRow = registerInBar.length > 0;
 
   const pageRowContent = (
     <>
@@ -251,7 +273,6 @@ const ActionBar: React.FC<ActionBarProps> = ({
             'sticky top-[var(--header-h,0px)] z-30'
           : ''
       }
-      ${className}
     `
         .trim()
         .replace(/\s+/g, ' ')}
@@ -265,7 +286,10 @@ const ActionBar: React.FC<ActionBarProps> = ({
             crossfading in place (`.bar-swap` in `tailwind.css`). The padding is
             on the cell, so the fit pass reads the same budget it always did.
           */
-          <div className="bar-swap px-(--dock-pad) py-3" data-selecting={selecting}>
+          <div
+            className={`bar-swap px-(--dock-pad) ${rowPadding(true)}`}
+            data-selecting={selecting}
+          >
             <div
               ref={(node) => {
                 rowRef.current = node;
@@ -293,16 +317,15 @@ const ActionBar: React.FC<ActionBarProps> = ({
         ) : (
           <div
             ref={rowRef}
-            className="dock-row flex flex-wrap items-center gap-2 px-(--dock-pad) py-3"
+            className={`dock-row flex flex-wrap items-center gap-2 px-(--dock-pad) ${rowPadding(true)}`}
           >
             {pageRowContent}
           </div>
         ))}
 
       {subRow !== undefined && (
-        /* Same padding as the row above and no rule between them: a hairline
-           here would read as the tier opening. */
-        <div className={`dock-reach px-(--dock-pad) pb-2 ${topPadding}`.trim()}>{subRow}</div>
+        /* No rule above it: a hairline here would read as the tier opening. */
+        <div className={`dock-reach px-(--dock-pad) ${rowPadding(!hasActionRow)}`}>{subRow}</div>
       )}
 
       {register !== undefined && (
@@ -311,7 +334,7 @@ const ActionBar: React.FC<ActionBarProps> = ({
           anchorRef={registerAnchorRef}
           actions={registerInBar}
           compact={registerFit.compact}
-          topPadding={subRow === undefined ? topPadding : ''}
+          padding={hasRegisterRow ? rowPadding(!hasActionRow && subRow === undefined) : ''}
         />
       )}
 

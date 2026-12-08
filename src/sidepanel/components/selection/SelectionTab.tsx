@@ -29,7 +29,7 @@
  * @see docs/selection-verbs.md
  */
 import React, { useCallback, useMemo, useState } from 'react';
-import { PageHeader, Tabs, type TabItem } from '../shared';
+import { PageHeader, Rung, Tabs, type TabItem } from '../shared';
 import { useSelection } from '../../selection/useSelection';
 import { useCollections } from '../../selection/useCollections';
 import { useOktaApi } from '../../hooks/useOktaApi';
@@ -169,17 +169,20 @@ const SelectionTab: React.FC<SelectionTabProps> = ({
         isActive={isActive}
       />
 
-      <SelectionActionBar
-        total={total}
-        hasCollections={collections.length > 0}
-        query={query}
-        onQueryChange={setQuery}
-        onSaveCollection={() => setSaveOpen(true)}
-        onClearAll={clearAll}
-        sticky={isActive}
-      />
-
-      <div className="max-w-7xl mx-auto px-(--sp-gutter) py-(--sp-gutter)">
+      <Rung
+        layout="bleed"
+        strip={
+          <SelectionActionBar
+            total={total}
+            hasCollections={collections.length > 0}
+            query={query}
+            onQueryChange={setQuery}
+            onSaveCollection={() => setSaveOpen(true)}
+            onClearAll={clearAll}
+            sticky={isActive}
+          />
+        }
+      >
         <Tabs
           tabs={tabs}
           activeKey={pane}
@@ -223,7 +226,7 @@ const SelectionTab: React.FC<SelectionTabProps> = ({
             />
           </div>
         </div>
-      </div>
+      </Rung>
 
       <VerbRunner run={run} basket={basket} />
 

@@ -247,7 +247,8 @@ describe('AuthPoliciesTab', () => {
 
     const forbidden =
       /activate|deactivate|delete|remove|edit|create|save|disable|enable|add rule|new policy/i;
-    for (const control of screen.getAllByRole('button')) {
+    // `hidden: true`: anywhere includes the list rung hidden behind the detail.
+    for (const control of screen.getAllByRole('button', { hidden: true })) {
       const label = `${control.textContent ?? ''} ${control.getAttribute('aria-label') ?? ''}`;
       expect(label).not.toMatch(forbidden);
     }

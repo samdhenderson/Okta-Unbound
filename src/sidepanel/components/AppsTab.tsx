@@ -20,7 +20,7 @@
  *   tab's `error` banner, the channel a load failure already uses.
  */
 import React, { useCallback, useMemo, useState } from 'react';
-import { AlertMessage, PageHeader, ReadFailureAlert } from './shared';
+import { AlertMessage, PageHeader, ReadFailureAlert, Rung } from './shared';
 import type { ReadFailure } from '../../shared/readFailure';
 import AppsToolbar from './apps/AppsToolbar';
 import AppsFilterPanel, { countDisclosedAppAxes } from './apps/AppsFilterPanel';
@@ -235,6 +235,9 @@ const AppsTab: React.FC<AppsTabProps> = ({
   useRefreshSubject('the apps list', reloadApps, isActive);
   useReloadAfterSignIn(loadFailure, reloadApps, isActive);
 
+  const showLoadFailure = Boolean(loadFailure && loadFailure !== dismissedFailure);
+  const hasToolbarZone = showFilters || showLoadFailure || Boolean(error && !loadFailure);
+
   return (
     <div className="tab-content active" style={{ fontFamily: 'var(--font-primary)', padding: 0 }}>
       {/* One header for the whole tab; its contents swap as the rung is pushed and
@@ -258,18 +261,13 @@ const AppsTab: React.FC<AppsTabProps> = ({
             Rules and Policies lists do, so the rows take the whole rung rather
             than a viewport-derived slice of it. Hidden, never unmounted, while a
             rung is pushed. */}
-        <div
-          className={
-            nav.isRoot
-              ? `flex flex-col gap-(--sp-rung) ${nav.transition === 'pop' ? 'animate-pop-in' : ''}`
-              : 'hidden'
-          }
-        >
-          <div className="space-y-(--sp-toolbar)">
-            {/* The rung's strip: no page verbs (the tab is read-only — see the
-                strip's own enumeration) and no selection register (the
-                furniture rides the list panel's count row), so the band is the
-                search row and nothing else. */}
+        <Rung
+          hidden={!nav.isRoot}
+          enter={nav.transition === 'pop' ? 'pop' : null}
+          // No page verbs (the tab is read-only — see the strip's own enumeration)
+          // and no selection register (the furniture rides the list panel's count
+          // row), so the band is the search row and nothing else.
+          strip={
             <AppsListActionBar
               search={
                 <AppsToolbar
@@ -286,41 +284,46 @@ const AppsTab: React.FC<AppsTabProps> = ({
                 />
               }
             />
+          }
+        >
+          {/* The toolbar zone: the panel the band's `FilterToggle` discloses,
+              rendered as a sibling below the band rather than inside the strip's
+              tier, so it cannot outlive the control that closes it. Rendered only
+              with something in it, so an empty zone adds no gap. */}
+          {hasToolbarZone && (
+            <div className="space-y-(--sp-toolbar)">
+              {showFilters && (
+                <AppsFilterPanel
+                  statusFilter={statusFilter}
+                  onStatusFilterChange={setStatusFilter}
+                  groupsFilter={groupsFilter}
+                  onGroupsFilterChange={setGroupsFilter}
+                  sortBy={sortBy}
+                  sortDesc={sortDesc}
+                  onToggleSort={handleToggleSort}
+                  activeFilterCount={activeFilterCount}
+                  onClearFilters={handleClearFilters}
+                />
+              )}
 
-            {/* The toolbar zone: the panel the band's `FilterToggle` discloses,
-                rendered as a sibling below the band rather than inside the strip's
-                tier, so it cannot outlive the control that closes it. */}
-            {showFilters && (
-              <AppsFilterPanel
-                statusFilter={statusFilter}
-                onStatusFilterChange={setStatusFilter}
-                groupsFilter={groupsFilter}
-                onGroupsFilterChange={setGroupsFilter}
-                sortBy={sortBy}
-                sortDesc={sortDesc}
-                onToggleSort={handleToggleSort}
-                activeFilterCount={activeFilterCount}
-                onClearFilters={handleClearFilters}
-              />
-            )}
-
-            {loadFailure && loadFailure !== dismissedFailure && (
-              <ReadFailureAlert
-                subject="The apps did not load."
-                failure={loadFailure}
-                onRetry={reloadApps}
-                onDismiss={() => setDismissedFailure(loadFailure)}
-              />
-            )}
-            {/* A failed load renders above from its reason code; the message that came
+              {loadFailure && showLoadFailure && (
+                <ReadFailureAlert
+                  subject="The apps did not load."
+                  failure={loadFailure}
+                  onRetry={reloadApps}
+                  onDismiss={() => setDismissedFailure(loadFailure)}
+                />
+              )}
+              {/* A failed load renders above from its reason code; the message that came
                  with it can be Okta's own text, so it is not shown beside it. */}
-            {error && !loadFailure && (
-              <AlertMessage
-                message={{ text: error, type: 'danger' }}
-                onDismiss={() => setError(null)}
-              />
-            )}
-          </div>
+              {error && !loadFailure && (
+                <AlertMessage
+                  message={{ text: error, type: 'danger' }}
+                  onDismiss={() => setError(null)}
+                />
+              )}
+            </div>
+          )}
 
           {/* The skeleton stands in for rows that do not exist yet, never for stored
               ones — the sync it waits on answers only once the whole org has walked. */}
@@ -343,7 +346,7 @@ const AppsTab: React.FC<AppsTabProps> = ({
               onDeselectShown: handleDeselectShown,
             }}
           />
-        </div>
+        </Rung>
 
         {/* The pushed rung — a sibling of the list, never a replacement for it. */}
         {detailApp && (

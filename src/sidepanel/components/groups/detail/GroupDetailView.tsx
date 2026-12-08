@@ -43,6 +43,7 @@ import { useRuleGroupNames } from './groupDetailView/useRuleGroupNames';
 import { useGroupCohortVerb } from './useGroupCohortVerb';
 import { useGroupSelectionActions } from './useGroupSelectionActions';
 import GroupActionBar from './GroupActionBar';
+import Rung from '../../shared/Rung';
 import GroupUserCheckSection from './GroupUserCheckSection';
 import { useGroupUserCheck } from '../../../hooks/useGroupUserCheck';
 import { useGroupSource } from '../../../hooks/useGroupSource';
@@ -272,29 +273,32 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
     // once and controlled by `addMember.isOpen` rather than sitting inside the
     // stack's vertical rhythm.
     <>
-      <div className="space-y-(--sp-rung)" data-testid="group-detail-view">
-        <GroupActionBar
-          group={group}
-          targetTabId={targetTabId}
-          onExportGroup={onExportGroup}
-          onAddMember={openAddMemberModal}
-          onCompare={comparison.openPicker}
-          onWhyNotMember={userCheck.openPicker}
-          deprovisionedCount={deprovisionedCount}
-          onRemoveDeprovisioned={removeDeprovisioned.start}
-          filteredMemberCount={cohortVerb.count}
-          onSetProfileAttribute={cohortVerb.start}
-          onCreateFeedingRule={createFeedingRule}
-          selection={{
-            active: selectionActions.active,
-            count: selectionActions.here.length,
-            elsewhere: selectionActions.elsewhere,
-            onClear: selectionActions.untickHere,
-            onSetAttribute: selectionActions.setAttribute,
-            onRemove: selectionActions.remove,
-          }}
-        />
-
+      <Rung
+        data-testid="group-detail-view"
+        strip={
+          <GroupActionBar
+            group={group}
+            targetTabId={targetTabId}
+            onExportGroup={onExportGroup}
+            onAddMember={openAddMemberModal}
+            onCompare={comparison.openPicker}
+            onWhyNotMember={userCheck.openPicker}
+            deprovisionedCount={deprovisionedCount}
+            onRemoveDeprovisioned={removeDeprovisioned.start}
+            filteredMemberCount={cohortVerb.count}
+            onSetProfileAttribute={cohortVerb.start}
+            onCreateFeedingRule={createFeedingRule}
+            selection={{
+              active: selectionActions.active,
+              count: selectionActions.here.length,
+              elsewhere: selectionActions.elsewhere,
+              onClear: selectionActions.untickHere,
+              onSetAttribute: selectionActions.setAttribute,
+              onRemove: selectionActions.remove,
+            }}
+          />
+        }
+      >
         {/* Between the strip and the tabs: the panes are conditionally rendered,
             so a pane-local mount would die on a tab switch. */}
         {userCheck.subject.status !== 'idle' && (
@@ -328,7 +332,7 @@ const GroupDetailView: React.FC<GroupDetailViewProps> = ({
           openInsights={openInsights}
           mfaCoverageLanding={mfaCoverageLanding}
         />
-      </div>
+      </Rung>
 
       <GroupDetailViewOverlays
         group={group}

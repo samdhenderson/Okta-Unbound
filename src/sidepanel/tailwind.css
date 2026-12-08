@@ -822,15 +822,10 @@
    * quiet period to wait out, the available width simply changes, so it is
    * reserved whether or not the bar is showing and the transition costs nothing.
    *
-   * Deliberately *not* on the panel's own scroll root (`app-scroll-root` in
-   * `App`). That scroller is unstyled, so it keeps the platform scrollbar — an
-   * overlay one on macOS, where `scrollbar-gutter` is a no-op regardless — and a
-   * gutter there would inset the full-bleed `PageHeader` inside it, stopping its
-   * background and bottom border short of the panel edge. At the 360px narrow
-   * width, 6px inside a bordered list card reads as padding; a permanent ~15px
-   * stripe of canvas beside a white header band reads as a seam. The top chrome
-   * is out of that scroller now precisely so its own bands never pay for the
-   * channel at all.
+   * Not on the panel's own scroll root (`app-scroll-root` in `App`). That
+   * scroller hides its native scrollbar and draws `OverlayScrollbar` over its
+   * content instead, so the full-bleed `PageHeader` and a docked strip reach the
+   * panel's edge and line up with the panel top (`docs/page-shell.md`).
    */
   .scrollable-list {
     scrollbar-gutter: stable;
@@ -852,6 +847,43 @@
 
   .scrollable-list::-webkit-scrollbar-thumb:hover {
     background: var(--color-neutral-500);
+  }
+
+  /*
+   * The scroll root's own thumb (`OverlayScrollbar`): a 12px hit strip on the
+   * scroller's right edge with the 6px pill of `.scrollable-list` centred in it,
+   * so the two scrollbars in the panel look alike. Above the page's rows and its
+   * sticky bands, below the panel top's menu (`z-40`) and the activity bar and
+   * modals (`z-50`). The component sets its position, layer and size inline.
+   */
+  .overlay-thumb {
+    touch-action: none;
+  }
+
+  .overlay-thumb::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    inset-inline: 3px;
+    border-radius: 3px;
+    background: var(--color-neutral-300);
+    transition: background-color var(--dur-instant) var(--ease-standard);
+  }
+
+  .overlay-thumb:hover::before,
+  .overlay-thumb[data-dragging]::before {
+    background: var(--color-neutral-500);
+  }
+
+  @media (forced-colors: active) {
+    .overlay-thumb::before {
+      background: CanvasText;
+    }
+
+    .overlay-thumb:hover::before,
+    .overlay-thumb[data-dragging]::before {
+      background: Highlight;
+    }
   }
 
   /*
@@ -1652,7 +1684,7 @@
      * page scrolls. `translate` is its own property, so it composes with `.press`'s
      * `transform` on a button and `.bar-swap`'s on a layer.
      *
-     * - `.dock-reach` — a full-width row (a list rung's search) is not fitted, so it
+     * - `.dock-reach` — a full-width row (a list rung's search, the open tier) is not fitted, so it
      *   grows by its padding instead: `padding-inline` from `--dock-pad` to
      *   `--dock-pad + --dock-travel`, which the clamp keeps at or above `0`. Padding
      *   can only give a row's content the band's own width, never more, so this is

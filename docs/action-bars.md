@@ -25,6 +25,12 @@ to the shared strip. `UserActionBar` is the reference shape: entity plus one cal
 verb in, descriptors and tier contents out, and no disclosure button of its own. This
 holds at one action, because the wrapper is where the second verb goes.
 
+The wrapper is the rung's `strip`: `<Rung strip={<GroupsListActionBar … />}>`, the shared box
+that renders it first and the body after it, which is the one shape a strip can dock in.
+ESLint refuses an `<Entity>ActionBar` anywhere else, and the shared `ActionBar` outside a
+`*ActionBar.tsx` wrapper. The band owns its vertical rhythm: 12px above the first row, between
+rows and below the last, whichever rows are filled, so no row or caller sets its own.
+
 ## Verbs are data, never children
 
 `ActionBar` takes `actions={ActionDescriptor[]}` (`actionBarTypes.ts` has the fields). The
@@ -158,9 +164,9 @@ rather than being appended.
   `title`. The carve-out's measured count is the one exception: that verb writes to a cohort (the set
   of entities one run acts on together) whose extent the reader cannot otherwise see.
 - **Pass it whenever the rung has a selection verb, in every state.** Groups passes it
-  empty too, so the first tick adds controls to an existing row instead of pushing the list
-  down. A rung with a selection but no selection verb (Applications, Auth Policies) passes
-  no `register`.
+  empty too. An empty register takes no height, so the band keeps its 12px rhythm until the
+  first verb arrives. A rung with a selection but no selection verb (Applications, Auth
+  Policies) passes no `register`.
 - **The register overflows against its own width** into the action row's one tier behind
   the one **More**. `ActionBar` never reorders, so the leading descriptor is the caller's to
   keep correct.
@@ -205,8 +211,9 @@ band's `::before`, so the fitted row's width and padding never change and the ov
 observer sees no churn. Never put a layout property on a fitted row's timeline.
 
 Docked, the first verb moves onto the list rows' and the header facts' left edge, **More**
-and the register onto the right edge, and a full-width sub-row widens to both, all by
-`translate`, so the fit pass never re-splits while scrolling. The travel (`--dock-travel`)
+and the register onto the right edge, and a full-width sub-row and an open tier widen to
+both. The verbs move by `translate` and the full-width rows by their padding, so the fit
+pass never re-splits while scrolling. The travel (`--dock-travel`)
 is derived, never assumed, because strips sit in different places (the tab column on most
 rungs, the whole panel on the Selection tab). The formula is in `tailwind.css` at
 `.dock-band`'s "Where the verbs land", and `npm run check:dock` checks it in a real browser.

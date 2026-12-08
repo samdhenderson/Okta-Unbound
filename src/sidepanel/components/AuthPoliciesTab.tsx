@@ -28,6 +28,7 @@ import { policyIdentity } from './policies/policyIdentity';
 import { useViewStack } from '../hooks/useViewStack';
 import type { OktaPolicyListItem } from '../../shared/schemas/okta';
 import PageHeader from './shared/PageHeader';
+import Rung from './shared/Rung';
 import Input from './shared/Input';
 import AlertMessage from './shared/AlertMessage';
 import ReadFailureAlert from './shared/ReadFailureAlert';
@@ -219,6 +220,10 @@ const AuthPoliciesTab: React.FC<AuthPoliciesTabProps> = ({
     [api.getUserProfileSchema, oktaOrigin, isActive],
   );
 
+  const showLastUpdated = hasPolicies && Boolean(lastUpdatedLabel);
+  const showLoadFailure = Boolean(loadFailure && loadFailure !== dismissedFailure);
+  const hasToolbarZone = showLastUpdated || showLoadFailure || Boolean(error && !loadFailure);
+
   return (
     <div className="tab-content active" style={{ fontFamily: 'var(--font-primary)', padding: 0 }}>
       <PageHeader
@@ -240,36 +245,15 @@ const AuthPoliciesTab: React.FC<AuthPoliciesTabProps> = ({
         <CustomExpressionSchemaContext.Provider value={expressionSchema}>
           {/* Hidden, never unmounted: the search, the ticks and the focus target the
             view stack restores to all live in this subtree. */}
-          <div
-            className={
-              nav.isRoot
-                ? `space-y-(--sp-rung) ${nav.transition === 'pop' ? 'animate-pop-in' : ''}`
-                : 'hidden'
-            }
-          >
-            {loadFailure && loadFailure !== dismissedFailure && (
-              <ReadFailureAlert
-                subject="The auth policies did not load."
-                failure={loadFailure}
-                onRetry={handleLoad}
-                onDismiss={() => setDismissedFailure(loadFailure)}
-              />
-            )}
-            {/* A failed load renders above from its reason code; the message that came
-                 with it can be Okta's own text, so it is not shown beside it. */}
-            {error && !loadFailure && (
-              <AlertMessage
-                message={{ text: error, type: 'danger' }}
-                onDismiss={() => setError(null)}
-              />
-            )}
-
-            {hasPolicies && (
-              <div className="space-y-(--sp-toolbar)">
-                {/* The rung's strip: no page verbs (this tab is read-only — see the
-                strip's own enumeration) and no selection register, so the
-                search is all it carries. The selection furniture stands on the
-                list panel's count row, beside the numbers it acts on. */}
+          <Rung
+            hidden={!nav.isRoot}
+            enter={nav.transition === 'pop' ? 'pop' : null}
+            // No page verbs (this tab is read-only — see the strip's own enumeration)
+            // and no selection register, so the search is all it carries. The
+            // selection furniture stands on the list panel's count row, beside the
+            // numbers it acts on.
+            strip={
+              hasPolicies ? (
                 <PoliciesListActionBar
                   search={
                     <Input
@@ -282,8 +266,31 @@ const AuthPoliciesTab: React.FC<AuthPoliciesTabProps> = ({
                     />
                   }
                 />
-                {lastUpdatedLabel && (
+              ) : null
+            }
+          >
+            {/* The toolbar zone, as on the Apps list: rendered only with something
+                in it, so an empty zone adds no gap. */}
+            {hasToolbarZone && (
+              <div className="space-y-(--sp-toolbar)">
+                {showLastUpdated && (
                   <p className="text-xs text-neutral-600">Last updated {lastUpdatedLabel}</p>
+                )}
+                {loadFailure && showLoadFailure && (
+                  <ReadFailureAlert
+                    subject="The auth policies did not load."
+                    failure={loadFailure}
+                    onRetry={handleLoad}
+                    onDismiss={() => setDismissedFailure(loadFailure)}
+                  />
+                )}
+                {/* A failed load renders above from its reason code; the message that came
+                     with it can be Okta's own text, so it is not shown beside it. */}
+                {error && !loadFailure && (
+                  <AlertMessage
+                    message={{ text: error, type: 'danger' }}
+                    onDismiss={() => setError(null)}
+                  />
                 )}
               </div>
             )}
@@ -303,7 +310,7 @@ const AuthPoliciesTab: React.FC<AuthPoliciesTabProps> = ({
               onSelectShown={handleSelectShown}
               onDeselectShown={handleDeselectShown}
             />
-          </div>
+          </Rung>
 
           {/* The pushed rung — a sibling of the list, never a replacement for it. */}
           {detailPolicy && (
