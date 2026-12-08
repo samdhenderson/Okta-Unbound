@@ -14,7 +14,7 @@
  *   runner.
  */
 import React, { useMemo } from 'react';
-import { AlertMessage, DetailSection, type GroupNameResolver } from '../shared';
+import { AlertMessage, DetailSection, Rung, type GroupNameResolver } from '../shared';
 import Icon from '../shared/Icon';
 import RuleActionBar from './RuleActionBar';
 import RuleConditionSection from './RuleConditionSection';
@@ -169,22 +169,24 @@ const RuleDetailView: React.FC<RuleDetailViewProps> = ({
   });
 
   return (
-    <div className="space-y-(--sp-rung)">
-      <RuleActionBar
-        rule={rule}
-        onPreviewImpact={onPreviewImpact}
-        onCheckUser={check.openPicker}
-        tierOpen={tierOpen}
-        onTierOpenChange={onTierOpenChange}
-        isLifecycleLoading={isLifecycleLoading}
-        isConfirmingActivate={isConfirmingActivate}
-        onRequestActivate={onRequestActivate}
-        onCancelActivate={onCancelActivate}
-        onConfirmActivate={onConfirmActivate}
-        onRequestDeactivate={onRequestDeactivate}
-        sticky={sticky}
-      />
-
+    <Rung
+      strip={
+        <RuleActionBar
+          rule={rule}
+          onPreviewImpact={onPreviewImpact}
+          onCheckUser={check.openPicker}
+          tierOpen={tierOpen}
+          onTierOpenChange={onTierOpenChange}
+          isLifecycleLoading={isLifecycleLoading}
+          isConfirmingActivate={isConfirmingActivate}
+          onRequestActivate={onRequestActivate}
+          onCancelActivate={onCancelActivate}
+          onConfirmActivate={onConfirmActivate}
+          onRequestDeactivate={onRequestDeactivate}
+          sticky={sticky}
+        />
+      }
+    >
       {/* A Broken rule's card offers no edit; this says why, once, under the strip. */}
       {rule.status === 'INVALID' && (
         <AlertMessage
@@ -307,7 +309,7 @@ const RuleDetailView: React.FC<RuleDetailViewProps> = ({
       <RuleMovePicker {...move.picker} />
 
       <VerbRunner run={targets.run} basket={targets.basket} />
-    </div>
+    </Rung>
   );
 };
 

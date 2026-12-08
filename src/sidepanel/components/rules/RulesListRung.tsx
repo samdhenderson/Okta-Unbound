@@ -4,9 +4,8 @@
  * notices, and the rule list itself.
  *
  * @remarks
- * - The strip is first, and a direct child of the scrolling rung box. A `sticky` element only
- *   travels within its own parent's box, so nesting it one wrapper deeper un-sticks it. Everything
- *   the strip discloses renders after it.
+ * - The rung is a `Rung` with the strip in its `strip` slot, the one shape a strip docks in.
+ *   Everything the strip discloses renders after it.
  * - The stats grid and the current-group relations section are panels behind the strip's **More**,
  *   at most one open at a time. Each is rendered only while its own verb still has an object, so a
  *   panel cannot be left open over a subject that has gone.
@@ -16,6 +15,7 @@
 import React, { useCallback, useState } from 'react';
 import type { ReadFailure } from '../../../shared/readFailure';
 import { type AlertMessageData } from '../shared/AlertMessage';
+import Rung from '../shared/Rung';
 import RulesAlerts from './RulesAlerts';
 import RulesMetaRow from './RulesMetaRow';
 import RulesStatsGrid from './RulesStatsGrid';
@@ -146,38 +146,35 @@ const RulesListRung: React.FC<RulesListRungProps> = ({
   );
 
   return (
-    <div
+    <Rung
+      layout="column"
       hidden={hidden}
-      className={`max-w-7xl mx-auto px-(--sp-gutter) py-(--sp-gutter) space-y-(--sp-rung) ${
-        transition === 'pop' ? 'animate-pop-in' : ''
-      }`}
+      enter={transition === 'pop' ? 'pop' : null}
+      strip={
+        <RulesListActionBar
+          search={
+            rules.length > 0 ? (
+              <RulesSearchRow
+                searchQuery={searchQuery}
+                onSearchChange={setSearchQuery}
+                filtersOpen={showFilters}
+                onToggleFilters={() => setShowFilters((prev) => !prev)}
+                activeFilterCount={countActiveRuleFilters({ statusFilter, showFilter, sortMode })}
+              />
+            ) : undefined
+          }
+          hasRules={rules.length > 0}
+          duplicateSetCount={duplicateSetCount}
+          onViewDuplicates={onViewDuplicates}
+          onNewRule={onNewRule}
+          hasCurrentGroup={Boolean(currentGroupId)}
+          currentGroupRelationCount={currentGroupRelationCount}
+          activePanel={activePanel}
+          onTogglePanel={togglePanel}
+          onExportRules={onExportRules}
+        />
+      }
     >
-      {/* First in the rung, and a direct child of it. `sticky` only travels inside
-          its own parent's box, and the `.dock-sentinel` timeline hoists onto that same
-          parent — nest this in a wrapper and the strip scrolls away. */}
-      <RulesListActionBar
-        search={
-          rules.length > 0 ? (
-            <RulesSearchRow
-              searchQuery={searchQuery}
-              onSearchChange={setSearchQuery}
-              filtersOpen={showFilters}
-              onToggleFilters={() => setShowFilters((prev) => !prev)}
-              activeFilterCount={countActiveRuleFilters({ statusFilter, showFilter, sortMode })}
-            />
-          ) : undefined
-        }
-        hasRules={rules.length > 0}
-        duplicateSetCount={duplicateSetCount}
-        onViewDuplicates={onViewDuplicates}
-        onNewRule={onNewRule}
-        hasCurrentGroup={Boolean(currentGroupId)}
-        currentGroupRelationCount={currentGroupRelationCount}
-        activePanel={activePanel}
-        onTogglePanel={togglePanel}
-        onExportRules={onExportRules}
-      />
-
       {/* The toolbar zone: the disclosed filter panel and whichever analysis panel
           the strip has open. Each is gated on the same condition that puts its verb on
           the strip, so a panel can never outlive the control that closes it. */}
@@ -226,7 +223,7 @@ const RulesListRung: React.FC<RulesListRungProps> = ({
         selectedRuleIds={selectedRuleIds}
         onToggleSelect={toggleRuleSelect}
       />
-    </div>
+    </Rung>
   );
 };
 

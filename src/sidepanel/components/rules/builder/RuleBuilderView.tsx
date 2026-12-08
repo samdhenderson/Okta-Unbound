@@ -34,7 +34,7 @@
  *   to the condition above it, so nothing sits between the two.
  */
 import React, { useMemo, useState } from 'react';
-import { AlertMessage, type GroupNameResolver } from '../../shared';
+import { AlertMessage, Rung, type GroupNameResolver } from '../../shared';
 import VerbRunner from '../../selection/run/VerbRunner';
 import AuditLogUndoModal from '../../AuditLogUndoModal';
 import type { PreviewSummary } from '../../../selection/verbs/ruleConditionOutcome';
@@ -211,23 +211,25 @@ const RuleBuilderView: React.FC<RuleBuilderViewProps> = ({
     : undefined;
 
   return (
-    <div className="space-y-(--sp-rung)">
+    <Rung
+      strip={
+        <RuleBuilderActionBar
+          rule={rule}
+          getExpression={() => source}
+          canCopy={state !== 'empty'}
+          onSave={saving.save}
+          onSaveAndActivate={saving.saveAndActivate}
+          onCreate={saving.create}
+          onCreateAndActivate={saving.createAndActivate}
+          onUndo={history.canUndo ? history.undo : undefined}
+          onRedo={history.canRedo ? history.redo : undefined}
+          onDiscard={discardDraft}
+          isRunning={saving.run.stage === 'running'}
+          sticky={sticky}
+        />
+      }
+    >
       {disconnected && <AlertMessage message={{ text: DISCONNECTED_NOTICE, type: 'warning' }} />}
-
-      <RuleBuilderActionBar
-        rule={rule}
-        getExpression={() => source}
-        canCopy={state !== 'empty'}
-        onSave={saving.save}
-        onSaveAndActivate={saving.saveAndActivate}
-        onCreate={saving.create}
-        onCreateAndActivate={saving.createAndActivate}
-        onUndo={history.canUndo ? history.undo : undefined}
-        onRedo={history.canRedo ? history.redo : undefined}
-        onDiscard={discardDraft}
-        isRunning={saving.run.stage === 'running'}
-        sticky={sticky}
-      />
 
       {saving.undo.notice && (
         <AlertMessage message={saving.undo.notice} onDismiss={saving.undo.dismissNotice} />
@@ -280,7 +282,7 @@ const RuleBuilderView: React.FC<RuleBuilderViewProps> = ({
 
       <VerbRunner run={saving.run} basket={saving.basket} />
       <AuditLogUndoModal {...saving.undo.modal} />
-    </div>
+    </Rung>
   );
 };
 

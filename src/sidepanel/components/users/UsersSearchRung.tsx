@@ -46,43 +46,40 @@ export interface UsersSearchRungProps {
 const UsersSearchRung: React.FC<UsersSearchRungProps> = ({ onScreen, search, onOpenReport }) => (
   // Hidden, never unmounted: the search box, the selected user's profile card and its
   // per-section expansion live in this subtree, as does the Compare button focus is
-  // restored to on pop. The class is swapped wholesale because the layout classes would
-  // otherwise out-specify the `hidden` display rule. The strip `UserSearchPanel` renders
-  // first is a direct child of this box, which is what lets it dock.
-  <div className={onScreen ? 'space-y-(--sp-rung)' : 'hidden'}>
-    <UserSearchPanel
-      searchQuery={search.searchQuery}
-      onSearchQueryChange={search.setSearchQuery}
-      onClearSearch={search.clearSearch}
-      isSearching={search.isSearching}
-      searchResults={search.searchResults}
-      resultsTruncated={search.resultsTruncated}
-      onSelectUser={search.selectUser}
-      hasSelectedUser={Boolean(search.selectedUser)}
-      hasError={Boolean(search.error)}
-      onOpenReport={onOpenReport}
-      alerts={
-        /* Search / load failures only; the tab's result banner sits outside the rungs. */
-        search.searchFailure && search.searchFailure.code !== 'no-tab' ? (
-          // A failed search states its reason code, never the message that came with
-          // it, which can be Okta's own text.
-          <ReadFailureAlert
-            subject="The user search did not finish."
-            failure={search.searchFailure}
-            onRetry={search.retrySearch}
-            onDismiss={search.dismissError}
-            className="animate-rise-in"
-          />
-        ) : search.error ? (
-          <AlertMessage
-            message={{ text: search.error, type: 'danger' }}
-            onDismiss={search.dismissError}
-            className="animate-rise-in"
-          />
-        ) : undefined
-      }
-    />
-  </div>
+  // restored to on pop.
+  <UserSearchPanel
+    hidden={!onScreen}
+    searchQuery={search.searchQuery}
+    onSearchQueryChange={search.setSearchQuery}
+    onClearSearch={search.clearSearch}
+    isSearching={search.isSearching}
+    searchResults={search.searchResults}
+    resultsTruncated={search.resultsTruncated}
+    onSelectUser={search.selectUser}
+    hasSelectedUser={Boolean(search.selectedUser)}
+    hasError={Boolean(search.error)}
+    onOpenReport={onOpenReport}
+    alerts={
+      /* Search / load failures only; the tab's result banner sits outside the rungs. */
+      search.searchFailure && search.searchFailure.code !== 'no-tab' ? (
+        // A failed search states its reason code, never the message that came with
+        // it, which can be Okta's own text.
+        <ReadFailureAlert
+          subject="The user search did not finish."
+          failure={search.searchFailure}
+          onRetry={search.retrySearch}
+          onDismiss={search.dismissError}
+          className="animate-rise-in"
+        />
+      ) : search.error ? (
+        <AlertMessage
+          message={{ text: search.error, type: 'danger' }}
+          onDismiss={search.dismissError}
+          className="animate-rise-in"
+        />
+      ) : undefined
+    }
+  />
 );
 
 export default UsersSearchRung;

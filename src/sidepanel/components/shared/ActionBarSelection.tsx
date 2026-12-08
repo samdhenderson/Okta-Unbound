@@ -196,7 +196,7 @@ export const SelectionBarTier: React.FC<SelectionBarTierProps> = ({ bar, tierId,
       data-testid="action-bar-selection-tier"
     >
       <div>
-        <div className="space-y-3 border-t border-neutral-200 px-2.5 py-3">
+        <div className="dock-reach space-y-3 border-t border-neutral-200 px-(--dock-pad) py-3">
           {(flexVerbs.length > 0 || tierVerbs.length > 0) && (
             <div className="flex flex-wrap items-center gap-2">
               {/* At the default width these sit in the bar itself. */}

@@ -6,6 +6,7 @@ import Button from './Button';
 import DetailSection from './DetailSection';
 import Input from './Input';
 import PageHeader from './PageHeader';
+import Rung from './Rung';
 
 /**
  * The page-level action strip of a detail view: a card the width of the rung that
@@ -58,7 +59,6 @@ const meta = {
     onTierOpenChange: {
       description: 'Called with the next open state whenever the disclosure is toggled.',
     },
-    className: { description: 'Extra classes merged after the layout classes.' },
     testId: { description: 'Optional test handle.' },
   },
   args: {
@@ -182,23 +182,26 @@ export const StickyInAScroller: Story = {
           ],
         }}
       />
-      <div className="space-y-6 px-6 py-6">
-        <ActionBar {...args} />
-        {['Membership source', 'Rules', 'Grants access to', 'App push', 'Metadata'].map((title) => (
-          <DetailSection key={title} title={title}>
-            <p className="text-sm text-neutral-600">
-              Body content, tall enough that the strip above has something to hold against.
-            </p>
-          </DetailSection>
-        ))}
+      <div className="px-6 py-6">
+        <Rung strip={<ActionBar {...args} />}>
+          {['Membership source', 'Rules', 'Grants access to', 'App push', 'Metadata'].map(
+            (title) => (
+              <DetailSection key={title} title={title}>
+                <p className="text-sm text-neutral-600">
+                  Body content, tall enough that the strip above has something to hold against.
+                </p>
+              </DetailSection>
+            ),
+          )}
+        </Rung>
       </div>
     </div>
   ),
 };
 
 /**
- * The docked strip one wrapper deeper — the shape `GroupsTab` renders, where the rung
- * arrives under an entrance animation. The invariant it holds: nothing between the band
+ * The docked strip one wrapper deeper — the shape `GroupsTabRungs` renders, where a
+ * pushed detail rung arrives under an entrance animation. The invariant it holds: nothing between the band
  * and the header may establish a stacking context, or the header repaints over the seam
  * the merge just covered. Checked by eye — the headless suite loads no CSS.
  */
@@ -237,21 +240,22 @@ export const DockedInsideAnAnimatedRung: Story = {
         }}
       />
       {/*
-        The wrapper under test: `GroupsTab` puts exactly this between the scroller and the rung
-        so a pushed detail view travels in from the right.
+        The wrapper under test: `GroupsTabRungs` puts exactly this around a pushed detail view,
+        whose `Rung` is inside it, so the view travels in from the right.
       */}
       <div className="animate-push-in">
-        <div className="space-y-6 px-6 py-6">
-          <ActionBar {...args} />
-          {['Membership source', 'Rules', 'Grants access to', 'App push', 'Metadata'].map(
-            (title) => (
-              <DetailSection key={title} title={title}>
-                <p className="text-sm text-neutral-600">
-                  Body content, tall enough that the strip above has something to hold against.
-                </p>
-              </DetailSection>
-            ),
-          )}
+        <div className="px-6 py-6">
+          <Rung strip={<ActionBar {...args} />}>
+            {['Membership source', 'Rules', 'Grants access to', 'App push', 'Metadata'].map(
+              (title) => (
+                <DetailSection key={title} title={title}>
+                  <p className="text-sm text-neutral-600">
+                    Body content, tall enough that the strip above has something to hold against.
+                  </p>
+                </DetailSection>
+              ),
+            )}
+          </Rung>
         </div>
       </div>
     </div>

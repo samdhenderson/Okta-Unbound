@@ -63,8 +63,8 @@ export interface ActionBarProps {
   /**
    * The selection register, rendered below {@link ActionBarProps.subRow} and above
    * the tier. Pass it whenever the rung has a selection at all, not only once
-   * something is ticked: the row holds its space in both states, so the first tick
-   * adds controls rather than pushing the list down.
+   * something is ticked. While it holds no controls it takes no height, so the band
+   * keeps its 12px rhythm; the first verb arrives as a row of its own.
    */
   register?: ActionRegister;
   /**
@@ -85,8 +85,6 @@ export interface ActionBarProps {
    * both, so the swap never pushes the page down.
    */
   selectionBar?: ActionSelectionBar;
-  /** Extra classes merged after the layout classes. */
-  className?: string;
-  /** Optional test handle. */
+  /** Optional test handle. A static literal: the dev-time placement warning logs it. */
   testId?: string;
 }

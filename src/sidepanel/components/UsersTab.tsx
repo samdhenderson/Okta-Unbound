@@ -30,7 +30,7 @@
  * - `compareViewRef` rides whichever rung is on screen, because `useViewStack` focuses the
  *   first focusable descendant of that ref: one container wrapping both rungs would send focus
  *   into the hidden one.
- * - The search rung's strip is `UsersListActionBar`, rendered by `UserSearchPanel` with the
+ * - The search rung is `UserSearchPanel`, a `Rung` whose strip is `UsersListActionBar` with the
  *   search box as its sub-row. Every page-level verb of a user lives in {@link UserActionBar}
  *   on the detail rung. The account-state verbs sit one press away behind the strip's **More**
  *   disclosure; the tier's open state is owned here rather than in the strip, so it collapses
@@ -46,6 +46,7 @@
 import React, { useCallback, useRef, useState } from 'react';
 import type { RefObject } from 'react';
 import AlertMessage from './shared/AlertMessage';
+import Rung from './shared/Rung';
 import { useRefreshSubject } from '../hooks/useRefreshSubject';
 import { useReloadAfterSignIn } from '../hooks/useReloadAfterSignIn';
 import {
@@ -216,32 +217,33 @@ const UsersTab: React.FC<UsersTabProps> = ({
             {/* The ref rides the rung that is actually on screen: `useViewStack`
                 focuses the first focusable descendant of `viewRef`, so one container
                 wrapping both rungs would send focus into the hidden one. */}
-            <div
+            <Rung
               ref={isDetailOpen ? compareViewRef : undefined}
               tabIndex={-1}
               data-testid="user-detail-view"
-              className={isDetailOpen ? 'space-y-(--sp-rung) focus:outline-none' : 'hidden'}
+              hidden={!isDetailOpen}
+              // Every page-level verb, tiered: the everyday ones in the strip's row,
+              // the account-state ones behind its **More** disclosure.
+              strip={
+                <UserActionBar
+                  user={selectedUser}
+                  onCompare={state.openCompare}
+                  onAddToGroup={addToGroup.openModal}
+                  onCheckRule={qualification.openRulePicker}
+                  onWhyNotMember={qualification.openGroupPicker}
+                  isLoadingMemberships={state.isLoadingMemberships}
+                  tierOpen={manageOpen}
+                  onTierOpenChange={setManageOpen}
+                  isLifecycleLoading={lifecycle.isLifecycleLoading}
+                  pendingLifecycleAction={lifecycle.pendingLifecycleAction}
+                  onRequestLifecycleAction={lifecycle.setPendingLifecycleAction}
+                  onCancelLifecycleAction={() => lifecycle.setPendingLifecycleAction(null)}
+                  onConfirmLifecycleAction={lifecycle.confirmLifecycleAction}
+                  tempPassword={lifecycle.tempPassword}
+                  onDismissTempPassword={lifecycle.clearTempPassword}
+                />
+              }
             >
-              {/* Every page-level verb, tiered: the everyday ones in the strip's row,
-                  the account-state ones behind its **More** disclosure. */}
-              <UserActionBar
-                user={selectedUser}
-                onCompare={state.openCompare}
-                onAddToGroup={addToGroup.openModal}
-                onCheckRule={qualification.openRulePicker}
-                onWhyNotMember={qualification.openGroupPicker}
-                isLoadingMemberships={state.isLoadingMemberships}
-                tierOpen={manageOpen}
-                onTierOpenChange={setManageOpen}
-                isLifecycleLoading={lifecycle.isLifecycleLoading}
-                pendingLifecycleAction={lifecycle.pendingLifecycleAction}
-                onRequestLifecycleAction={lifecycle.setPendingLifecycleAction}
-                onCancelLifecycleAction={() => lifecycle.setPendingLifecycleAction(null)}
-                onConfirmLifecycleAction={lifecycle.confirmLifecycleAction}
-                tempPassword={lifecycle.tempPassword}
-                onDismissTempPassword={lifecycle.clearTempPassword}
-              />
-
               {/* A rung-level verb's answer sits at rung level, above the panes: a
                   group the user is not in does not belong inside the list of groups
                   they are in. */}
@@ -279,7 +281,7 @@ const UsersTab: React.FC<UsersTabProps> = ({
                 profileEdit={state.profileEdit}
                 isActive={isActive && isDetailOpen}
               />
-            </div>
+            </Rung>
 
             {targetTabId != null && (
               <div

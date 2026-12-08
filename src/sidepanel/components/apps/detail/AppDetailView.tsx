@@ -21,7 +21,7 @@
  *   Okta client.
  */
 import React, { useCallback, useMemo } from 'react';
-import { Tabs, type TabItem } from '../../shared';
+import { Rung, Tabs, type TabItem } from '../../shared';
 import type { OktaAppListItem } from '../../../../shared/schemas/okta';
 import type { VerbApi } from '../../../selection/verbs/types';
 import VerbRunner from '../../selection/run/VerbRunner';
@@ -148,9 +148,7 @@ const AppDetailView: React.FC<AppDetailViewProps> = ({
   useRefreshSubject(label, refreshRung, isActive);
 
   return (
-    <div className="space-y-(--sp-rung)" data-testid="app-detail-view">
-      <AppActionBar appLabel={label} />
-
+    <Rung data-testid="app-detail-view" strip={<AppActionBar appLabel={label} />}>
       <div>
         <Tabs
           tabs={APP_DETAIL_TABS}
@@ -240,7 +238,7 @@ const AppDetailView: React.FC<AppDetailViewProps> = ({
       </div>
 
       <VerbRunner run={addRun.run} basket={addRun.basket} />
-    </div>
+    </Rung>
   );
 };
 

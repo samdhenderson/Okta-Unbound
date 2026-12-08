@@ -156,12 +156,13 @@ beforeEach(() => {
 /**
  * The Users tab's own search box: the field named *Search users* in the search
  * rung's strip. The tab search and the comparison search carry the same
- * placeholder, and both stay mounted at once (the popped one is hidden with a
- * Tailwind class jsdom never loads), so the query is scoped to the strip.
+ * placeholder and both stay mounted at once, so the query is scoped to the strip.
+ * The search rung is `hidden` while a user is open, so the query reaches into it.
  */
 const tabSearchInput = () =>
   within(screen.getByTestId('users-list-action-bar')).getByRole('textbox', {
     name: 'Search users',
+    hidden: true,
   });
 /** The comparison surface's search box — the one inside the pushed view. */
 const compareSearchInput = () => compareView().getByPlaceholderText('Search users...');
@@ -366,7 +367,8 @@ describe('UsersTab sub-navigation', () => {
     // stays reachable. Nothing here is aria-modal or inert.
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(document.querySelector('[aria-modal]')).toBeNull();
-    expect(screen.getByRole('button', { name: /Compare/ })).toBeInTheDocument();
+    // The body is hidden under the pushed view, not removed.
+    expect(screen.getByRole('button', { name: /Compare/, hidden: true })).toBeInTheDocument();
   });
 
   // -------------------------------------------------------------- quirk 1
@@ -639,7 +641,7 @@ describe('UsersTab sub-navigation', () => {
     // view whose host has gone renders an empty screen under a back button. The
     // clear control lives in the hidden body so a mouse cannot reach it mid-push —
     // this pins the invariant, not a reachable click path.
-    await uev.click(screen.getByRole('button', { name: 'Clear search' }));
+    await uev.click(screen.getByRole('button', { name: 'Clear search', hidden: true }));
 
     expect(queryBackToUser()).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('User Search');

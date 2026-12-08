@@ -6,13 +6,10 @@
  * - Every piece of tab state (the debounced query, the banner's visibility, the results) is owned
  *   by {@link sidepanel/hooks/useUsersTabState.useUsersTabState}. This component only renders it
  *   and forwards intent.
- * - It renders its parts as siblings of the tab body (a fragment, so the tab's `space-y-6` rhythm
- *   is unchanged) and exposes an {@link UserSearchPanelProps.alerts} slot for the tab's merged
- *   error / result banners, which sit between the search box and the results.
- * - The search box is the `subRow` of the rung's strip, {@link UsersListActionBar}, as on every
- *   other list rung. The fragment is load-bearing: it makes the strip a direct child of the
- *   rung's container, and a `sticky` element only travels within its own parent's box, so any
- *   wrapper here would stop the strip docking.
+ * - It is the search rung itself: a `Rung` whose strip is {@link UsersListActionBar}, with the
+ *   search box as the strip's `subRow`, as on every other list rung. It exposes an
+ *   {@link UserSearchPanelProps.alerts} slot for the tab's merged error / result banners, which
+ *   sit between the search box and the results.
  * - It owns this rung's tie to the selection basket
  *   ({@link module:sidepanel/selection/useRungSelection}) rather than taking it from `UsersTab`.
  *   The basket is a panel-wide module store, not tab state, and `members/MemberExplorer` ties to
@@ -22,7 +19,7 @@
  *   ticked rows on screen, because most of a growing cohort is off-screen.
  */
 import React from 'react';
-import { EmptyState } from '../shared';
+import { EmptyState, Rung } from '../shared';
 import UserSearchBar from './UserSearchBar';
 import UsersListActionBar from './UsersListActionBar';
 import UserSearchResults from './UserSearchResults';
@@ -63,6 +60,8 @@ export interface UserSearchPanelProps {
    * the strip; omitted, the strip declares no verb.
    */
   onOpenReport?: () => void;
+  /** Hidden, never unmounted, while another rung is on screen. */
+  hidden?: boolean;
 }
 
 /**
@@ -83,6 +82,7 @@ const UserSearchPanel: React.FC<UserSearchPanelProps> = ({
   hasError,
   alerts,
   onOpenReport,
+  hidden = false,
 }) => {
   // `userDisplayName` is a module-level import, not a closure, so the hook
   // memoises against a stable reference and does not rebuild on every keystroke.
@@ -90,20 +90,23 @@ const UserSearchPanel: React.FC<UserSearchPanelProps> = ({
   const selectedCount = selection.selectedIds.size;
 
   return (
-    <>
-      <UsersListActionBar
-        search={
-          <UserSearchBar
-            searchQuery={searchQuery}
-            onSearchChange={onSearchQueryChange}
-            onClear={onClearSearch}
-            isSearching={isSearching}
-            showClearButton={Boolean(searchQuery || hasSelectedUser)}
-          />
-        }
-        onOpenReport={onOpenReport}
-      />
-
+    <Rung
+      hidden={hidden}
+      strip={
+        <UsersListActionBar
+          search={
+            <UserSearchBar
+              searchQuery={searchQuery}
+              onSearchChange={onSearchQueryChange}
+              onClear={onClearSearch}
+              isSearching={isSearching}
+              showClearButton={Boolean(searchQuery || hasSelectedUser)}
+            />
+          }
+          onOpenReport={onOpenReport}
+        />
+      }
+    >
       {alerts}
 
       {/* UserSearchResults self-hides when empty; the caller gates on selection. */}
@@ -143,7 +146,7 @@ const UserSearchPanel: React.FC<UserSearchPanelProps> = ({
             description="Search for users to analyze their group memberships and understand why they're in specific groups"
           />
         )}
-    </>
+    </Rung>
   );
 };
 

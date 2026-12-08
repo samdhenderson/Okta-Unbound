@@ -28,6 +28,7 @@ import React, { useState, useCallback } from 'react';
 import PageHeader from './shared/PageHeader';
 import type { ReadFailure } from '../../shared/readFailure';
 import Button from './shared/Button';
+import Rung from './shared/Rung';
 import { groupIdentity } from './groups/groupIdentity';
 import { useOktaApi } from '../hooks/useOktaApi';
 import type { OperationResult } from '../hooks/useOktaApi/types';
@@ -218,35 +219,26 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
 
       <div className="max-w-7xl mx-auto px-(--sp-gutter) py-(--sp-gutter) space-y-(--sp-rung)">
         {/* Hidden, never unmounted: `visibleCount`, per-row `expanded` and the focus
-            target the view stack restores to all live inside this subtree. The class
-            is swapped wholesale because Tailwind's `flex` would otherwise out-specify
-            the `hidden` display rule. */}
-        <div
-          className={
-            nav.isRoot
-              ? // `animate-pop-in` (arrive from the left) only after a real pop — the
-                // tab's first render is not a navigation.
-                //
-                // No fixed height and no nested scroller: the rung scrolls the panel's
-                // one scroller, which is what lets the toolbar above it be `sticky`.
-                `space-y-(--sp-rung) ${nav.transition === 'pop' ? 'animate-pop-in' : ''}`
-              : 'hidden'
+            target the view stack restores to all live inside this subtree. It enters
+            from the left only after a real pop; the tab's first render is not a
+            navigation. */}
+        <Rung
+          hidden={!nav.isRoot}
+          enter={nav.transition === 'pop' ? 'pop' : null}
+          strip={
+            searchMode === 'cached' ? (
+              <GroupsListActionBar
+                search={searchRow}
+                selectedCount={selectedGroupIds.size}
+                filteredCount={filteredGroups.length}
+                onCompare={() => handleCompare(selectedGroups)}
+                onExportSelection={onNavigateToExport ? handleExportSelection : undefined}
+                onExportGroupsList={onNavigateToExport ? handleExportGroupsList : undefined}
+              />
+            ) : null
           }
         >
-          {/* A direct child of the rung, not of the toolbar group below it: a `sticky`
-              element only travels within its own parent's box, so its parent has to be
-              the box the list is in. The `.dock-sentinel` timeline hoists onto this
-              parent too (`:has(> .dock-sentinel)` in `tailwind.css`). */}
-          {searchMode === 'cached' ? (
-            <GroupsListActionBar
-              search={searchRow}
-              selectedCount={selectedGroupIds.size}
-              filteredCount={filteredGroups.length}
-              onCompare={() => handleCompare(selectedGroups)}
-              onExportSelection={onNavigateToExport ? handleExportSelection : undefined}
-              onExportGroupsList={onNavigateToExport ? handleExportGroupsList : undefined}
-            />
-          ) : (
+          {searchMode === 'live' && (
             // Live mode has no selection and so no verbs to strip; the search field
             // stands on its own rather than inside an empty band, beside the one verb
             // live mode has — loading the whole org into the cached list.
@@ -333,7 +325,7 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
             onAnalyzeSource={handleAnalyzeSource}
             scrollRef={listRef}
           />
-        </div>
+        </Rung>
 
         <GroupsTabRungs
           targetTabId={targetTabId}
