@@ -21,8 +21,10 @@ import {
   unlinkSync,
   writeFileSync,
   copyFileSync,
+  mkdtempSync,
   rmSync,
 } from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
@@ -40,7 +42,13 @@ const MANIFEST = path.join('.agents-setup', 'manifest.json');
 const HOOK_PATH = /^\.claude\/(hooks\/|settings\.json$)/;
 
 function git(args, { cwd = root, input, allowFail = false, encoding = 'utf8' } = {}) {
-  const r = spawnSync('git', args, { cwd, input, encoding, maxBuffer: 256 * 1024 * 1024 });
+  // Input goes in as bytes: given a string, spawnSync would decode it with `encoding`.
+  const r = spawnSync('git', args, {
+    cwd,
+    input: input === undefined ? undefined : Buffer.from(input),
+    encoding: encoding === 'buffer' ? undefined : encoding,
+    maxBuffer: 256 * 1024 * 1024,
+  });
   if (r.error) throw new Error(`git could not start: ${r.error.message}`);
   if (r.status !== 0 && !allowFail) {
     const err = Buffer.isBuffer(r.stderr) ? r.stderr.toString() : r.stderr;
@@ -78,8 +86,8 @@ function lsRemote(url, ref) {
 }
 
 /** Every file of a commit, read with plumbing only: no checkout, no tar, no symlinks. */
-function readCommit(sha) {
-  const entries = git(['ls-tree', '-r', '-z', '--full-tree', sha])
+function readCommit(store, sha) {
+  const entries = git(['ls-tree', '-r', '-z', '--full-tree', sha], { cwd: store })
     .stdout.split('\0')
     .filter(Boolean);
   const blobs = [];
@@ -91,6 +99,7 @@ function readCommit(sha) {
     blobs.push({ p, objectSha });
   }
   const out = git(['cat-file', '--batch'], {
+    cwd: store,
     input: blobs.map((b) => b.objectSha).join('\n') + '\n',
     encoding: 'buffer',
   }).stdout;
@@ -137,14 +146,38 @@ function loadSource(opts) {
       throw new Error(`${dir} is not a checkout of the agents branch (no rules/core.md).`);
     return { label: `local ${dir}`, files: readDir(dir) };
   }
-  if (git(['rev-parse', '--git-dir'], { allowFail: true }).status !== 0)
-    throw new Error('Run this inside a git clone of the repository.');
   const url = canonicalUrl(
     JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')).repository,
   );
   const tip = lsRemote(url, 'refs/heads/agents');
   if (!tip) throw new Error(`${url} has no agents branch yet.`);
-  const fetch = (sha) => git(['fetch', '--quiet', '--no-tags', '--no-write-fetch-head', url, sha]);
+  // Fetch into a throwaway bare repository, never the contributor's clone: its objects
+  // and refs stay untouched, and a partial clone can't try to fill gaps from a fork.
+  const store = mkdtempSync(path.join(tmpdir(), 'agents-setup-'));
+  try {
+    git(['init', '--quiet', '--bare', store]);
+    return fetchSource(opts, url, tip, store);
+  } finally {
+    rmSync(store, { recursive: true, force: true });
+  }
+}
+
+function fetchSource(opts, url, tip, store) {
+  const fetch = (sha, depth) =>
+    git(
+      [
+        'fetch',
+        '--quiet',
+        '--no-tags',
+        '--no-write-fetch-head',
+        ...(depth ? ['--depth', '1'] : []),
+        url,
+        sha,
+      ],
+      {
+        cwd: store,
+      },
+    );
   let sha = tip;
   let unreviewed = false;
   if (opts.pr) {
@@ -152,13 +185,21 @@ function loadSource(opts) {
     if (!sha) throw new Error(`Pull request ${opts.pr} was not found at ${url}.`);
     unreviewed = true;
   } else if (opts.ref) {
-    fetch(tip);
+    fetch(tip, false);
     sha = opts.ref;
   }
-  fetch(sha);
+  // Only --ref needs history, to prove the commit is on the branch.
+  if (!opts.ref) fetch(sha, true);
+  else if (
+    git(['cat-file', '-e', `${sha}^{commit}`], { cwd: store, allowFail: true }).status !== 0
+  ) {
+    throw new Error(
+      `${sha} is not on the agents branch. Only reviewed commits are installed; use --pr to test a pull request.`,
+    );
+  }
   if (
     opts.ref &&
-    git(['merge-base', '--is-ancestor', sha, tip], { allowFail: true }).status !== 0
+    git(['merge-base', '--is-ancestor', sha, tip], { cwd: store, allowFail: true }).status !== 0
   ) {
     throw new Error(
       `${sha} is not on the agents branch. Only reviewed commits are installed; use --pr to test a pull request.`,
@@ -170,7 +211,7 @@ function loadSource(opts) {
     sha,
     repoWeb,
     unreviewed,
-    files: readCommit(sha),
+    files: readCommit(store, sha),
   };
 }
 
