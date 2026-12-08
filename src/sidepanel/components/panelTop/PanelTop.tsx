@@ -31,7 +31,7 @@
 import React from 'react';
 import { IconButton } from '../shared';
 import Icon from '../shared/Icon';
-import PathLine, { type PathBack, type PathLineProps } from './PathLine';
+import PathLine, { type PathBack, type PathLineProps, type PathSwitcher } from './PathLine';
 import IntroStrip from './IntroStrip';
 import { useAddressCrossfade } from './useAddressCrossfade';
 import type { PanelTopIntroPhase } from './usePanelTopMark';
@@ -69,6 +69,8 @@ export interface PanelTopProps {
   addressKey: string;
   /** The panel's Back, leading the path field. Omitted when there is nowhere to go. */
   back?: PathBack | null;
+  /** The section switcher the path field's section label opens. */
+  switcher?: PathSwitcher;
   /** The Okta context, the live Okta tab's status and offer, leading row two. */
   context: React.ReactNode;
   /** The selection control, before Refresh. Omitted at zero. */
@@ -106,6 +108,7 @@ const PanelTop: React.FC<PanelTopProps> = ({
   address,
   addressKey,
   back,
+  switcher,
   context,
   selection,
   onRefresh,
@@ -144,7 +147,7 @@ const PanelTop: React.FC<PanelTopProps> = ({
         {/* Row one: 40px. The path field takes the width the Menu button leaves. */}
         <div className="relative flex h-10 min-w-0 items-center gap-2">
           <div className="intro-reveal flex min-w-0 flex-1" style={revealStep(1)}>
-            <PathLine {...shown} back={back} fading={fading} />
+            <PathLine {...shown} back={back} switcher={switcher} fading={fading} />
           </div>
           {/* The Menu button's place; the button itself sits above, in `trigger`. */}
           <div aria-hidden="true" className="h-10 w-13.5 shrink-0" />

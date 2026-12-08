@@ -68,11 +68,38 @@ fact, and the header repeats neither the name nor the id the path field carries.
 
 ### The way back
 
-- **Up, within a section.** The section label pops to the tab's root and each crumb pops to
-  its level.
+- **Up, within a section.** Each crumb pops to its level, and the up-a-level glyph (↰) on the section
+  switcher's current row (below) pops to the tab's root.
+- **Across, to another section.** The section label and a small filled caret after it are one
+  control that opens the **section switcher** (`SectionSwitcher`). The path field grows open
+  inside its own outline, over row two and the page, so the 96px budget holds; closing, the
+  list folds a step quicker than it opened and the outline holds until it has. It lists every
+  section Go to lists, in the same order and with the same glyphs, in 36px rows with no rules
+  between them.
+  - **A row goes back to where that tab was left**, as Go to does: the entity, or a pushed view's
+    own name. A tab at its root, or never opened, has nothing open: a dash, and its row goes to
+    the section's root, which loses nothing. "Nothing open" is a known answer, not an unloaded
+    fact (`docs/claims.md`).
+  - **The section's root is the secondary action.** Going there pops the tab's stack, so it is an
+    up-a-level glyph (↰) in a leading column under Back, shown on the row's hover or focus, and
+    named for what it does (`Close Payroll Portal and go to the Apps list`). Pointing at or
+    focusing it previews the loss on the row: the glyph's column darkens, the rest of the row
+    lightens, the `›` turns into an X on a solid `danger` disc, and a line strikes the page's
+    name out, drawn left to right. A row with nothing open has no glyph: the row already goes
+    there.
+  - **The current section is the one dark row**, inset like the hover wash (`WashButton`). It
+    is not a control, being the page on screen, but its up-a-level glyph (↰), always shown, is the way
+    up to its root.
+  - Focus opens on the top row. ↑ and ↓ move between rows and wrap, Home and End jump, and ← and
+    → move between a row's glyph and the row.
+
+  The places come from `usePanelPlaces`, each tab's last published address, which outlives the
+  tab's deactivation and goes when its publisher unmounts. Memory only.
+
 - **Back, to the previous place.** Back leads the path field, named for where it goes
   (`Back to Amara Okonkwo`, never a bare "Back"), and works across sections. It is omitted,
-  not disabled, when there is nowhere to go. There is no Forward and no keyboard shortcut,
+  not disabled, when there is nowhere to go, but its 32px column is kept, so the path never
+  shifts and the switcher's up-a-level glyphs line up under it. There is no Forward and no keyboard shortcut,
   and pressing the last Back hands focus to the Menu button.
 
 Back is driven by one panel-wide history (`usePanelHistory`, mounted by

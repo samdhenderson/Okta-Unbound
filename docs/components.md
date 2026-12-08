@@ -47,7 +47,7 @@ string (`Button.tsx` is the model).
 The barrel (`components/shared/index.ts`) is the catalog, so check it before writing anything.
 
 - Primitives with a written contract in component-primitives.md: `EntityLink` (reference an entity),
-  `RuleExpressionText`, `TextLink`, `StretchedButton`, `StableWidth`, `Tooltip`, `Menu` + `MenuButton`,
+  `RuleExpressionText`, `TextLink`, `WashButton`, `StretchedButton`, `StableWidth`, `Tooltip`, `Menu` + `MenuButton`,
   `Popover`, `Tabs`, `PageHeader`, `ListRow`.
 - Controls with their own shape: `ChoiceCard` (one of a few exclusive choices, as a card with a radio
   dot), `DisclosureRow` (a chevron and a label that fold a region), `ProportionRow` (a row filled to a

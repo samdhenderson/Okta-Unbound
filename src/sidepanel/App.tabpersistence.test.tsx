@@ -370,12 +370,23 @@ describe('App tab lifetime', { timeout: CASE_TIMEOUT }, () => {
       }),
     );
     expect(within(detail).getByText('g1')).toBeInTheDocument();
-    // The way back up is the panel's address bar, below the Groups root. Found, not
-    // got: the address crossfades from the Rules root for `--dur-quick` first.
-    const backToGroups = await within(
-      screen.getByRole('navigation', { name: 'Address' }),
-    ).findByRole('button', { name: 'Groups' });
-    expect(backToGroups).toBeVisible();
+    // The way back up is the list glyph on the section switcher's current row, opened
+    // from the address bar's section label. Found, not got: the address crossfades from
+    // the Rules root for `--dur-quick` first.
+    const switcher = await within(screen.getByRole('navigation', { name: 'Address' })).findByRole(
+      'button',
+      { name: 'Groups: switch section' },
+    );
+    expect(switcher).toBeVisible();
+    await uev.click(switcher);
+    const sections = screen.getByRole('navigation', { name: 'Sections' });
+    expect(within(sections).getByText('Groups').closest('[aria-current]')).toHaveAttribute(
+      'aria-current',
+      'location',
+    );
+    const backToGroups = within(sections).getByRole('button', {
+      name: /^Close .* and go to the Groups list$/,
+    });
 
     // …and the list behind it is intact: same query, same selection.
     await uev.click(backToGroups);

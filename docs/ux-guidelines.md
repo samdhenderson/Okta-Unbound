@@ -55,9 +55,10 @@ so it takes half of `Modal`'s focus contract and drops the other half.
   triggered the push, which is why the list stays mounted.
 - **No focus trap and no `aria-modal`.** The panel top (the fixed area above the scroller) and the
   activity bar (the fixed bottom bar for running operations) must stay reachable by keyboard.
-- **The path line (the panel top's row of breadcrumbs) carries the way back.** `PathLine` renders the published `trail`: the
-  section label and each ancestor crumb are controls that go back to their level, and the
-  current entity is plain text with `aria-current="page"`.
+- **The path line (the panel top's row of breadcrumbs) carries the way back.** `PathLine` renders the published `trail`: each
+  ancestor crumb is a control that goes back to its level, the section label opens the section
+  switcher (whose current row's up-a-level glyph (↰) goes back to the root), and the current entity is plain text with
+  `aria-current="page"` ([page-shell.md](./page-shell.md)).
 - **Back names a place, never a level** (`Back to Engineering`), is omitted when there is
   nowhere to go back to, and has no keyboard shortcut
   ([page-shell.md](./page-shell.md#the-way-back)).

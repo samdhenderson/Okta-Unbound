@@ -1,7 +1,8 @@
 /**
  * Tests for PanelAddressContext: only the active publisher owns the address,
  * switching the active tab swaps it, a hidden or unmounted publisher leaves
- * nothing stale behind, and without a provider publishing is a no-op.
+ * nothing stale behind, and without a provider publishing is a no-op. Each tab's
+ * last address outlives its deactivation and goes with its publisher.
  */
 import React from 'react';
 import { describe, it, expect } from 'vitest';
@@ -9,6 +10,7 @@ import { render, renderHook, screen } from '@testing-library/react';
 import {
   PanelAddressProvider,
   usePanelAddress,
+  usePanelPlaces,
   usePublishAddress,
   type PanelAddress,
 } from './PanelAddressContext';
@@ -121,5 +123,59 @@ describe('usePublishAddress', () => {
     });
 
     expect(result.current).toBeNull();
+  });
+});
+
+describe('usePanelPlaces', () => {
+  it('keeps a tab’s last address after it deactivates', () => {
+    const { result, rerender } = renderHook(
+      ({ active }: { active: 'groups' | 'users' }) => {
+        usePublishAddress(GROUPS, active === 'groups');
+        usePublishAddress(USERS, active === 'users');
+        return usePanelPlaces();
+      },
+      { wrapper, initialProps: { active: 'groups' } },
+    );
+
+    rerender({ active: 'users' });
+    expect(result.current.get('groups')).toEqual(GROUPS);
+    expect(result.current.get('users')).toEqual(USERS);
+  });
+
+  it('holds nothing for a tab that has never been active', () => {
+    const { result } = renderHook(
+      () => {
+        usePublishAddress(GROUPS, false);
+        return usePanelPlaces();
+      },
+      { wrapper },
+    );
+
+    expect(result.current.has('groups')).toBe(false);
+  });
+
+  it('forgets a tab’s place when its publisher unmounts', () => {
+    const Publisher = () => {
+      usePublishAddress(GROUPS, true);
+      return null;
+    };
+    const Reader = () => <p>{usePanelPlaces().get('groups')?.name ?? 'none'}</p>;
+    const Harness = ({ mounted }: { mounted: boolean }) => (
+      <PanelAddressProvider>
+        <Reader />
+        {mounted && <Publisher />}
+      </PanelAddressProvider>
+    );
+
+    const { rerender } = render(<Harness mounted />);
+    expect(screen.getByText('Engineering')).toBeInTheDocument();
+
+    rerender(<Harness mounted={false} />);
+    expect(screen.getByText('none')).toBeInTheDocument();
+  });
+
+  it('is empty without a provider', () => {
+    const { result } = renderHook(() => usePanelPlaces());
+    expect(result.current.size).toBe(0);
   });
 });

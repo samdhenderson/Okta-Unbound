@@ -81,6 +81,73 @@ export const LongTrailNarrow: Story = {
   args: LongTrail.args,
 };
 
+/**
+ * The section switcher: the label opens it inside the field's own outline. A row goes back to
+ * where that tab was left; its up-a-level glyph (↰), under Back, goes to the section's root instead. The
+ * dark row is the section on screen.
+ */
+export const SectionSwitcher: Story = {
+  parameters: { layout: 'fullscreen' },
+  decorators: [
+    (Story) => (
+      <div className="h-140 bg-white p-2">
+        <Story />
+      </div>
+    ),
+  ],
+  args: {
+    section: 'Users',
+    name: 'Amara Okonkwo',
+    id: '00uFAKEamara001',
+    switcher: {
+      rows: [
+        { tabId: 'home', label: 'Home', icon: 'home', place: null, isCurrent: false },
+        { tabId: 'users', label: 'Users', icon: 'user', place: 'Amara Okonkwo', isCurrent: true },
+        { tabId: 'groups', label: 'Groups', icon: 'users', place: null, isCurrent: false },
+        { tabId: 'apps', label: 'Apps', icon: 'app', place: 'Payroll Portal', isCurrent: false },
+        { tabId: 'rules', label: 'Rules', icon: 'bolt', place: 'Compare rules', isCurrent: false },
+        { tabId: 'policies', label: 'Policies', icon: 'shield', place: null, isCurrent: false },
+        { tabId: 'export', label: 'Export', icon: 'download', place: null, isCurrent: false },
+        { tabId: 'history', label: 'History', icon: 'clipboard', place: null, isCurrent: false },
+        {
+          tabId: 'selection',
+          label: 'Selection',
+          icon: 'clipboard-check',
+          place: null,
+          isCurrent: false,
+        },
+      ],
+      onGoToRoot: fn(),
+      onResume: fn(),
+    },
+  },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const trigger = canvas.getByRole('button', { name: 'Users: switch section' });
+    await userEvent.click(trigger);
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    await userEvent.click(canvas.getByRole('button', { name: 'Apps, Payroll Portal' }));
+    await expect(args.switcher?.onResume).toHaveBeenCalledWith('apps');
+    // Left open for the reader, and for axe to check the open state.
+    await userEvent.click(trigger);
+  },
+};
+
+/**
+ * The way up, previewed: pointing at a row's ↰ darkens its column, lightens the rest of the
+ * row, turns the `›` into an X and strikes the page out, since going to the list closes it.
+ */
+export const SectionSwitcherClosePreview: Story = {
+  ...SectionSwitcher,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole('button', { name: 'Users: switch section' }));
+    await userEvent.hover(
+      canvas.getByRole('button', { name: 'Close Payroll Portal and go to the Apps list' }),
+    );
+  },
+};
+
 /** A name too long for the line truncates; the section stays whole. */
 export const LongName: Story = {
   args: { name: 'engineering.platform.infrastructure.on-call.secondary-rotation' },

@@ -14,7 +14,12 @@
  *   without looping.
  * - Absence is a first-class answer: without a provider (a story, a unit test) publishing is a
  *   no-op and {@link usePanelAddress} returns `null`.
+ * - It also keeps each tab's last address ({@link usePanelPlaces}), so the path field's section
+ *   switcher can say where every tab was left. A deactivated tab keeps its view stack, so its
+ *   last address still describes it; the entry goes when its publisher unmounts. Memory only.
  * - Nothing in this module logs the ids it carries.
+ *
+ * @see docs/page-shell.md
  */
 import React, { createContext, useContext, useEffect, useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -83,9 +88,17 @@ interface Published {
 interface PanelAddressWriter {
   publish: (owner: string, entry: PanelAddress) => void;
   withdraw: (owner: string) => void;
+  /** Drop the publisher's remembered place: it unmounted. */
+  forget: (owner: string) => void;
 }
 
+/** Each tab's last published address, by tab. */
+export type PanelPlaces = ReadonlyMap<TabType, PanelAddress>;
+
+const NO_PLACES: PanelPlaces = new Map();
+
 const PanelAddressValueContext = createContext<PanelAddress | null>(null);
+const PanelPlacesContext = createContext<PanelPlaces>(NO_PLACES);
 const PanelAddressWriterContext = createContext<PanelAddressWriter | null>(null);
 
 /**
@@ -117,23 +130,42 @@ function sameAddress(a: PanelAddress, b: PanelAddress): boolean {
 /** Holds the published address for the subtree. Mount once, around the panel shell. */
 export const PanelAddressProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [published, setPublished] = useState<Published | null>(null);
+  const [remembered, setRemembered] = useState<ReadonlyMap<TabType, Published>>(new Map());
 
   const writer = useMemo<PanelAddressWriter>(
     () => ({
-      publish: (owner, entry) =>
+      publish: (owner, entry) => {
         setPublished((prev) =>
           prev && prev.owner === owner && sameAddress(prev.entry, entry) ? prev : { owner, entry },
-        ),
+        );
+        setRemembered((prev) => {
+          const held = prev.get(entry.tabId);
+          if (held && held.owner === owner && sameAddress(held.entry, entry)) return prev;
+          return new Map(prev).set(entry.tabId, { owner, entry });
+        });
+      },
       withdraw: (owner) => setPublished((prev) => (prev && prev.owner === owner ? null : prev)),
+      forget: (owner) =>
+        setRemembered((prev) => {
+          const kept = [...prev].filter(([, held]) => held.owner !== owner);
+          return kept.length === prev.size ? prev : new Map(kept);
+        }),
     }),
     [],
   );
 
+  const places = useMemo<PanelPlaces>(
+    () => new Map([...remembered].map(([tab, held]) => [tab, held.entry])),
+    [remembered],
+  );
+
   return (
     <PanelAddressWriterContext.Provider value={writer}>
-      <PanelAddressValueContext.Provider value={published?.entry ?? null}>
-        {children}
-      </PanelAddressValueContext.Provider>
+      <PanelPlacesContext.Provider value={places}>
+        <PanelAddressValueContext.Provider value={published?.entry ?? null}>
+          {children}
+        </PanelAddressValueContext.Provider>
+      </PanelPlacesContext.Provider>
     </PanelAddressWriterContext.Provider>
   );
 };
@@ -144,6 +176,15 @@ export const PanelAddressProvider: React.FC<{ children: ReactNode }> = ({ childr
  */
 export function usePanelAddress(): PanelAddress | null {
   return useContext(PanelAddressValueContext);
+}
+
+/**
+ * Each tab's last published address: where the tab was left, its view stack
+ * standing there while it is hidden. A tab never activated, or whose publisher
+ * unmounted, is absent. Empty without a provider.
+ */
+export function usePanelPlaces(): PanelPlaces {
+  return useContext(PanelPlacesContext);
 }
 
 /**
@@ -173,4 +214,10 @@ export function usePublishAddress(entry: PanelAddress | null, isActive: boolean)
     if (!writer || !isActive) return;
     return () => writer.withdraw(owner);
   }, [writer, isActive, owner]);
+
+  // Unmount only: deactivating keeps the place, since the hidden tab still stands there.
+  useEffect(() => {
+    if (!writer) return;
+    return () => writer.forget(owner);
+  }, [writer, owner]);
 }
