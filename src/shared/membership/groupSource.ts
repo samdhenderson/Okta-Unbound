@@ -6,14 +6,13 @@
  *
  * @remarks
  * - Attribution comes from two sources in priority order. First Okta itself: when the listing
- *   was read with `expand=group-rules`, each member carries the rules Okta says put them there,
- *   the data behind the admin console's "assigned by rule" column. It costs no extra request
- *   and wins outright (see `shared/membership/memberRuleAttribution`). Second the client-side
- *   heuristic, `shared/utils/membershipAnalysis.analyzeMemberships`, for any member Okta said
- *   nothing about.
- * - The heuristic fallback is needed: `expand=group-rules` is a private, undocumented
- *   parameter, so an org that ignores it still gets the heuristic. Members it can only
- *   attribute by deduction are counted as `unattributed`.
+ *   was read with `expand=group-rules`, each member carries the rules Okta says put them there.
+ *   It costs no extra request and wins outright (see `shared/membership/memberRuleAttribution`).
+ *   Second the client-side heuristic, `shared/utils/membershipAnalysis.analyzeMemberships`, for
+ *   any member Okta said nothing about.
+ * - The heuristic fallback is still needed: the embed key can be absent, and absent is Okta
+ *   saying nothing, not an empty array. Members it can only attribute by deduction are
+ *   counted as `unattributed`.
  * - A rule is counted two ways, because only one of them can be drawn as a bar.
  *   {@link MemberSourceBreakdown.byRule} counts attributions, so a member Okta credits to two
  *   rules is counted in both. {@link MemberSourceBreakdown.byRuleMembers} counts people

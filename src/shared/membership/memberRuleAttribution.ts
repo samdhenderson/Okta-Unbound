@@ -8,8 +8,8 @@
  *   `_embedded['group-rules']`, an array of `{ id, name }` references. It is the request the
  *   app already makes to list members, so the attribution costs no extra request.
  * - It is authoritative where `shared/utils/membershipAnalysis` only guesses. The heuristic
- *   stays as the fallback because `expand=group-rules` is a private, undocumented
- *   admin-console parameter that an org may not honour.
+ *   stays as the fallback because the embed key can be absent, and absent is Okta saying
+ *   nothing, not an empty array.
  * - Three states, never two. An empty array is Okta asserting a manual add; an absent key is
  *   Okta saying nothing. See {@link MemberRuleAttribution}.
  * - `unknown` is also the predicate for "may the group and user views disagree about this
