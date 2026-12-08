@@ -1,0 +1,78 @@
+name: agents
+
+# Checks for the agents branch. A pull request from a fork runs this file from its own
+# merge commit, with a read-only token and no secrets. Never switch to
+# pull_request_target: that would run fork code with write access.
+on:
+  pull_request:
+    branches: [agents]
+  push:
+    branches: [agents]
+
+permissions:
+  contents: read
+
+jobs:
+  agents-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: branch
+
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: main
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Paths, frontmatter, budgets, wording, settings
+        working-directory: branch
+        run: node checks/run.mjs --main ../main
+
+      - name: Hook tests
+        working-directory: branch
+        run: node --test claude/hooks/hooks.test.mjs
+
+      - name: Assemble both targets with main's setup script
+        working-directory: branch
+        run: |
+          node ../main/scripts/setup-agents.mjs claude --from . --out "$RUNNER_TEMP/claude" --yes
+          node ../main/scripts/setup-agents.mjs agents --from . --out "$RUNNER_TEMP/agents" --yes
+
+  # Contributors on Windows run the same hooks and setup. Paths, CRLF and process
+  # handling differ there, so the hook tests and assembly run on Windows too.
+  windows:
+    runs-on: windows-latest
+    steps:
+      - run: git config --global core.autocrlf true
+
+      - uses: actions/checkout@v4
+        with:
+          path: branch
+
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: main
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Hook tests
+        working-directory: branch
+        run: node --test claude/hooks/hooks.test.mjs
+
+      - name: Assemble both targets, twice (the second run must change nothing)
+        working-directory: branch
+        shell: bash
+        run: |
+          for t in claude agents; do
+            node ../main/scripts/setup-agents.mjs $t --from . --out "$RUNNER_TEMP/out" --yes
+            node ../main/scripts/setup-agents.mjs $t --from . --out "$RUNNER_TEMP/out" --yes | tee "$RUNNER_TEMP/second.txt"
+            grep -Eq ': [0-9]+ unchanged$' "$RUNNER_TEMP/second.txt"
+          done
