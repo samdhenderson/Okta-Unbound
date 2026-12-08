@@ -41,6 +41,12 @@ jobs:
         # `test:run`.
         run: npm run test:coverage
 
+      # The same `npm run build` release.yml runs at tag time. A bundle that
+      # fails to build (manifest, chunking, MV3 entry points) fails the PR
+      # instead of the release. Nothing is uploaded.
+      - name: Production build
+        run: npm run build
+
       # Dead-code detection. Reports unused files, exports and dependencies that
       # `noUnusedLocals` and eslint's no-unused-vars structurally cannot see (both
       # are file-local; neither ever flags an unused *export*).

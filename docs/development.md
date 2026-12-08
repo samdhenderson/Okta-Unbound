@@ -93,7 +93,8 @@ A gate is a check that must pass before a change merges.
 - **CI runs two jobs on every pull request and on pushes to `main`**
   (`.github/workflows/ci.yml`), and green CI is required to merge. In the `verify` job these
   block: `npm run format:check`, `npm run lint` (0 errors required), `npm run type-check`,
-  `npm run test:coverage` (thresholds in `vitest.config.ts`), `npm run knip:circular` (import cycles, modules that import each other in a loop),
+  `npm run test:coverage` (thresholds in `vitest.config.ts`), `npm run build` (the production
+  bundle, the same build `release.yml` runs), `npm run knip:circular` (import cycles, modules that import each other in a loop),
   `npm run lint:control-chars`, `npm run lint:cited-paths`, `npm run lint:doc-links` and
   `npm run lint:rules`, plus `npm run lint:agent-cites` (no tracked file names the optional agent files). Two steps
   are advisory (`continue-on-error: true`, so they report but never block a merge): `npm run knip` and `npm run knip:production`. The
