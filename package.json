@@ -20,6 +20,7 @@
     "lint:cited-paths": "node scripts/check-cited-paths.mjs",
     "lint:rules": "node scripts/check-rules.mjs",
     "lint:doc-links": "node .storybook/scripts/gen-doc-pages.mjs --check",
+    "lint:agent-cites": "node scripts/setup-agents.mjs --check-tracked",
     "promos": "node scripts/render-store-promos.mjs",
     "knip:circular": "madge --circular --extensions ts,tsx --ts-config tsconfig.json src",
     "lint": "eslint src --ext ts,tsx --report-unused-disable-directives",
@@ -34,7 +35,9 @@
     "storybook": "node .storybook/scripts/gen-internals.mjs --if-missing && node .storybook/scripts/gen-doc-pages.mjs && storybook dev -p 6006",
     "build-storybook": "npm run docs && node .storybook/scripts/gen-doc-pages.mjs --strict && storybook build",
     "guide": "vite --config vite.guide.config.ts",
-    "build-guide": "vite build --config vite.guide.config.ts"
+    "build-guide": "vite build --config vite.guide.config.ts",
+    "setup:claude": "node scripts/setup-agents.mjs claude",
+    "setup:agents": "node scripts/setup-agents.mjs agents"
   },
   "keywords": [
     "okta",

@@ -60,10 +60,14 @@ guide-static/
 .storybook/generated
 shots/
 
-# Agent worktrees
-# Local agent configuration; not part of the repository.
+# Agent instruction files stay out of the repository. `npm run setup:claude` or
+# `npm run setup:agents` installs them from the agents branch.
 .claude/
+.agents/
+.agents-setup/
+.worktreeinclude
 CLAUDE.md
+CLAUDE.local.md
 AGENTS.md
 
 # Local archive: material pulled out of the product tree, kept on this machine
