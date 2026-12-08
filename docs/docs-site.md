@@ -137,7 +137,7 @@ fails `lint:doc-links`.
 `.github/workflows/deploy-pages.yml` builds the explorer and the user guide
 (`npm run build-guide`, copied under `storybook-static/guide/`) from one commit and
 deploys them to this repository's GitHub Pages, with one `.nojekyll` at the root. The
-site is at https://samdhenderson.github.io/Okta-Unbound/ and the guide at `/guide/`.
+site is at https://samdhenderson.github.io/Unbound/ and the guide at `/guide/`.
 It uses `actions/configure-pages`, `actions/upload-pages-artifact` and
 `actions/deploy-pages`, and needs Pages set to the "GitHub Actions" source in the
 repository settings. The workflow also runs `src/guide/frameRule.test.ts` as its

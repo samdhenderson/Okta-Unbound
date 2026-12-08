@@ -13,7 +13,7 @@ export const moduleFixture = {
   crumbs: ['Side panel', 'Hooks'],
   folderHref: '?path=/docs/internals-hooks--docs',
   sourceUrl:
-    'https://github.com/samdhenderson/okta-unbound/blob/main/src/sidepanel/hooks/usePoliciesData.ts',
+    'https://github.com/samdhenderson/Unbound/blob/main/src/sidepanel/hooks/usePoliciesData.ts',
   description:
     "Owns the Auth Policies tab's policy list and its load/cache pipeline. The\nread-only sibling of [useRulesData](?path=/docs/internals-sidepanel-hooks-userulesdata--docs).",
   remarks:
@@ -121,7 +121,7 @@ export const moduleFixture = {
         ],
       },
       sourceUrl:
-        'https://github.com/samdhenderson/okta-unbound/blob/main/src/sidepanel/hooks/usePoliciesData.ts#L34',
+        'https://github.com/samdhenderson/Unbound/blob/main/src/sidepanel/hooks/usePoliciesData.ts#L34',
     },
     {
       anchor: 'e-fetchPolicyList',
@@ -262,7 +262,7 @@ export const moduleFixture = {
         doc: 'The policies Okta listed.',
       },
       sourceUrl:
-        'https://github.com/samdhenderson/okta-unbound/blob/main/src/sidepanel/hooks/usePoliciesData.ts#L124',
+        'https://github.com/samdhenderson/Unbound/blob/main/src/sidepanel/hooks/usePoliciesData.ts#L124',
     },
     {
       anchor: 'e-isoFetchedAt',
@@ -291,7 +291,7 @@ export const moduleFixture = {
       summary: "The cache's own write time for a key, as an ISO string.",
       doc: 'The cache\'s own write time for a key, as an ISO string.\n\nReads through [peekFetchedAt](?path=/docs/internals-sidepanel-cache-entitycache--docs#e-peekFetchedAt) rather than stamping `new Date()` at the\ncall site: a "last updated" line answers when the data was fetched, which may\nhave been by a different consumer sharing the same key.',
       sourceUrl:
-        'https://github.com/samdhenderson/okta-unbound/blob/main/src/sidepanel/hooks/usePoliciesData.ts#L149',
+        'https://github.com/samdhenderson/Unbound/blob/main/src/sidepanel/hooks/usePoliciesData.ts#L149',
     },
     {
       anchor: 'e-usePoliciesData',
@@ -339,7 +339,7 @@ export const moduleFixture = {
         doc: 'The policy data plus a stable `loadPolicies`.',
       },
       sourceUrl:
-        'https://github.com/samdhenderson/okta-unbound/blob/main/src/sidepanel/hooks/usePoliciesData.ts#L168',
+        'https://github.com/samdhenderson/Unbound/blob/main/src/sidepanel/hooks/usePoliciesData.ts#L168',
     },
     {
       anchor: 'e-PolicyReadForbiddenError',
@@ -374,7 +374,7 @@ export const moduleFixture = {
         },
       ],
       sourceUrl:
-        'https://github.com/samdhenderson/okta-unbound/blob/main/src/sidepanel/hooks/usePoliciesData.ts#L87',
+        'https://github.com/samdhenderson/Unbound/blob/main/src/sidepanel/hooks/usePoliciesData.ts#L87',
     },
     {
       anchor: 'e-PolicyReadFailedError',
@@ -429,7 +429,7 @@ export const moduleFixture = {
         },
       ],
       sourceUrl:
-        'https://github.com/samdhenderson/okta-unbound/blob/main/src/sidepanel/hooks/usePoliciesData.ts#L98',
+        'https://github.com/samdhenderson/Unbound/blob/main/src/sidepanel/hooks/usePoliciesData.ts#L98',
     },
     {
       anchor: 'e-PolicyReadState',
@@ -461,7 +461,7 @@ export const moduleFixture = {
       summary: 'What the tab knows about the policy list.',
       doc: 'What the tab knows about the policy list.\n\n- `unread`: no load has completed. The list on screen is whatever the cache\n  held, and nothing may be claimed about the org.\n- `listed`: Okta answered. An empty list now means the org has no policies of\n  this type, which is an answer rather than an absence.\n- `forbidden`: Okta refused the read for this admin role (403). Not a shorter\n  list; a different fact, and the one the empty state has to name instead of\n  offering the reader a choice of two (`docs/claims.md`).',
       sourceUrl:
-        'https://github.com/samdhenderson/okta-unbound/blob/main/src/sidepanel/hooks/usePoliciesData.ts#L48',
+        'https://github.com/samdhenderson/Unbound/blob/main/src/sidepanel/hooks/usePoliciesData.ts#L48',
     },
     {
       anchor: 'e-UsePoliciesDataOptions',
@@ -510,7 +510,7 @@ export const moduleFixture = {
         },
       ],
       sourceUrl:
-        'https://github.com/samdhenderson/okta-unbound/blob/main/src/sidepanel/hooks/usePoliciesData.ts#L51',
+        'https://github.com/samdhenderson/Unbound/blob/main/src/sidepanel/hooks/usePoliciesData.ts#L51',
     },
     {
       anchor: 'e-UsePoliciesDataReturn',
@@ -682,7 +682,7 @@ export const moduleFixture = {
         },
       ],
       sourceUrl:
-        'https://github.com/samdhenderson/okta-unbound/blob/main/src/sidepanel/hooks/usePoliciesData.ts#L61',
+        'https://github.com/samdhenderson/Unbound/blob/main/src/sidepanel/hooks/usePoliciesData.ts#L61',
     },
     {
       anchor: 'e-log',
@@ -703,7 +703,7 @@ export const moduleFixture = {
         [');', 'p'],
       ],
       sourceUrl:
-        'https://github.com/samdhenderson/okta-unbound/blob/main/src/sidepanel/hooks/usePoliciesData.ts#L28',
+        'https://github.com/samdhenderson/Unbound/blob/main/src/sidepanel/hooks/usePoliciesData.ts#L28',
     },
     {
       anchor: 'e-AUTH_POLICY_TYPE',
@@ -735,7 +735,7 @@ export const moduleFixture = {
         'The only policy type the Auth Policies tab reads: app authentication (sign-on) policies.',
       doc: 'The only policy type the Auth Policies tab reads: app authentication (sign-on) policies.',
       sourceUrl:
-        'https://github.com/samdhenderson/okta-unbound/blob/main/src/sidepanel/hooks/usePoliciesData.ts#L31',
+        'https://github.com/samdhenderson/Unbound/blob/main/src/sidepanel/hooks/usePoliciesData.ts#L31',
     },
   ],
   prev: {
@@ -896,7 +896,7 @@ export const classEntryFixture = {
     },
   ],
   sourceUrl:
-    'https://github.com/samdhenderson/okta-unbound/blob/main/src/shared/scheduler/apiScheduler.ts#L106',
+    'https://github.com/samdhenderson/Unbound/blob/main/src/shared/scheduler/apiScheduler.ts#L106',
 } as Entry;
 
 /** A folder overview cut to four modules. */

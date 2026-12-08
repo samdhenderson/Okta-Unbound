@@ -1,5 +1,5 @@
 blank_issues_enabled: false
 contact_links:
   - name: Report a security vulnerability
-    url: https://github.com/samdhenderson/Okta-Unbound/security/advisories/new
+    url: https://github.com/samdhenderson/Unbound/security/advisories/new
     about: Report security problems privately here. Please do not open a public issue.

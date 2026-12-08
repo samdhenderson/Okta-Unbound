@@ -23,7 +23,7 @@
   "skipErrorChecking": true,
   "githubPages": false,
   "gitRevision": "main",
-  "sourceLinkTemplate": "https://github.com/samdhenderson/okta-unbound/blob/{gitRevision}/{path}#L{line}",
+  "sourceLinkTemplate": "https://github.com/samdhenderson/Unbound/blob/{gitRevision}/{path}#L{line}",
   "validation": {
     "notExported": false,
     "invalidLink": false,
