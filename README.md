@@ -1,12 +1,12 @@
 # Unbound for Okta
 
-[![CI](https://github.com/samdhenderson/Okta-Unbound/actions/workflows/ci.yml/badge.svg)](https://github.com/samdhenderson/Okta-Unbound/actions/workflows/ci.yml)
+[![CI](https://github.com/samdhenderson/Unbound/actions/workflows/ci.yml/badge.svg)](https://github.com/samdhenderson/Unbound/actions/workflows/ci.yml)
 [![Coverage](https://img.shields.io/badge/coverage-gated-brightgreen)](vitest.config.ts)
 [![License: GPL-3.0-only](https://img.shields.io/badge/license-GPL--3.0--only-blue)](LICENSE)
 [![Chrome Web Store](https://img.shields.io/chrome-web-store/v/pjgofecdjgljhpokbpjjbnbelcpkgibn?label=chrome%20web%20store&logo=googlechrome&logoColor=white)](https://chromewebstore.google.com/detail/okta-unbound/pjgofecdjgljhpokbpjjbnbelcpkgibn)
-[![Docs](https://img.shields.io/badge/docs-storybook-FF4785?logo=storybook&logoColor=white)](https://samdhenderson.github.io/Okta-Unbound/)
-[![User guide](https://img.shields.io/badge/user%20guide-read-0F9D58)](https://samdhenderson.github.io/Okta-Unbound/guide/)
-[![Version](https://img.shields.io/github/package-json/v/samdhenderson/Okta-Unbound?label=version)](package.json)
+[![Docs](https://img.shields.io/badge/docs-storybook-FF4785?logo=storybook&logoColor=white)](https://samdhenderson.github.io/Unbound/)
+[![User guide](https://img.shields.io/badge/user%20guide-read-0F9D58)](https://samdhenderson.github.io/Unbound/guide/)
+[![Version](https://img.shields.io/github/package-json/v/samdhenderson/Unbound?label=version)](package.json)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.9%20strict-3178C6?logo=typescript&logoColor=white)](tsconfig.json)
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)](package.json)
 [![Manifest V3](https://img.shields.io/badge/Chrome-Manifest%20V3-4285F4?logo=googlechrome&logoColor=white)](manifest.json)
@@ -284,7 +284,7 @@ Chrome keeps it updated, and the store build is the one the version badge above 
 
 ### Option B — Download from Releases
 
-1. Go to the [Releases](https://github.com/samdhenderson/Okta-Unbound/releases) page.
+1. Go to the [Releases](https://github.com/samdhenderson/Unbound/releases) page.
 2. Download the latest `okta-unbound-*.zip`.
 3. Extract the zip.
 4. Load in Chrome:
@@ -296,8 +296,8 @@ Chrome keeps it updated, and the store build is the one the version badge above 
 ### Option C — Build from source
 
 ```bash
-git clone https://github.com/samdhenderson/Okta-Unbound.git
-cd Okta-Unbound
+git clone https://github.com/samdhenderson/Unbound.git
+cd Unbound
 npm install
 npm run build
 ```
@@ -379,12 +379,12 @@ deployed to this repository's GitHub Pages ([`deploy-pages.yml`](.github/workflo
 - **Architecture Decision Records:** [`docs/adr/`](docs/adr/) — the _why_ behind decisions
   significant enough to be worth a dated record.
 - **Component explorer & API reference:**
-  [samdhenderson.github.io/Okta-Unbound](https://samdhenderson.github.io/Okta-Unbound/) —
+  [samdhenderson.github.io/Unbound](https://samdhenderson.github.io/Unbound/) —
   every shared component as a live story, the generated API reference for the hooks,
   scheduler and cache, and the `docs/` specs rendered alongside them. Build it locally
   with `npm run build-storybook`.
 - **User guide:**
-  [samdhenderson.github.io/Okta-Unbound/guide](https://samdhenderson.github.io/Okta-Unbound/guide/) —
+  [samdhenderson.github.io/Unbound/guide](https://samdhenderson.github.io/Unbound/guide/) —
   the same page the extension ships, chapter by chapter, deployed beside the explorer
   from the same commit. Build it locally with `npm run build-guide`; its spec is
   [`docs/guide.md`](docs/guide.md).
@@ -393,7 +393,7 @@ deployed to this repository's GitHub Pages ([`deploy-pages.yml`](.github/workflo
 
 ## Contributing
 
-1. Find or open an [issue](https://github.com/samdhenderson/Okta-Unbound/issues), branch from
+1. Find or open an [issue](https://github.com/samdhenderson/Unbound/issues), branch from
    `main`, and open a pull request titled `type(scope): description` that names the issue it
    closes.
 2. The hard CI gates above must pass before merge: format, lint (0 errors), type-check, the

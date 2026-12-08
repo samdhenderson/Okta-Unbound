@@ -266,7 +266,7 @@ one", just send the change.
 
 ### Issues
 
-Work is tracked in [GitHub Issues](https://github.com/samdhenderson/Okta-Unbound/issues).
+Work is tracked in [GitHub Issues](https://github.com/samdhenderson/Unbound/issues).
 Use the bug, feature or task template; each asks you to leave out org URLs, user
 data and tokens. Maintainers label every issue with a `type:`, an `area:` and a
 `priority:`, and put it in the milestone of the version it is planned for.

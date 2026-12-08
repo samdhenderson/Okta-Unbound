@@ -5,7 +5,7 @@
 Please report a suspected vulnerability privately, through GitHub's private
 vulnerability reporting. On the repository page, open the Security tab and choose
 "Report a vulnerability", or go straight to
-[the report form](https://github.com/samdhenderson/Okta-Unbound/security/advisories/new).
+[the report form](https://github.com/samdhenderson/Unbound/security/advisories/new).
 Please do not open a public issue for it.
 
 A useful report names the affected version, the steps to reproduce, and what an

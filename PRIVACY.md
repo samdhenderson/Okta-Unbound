@@ -374,4 +374,4 @@ updated "Last Updated" date.
 ## Contact
 
 For questions or concerns about this privacy policy, please open an issue at:
-https://github.com/samdhenderson/Okta-Unbound/issues
+https://github.com/samdhenderson/Unbound/issues
