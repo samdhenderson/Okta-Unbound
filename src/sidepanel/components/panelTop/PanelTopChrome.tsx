@@ -4,8 +4,9 @@
  *
  * @remarks
  * - A container. `usePanelTopChrome` derives the path, the session, the Okta context, the Menu
- *   glyph and the offer, `useLaunchpadChrome` builds the launchpad's contents, and
- *   `usePanelBack` is the panel's history. This file wires them into the layout.
+ *   glyph and the offer, `useLaunchpadChrome` builds the launchpad's contents,
+ *   `usePanelBack` is the panel's history, and `usePanelPlaces` feeds the path field's section
+ *   switcher. This file wires them into the layout.
  * - It sits inside the shell's providers (scheduler, org snapshot, panel address, panel
  *   history). `App`'s own body sits above those providers, which is why this is a component of
  *   its own.
@@ -15,10 +16,13 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import SelectionSummary from '../../selection/SelectionSummary';
 import { usePanelBack } from '../../contexts/PanelHistoryContext';
+import { usePanelPlaces } from '../../contexts/PanelAddressContext';
 import type { OktaPageContext } from '../../hooks/useOktaPageContext';
 import type { UseEntityHandoffReturn } from '../../hooks/useEntityHandoff';
-import type { TabType } from '../../tabs';
+import { TAB_DEFS, type TabType } from '../../tabs';
 import PanelTop from './PanelTop';
+import type { PathSwitcher } from './PathLine';
+import { switcherRows } from './sectionSwitcherModel';
 import LaunchpadSpine from './LaunchpadSpine';
 import OktaContext from './OktaContext';
 import ConnectionBanner from './ConnectionBanner';
@@ -136,6 +140,17 @@ const PanelTopChrome: React.FC<PanelTopChromeProps> = ({
   );
   useBackFocusFallback(back !== null, triggerElement);
 
+  const places = usePanelPlaces();
+  const switcher: PathSwitcher = {
+    rows: switcherRows(TAB_DEFS, places, activeTab),
+    // The tab's stack still stands where it was left; showing the tab is resuming it.
+    onResume: onSelectSection,
+    onGoToRoot: (tab) => {
+      places.get(tab)?.popToRoot?.();
+      onSelectSection(tab);
+    },
+  };
+
   const menu = useLaunchpadChrome({
     chrome,
     open: isOpen,
@@ -175,6 +190,7 @@ const PanelTopChrome: React.FC<PanelTopChromeProps> = ({
       address={chrome.address}
       addressKey={chrome.addressKey}
       back={back}
+      switcher={switcher}
       context={
         <OktaContext
           state={chrome.okta}

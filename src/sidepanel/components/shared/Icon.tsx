@@ -59,6 +59,8 @@ export const ICON_TYPES = [
   'chevron-left',
   'chevron-right',
   'chevron-down',
+  'caret-down',
+  'corner-up-left',
   'close',
   'clock',
   'terminal',

@@ -840,6 +840,15 @@ Every feature not listed here is Shipped. Each entry's **Gaps** say what is miss
 
 **Code:** `src/sidepanel/components/panelTop/PathLine.tsx`, `src/sidepanel/hooks/usePanelHistory.ts`
 
+### Switch section
+
+**Status:** Shipped
+**Where:** Panel top, path line, the section label
+
+- See every section and where you left each one, then go to a section's list or straight back to the page you left there.
+
+**Code:** `src/sidepanel/components/panelTop/SectionSwitcher.tsx`, `src/sidepanel/components/panelTop/sectionSwitcherModel.ts`
+
 ### Jump anywhere
 
 **Status:** Shipped

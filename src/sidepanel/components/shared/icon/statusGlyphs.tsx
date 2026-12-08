@@ -62,6 +62,24 @@ export const statusGlyphs = (baseClasses: string) => ({
       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
     </svg>
   ),
+  // Up a level, as in a folder tree: the section switcher's way back to a section's root.
+  'corner-up-left': (
+    <svg className={baseClasses} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        strokeWidth={2}
+        d="M9 14L4 9l5-5M20 20v-7a4 4 0 00-4-4H4"
+      />
+    </svg>
+  ),
+  // Filled, so it never reads as a turned copy of the path's `›` separator. The
+  // path field's section switcher turns it over while open.
+  'caret-down': (
+    <svg className={baseClasses} fill="currentColor" viewBox="0 0 24 24">
+      <path d="M5 8h14l-7 9z" />
+    </svg>
+  ),
   // The dismiss glyph. Prefer `<Icon type="close" />` over inlining this path.
   close: (
     <svg className={baseClasses} fill="none" stroke="currentColor" viewBox="0 0 24 24">

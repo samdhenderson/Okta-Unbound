@@ -282,6 +282,14 @@ default) or `danger` (the one fix for a fault, such as Sign in). The base sets n
 may add `gap-*`, `h-*`, `px-*` or truncation. To truncate a label, wrap it in a `truncate` span, because
 the control is `inline-flex` and a bare text node does not ellipsize.
 
+## `WashButton`
+
+A borderless, 36px row cell that acts, for dense lists with no rules between rows. On hover a rounded
+wash, inset 4px, marks the row; keyboard focus adds a `primary` ring on that same rounded inset, so hover
+and focus share one shape. Its content is laid out in a row with a 6px gap. The path field's section
+switcher is the one user today ([page-shell.md](./page-shell.md)). `className` takes layout only (flex,
+min width).
+
 ## `PageHeader`
 
 `PageHeader` draws the rung's facts row, or the `subtitle` blurb when there is no descriptor, and nothing

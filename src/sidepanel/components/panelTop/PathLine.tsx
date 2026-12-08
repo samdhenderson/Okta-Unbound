@@ -9,8 +9,12 @@
  *   beneath describes the tab.
  * - Back is omitted, not disabled, when there is nowhere to go back to. It is named for where
  *   it goes (`Back to Engineering`).
- * - The section label and every crumb go back up to their level. The entity takes the width
- *   that is left and is cut at its end.
+ * - With a `switcher`, the section label and a small filled caret are one control that grows
+ *   the field open, inside its own outline, into the section switcher
+ *   ({@link module:sidepanel/components/panelTop/SectionSwitcher}). The field overlays what sits
+ *   below it, so the chrome's height never changes. Without one, the label goes up to the root.
+ * - Every crumb goes back up to its level. The entity takes the width that is left and is cut
+ *   at its end.
  * - Past one intermediate level, the rest fold into an "N more levels" `Menu`, each entry going
  *   back to its level. When the entity's name is still cut with one level showing, that level
  *   folds too ({@link module:sidepanel/components/panelTop/usePathFold}).
@@ -23,7 +27,10 @@ import React, { useId, useRef, useState } from 'react';
 import { IconButton, Menu, MenuButton, TextLink } from '../shared';
 import Icon from '../shared/Icon';
 import { useCopyToClipboard } from '../../hooks/useCopyToClipboard';
+import type { TabType } from '../../tabs';
 import { usePathFold } from './usePathFold';
+import SectionSwitcher from './SectionSwitcher';
+import type { SwitcherRow } from './sectionSwitcherModel';
 
 /** One intermediate level between the section and the entity. */
 export interface PathCrumb {
@@ -43,15 +50,28 @@ export interface PathBack {
   onBack: () => void;
 }
 
+/** The section switcher, as the path field draws it. */
+export interface PathSwitcher {
+  /** One row per section. */
+  rows: SwitcherRow[];
+  /** Go to a section's root. */
+  onGoToRoot: (tab: TabType) => void;
+  /** Go back to where a section's tab was left. */
+  onResume: (tab: TabType) => void;
+}
+
 /** Props for {@link PathLine}. */
 export interface PathLineProps {
   /** The section's label, such as `Groups` or `Users`. Always shown. */
   section: string;
   /**
-   * Go back to the section's root. Wired only while an entity is open; at the
-   * root the label is the current page and is not a control.
+   * Go back to the section's root. Wired only while an entity is open, and only
+   * without a {@link PathLineProps.switcher}, whose current row is then the way up.
+   * At the root the label is the current page and is not a control.
    */
   onSectionClick?: () => void;
+  /** The section switcher. Given, the section label opens it. */
+  switcher?: PathSwitcher;
   /** Levels between the section and the entity, root-first. */
   crumbs?: PathCrumb[];
   /** The open entity's display name. Omit at a section root. */
@@ -148,10 +168,40 @@ function visibleCrumbs(crumbs: PathCrumb[], keep: number): (PathCrumb | { hidden
   return [...crumbs.slice(0, keep), { hidden: crumbs.slice(keep) }];
 }
 
+/** The section label as the switcher's trigger: the word, then a small filled caret. */
+const SwitcherTrigger: React.FC<{
+  section: string;
+  atRoot: boolean;
+  open: boolean;
+  controls: string;
+  onToggle: () => void;
+  buttonRef: React.Ref<React.ComponentRef<'button'>>;
+}> = ({ section, atRoot, open, controls, onToggle, buttonRef }) => (
+  <TextLink
+    tone="neutral"
+    weight={atRoot ? 'semibold' : 'regular'}
+    size="sm"
+    onClick={onToggle}
+    ariaLabel={`${section}: switch section`}
+    expanded={open}
+    controls={controls}
+    buttonRef={buttonRef}
+    className="h-8 gap-0.5"
+  >
+    <span className={`text-[13px] ${atRoot ? 'text-neutral-900' : ''}`}>{section}</span>
+    <Icon
+      type="caret-down"
+      size="xs"
+      className={`shrink-0 transition-transform duration-(--dur-quick) ease-(--ease-standard) ${open ? 'rotate-180' : ''}`}
+    />
+  </TextLink>
+);
+
 /** The panel's path field. */
 const PathLine: React.FC<PathLineProps> = ({
   section,
   onSectionClick,
+  switcher,
   crumbs = [],
   name,
   id,
@@ -161,77 +211,132 @@ const PathLine: React.FC<PathLineProps> = ({
 }) => {
   const atRoot = name === undefined;
   const { keep, listRef, currentRef } = usePathFold(crumbs.length, name);
+  const [open, setOpen] = useState(false);
+  const trigger = useRef<React.ComponentRef<'button'>>(null);
+  const switcherId = useId();
+  const isOpen = open && switcher !== undefined;
 
   return (
-    <div className="relative flex h-10 min-w-0 flex-1 items-center rounded-md bg-neutral-50">
-      {back && (
-        <IconButton
-          label={`Back to ${back.label}`}
-          variant="bare"
-          onClick={back.onBack}
-          // Flush on the field's left edge: the field is the button's box, so its
-          // ring sits inside it, and its wash takes the field's left corners.
-          className="h-10 w-9 shrink-0 rounded-l-md rounded-r-none text-neutral-700 transition-colors duration-(--dur-instant) ease-(--ease-standard) hover:bg-neutral-100 hover:text-neutral-900 focus:-outline-offset-2!"
-        >
-          <Icon type="arrow-left" size="sm" />
-        </IconButton>
-      )}
+    // Row one keeps 40px; the field is laid over it, so growing open covers what is below
+    // instead of pushing it down. `z-30` sits over row two and the scroller's sticky bands.
+    <div className="relative h-10 min-w-0 flex-1">
       <div
-        className={`flex h-full min-w-0 flex-1 items-center transition-opacity duration-(--dur-quick) ease-(--ease-standard) ${back ? 'ml-1' : 'ml-3'} ${fading ? 'opacity-0' : 'opacity-100'} ${atRoot || !id ? 'mr-2' : ''}`}
+        onKeyDown={(event) => {
+          if (isOpen && event.key === 'Escape') {
+            event.preventDefault();
+            event.stopPropagation();
+            setOpen(false);
+          }
+        }}
+        // Closing, the outline and shadow hold until the list has folded away, then fade.
+        className={`absolute inset-x-0 top-0 z-30 rounded-md transition-[box-shadow,background-color] duration-(--dur-instant) ease-(--ease-standard) ${
+          isOpen
+            ? 'bg-white shadow-(--shadow-overlay) ring-1 ring-neutral-300'
+            : 'bg-neutral-50 delay-(--dur-quick)'
+        }`}
       >
-        <nav aria-label={label} className="min-w-0 flex-1">
-          <ol
-            ref={listRef}
-            className="flex min-w-0 items-center gap-1.5 overflow-hidden text-[13px] leading-5 whitespace-nowrap text-neutral-600"
+        <div className="relative flex h-10 min-w-0 items-center">
+          {/* Back's column is held even when Back is omitted, so the path never shifts, and
+              the switcher's up-a-level glyphs line up under it. */}
+          {back ? (
+            <IconButton
+              label={`Back to ${back.label}`}
+              variant="bare"
+              onClick={back.onBack}
+              // Flush on the field's left edge: the field is the button's box, so its
+              // ring sits inside it, and its wash takes the field's left corners.
+              className="h-10 w-8 shrink-0 rounded-l-md rounded-r-none text-neutral-700 transition-colors duration-(--dur-instant) ease-(--ease-standard) hover:bg-neutral-100 hover:text-neutral-900 focus:-outline-offset-2!"
+            >
+              <Icon type="arrow-left" size="sm" />
+            </IconButton>
+          ) : (
+            <span aria-hidden="true" className="w-8 shrink-0" />
+          )}
+          <div
+            className={`ml-1 flex h-full min-w-0 flex-1 items-center transition-opacity duration-(--dur-quick) ease-(--ease-standard) ${fading ? 'opacity-0' : 'opacity-100'} ${atRoot || !id ? 'mr-2' : ''}`}
           >
-            <li className="flex shrink-0 items-center">
-              {!atRoot && onSectionClick ? (
-                <TextLink tone="neutral" weight="regular" size="sm" onClick={onSectionClick}>
-                  <span className="text-[13px]">{section}</span>
-                </TextLink>
-              ) : (
-                <span
-                  className={atRoot ? 'font-semibold text-neutral-900' : undefined}
-                  aria-current={atRoot ? 'page' : undefined}
+            <nav aria-label={label} className="min-w-0 flex-1">
+              <ol
+                ref={listRef}
+                className="flex min-w-0 items-center gap-1.5 overflow-hidden text-[13px] leading-5 whitespace-nowrap text-neutral-600"
+              >
+                <li
+                  className="flex shrink-0 items-center"
+                  // The trigger is a control, so the root's "current page" sits on its item.
+                  aria-current={switcher && atRoot ? 'page' : undefined}
                 >
-                  {section}
-                </span>
-              )}
-            </li>
-            {visibleCrumbs(crumbs, keep).map((crumb) =>
-              'hidden' in crumb ? (
-                <HiddenLevels key="…" crumbs={crumb.hidden} />
-              ) : (
-                <li key={crumb.key} className="flex min-w-[3em] shrink-[3] items-center gap-1.5">
-                  <Separator />
-                  <TextLink
-                    tone="neutral"
-                    weight="regular"
-                    size="sm"
-                    onClick={crumb.onSelect}
-                    className="max-w-32 min-w-0"
-                  >
-                    <span className="truncate text-[13px]">{crumb.label}</span>
-                  </TextLink>
+                  {switcher ? (
+                    <SwitcherTrigger
+                      section={section}
+                      atRoot={atRoot}
+                      open={isOpen}
+                      controls={switcherId}
+                      onToggle={() => setOpen((was) => !was)}
+                      buttonRef={trigger}
+                    />
+                  ) : !atRoot && onSectionClick ? (
+                    <TextLink tone="neutral" weight="regular" size="sm" onClick={onSectionClick}>
+                      <span className="text-[13px]">{section}</span>
+                    </TextLink>
+                  ) : (
+                    <span
+                      className={atRoot ? 'font-semibold text-neutral-900' : undefined}
+                      aria-current={atRoot ? 'page' : undefined}
+                    >
+                      {section}
+                    </span>
+                  )}
                 </li>
-              ),
-            )}
-            {!atRoot && (
-              <li className="flex min-w-0 flex-1 items-center gap-1.5">
-                <Separator />
-                <span
-                  ref={currentRef}
-                  aria-current="page"
-                  title={name}
-                  className="truncate font-semibold text-neutral-900"
-                >
-                  {name}
-                </span>
-              </li>
-            )}
-          </ol>
-        </nav>
-        {!atRoot && id && <IdCopy id={id} />}
+                {visibleCrumbs(crumbs, keep).map((crumb) =>
+                  'hidden' in crumb ? (
+                    <HiddenLevels key="…" crumbs={crumb.hidden} />
+                  ) : (
+                    <li
+                      key={crumb.key}
+                      className="flex min-w-[3em] shrink-[3] items-center gap-1.5"
+                    >
+                      <Separator />
+                      <TextLink
+                        tone="neutral"
+                        weight="regular"
+                        size="sm"
+                        onClick={crumb.onSelect}
+                        className="max-w-32 min-w-0"
+                      >
+                        <span className="truncate text-[13px]">{crumb.label}</span>
+                      </TextLink>
+                    </li>
+                  ),
+                )}
+                {!atRoot && (
+                  <li className="flex min-w-0 flex-1 items-center gap-1.5">
+                    <Separator />
+                    <span
+                      ref={currentRef}
+                      aria-current="page"
+                      title={name}
+                      className="truncate font-semibold text-neutral-900"
+                    >
+                      {name}
+                    </span>
+                  </li>
+                )}
+              </ol>
+            </nav>
+            {!atRoot && id && <IdCopy id={id} />}
+          </div>
+        </div>
+        {switcher && (
+          <SectionSwitcher
+            id={switcherId}
+            open={isOpen}
+            rows={switcher.rows}
+            onGoToRoot={switcher.onGoToRoot}
+            onResume={switcher.onResume}
+            onClose={() => setOpen(false)}
+            triggerRef={trigger}
+          />
+        )}
       </div>
     </div>
   );
