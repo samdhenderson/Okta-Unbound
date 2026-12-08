@@ -98,7 +98,7 @@ entry points, such as a component, opens its source on GitHub.
 manager and preview heads as `window.__SITE_TOKENS__` and as `:root` variables, because
 `theme.ts` is bundled for the browser and cannot read a file. `docs.css` reads the
 variables. A missing token fails at config time, and `lint:rules` refuses a raw hex
-anywhere in `.storybook/`. `docs.css` sets each docs page as a white card on the app's
+anywhere in `.storybook/` outside its `scripts/` tooling. `docs.css` sets each docs page as a white card on the app's
 canvas grey, scoped to `.sbdocs-content` and the page rail so stories are untouched.
 `manager-head.html` holds the favicon and the touch-ups the theme object cannot reach,
 which hook only Storybook's `data-*` attributes and never its generated class names.
