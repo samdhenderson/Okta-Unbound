@@ -96,13 +96,14 @@ and tests share. Fixtures (canned test data) or factories (functions that build 
 
 ## Running tests locally
 
-**Put a hard external timeout around any local `vitest run`**:
-`perl -e 'alarm 240; exec @ARGV' npx vitest run <file>`. `--testTimeout` does not stop a
-render loop, because an infinite loop (a component that re-renders endlessly) starves the timer. A hanging file also poisons
+**Run single files with `npm run test:file -- <file>`**, never a bare `npx vitest run`.
+It stops vitest and every worker after 240 seconds (`TEST_FILE_TIMEOUT` changes the limit)
+and exits 124, on macOS, Linux and Windows. `--testTimeout` does not stop a render loop,
+because an infinite loop (a component that re-renders endlessly) starves the timer. A hanging file also poisons
 unrelated commits, since the husky pre-commit (the Git hook that runs before each commit) runs `vitest related --run --project unit`
 (through `lint-staged`).
 
-If a runner survives the wrapper, reap it with
+If a runner survives anyway, reap it on macOS or Linux with
 `pkill -9 -f '^[^ ]*node[^ ]* .*vitest'`, and make that `pkill` its own final command.
 Never chain it ahead of anything that still needs to run: a bare `-f vitest` pattern also
 kills the invoking shell, and everything sequenced after it silently vanishes. The
