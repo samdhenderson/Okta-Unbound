@@ -352,6 +352,7 @@ Hard gates (a failure fails the CI run):
 - **Type-check**: `tsc --noEmit` under TypeScript `strict`
 - **Test + coverage gate**: the Vitest unit project with enforced per-metric thresholds
   (defined in [`vitest.config.ts`](vitest.config.ts))
+- **Production build**: `npm run build`, the same build the release workflow runs
 - **Circular dependencies**: `madge --circular` over `src`
 - **No control bytes in source**: a raw control byte makes a file binary to `grep`
 - **Cited paths resolve**: every `src/` path cited in docs and ADRs exists

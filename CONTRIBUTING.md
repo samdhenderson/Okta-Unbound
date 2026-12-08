@@ -68,6 +68,7 @@ merge.
 - Type-check
 - Unit tests with the coverage gate (`npm run test:coverage`). The thresholds
   live in `vitest.config.ts` and nowhere else.
+- Production build (`npm run build`), the same build the release runs
 - Circular imports (`npm run knip:circular`)
 - No raw control bytes in source files (`npm run lint:control-chars`)
 - Cited paths resolve (`npm run lint:cited-paths`)

@@ -205,7 +205,7 @@ A reviewer can reproduce the core claims without trusting this document:
 - **`scripting` has one call site:** `grep -rn "chrome.scripting" src --exclude='*.test.*'` finds only [`background/reinjectContentScripts.ts`](../src/background/reinjectContentScripts.ts), whose targets come from `chrome.runtime.getManifest()`.
 - **No credentials or tokens at rest:** `grep -rn "storage\.\(local\|sync\|session\)\.set" src --exclude='*.test.*' --exclude='*.stories.*'` shows what is written. To `local`: the selected tab, undo history, the working set, saved collections and two first-run flags. To `session` (memory only): the request log, the Rules tab's state and one integer rate-limit threshold. To `sync`: the install-time `version`/`operationDelay` write. The audit trail, export presets, profile display config and org snapshot are IndexedDB.
 - **No credential key can be written or captured:** read `assertNoExcludedKeys` in [`useOktaApi/profileOperations.ts`](../src/sidepanel/hooks/useOktaApi/profileOperations.ts) and the caps in [`shared/undoManager.ts`](../src/shared/undoManager.ts); both have unit tests.
-- **Quality gates (checks that must pass):** every pull request runs the checks in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml): lint, type-check, the coverage gate and the Storybook story tests.
+- **Quality gates (checks that must pass):** every pull request runs the checks in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml): lint, type-check, the coverage gate, the production build and the Storybook story tests.
 
 [`SECURITY.md`](../SECURITY.md) at the repo root is the reporting policy and says what is in
 scope. The rationale for each control is in the module header of the file that implements it.
