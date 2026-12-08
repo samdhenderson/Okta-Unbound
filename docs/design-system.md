@@ -10,7 +10,9 @@ Unfamiliar word? See the [glossary](./README.md#glossary).
 ## Hard rule: no raw hex
 
 **Never write a hex color outside `tailwind.css`.** Every color maps to a token. `npm run lint:rules`
-scans every `.ts` and `.tsx` file under `src/`, tests and stories excluded. Two places are exempt: the
+scans every `.ts`, `.tsx` and `.css` file under `src/`, tests and stories excluded, and the code and style
+files in `.storybook/` outside its `scripts/` tooling. In `src/` CSS a hex is allowed only inside an `@theme`
+block, where the tokens are defined. Two places are exempt: the
 chart palette in `src/sidepanel/theme/`, and the content script (`src/content/`), which draws on Okta's
 page where the tokens do not exist. If you need a color that does not exist, add a token.
 
