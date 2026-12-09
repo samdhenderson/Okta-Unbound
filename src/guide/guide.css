@@ -673,12 +673,30 @@
 }
 
 /*
- * The heading sits directly on top of its feature. The frame and the steps
- * share a row: wide, the panel's width and the rest; narrow, stacked.
+ * The heading sits directly on top of its feature. The frame and the rail
+ * (heading, intro, steps, outro) share a row: wide, the panel's width and the
+ * rest; narrow, stacked. Narrow, the rail dissolves into the grid so the frame
+ * can stand between the heading and the steps.
  */
 .guide-scene-body {
   display: grid;
   gap: 2rem;
+}
+
+.guide-scene-rail {
+  display: contents;
+}
+
+.guide-scene-head {
+  order: 0;
+}
+
+.guide-scene-figure {
+  order: 1;
+}
+
+.guide-scene-steps {
+  order: 2;
 }
 
 /*
@@ -690,25 +708,22 @@
 @container guide (width >= 52rem) {
   .guide-scene-body {
     grid-template-columns: var(--guide-frame-w) minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
-    grid-template-areas:
-      'figure head'
-      'figure steps';
+    grid-template-areas: 'figure rail';
     column-gap: clamp(2.5rem, 4vw, 5rem);
     align-items: start;
   }
 
-  /* The heading stands beside the frame it names, not a screen above it. */
-  .guide-scene-head {
-    grid-area: head;
+  /* The heading stands beside the frame it names, over the steps. */
+  .guide-scene-rail {
+    grid-area: rail;
+    display: flex;
+    flex-direction: column;
+    gap: 2rem;
+    min-width: 0;
   }
 
   .guide-scene-figure {
     grid-area: figure;
-  }
-
-  .guide-scene-steps {
-    grid-area: steps;
   }
 }
 
@@ -756,11 +771,51 @@
 }
 
 /*
- * Told by scrolling, the frame pinned (`data-pin="figure"`, `useSceneSteps`).
- * The frame holds under the chapter's bar, fitted to the screen, and each step
- * is given a stretch of scroll of its own so the reading line meets them one
- * at a time. The first step starts level with the frame's middle and the last
- * leaves room to reach the line before the frame lets go.
+ * The room a pinned piece has: the screen under the chapter's bar, clear of
+ * the narrow strip.
+ */
+.guide-scene {
+  --guide-pin-room: calc(100svh - var(--guide-top) - var(--guide-dock-reserve));
+  /* The scroll one step is given while the scene is held. */
+  --guide-step-len: 28svh;
+}
+
+/*
+ * Told by scrolling, everything held (`data-pin="both"`, `useSceneSteps`).
+ * The frame and the rail both pin under the chapter's bar, each centred in
+ * the room, and the scene is a track one room tall plus a stretch per step
+ * after the first. The heading and every step stay on screen for as long as
+ * the frame does.
+ */
+.guide-scene[data-pin='both'] .guide-scene-body {
+  min-height: calc(var(--guide-pin-room) + (var(--guide-steps) - 1) * var(--guide-step-len));
+}
+
+.guide-scene[data-pin='both'] .guide-scene-figure,
+.guide-scene[data-pin='both'] .guide-scene-rail {
+  position: sticky;
+  top: var(--guide-top);
+  height: var(--guide-pin-room);
+}
+
+.guide-scene[data-pin='both'] .guide-scene-figure {
+  z-index: 1;
+}
+
+.guide-scene[data-pin='both'] .guide-scene-fit {
+  height: calc(var(--guide-pin-room) - 2rem);
+  margin-block: 1rem;
+}
+
+.guide-scene[data-pin='both'] .guide-scene-rail {
+  justify-content: center;
+}
+
+/*
+ * Told by scrolling with the frame alone pinned (`data-pin="figure"`): the
+ * rail is too tall to hold, so the frame holds, centred on the screen, and
+ * the steps pass beside it, each given a short stretch of its own so the
+ * reading line meets them one at a time.
  */
 .guide-scene[data-pin='figure'] .guide-scene-figure {
   position: sticky;
@@ -769,13 +824,7 @@
 }
 
 .guide-scene[data-pin='figure'] .guide-scene-fit {
-  height: calc(100svh - var(--guide-top) - var(--guide-dock-reserve) - 2rem);
-  align-items: flex-start;
-}
-
-/* A pinned frame hangs from its top edge, level with the heading beside it. */
-.guide-scene[data-pin='figure'] .guide-scene-fit .guide-fit-inner {
-  transform-origin: top center;
+  height: calc(var(--guide-pin-room) - 2rem);
 }
 
 .guide-scene[data-pin='figure'] .guide-legend {
@@ -784,14 +833,14 @@
 }
 
 .guide-scene[data-pin='figure'] .guide-step {
-  min-height: 36svh;
+  min-height: 20svh;
 }
 
 /*
  * Wide, a frame too tall to pin at a readable size scrolls instead, and the
- * steps hold still beside it (`data-pin="steps"`).
+ * heading and steps hold still beside it (`data-pin="steps"`).
  */
-.guide-scene[data-pin='steps'] .guide-scene-steps {
+.guide-scene[data-pin='steps'] .guide-scene-rail {
   position: sticky;
   top: calc(var(--guide-top) + 2rem);
 }
@@ -822,7 +871,7 @@
   }
 
   .guide-scene[data-pin='figure'] .guide-step {
-    min-height: 34svh;
+    min-height: 20svh;
   }
 
   .guide-scene[data-pin='figure'] .guide-step-text {

@@ -10,10 +10,11 @@
  *   get no heading and no place in the contents, so prose that leads into a feature is that
  *   scene's `intro` and prose that follows from it is its `outro`.
  * - The heading travels with its feature: it sits directly above the frame and the steps.
- * - A scene with several steps is told by scrolling (`useSceneSteps`). The frame pins and the
- *   steps pass beside it (under it, narrow), and the step at the reading line is lit in the
- *   legend and spotlit in the frame (`Spotlight`). A frame too tall to pin at a readable scale
- *   scrolls past its pinned steps instead. Pointing at a step lights it whatever the scroll.
+ * - The heading, intro, steps and outro are one rail, so they can pin together. Narrow, the rail
+ *   dissolves (`display: contents`) and the frame is ordered between the heading and the steps.
+ * - A scene with several steps is told by scrolling (`useSceneSteps`). Where both fit, the frame
+ *   and the rail pin side by side and the scroll walks the steps. Otherwise one half pins and
+ *   the other passes it. Pointing at a step lights it whatever the scroll.
  * - The stage is bare unless `stageLabel` is given, which is the rarer case (`Stage`). A frame
  *   is fitted to the room its pin has (`FitBox`).
  *
@@ -78,17 +79,26 @@ const Scene: React.FC<SceneProps> = ({
       className="guide-scene flex flex-col gap-6 lg:gap-8"
       aria-labelledby={heading}
       data-steps={legend.length > 1 ? 'many' : 'one'}
+      style={{ '--guide-steps': legend.length } as React.CSSProperties}
     >
       <div className="guide-scene-body">
-        <header className="guide-scene-head flex max-w-(--guide-prose-w) flex-col gap-2">
-          <h3
-            id={heading}
-            className="guide-scene-title font-semibold tracking-tight text-neutral-900"
-          >
-            {title}
-          </h3>
-          {intro ? <p className="guide-scene-intro text-neutral-700">{intro}</p> : null}
-        </header>
+        <div className="guide-scene-rail">
+          <header className="guide-scene-head flex max-w-(--guide-prose-w) flex-col gap-2">
+            <h3
+              id={heading}
+              className="guide-scene-title font-semibold tracking-tight text-neutral-900"
+            >
+              {title}
+            </h3>
+            {intro ? <p className="guide-scene-intro text-neutral-700">{intro}</p> : null}
+          </header>
+          <div className="guide-scene-steps flex min-w-0 flex-col gap-6">
+            <Legend items={legend} active={active} onPoint={onPoint} />
+            {outro ? (
+              <p className="guide-scene-outro max-w-(--guide-prose-w) text-neutral-700">{outro}</p>
+            ) : null}
+          </div>
+        </div>
         <div ref={setFigure} className="guide-scene-figure">
           <FitBox className="guide-scene-fit">
             <Stage label={stageLabel} minHeight={minHeight}>
@@ -96,12 +106,6 @@ const Scene: React.FC<SceneProps> = ({
             </Stage>
           </FitBox>
           <Spotlight figure={figure} active={active} />
-        </div>
-        <div className="guide-scene-steps flex min-w-0 flex-col gap-6">
-          <Legend items={legend} active={active} onPoint={onPoint} />
-          {outro ? (
-            <p className="guide-scene-outro max-w-(--guide-prose-w) text-neutral-700">{outro}</p>
-          ) : null}
         </div>
       </div>
     </section>

@@ -193,8 +193,13 @@ under.
 the reading column answers to the column: `.guide-column` is a size container (`guide`).
 
 **A chapter change is a page transition** where the browser has the View Transitions API
-and motion is not reduced (`useHashRoute`). The next chapter's chunk is fetched first, and
-the transition waits for the chapter to render before its snapshot. After a change, focus
+and motion is not reduced (`useHashRoute`). Every chapter's chunk is fetched while the
+browser is idle after the first paint (`preloadChapters`). A change fetches the next chunk if
+it is not in yet, then swaps synchronously inside the transition's update. A chunk already in is handed to
+`lazy` as a thenable that settles synchronously, so the chapter renders without suspending. The update never waits on
+an animation frame: the browser runs none until it returns, so such a wait stalls the page
+until the transition times out. The dock decides once, on first paint, whether it forms out
+of the overture, so leaving the welcome chapter never replays its entrance. After a change, focus
 moves to the chapter (`#guide-chapter`) and the document title names it.
 
 ## Sections, headings and frames
@@ -234,14 +239,20 @@ follows the scroll, and every reading of it goes through `shell/useScrollProgres
 listeners, folded into one `requestAnimationFrame`, attached only while the element is
 within a screen of the viewport.
 
-**A scene with more than one step is told by scrolling** (`useSceneSteps`). One half pins
-and the other passes it, and the step at the reading line is lit and spotlit. Which half
-pins is measured, with no breakpoint, and written on the scene as `data-pin`:
+**A scene with more than one step is told by scrolling** (`useSceneSteps`). The step being
+read is lit and spotlit. A scene's heading, intro, steps and outro are one rail
+(`.guide-scene-rail`), so they pin together. What pins is measured, with no breakpoint, and
+written on the scene as `data-pin`:
 
-- **`figure`**: the frame fits the screen at 0.72 of its natural size or more, so it pins
-  under the chapter's bar and the steps scroll past.
-- **`steps`**: side by side, the frame is too tall to pin readably, so the steps pin and
-  the frame scrolls past them.
+- **`both`**: side by side, the frame fits the screen at 0.72 of its natural size or more and
+  the rail fits too. The frame and the rail both pin under the chapter's bar, the frame
+  centred, and the scene is a track one screen tall plus `--guide-step-len` for each step
+  after the first. How far the page is through it is the step being read, so the heading and
+  every step stay on screen as long as the frame does.
+- **`figure`**: the frame fits but the rail does not, or the scene is stacked. The frame pins,
+  centred in the room under the chapter's bar, and the steps scroll past.
+- **`steps`**: side by side, the frame is too tall to pin readably, so the rail pins and
+  the frame scrolls past it.
 - **`none`**: one step, reduced motion, or stacked with a frame too tall to pin. The scene
   flows.
 
