@@ -71,9 +71,10 @@ Sticky bands (bars held in place while the page scrolls under them) park below o
 ([page-shell.md](./page-shell.md)). Neither jsdom (the simulated browser unit tests run in) nor a story (a Storybook example of one
 component) has a scroller, so check it
 in the loaded extension, at 360px and with **Reduce motion** on too. Drill into a group with
-a long member list and scroll: the header collapses to one line and pins directly under the
+a long member list and scroll: the header's summary collapses away and the header pins directly under the
 panel top with the action strip (the row of verbs) flush beneath it, with no overlap, gap or jump. Pop and
-drill into a different entity: the region morphs height and the title swaps immediately.
+drill into a different entity: the region morphs height and the title swaps immediately. At 320, 400 and
+560px every word of the summary is whole: it wraps, never truncates (ADR-0035).
 Switch tabs mid-scroll and back: a hidden tab must not move the visible tab's strip.
 
 ## Loading, empty and error states

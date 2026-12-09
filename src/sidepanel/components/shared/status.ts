@@ -37,3 +37,23 @@ const USER_STATUS_VARIANTS: Record<string, UserStatusVariant> = {
 export function userStatusVariant(status: string): UserStatusVariant {
   return USER_STATUS_VARIANTS[status] ?? 'neutral';
 }
+
+/** An Okta user status in the panel's words, the ones the Admin Console shows. */
+const USER_STATUS_WORDS: Record<string, string> = {
+  ACTIVE: 'Active',
+  STAGED: 'Staged',
+  PROVISIONED: 'Pending activation',
+  RECOVERY: 'Password reset',
+  PASSWORD_EXPIRED: 'Password expired',
+  LOCKED_OUT: 'Locked out',
+  SUSPENDED: 'Suspended',
+  DEPROVISIONED: 'Deactivated',
+};
+
+/**
+ * An Okta user status as the panel says it. A status this map does not know reads as
+ * Okta's own code rather than a guess at its name.
+ */
+export function userStatusWord(status: string): string {
+  return USER_STATUS_WORDS[status] ?? status;
+}

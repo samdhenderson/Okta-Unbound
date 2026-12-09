@@ -22,26 +22,26 @@ const rule: FormattedRule = {
   lastUpdated: '2024-06-01T00:00:00.000Z',
 };
 
+const DRAFT_NOTICE = {
+  tone: 'info',
+  text: 'Draft, held in this panel only and never saved to disk.',
+};
+
 describe('ruleBuilderIdentity', () => {
   it('describes an existing rule by its name, status and id, keyed apart from its detail rung', () => {
     const identity = ruleBuilderIdentity(rule, ruleDraftKey(rule.id));
-    const facts = identity.rows.flat();
 
     expect(identity.name).toBe('Engineering intake');
     expect(identity.key).toBe(`builder:rule:${rule.id}`);
     expect(identity.key).not.toBe(rule.id);
-    expect(facts).toContainEqual(expect.objectContaining({ kind: 'status', text: 'Inactive' }));
-    expect(facts).toContainEqual(expect.objectContaining({ kind: 'id', value: rule.id }));
+    expect(identity.summary.lead.mark).toMatchObject({ text: 'Inactive' });
+    expect(identity.summary.counts).toEqual([{ value: '1', label: 'target group' }]);
+    expect(identity.id).toBe(rule.id);
     expect(identity.link).toBeUndefined();
   });
 
-  it('drops the saved rule’s timestamps for the draft fact', () => {
-    const facts = ruleBuilderIdentity(rule, ruleDraftKey(rule.id)).rows.flat();
-
-    expect(facts).not.toContainEqual(expect.objectContaining({ label: 'Updated' }));
-    expect(facts).toContainEqual(
-      expect.objectContaining({ label: 'Draft', text: 'Held in this panel only' }),
-    );
+  it('says where the draft lives', () => {
+    expect(ruleBuilderIdentity(rule, ruleDraftKey(rule.id)).summary.notice).toEqual(DRAFT_NOTICE);
   });
 
   it('names a new rule as new and states nothing it has no source for', () => {
@@ -49,8 +49,11 @@ describe('ruleBuilderIdentity', () => {
 
     expect(identity.name).toBe('New rule');
     expect(identity.key).toBe('builder:new:3');
-    expect(identity.rows.flat()).toEqual([
-      expect.objectContaining({ label: 'Draft', text: 'Held in this panel only' }),
-    ]);
+    expect(identity.id).toBeUndefined();
+    expect(identity.summary).toEqual({
+      lead: { traits: [] },
+      counts: [],
+      notice: DRAFT_NOTICE,
+    });
   });
 });

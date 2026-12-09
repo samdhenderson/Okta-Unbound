@@ -386,8 +386,8 @@ function preflightCost(basket: SelectionBasket): VerbCost {
  * Turn the ticked group rules on.
  *
  * Audit entries, not undo: `ACTIVATE_RULE` is declared un-undoable in
- * `hooks/useUndoAction`, because turning the rule off again does not recall the
- * memberships it granted while it was on.
+ * `hooks/useUndoAction`, because turning the rule off again is a separate write,
+ * not a restore.
  */
 export const activateRulesVerb: BasketVerb = {
   id: 'activate-rules',

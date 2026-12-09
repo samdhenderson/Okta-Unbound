@@ -26,7 +26,7 @@ const ActiveFilterChips: React.FC<ActiveFilterChipsProps> = ({ filters, onRemove
 
   return (
     <div className="flex flex-wrap items-center gap-(--sp-inline)">
-      <span className="text-xs font-medium text-neutral-500">Active:</span>
+      <span className="text-xs font-medium text-neutral-600">Active:</span>
       {filters.map((filter) => (
         <span
           key={`${filter.dimension}:${filter.value}`}

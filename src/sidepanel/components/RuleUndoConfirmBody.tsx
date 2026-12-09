@@ -62,8 +62,7 @@ export const RuleTargetsConfirmBody: React.FC<RuleTargetsConfirmBodyProps> = ({ 
       )}
       <p className="text-xs text-pretty text-neutral-600">
         An active rule is deactivated while its groups are saved, then activated again. This is a
-        new write rather than a reversal, with its own entry in this history linked to the one it
-        undoes.
+        new write, logged in this history and linked to the original.
       </p>
     </div>
   );
@@ -92,8 +91,8 @@ export const RuleConditionConfirmBody: React.FC<RuleConditionConfirmBodyProps> =
     <RuleDefinitionChange from={metadata.after} to={metadata.before} direction="restore" />
     <p className="text-sm text-pretty text-neutral-700">{conditionRestoreConsequence(facts)}</p>
     <p className="text-xs text-pretty text-neutral-600">
-      An active rule is deactivated while it is saved, then activated again. This is a new write
-      rather than a reversal, with its own entry in this history linked to the one it undoes.
+      An active rule is deactivated while it is saved, then activated again. This is a new write,
+      logged in this history and linked to the original.
     </p>
   </div>
 );

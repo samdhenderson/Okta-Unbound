@@ -23,13 +23,10 @@ interface ConditionFrameProps {
 /** The Condition section, wired to the guide's draft, described the way the rung describes it. */
 export const ConditionFrame: React.FC<ConditionFrameProps> = ({ work, ctx, notice }) => {
   const lintResult = useGuideLint(work, ctx);
-  const { rule, builder, history, suggestions, mode } = work;
-  const base = rule
-    ? 'Okta evaluates this against every user in the org.'
-    : 'The condition a new rule would evaluate against every user in the org.';
+  const { builder, history, suggestions, mode } = work;
   return (
     <ConditionEditor
-      description={notice ? `${base} ${notice}` : base}
+      description={notice ?? ''}
       mode={mode}
       builder={{ ...builder, setSource: history.edit }}
       history={history}

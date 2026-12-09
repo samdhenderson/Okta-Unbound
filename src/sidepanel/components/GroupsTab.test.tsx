@@ -438,12 +438,12 @@ function countLine() {
 }
 
 /**
- * Live mode, as the user sees it: the by-name search, `Load All Groups` beside it,
+ * Live mode, as the user sees it: the by-name search, `Load all groups` beside it,
  * and no filter toggle — filters work over a loaded list, and there is none.
  */
 function expectLiveMode() {
   expect(screen.getByPlaceholderText('Search groups by name...')).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Load All Groups' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Load all groups' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /^Filters/ })).not.toBeInTheDocument();
 }
 
@@ -849,7 +849,7 @@ describe('loadAllGroups', () => {
         <RefreshHarness />
       </>,
     );
-    await uev.click(screen.getByRole('button', { name: 'Load All Groups' }));
+    await uev.click(screen.getByRole('button', { name: 'Load all groups' }));
 
     await waitFor(() => expect(renderedGroupNames()).toEqual(['Engineering', 'Slack Users']));
 
@@ -908,7 +908,7 @@ describe('loadAllGroups', () => {
     }));
 
     render(<GroupsTab targetTabId={1} oktaOrigin={ORIGIN} />);
-    await uev.click(screen.getByRole('button', { name: 'Load All Groups' }));
+    await uev.click(screen.getByRole('button', { name: 'Load all groups' }));
     await waitFor(() => expect(renderedGroupNames()).toEqual(['Slack Users']));
 
     // `source.id` wins over the id parsed out of the `_links.apps` href. The
@@ -936,7 +936,7 @@ describe('loadAllGroups', () => {
     route(/after=g1/, () => ({ success: false, error: 'page two exploded' }));
 
     render(<GroupsTab targetTabId={1} oktaOrigin={ORIGIN} />);
-    await uev.click(screen.getByRole('button', { name: 'Load All Groups' }));
+    await uev.click(screen.getByRole('button', { name: 'Load all groups' }));
 
     await waitFor(() => expect(renderedGroupNames()).toEqual(['Page One']));
     // The row survived, and the snapshot knows it cannot vouch for the whole org.
@@ -953,14 +953,14 @@ describe('loadAllGroups', () => {
     }));
 
     render(<GroupsTab targetTabId={1} oktaOrigin={ORIGIN} />);
-    await uev.click(screen.getByRole('button', { name: 'Load All Groups' }));
+    await uev.click(screen.getByRole('button', { name: 'Load all groups' }));
 
     await waitFor(() => expect(screen.getByText('The groups did not load.')).toBeInTheDocument());
     expect(screen.queryByText('Failed to fetch groups')).not.toBeInTheDocument();
     // Nothing durable was written, read off the store the panel loads from.
     expect(idbTables.get('groups')?.size ?? 0).toBe(0);
     // Still in live mode; the button is enabled again.
-    expect(screen.getByRole('button', { name: 'Load All Groups' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Load all groups' })).toBeEnabled();
   });
 
   // A push-mapping failure must not take the group list down with it. This holds
@@ -988,7 +988,7 @@ describe('loadAllGroups', () => {
     });
 
     render(<GroupsTab targetTabId={1} oktaOrigin={ORIGIN} />);
-    await uev.click(screen.getByRole('button', { name: 'Load All Groups' }));
+    await uev.click(screen.getByRole('button', { name: 'Load all groups' }));
 
     await waitFor(() => expect(renderedGroupNames()).toEqual(['Slack Users']));
     expect(screen.queryByText('push mapping exploded')).not.toBeInTheDocument();
@@ -1020,7 +1020,7 @@ describe('loadAllGroups', () => {
     expect(renderedGroupNames()).toEqual(['Live Result']);
 
     await act(async () => {
-      fireEvent.click(screen.getByRole('button', { name: 'Load All Groups' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Load all groups' }));
     });
     await advance(0);
 
@@ -1091,7 +1091,7 @@ describe('activation top-up', () => {
     seedWalkedAgo(STALE);
     const { rerender } = render(<GroupsTab targetTabId={1} oktaOrigin={ORIGIN} isActive />);
     await waitFor(() => expect(syncRequests()).toHaveLength(1));
-    await waitFor(() => expect(screen.queryByText('Load All Groups')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText('Load all groups')).not.toBeInTheDocument());
 
     rerender(<GroupsTab targetTabId={1} oktaOrigin={ORIGIN} isActive={false} />);
     rerender(<GroupsTab targetTabId={1} oktaOrigin={ORIGIN} isActive />);
@@ -1135,7 +1135,7 @@ describe('activation top-up', () => {
       seedWalkedAgo(STALE);
       renderWithRefresh();
       await waitFor(() => expect(syncRequests()).toHaveLength(1));
-      await waitFor(() => expect(screen.queryByText('Load All Groups')).not.toBeInTheDocument());
+      await waitFor(() => expect(screen.queryByText('Load all groups')).not.toBeInTheDocument());
       await act(async () => {});
 
       expect(screen.queryByText('Top-up failed')).not.toBeInTheDocument();
@@ -1757,7 +1757,7 @@ describe('prop brokering', () => {
       'Alpha',
       'Beta',
     ]);
-    expect(screen.getByText('2 groups: Alpha, Beta')).toBeInTheDocument();
+    expect(screen.getByText('Alpha vs Beta')).toBeInTheDocument();
     // Back, and the ticks it returns to, are pinned in GroupsTab.navigation.test.
   });
 });
@@ -1813,7 +1813,7 @@ describe('groupMembersCache', () => {
 });
 
 describe('empty states', () => {
-  it('live + query + not searching: offers Load All Groups', async () => {
+  it('live + query + not searching: offers Load all groups', async () => {
     useDebounceTimers();
     routeSearch(() => ({ success: true, data: [] }));
 
@@ -1822,7 +1822,7 @@ describe('empty states', () => {
     await advance(300);
 
     expect(screen.getByText('No groups found matching "zzz"')).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'Load All Groups' })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: 'Load all groups' })).toHaveLength(2);
   });
 
   it('live with no query: renders no empty state at all', () => {
@@ -1848,21 +1848,21 @@ describe('empty states', () => {
     expect(screen.getByText('No groups found matching "zzz"')).toBeInTheDocument();
   });
 
-  it('cached with groups but none matching: Clear Filters appears only when a scalar filter is set', async () => {
+  it('cached with groups but none matching: Clear filters appears only when a scalar filter is set', async () => {
     const uev = userEvent.setup();
     await renderCached([cachedGroup({ id: 'a', name: 'Alpha', type: 'OKTA_GROUP' })]);
 
-    // A text query alone yields the empty state but NO Clear Filters action
+    // A text query alone yields the empty state but NO Clear filters action
     // (activeFilterCount ignores searchQuery).
     await uev.type(screen.getByPlaceholderText('Search groups...'), 'zzz');
     expect(screen.getByText('No groups match your filters')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Clear Filters' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
 
     await uev.click(screen.getByRole('button', { name: /^Filters/ }));
     await uev.click(section('Group Type').getByRole('button', { name: 'App' }));
-    expect(screen.getByRole('button', { name: 'Clear Filters' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Clear filters' })).toBeInTheDocument();
 
-    await uev.click(screen.getByRole('button', { name: 'Clear Filters' }));
+    await uev.click(screen.getByRole('button', { name: 'Clear filters' }));
     expect(renderedGroupNames()).toEqual(['Alpha']);
   });
 
@@ -1894,21 +1894,21 @@ describe('page header', () => {
     expectLiveMode();
   });
 
-  it('disables Load All Groups without a target tab', () => {
+  it('disables Load all groups without a target tab', () => {
     render(<GroupsTab targetTabId={null} />);
-    expect(screen.getByRole('button', { name: 'Load All Groups' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Load all groups' })).toBeDisabled();
   });
 
-  it('disables Load All Groups while loading, and shows the list spinner', async () => {
+  it('disables Load all groups while loading, and shows the list spinner', async () => {
     const uev = userEvent.setup();
     const pending = deferred<any>();
     routeSiblingCollections();
     route(GROUPS_WALK_RE, () => pending.promise);
 
     render(<GroupsTab targetTabId={1} oktaOrigin={ORIGIN} />);
-    await uev.click(screen.getByRole('button', { name: 'Load All Groups' }));
+    await uev.click(screen.getByRole('button', { name: 'Load all groups' }));
 
-    expect(screen.getByRole('button', { name: 'Load All Groups' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Load all groups' })).toBeDisabled();
     expect(screen.getByText('Loading groups from Okta...')).toBeInTheDocument();
 
     await act(async () => {
@@ -1936,7 +1936,7 @@ describe('a group deep link', () => {
 
   it('loads the group list on demand when the target is not cached, then opens it', async () => {
     // Live mode, nothing loaded. A deep-link for g1 must trigger a cached load
-    // itself rather than sit inert waiting for a manual "Load All Groups".
+    // itself rather than sit inert waiting for a manual "Load all groups".
     routeSiblingCollections();
     route(GROUPS_WALK_RE, () => ({
       success: true,

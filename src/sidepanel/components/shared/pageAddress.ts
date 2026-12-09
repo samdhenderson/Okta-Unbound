@@ -34,8 +34,6 @@ export interface PageAddressInput {
   descriptor?: EntityIdentityDescriptor;
   /** The full view-stack trail, root-first, current last. */
   trail?: ReadonlyArray<PageAddressCrumb>;
-  /** The header's subtitle; published as the blurb only on a rung with no entity. */
-  subtitle?: string;
   /** The header's back handler. */
   onBack?: () => void;
 }
@@ -49,13 +47,11 @@ export function pageAddress({
   tabId,
   descriptor,
   trail,
-  subtitle,
   onBack,
 }: PageAddressInput): PanelAddress | null {
   const section = TAB_DEFS.find((def) => def.id === tabId)?.label;
   if (section === undefined) return null;
 
-  const idFact = descriptor?.rows.flat().find((fact) => fact.kind === 'id');
   const crumbs = trail ?? [];
   // Below the root the trail holds at least the root and the view on screen.
   const below = crumbs.length > 1;
@@ -72,9 +68,8 @@ export function pageAddress({
     trail: crumbs.slice(1, -1).map((crumb) => ({ label: crumb.label, onSelect: crumb.onSelect })),
     name: descriptor?.name,
     current: below ? crumbs[crumbs.length - 1].label : undefined,
-    id: idFact?.kind === 'id' ? idFact.value : undefined,
+    id: descriptor?.id,
     link: descriptor?.link,
-    blurb: descriptor ? undefined : subtitle,
     onUp: onBack,
     // The root crumb's own handler is the stack's pop-to-root.
     popToRoot: below ? crumbs[0].onSelect : undefined,

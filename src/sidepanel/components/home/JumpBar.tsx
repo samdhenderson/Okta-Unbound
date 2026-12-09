@@ -150,11 +150,7 @@ const JumpBar: React.FC<JumpBarProps> = ({
         <EmptyState
           icon="search"
           title="Nothing matched"
-          description={
-            jump.isIdQuery
-              ? 'No entity in this org has that id.'
-              : 'No group or user matches that name. Try fewer characters, or paste an id.'
-          }
+          {...(jump.isIdQuery ? {} : { description: 'Try fewer characters, or paste an id.' })}
         />
       )}
     </section>

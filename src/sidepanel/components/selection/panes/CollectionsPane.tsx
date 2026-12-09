@@ -144,7 +144,7 @@ const CollectionsPane: React.FC<CollectionsPaneProps> = ({
         <EmptyState
           icon="clipboard"
           title="No saved collections"
-          description="Save what you've ticked as a collection and it lands here, ready to load back into the basket on another day."
+          description="Save the selection to load it back another day."
         />
       )}
 

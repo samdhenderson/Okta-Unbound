@@ -213,12 +213,7 @@ export const AppTabs: React.FC<AppTabsProps> = ({
           className="tab-content active"
           style={{ fontFamily: 'var(--font-primary)', padding: 0 }}
         >
-          <PageHeader
-            title="Audit Log"
-            subtitle="View history of actions performed"
-            tabId="history"
-            isActive={isActive}
-          />
+          <PageHeader title="Audit Log" tabId="history" isActive={isActive} />
           <div className="max-w-7xl mx-auto px-6 py-6">
             <AuditLogViewer isActive={isActive} targetTabId={tabContext.targetTabId ?? null} />
           </div>

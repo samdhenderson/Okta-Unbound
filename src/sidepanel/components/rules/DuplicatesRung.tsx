@@ -97,13 +97,7 @@ const DuplicatesRung: React.FC<DuplicatesRungProps> = ({
   });
 
   if (entries.length === 0) {
-    return (
-      <EmptyState
-        icon="link"
-        title="No duplicate rules"
-        description="No two loaded rules share a condition. Reload the rules to check again."
-      />
-    );
+    return <EmptyState icon="link" title="No duplicate rules" />;
   }
 
   return (

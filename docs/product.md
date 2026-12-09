@@ -120,8 +120,8 @@ wording are in [home-feature-list.md](./home-feature-list.md).
   foot of the kinds offers it; **Use here** makes it Home's subject. Every task of
   its kind then takes its name, and the other kinds lift the tasks that involve it.
   See [page-shell.md](./page-shell.md#two-subjects-two-lines).
-- **The contract line.** One sentence under Spine: "Each task leads to the page or
-  check that answers it. Nothing changes in Okta until you confirm there." With no
+- **The contract line.** One sentence under Spine: "Nothing changes in Okta until
+  you confirm there." With no
   Okta tab, a signed-out session or a tab that does not answer, the tasks are plain
   text, with no search, no Use here and no pressable row.
 - **Pinned.** The reader's pins as compact rows. Pinning happens in the Menu, on

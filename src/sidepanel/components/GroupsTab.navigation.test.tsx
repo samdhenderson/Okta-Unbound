@@ -483,7 +483,7 @@ describe('GroupsTab sub-navigation', () => {
     await waitFor(() =>
       expect(detail.queryByRole('button', { name: 'Load members' })).not.toBeInTheDocument(),
     );
-    expect(detail.getByText("This group's roster is empty.")).toBeInTheDocument();
+    expect(detail.getByText('No members')).toBeInTheDocument();
   });
 
   it('auto-analyzes a plain drill-in when the group is within the auto-load budget', async () => {
@@ -510,7 +510,7 @@ describe('GroupsTab sub-navigation', () => {
     await waitFor(() =>
       expect(detail.queryByRole('button', { name: 'Load members' })).not.toBeInTheDocument(),
     );
-    expect(detail.getByText("This group's roster is empty.")).toBeInTheDocument();
+    expect(detail.getByText('No members')).toBeInTheDocument();
   });
 
   it('does not analyze on a plain drill-in when the group is over the auto-load budget', async () => {

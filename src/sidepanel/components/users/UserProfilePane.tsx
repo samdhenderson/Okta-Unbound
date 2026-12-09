@@ -223,14 +223,13 @@ const UserProfilePane: React.FC<UserProfilePaneProps> = ({
           <EmptyState
             icon="search"
             title="No attributes match"
-            description="Nothing in this profile matches the current filter."
             actions={[{ label: 'Clear filter', onClick: clearFilters, variant: 'secondary' }]}
           />
         ) : (
           <EmptyState
             icon="settings"
             title="No attributes to show"
-            description="Every attribute is hidden, or empty on this user and set not to show."
+            description="Every attribute is hidden, or empty and set not to show."
             actions={configureActions}
           />
         )

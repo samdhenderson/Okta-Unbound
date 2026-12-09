@@ -19,7 +19,7 @@ const meta = {
           'The chrome every list row shares: radius, resting border, hover border and ' +
           'transition are fixed with no prop to change them, and only `density`, `state`, ' +
           '`tone`, `flash`, `body`, `frame` and `as` are exposed. The interior belongs to the feature and ' +
-          'follows the typography contract in `docs/design-system.md`.\n\n' +
+          'follows the typography contract in `docs/component-primitives.md`.\n\n' +
           'Prefer `StretchedButton` over `as="button"` when the row contains its own ' +
           'controls — a button cannot legally contain a checkbox or another button.',
       },
@@ -369,5 +369,33 @@ export const Flush: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: /Check group membership/ }));
     await expect(args.onClick).toHaveBeenCalledTimes(1);
+  },
+};
+
+/**
+ * The contract at the 360px floor: a long name wraps to two lines (the clamp is
+ * `line-clamp-2 break-words`, never `truncate`), its badge wraps beneath it
+ * instead of squeezing it, and the secondary line wraps whole.
+ */
+export const LongPrimaryNarrow: Story = {
+  args: { density: 'row' },
+  parameters: { viewport: { value: 'sidepanelCompact' } },
+  render: (args) => (
+    <ListRow {...args}>
+      <div className="flex flex-wrap items-start gap-x-(--sp-inline) gap-y-1">
+        <h3 className="line-clamp-2 max-w-full min-w-0 text-sm font-semibold break-words text-neutral-900">
+          Contractors, Offshore Engineering, and Cross-Functional Access Boundary Review Board
+        </h3>
+        <Badge variant="success">Active</Badge>
+      </div>
+      <p className="mt-0.5 text-xs break-words text-neutral-600">
+        Okta group · 1,248 members · Fed by 2 rules · Pushed to 3 apps
+      </p>
+    </ListRow>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('heading', { level: 3 })).toBeVisible();
+    await expect(canvas.getByText('Active')).toBeVisible();
   },
 };

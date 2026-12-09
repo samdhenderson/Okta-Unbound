@@ -12,8 +12,8 @@
  *   pushed view is {@link AppDetailView}, as in the Groups tab. The list is hidden, never
  *   unmounted, so its search, filters and selection survive the round trip, and one
  *   `PageHeader` stays mounted and swaps its contents.
- * - The rung's reads are held here ({@link useAppRung}) because the header's facts come from
- *   them: the group and individual-assignment counts and the certificate.
+ * - The rung's reads are held here ({@link useAppRung}) because the header's summary comes from
+ *   them: the group and individual-assignment counts and the certificate notice.
  * - The list panel's checkboxes are backed by the panel-wide basket through
  *   {@link module:sidepanel/selection/useRungSelection}. Select-all replaces the app partition
  *   with the currently filtered apps and reports a refusal (the basket's cap) through this
@@ -245,9 +245,6 @@ const AppsTab: React.FC<AppsTabProps> = ({
           descriptor, which also feeds the address bar the name, id and link. */}
       <PageHeader
         title={detail.identity ? detail.identity.name : 'Applications'}
-        subtitle={
-          detail.identity ? undefined : "Browse the org's application inventory (read-only)"
-        }
         onBack={detailApp ? nav.pop : undefined}
         sticky={isActive}
         tabId="apps"

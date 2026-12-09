@@ -58,8 +58,6 @@ export interface PanelAddress {
   id?: string;
   /** Admin Console deep-link target from the entity descriptor. */
   link?: OktaAdminTarget;
-  /** A non-entity rung's subtitle. */
-  blurb?: string;
   /** Pops one level toward the section root; absent at the root. */
   onUp?: () => void;
   /** Pops straight to the section root; absent at the root. */
@@ -112,7 +110,6 @@ function sameAddress(a: PanelAddress, b: PanelAddress): boolean {
     a.name === b.name &&
     a.current === b.current &&
     a.id === b.id &&
-    a.blurb === b.blurb &&
     a.onUp === b.onUp &&
     a.popToRoot === b.popToRoot &&
     a.place === b.place &&

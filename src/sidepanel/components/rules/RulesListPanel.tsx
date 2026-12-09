@@ -90,15 +90,10 @@ const RulesListPanel: React.FC<RulesListPanelProps> = ({
               <EmptyState
                 icon="list"
                 title="No Rules Loaded"
-                description='Click "Load Rules" to analyze your Okta group rules'
                 actions={[{ label: 'Load Rules', onClick: onLoad, variant: 'primary' }]}
               />
             ) : (
-              <EmptyState
-                icon="search"
-                title="No Matching Rules"
-                description="No rules match your search or filter criteria"
-              />
+              <EmptyState icon="search" title="No Matching Rules" />
             )
           }
         >

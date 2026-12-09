@@ -150,11 +150,7 @@ const ListSelectionControls: React.FC<ListSelectionControlsProps> = ({
           size="xs"
           icon="check"
           onClick={selectMode.toggle}
-          title={
-            selectMode.active
-              ? 'Leave Select mode: tapping a row opens it again'
-              : 'Tick rows by tapping them, instead of opening them'
-          }
+          title={selectMode.active ? 'Leave Select mode' : 'Tap rows to tick them'}
         >
           <StableWidth reserve="Select" align="center">
             {selectMode.active ? 'Done' : 'Select'}

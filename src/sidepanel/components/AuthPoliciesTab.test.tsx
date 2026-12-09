@@ -132,7 +132,7 @@ describe('AuthPoliciesTab', () => {
     // No match at all → the "no match" empty state, not the role caveat.
     await user.clear(search);
     await user.type(search, 'zzzz-no-such-policy');
-    expect(await screen.findByText('No Matching Policies')).toBeInTheDocument();
+    expect(await screen.findByText('No matching policies')).toBeInTheDocument();
   });
 
   /*
@@ -209,9 +209,6 @@ describe('AuthPoliciesTab', () => {
     render(<AuthPoliciesTab targetTabId={1} />);
 
     expect(await screen.findByText('No app authentication policies')).toBeInTheDocument();
-    expect(
-      screen.getByText('Okta reports this org has no app authentication policies.'),
-    ).toBeInTheDocument();
   });
 
   it('names a refused read as a refusal, and does not call it an empty org', async () => {
@@ -223,8 +220,8 @@ describe('AuthPoliciesTab', () => {
       await screen.findByText('Policies are not readable by this admin role'),
     ).toBeInTheDocument();
     // The other two answers must be nowhere on screen — that is the whole fix.
-    expect(screen.queryByText(/this org has no app authentication policies/)).toBeNull();
-    expect(screen.queryByText(/Nothing has been read from Okta yet/)).toBeNull();
+    expect(screen.queryByText('No app authentication policies')).toBeNull();
+    expect(screen.queryByText('App authentication policies not loaded')).toBeNull();
   });
 
   it('routes a refusal to the empty state rather than the error banner', async () => {

@@ -584,12 +584,12 @@ Every feature not listed here is Shipped. Each entry's **Gaps** say what is miss
 **Status:** Needs refinement
 **Where:** Rules tab, rule page, Preview impact
 
-- Shows the members only this rule accounts for. They stay in the group if the rule is turned off; Okta removes nobody.
+- Shows the members no other active rule assigns to this rule's target groups. It says nothing about what turning the rule off does to them: Okta does not document that.
 - A link can open the rule with the preview started, on a rule with target groups.
 
 **Gaps**
 
-- The rule page's button reads "Preview impact", which names an impact on membership that does not exist.
+- The rule page's button reads "Preview impact", but it measures who no other rule assigns, not an outcome Okta documents for deactivating.
 
 **Code:** `src/sidepanel/components/RuleImpactModal.tsx`, `src/sidepanel/hooks/useRuleImpact.ts`
 
@@ -607,7 +607,7 @@ Every feature not listed here is Shipped. Each entry's **Gaps** say what is miss
 **Status:** Shipped
 **Where:** Rules tab, rule page, More
 
-- Activate or deactivate a rule after a confirm. Deactivating removes nobody; members stay in the group, no longer explained by any rule.
+- Activate or deactivate a rule after a confirm. Deactivating stops the rule assigning users, and only an inactive rule can be edited.
 - History records it; it cannot be undone from there.
 
 **Code:** `src/sidepanel/components/rules/RuleLifecycleActions.tsx`, `src/sidepanel/hooks/useRuleLifecycle.ts`

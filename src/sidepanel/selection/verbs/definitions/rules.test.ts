@@ -293,7 +293,7 @@ describe('preflight', () => {
     const preflight = await measureOn(context);
 
     expect(verbReversal(activateRulesVerb)).toBe(
-      'Turning a rule on cannot be undone from here: turning it off again does not recall the memberships it granted while it was on.',
+      'Turning a rule on cannot be undone from here: turning it off again is a separate write, not a restore.',
     );
     expect(preflight.lines.join(' ')).not.toMatch(/cannot be undone/);
   });

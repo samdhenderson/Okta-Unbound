@@ -155,9 +155,9 @@ engine `shared/membership/ruleImpact.ts` (one rules listing + one member fetch p
 group, all on the scheduler path — no per-member fan-out). The rule page's strip
 (`RuleActionBar`) carries **Preview impact**, and rule deactivation is **gated** behind an
 impact-aware confirmation (`RuleImpactModal`) that lists the members only this rule accounts for.
-Deactivating removes nobody: those members stay in the group, no longer explained by any
-rule. Only deleting with `removeUsers=true` removes members (the app's delete omits it).
-Okta's group-rule API reference describes the three verbs and their outcomes.
+Deleting removes those members only with `removeUsers=true` (the app's delete omits it).
+Okta's group-rule API reference does not say what deactivating does to existing members,
+so the modal says nothing about it.
 
 **H. Clause-level rule explainer** `[x]` — _"why isn't this person in that group?"_
 `shared/rules/explainExpression.ts::explainRuleExpression` walks the same AST

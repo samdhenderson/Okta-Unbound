@@ -145,7 +145,7 @@ const DuplicateSetCard: React.FC<DuplicateSetCardProps> = ({
               value={choice.draft}
               onChange={onDraftChange}
               error={choice.renameOpen && isNameBlock && blockSentence ? blockSentence : undefined}
-              hint={`Saved with the merged groups, in the same request. Okta allows ${MAX_RULE_NAME_LENGTH} characters.`}
+              hint={`Saved with the merged groups. Okta allows ${MAX_RULE_NAME_LENGTH} characters.`}
               fullWidth
             />
           </div>

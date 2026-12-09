@@ -135,9 +135,7 @@ export const Empty: Story = {
   },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(
-      await canvas.findByText('Okta reports this org has no app authentication policies.'),
-    ).toBeInTheDocument();
+    await expect(await canvas.findByText('No app authentication policies')).toBeInTheDocument();
   },
 };
 

@@ -36,7 +36,7 @@ interface GroupsListPanelProps {
   isLiveSearching: boolean;
   /** `groups.length > 0`; gates the cached-mode empty state. */
   hasGroups: boolean;
-  /** Active-filter count; gates the "Clear Filters" empty-state action. */
+  /** Active-filter count; gates the "Clear filters" empty-state action. */
   activeFilterCount: number;
   /** Groups to render after filtering/sorting. */
   filteredGroups: GroupSummary[];
@@ -260,19 +260,18 @@ const GroupsListPanel: React.FC<GroupsListPanelProps> = ({
               <EmptyState
                 icon="users"
                 title={`No groups found matching "${liveSearchQuery}"`}
-                description="Try a different search term or load all groups for advanced filtering"
+                description="The search matched nothing. Loading every group reads the whole org."
                 actions={[
-                  { label: 'Load All Groups', onClick: onLoadAllGroups, variant: 'primary' },
+                  { label: 'Load all groups', onClick: onLoadAllGroups, variant: 'primary' },
                 ]}
               />
             ) : searchMode === 'cached' && hasGroups ? (
               <EmptyState
                 icon="users"
                 title="No groups match your filters"
-                description="Try adjusting your search or filter criteria"
                 actions={
                   activeFilterCount > 0
-                    ? [{ label: 'Clear Filters', onClick: onClearFilters, variant: 'secondary' }]
+                    ? [{ label: 'Clear filters', onClick: onClearFilters, variant: 'secondary' }]
                     : undefined
                 }
               />

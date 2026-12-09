@@ -103,7 +103,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'What the Users tab’s single `PageHeader` says on each rung of its view stack: **search** states the section’s blurb, **detail** the `userIdentity` facts, **compare** a one-line description, because the subject there is two users, and **report** the report’s name and what it covers, because the subject there is the org. The name itself is in the panel’s address bar; here it is a visually hidden `<h1>`.\n\n' +
+          'What the Users tab’s single `PageHeader` says on each rung of its view stack: **search** states nothing beyond the section, **detail** the `userIdentity` summary, **compare** the user compared from (`Name vs …`), because the subject there is two users, and **report** nothing beyond its title, because the subject there is the org. The name itself is in the panel’s address bar; here it is a visually hidden `<h1>`.\n\n' +
           'An unloaded count is absent, not `0` — `appCount: undefined` drops the metric entirely, and the group count does the same while memberships load. The header never falls back to the entity detected on the live Okta tab; that is the mark’s subject.',
       },
     },
@@ -154,7 +154,7 @@ type Story = StoryObj<typeof meta>;
 /** The detail rung, with memberships loaded and the apps count not yet known. */
 export const Default: Story = {};
 
-/** The root rung: no facts, just the section’s one-line description. */
+/** The root rung: no summary, just the section’s one-line description. */
 export const SearchRung: Story = {
   args: {
     nav: searchNav,
@@ -176,8 +176,7 @@ export const DetailWithoutAppsMetric: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText('12')).toBeInTheDocument();
-    await expect(canvas.queryByText('Apps')).toBeNull();
-    await expect(canvas.queryByText('App')).toBeNull();
+    await expect(canvas.queryByText(/^apps?$/)).toBeNull();
   },
 };
 
@@ -186,7 +185,7 @@ export const DetailWithAppsMetric: Story = {
   args: { appCount: 7 },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('Apps')).toBeInTheDocument();
+    await expect(canvas.getByText('apps')).toBeInTheDocument();
   },
 };
 
@@ -195,7 +194,7 @@ export const DetailWithOneApp: Story = {
   args: { appCount: 1 },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('App')).toBeInTheDocument();
+    await expect(canvas.getByText('app')).toBeInTheDocument();
   },
 };
 
@@ -204,12 +203,12 @@ export const Loading: Story = {
   args: { isLoadingMemberships: true, appCount: undefined },
 };
 
-/** A long display name at full width — the name lives in the address bar, so the facts keep their grid. */
+/** A long display name at full width — the name lives in the address bar, so the summary keeps its layout. */
 export const LongDisplayName: Story = {
   args: { nav: longNameNav, selectedUser: longNameUser, membershipCount: 41, appCount: 23 },
 };
 
-/** The comparison rung: the subject is two users, so there are no facts at all. */
+/** The comparison rung: the subject is two users, so there is no summary at all. */
 export const CompareRung: Story = {
   args: { nav: compareNav, isCompareOpen: true },
   play: async ({ canvasElement }) => {
@@ -221,8 +220,8 @@ export const CompareRung: Story = {
 };
 
 /**
- * The report rung: the subject is the org, so there are no facts — the title names the
- * report and the blurb what it covers. The user still loaded behind the search is not
+ * The report rung: the subject is the org, so there is no summary — the title names the
+ * report and no subtitle follows. The user still loaded behind the search is not
  * this rung's subject and is never described here.
  */
 export const ReportRung: Story = {
@@ -242,7 +241,7 @@ export const SnapshotNameOnly: Story = {
   args: { selectedUser: null },
 };
 
-/** The 360px floor, where the facts grid wraps onto a second line. */
+/** The 360px floor, where the counts stack under the lead and wrap whole. */
 export const Compact: Story = {
   args: { nav: longNameNav, selectedUser: longNameUser, membershipCount: 41, appCount: 23 },
   parameters: { viewport: { value: 'sidepanelCompact' } },

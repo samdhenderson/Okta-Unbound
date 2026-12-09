@@ -265,9 +265,7 @@ const SaveCollectionModal: React.FC<SaveCollectionModalProps> = ({
         />
 
         {total === 0 ? (
-          <p className="text-xs text-neutral-600">
-            Nothing is ticked, so there is nothing to save yet.
-          </p>
+          <p className="text-xs text-neutral-600">Nothing is ticked to save.</p>
         ) : (
           <div className="space-y-(--sp-field)">
             <p className="text-xs font-medium text-neutral-700">What to save</p>

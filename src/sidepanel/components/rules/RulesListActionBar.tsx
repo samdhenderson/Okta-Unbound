@@ -153,7 +153,7 @@ const RulesListActionBar: React.FC<RulesListActionBarProps> = ({
             icon: 'download',
             variant: 'primary',
             onClick: onExportRules,
-            title: 'Export every group rule as CSV (opens the Export tab with a column picker)',
+            title: 'Export every group rule as CSV',
           } satisfies ActionDescriptor,
         ]
       : []),

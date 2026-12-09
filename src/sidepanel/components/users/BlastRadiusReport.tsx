@@ -241,11 +241,7 @@ const BlastRadiusReport: React.FC<BlastRadiusReportProps> = ({
   if (groupCount === 0 && ruleCount === 0) {
     return (
       <div className={`flex flex-col gap-(--sp-rung) ${className}`}>
-        <EmptyState
-          icon="check"
-          title="No group changes predicted"
-          description="No group rule's verdict about this user moves under this edit, so no membership is predicted to change."
-        />
+        <EmptyState icon="check" title="No group changes predicted" />
       </div>
     );
   }

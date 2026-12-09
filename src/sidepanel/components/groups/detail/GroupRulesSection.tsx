@@ -83,7 +83,7 @@ const RuleConditionLine: React.FC<{
 /** One headed rule list with its own async triad. */
 const RuleRelationList: React.FC<{
   heading: string;
-  hint: string;
+  hint?: string;
   status: SourceStatus;
   failure: ReadFailure | null;
   /** What failed, as the alert's first line. */
@@ -114,7 +114,7 @@ const RuleRelationList: React.FC<{
       {heading}
       {status === 'done' && ` (${rules.length})`}
     </h3>
-    <p className="mt-0.5 text-xs text-neutral-500">{hint}</p>
+    {hint && <p className="mt-0.5 text-xs text-neutral-500">{hint}</p>}
     <div className="mt-2">
       {status === 'loading' || status === 'idle' ? (
         <LoadingSpinner size="sm" message="Loading rules…" centered />
@@ -223,7 +223,6 @@ const GroupRulesSection: React.FC<GroupRulesSectionProps> = ({
         <div className="space-y-4">
           <RuleRelationList
             heading="Assigns members into this group"
-            hint="These rules add users here — the group's automated intake."
             status={assigningStatus}
             failure={assigningFailure}
             failedSubject="The rules that assign members did not load."
@@ -238,7 +237,7 @@ const GroupRulesSection: React.FC<GroupRulesSectionProps> = ({
 
           <RuleRelationList
             heading="References this group in a condition"
-            hint="These rules read this group's membership to decide some other group. Only references by group id are detected — a rule matching on group name is not listed."
+            hint="Only references by group id are detected — a rule matching on group name is not listed."
             status={referencingStatus}
             failure={referencingFailure}
             failedSubject="The rules that reference this group did not load."

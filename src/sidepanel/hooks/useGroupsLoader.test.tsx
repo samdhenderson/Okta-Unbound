@@ -317,7 +317,7 @@ describe('useGroupsLoader', () => {
     const { options } = harness();
     const { result } = renderHook(() => useGroupsLoader(options as any));
 
-    // "Load All Groups" and the empty-state CTA mean *get me the groups*, not *re-walk
+    // "Load all groups" and the empty-state CTA mean *get me the groups*, not *re-walk
     // the org*: forcing there would make the delta and drift modes unreachable from the
     // only flow that loads this tab.
     await act(async () => {

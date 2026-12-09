@@ -162,7 +162,7 @@ const UserAppsList: React.FC<UserAppsListProps> = ({
           <AlertMessage
             message={{
               type: 'warning',
-              text: 'This list may be incomplete — the walk of this user’s app assignments did not finish, so it is short by an unknown number of apps. Treat any count or “not assigned” conclusion drawn from it as unavailable rather than as zero.',
+              text: 'This list is incomplete — the walk of this user’s app assignments did not finish, so it is short by an unknown number of apps. Treat any count or “not assigned” conclusion drawn from it as unavailable rather than as zero.',
             }}
           />
         )}
@@ -242,16 +242,11 @@ const UserAppsList: React.FC<UserAppsListProps> = ({
         </div>
 
         {rows.length === 0 ? (
-          <EmptyState
-            icon="app"
-            title="No apps assigned"
-            description="Okta reports no application assignments for this user."
-          />
+          <EmptyState icon="app" title="No apps assigned" />
         ) : visible.length === 0 ? (
           <EmptyState
             icon="app"
             title="No apps match"
-            description="No app matches this filter. Clearing it brings the whole list back."
             actions={[{ label: 'Clear filters', onClick: clearFilters, variant: 'secondary' }]}
           />
         ) : (

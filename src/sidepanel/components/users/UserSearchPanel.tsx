@@ -139,13 +139,7 @@ const UserSearchPanel: React.FC<UserSearchPanelProps> = ({
         searchResults.length === 0 &&
         !hasError &&
         !hasSelectedUser &&
-        !searchQuery && (
-          <EmptyState
-            icon="user"
-            title="User Membership Tracing"
-            description="Search for users to analyze their group memberships and understand why they're in specific groups"
-          />
-        )}
+        !searchQuery && <EmptyState icon="user" title="User Membership Tracing" />}
     </Rung>
   );
 };

@@ -42,7 +42,8 @@ export { default as DisclosureRow } from './DisclosureRow';
 export { default as ActionBar } from './ActionBar';
 export { default as Rung } from './Rung';
 export { default as Badge } from './Badge';
-export { default as EntityIdentity } from './EntityIdentity';
+export { default as HeaderSummary } from './HeaderSummary';
+export { default as TimestampFacts } from './TimestampFacts';
 export { default as EntityLink } from './EntityLink';
 export { default as FilterToggle } from './FilterToggle';
 export { default as Eyebrow } from './Eyebrow';
@@ -114,6 +115,8 @@ export type {
 } from './ActionBar';
 export type { BadgeVariant, BadgeProps } from './Badge';
 export type { EntityLinkProps } from './EntityLink';
+export type { HeaderSummaryProps } from './HeaderSummary';
+export type { TimestampFact, TimestampFactsProps } from './TimestampFacts';
 export type { FilterToggleProps } from './FilterToggle';
 export type { EyebrowProps } from './Eyebrow';
 export type { ListCountLineProps } from './ListCountLine';

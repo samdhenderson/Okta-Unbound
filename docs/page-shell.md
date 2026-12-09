@@ -63,8 +63,8 @@ not navigate, it makes the page _Home's subject_, held in memory until Stop usin
 tab closing, or a change of org.
 
 The two lines can name the same entity, because you drilled into the group you were already
-looking at. A fact about the browsed entity (counts, timestamps, status) is a `PageHeader`
-fact, and the header repeats neither the name nor the id the path field carries.
+looking at. A fact about the browsed entity (status, kind, counts) is in the `PageHeader`
+summary, and the header repeats neither the name nor the id the path field carries.
 
 ### The way back
 
@@ -262,13 +262,17 @@ browser; the rest is a manual pass in the loaded extension, plus `ActionBar`'s
 **The header describes the entity; the body must not repeat it.** A detail rung passes a
 `descriptor` (plain data telling the header what to draw) to `PageHeader`, built by a pure per-entity function beside its entity
 (`groupIdentity`, `userIdentity`, `appIdentity`, `policyIdentity`, `ruleIdentity`). The
-header renders the descriptor's rows as label-over-value facts, the id excluded, with status
-as a labelled `Status`/`Type` fact, not a badge, and its title is a visually hidden `<h1>`.
-A rung with no entity gets a one-line blurb. The body opens on its first real section.
+header renders the descriptor's `summary` through `HeaderSummary` (ADR-0035): a lead (status
+dot and word, then the entity's kind), up to four counts and an optional notice, none of it ever
+truncated, and no badge. The id goes to the path field, and the title is a visually hidden `<h1>`.
+**Timestamps live in the body**, never the header: a group's About section, a user's Profile pane,
+a rule's In Okta section, a policy's About section. A user's last sign-in is the one date the
+header keeps, as the lead's trait.
+A rung with no entity gets no blurb: a section root carries none, and a subtitle appears only when it states data about the rung (names, counts). The body opens on its first real section.
 Adding an entity kind is one new builder plus a unit test.
 
 **One template on every entity rung** (ADR-0024). Users, Groups, Apps, Rules and Policies
-draw the header's facts, the strip in the slot order of [action-bars.md](./action-bars.md),
+draw the header's summary, the strip in the slot order of [action-bars.md](./action-bars.md),
 a check's answer under the strip, then the body: a `DetailSection` stack when the rung
 answers one question, tabbed panes (each one labelled part of the body) of one card when it answers several
 ([components.md](./components.md)). _Check user_ on the rule and group

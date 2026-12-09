@@ -168,12 +168,7 @@ const ExportTab: React.FC<ExportTabProps> = ({
 
   return (
     <div className="tab-content active" style={{ fontFamily: 'var(--font-primary)', padding: 0 }}>
-      <PageHeader
-        title="Export"
-        subtitle="Download reports across your org"
-        tabId="export"
-        isActive={isActive}
-      />
+      <PageHeader title="Export" tabId="export" isActive={isActive} />
 
       <div className="max-w-7xl mx-auto px-(--sp-gutter) py-(--sp-gutter) space-y-(--sp-rung)">
         {tab.runFailure ? (

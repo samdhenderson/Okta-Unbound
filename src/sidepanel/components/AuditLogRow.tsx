@@ -268,11 +268,13 @@ const AuditLogRow: React.FC<AuditLogRowProps> = ({
     >
       <div className="flex items-center gap-(--sp-inline)">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold text-neutral-900">{action.description}</p>
+          <p className="line-clamp-2 break-words text-sm font-semibold text-neutral-900">
+            {action.description}
+          </p>
           <div className="mt-1 flex flex-wrap items-center gap-(--sp-inline)">
             <Badge>{TYPE_LABEL[action.type]}</Badge>
             {statusBadge && <Badge variant={statusBadge.variant}>{statusBadge.label}</Badge>}
-            <span className="text-xs text-neutral-500">{formatActionTime(action.timestamp)}</span>
+            <span className="text-xs text-neutral-600">{formatActionTime(action.timestamp)}</span>
           </div>
           {/* On the row, not behind the chevron: whether there is a way back is the
               first thing a reader of History needs from each entry. */}

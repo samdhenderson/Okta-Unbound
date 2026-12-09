@@ -64,7 +64,7 @@ const CoveredSection: React.FC<CoveredSectionProps> = ({
 }) => (
   <DetailSection
     title="Already covered by a group"
-    description={`${pluralize(count, 'user')} already ${count === 1 ? 'gets' : 'get'} exactly their ${appLabel} profile from the groups they are in. Their individual assignment adds nothing.`}
+    description={`${pluralize(count, 'user')} already ${count === 1 ? 'gets' : 'get'} exactly their ${appLabel} profile from the groups they are in.`}
     actions={
       <OpenInOktaLink
         oktaOrigin={convert.oktaOrigin}

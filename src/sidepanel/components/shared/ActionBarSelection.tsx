@@ -133,7 +133,7 @@ export const SelectionBarLayer: React.FC<SelectionBarLayerProps> = ({
           {shownCount.toLocaleString()} selected
         </p>
         {shownNote && (
-          <p className="truncate text-xs leading-tight text-neutral-500" title={shownNote}>
+          <p className="truncate text-xs leading-tight text-neutral-600" title={shownNote}>
             {shownNote}
           </p>
         )}

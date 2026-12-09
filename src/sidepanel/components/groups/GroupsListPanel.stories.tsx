@@ -66,7 +66,7 @@ const meta = {
       description: 'Whether any groups are loaded — gates the cached-mode empty state.',
     },
     activeFilterCount: {
-      description: 'Active-filter count — gates the "Clear Filters" empty-state action.',
+      description: 'Active-filter count — gates the "Clear filters" empty-state action.',
     },
     filteredGroups: { description: 'Groups to render after filtering/sorting.' },
     selectedGroupIds: { description: 'Ids of the currently selected groups.' },

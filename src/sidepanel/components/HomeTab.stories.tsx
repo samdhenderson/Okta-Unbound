@@ -281,7 +281,7 @@ export const Default: Story = {
     );
     await expect(canvas.getByRole('heading', { level: 1, name: 'Home' })).toBeInTheDocument();
     await expect(await kinds(canvasElement)).toHaveAccessibleDescription(
-      'Each task leads to the page or check that answers it. Nothing changes in Okta until you confirm there.',
+      'Nothing changes in Okta until you confirm there.',
     );
     await expect(canvas.getByRole('tabpanel', { name: 'Users' })).toBeInTheDocument();
     await expect(canvas.queryByRole('button', { name: /Okta tab is on/ })).toBeNull();
@@ -640,7 +640,7 @@ export const OktaTabNotAnswering: Story = {
     await expect(within(canvas.getByRole('tabpanel')).queryByRole('button')).toBeNull();
     await expect(canvas.queryByRole('button', { name: /Okta tab is on/ })).toBeNull();
     await expect(await kinds(canvasElement)).toHaveAccessibleDescription(
-      'Each task leads to the page or check that answers it, once the panel can reach your Okta session.',
+      'Tasks work once the panel can reach your Okta session.',
     );
   },
 };
@@ -655,9 +655,7 @@ export const FirstRun: Story = {
     const canvas = within(canvasElement);
     const invite = within(canvas.getByRole('region', { name: 'User guide invitation' }));
     await expect(
-      invite.getByText(
-        'Home lists what the panel can do in your Okta org, by kind. The user guide walks through every section.',
-      ),
+      invite.getByText('The user guide walks through every section.'),
     ).toBeInTheDocument();
     await userEvent.click(invite.getByRole('button', { name: 'Dismiss' }));
     await expect(args.firstRun.dismissInvite).toHaveBeenCalled();

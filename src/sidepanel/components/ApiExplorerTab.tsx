@@ -89,12 +89,7 @@ const ApiExplorerTab: React.FC<ApiExplorerTabProps> = ({
 
   return (
     <div className="tab-content active" style={{ fontFamily: 'var(--font-primary)', padding: 0 }}>
-      <PageHeader
-        title="API Explorer"
-        subtitle="Fire a read-only GET request and inspect the response"
-        tabId="explorer"
-        isActive={isActive}
-      />
+      <PageHeader title="API Explorer" tabId="explorer" isActive={isActive} />
 
       <div className="max-w-7xl mx-auto px-(--sp-gutter) py-(--sp-gutter) space-y-(--sp-rung)">
         {FEATURE_FLAGS.samlTracer && (
@@ -115,7 +110,7 @@ const ApiExplorerTab: React.FC<ApiExplorerTabProps> = ({
 
         <div className={pane === 'request' ? 'space-y-(--sp-rung)' : 'hidden'}>
           <div className="flex items-center gap-2">
-            <Badge variant="neutral" solid title="Read-only for now — writes are a future feature">
+            <Badge variant="neutral" solid title="Read-only for now">
               GET
             </Badge>
             <PathCombobox
@@ -156,7 +151,7 @@ const ApiExplorerTab: React.FC<ApiExplorerTabProps> = ({
               <EmptyState
                 icon="search"
                 title="No request sent yet"
-                description="Type a same-origin Okta API path (e.g. /api/v1/apps?expand=user/{userId}) and press Send."
+                description="A same-origin path, e.g. /api/v1/apps?expand=user/{userId}."
               />
             )
           )}

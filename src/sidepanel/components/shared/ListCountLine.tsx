@@ -56,7 +56,10 @@ const ListCountLine: React.FC<ListCountLineProps> = ({
   className = '',
   testId,
 }) => (
-  <p className={`text-xs tabular-nums text-neutral-500 ${className}`} data-testid={testId}>
+  <p
+    className={`text-xs font-medium tabular-nums text-neutral-700 ${className}`}
+    data-testid={testId}
+  >
     Showing {shown.toLocaleString()}
     {of !== undefined && ` of ${of.toLocaleString()}`}
     {selected > 0 && (

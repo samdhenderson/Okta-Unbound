@@ -60,7 +60,7 @@ const REFUSAL_COPY: Readonly<Record<SamlDecodeReason, string>> = {
   'too-large': 'That value is larger than any real assertion. Check you pasted the right field.',
   'not-base64':
     'That is not base64. Copy the SAMLResponse form field, not the whole request or the URL around it.',
-  'not-xml': 'That decoded, but not into XML. It may be a different field from the same request.',
+  'not-xml': 'That decoded, but not into XML. Check you copied the SAMLResponse field.',
   'not-saml':
     'That is XML, but not a SAML response or assertion. Check you copied the SAMLResponse field.',
 };
@@ -164,7 +164,7 @@ const SamlTracer: React.FC<SamlTracerProps> = ({
         label="SAMLResponse"
         rows={4}
         placeholder="Paste the base64 SAMLResponse from the sign-on request"
-        hint="Nothing here is stored. The decoded assertion is dropped when you clear the field or leave the tab."
+        hint="Not stored. Dropped when you clear the field or leave the tab."
       />
 
       <div className="flex items-center gap-2">
@@ -201,7 +201,6 @@ const SamlTracer: React.FC<SamlTracerProps> = ({
           fullWidth
           disabled={targetTabId === null}
           placeholder="Search apps by name"
-          hint="Pick an app to follow its sign-on link and decode what comes back."
         />
         {appMatches.length > 0 && (
           <ul className="space-y-1">
@@ -268,7 +267,7 @@ const SamlTracer: React.FC<SamlTracerProps> = ({
           <EmptyState
             icon="key"
             title="No assertion decoded yet"
-            description="Paste a base64 SAMLResponse above, or fetch one from an app, to see what it claims about the person signing in."
+            description="Paste a base64 SAMLResponse above, or fetch one from an app."
           />
         )
       )}

@@ -203,11 +203,13 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
       <PageHeader
         title={identity ? identity.name : comparedGroups ? 'Compare groups' : 'Groups'}
         subtitle={
-          identity
-            ? undefined
-            : comparedGroups
-              ? `${comparedGroups.length} groups: ${comparedGroups.map((g) => g.name).join(', ')}`
-              : 'Browse, search, and manage groups'
+          !identity && comparedGroups
+            ? comparedGroups.length === 2
+              ? `${comparedGroups[0].name} vs ${comparedGroups[1].name}`
+              : comparedGroups.length <= 3
+                ? comparedGroups.map((g) => g.name).join(', ')
+                : `${comparedGroups.length} groups`
+            : undefined
         }
         onBack={nav.isRoot ? undefined : nav.pop}
         sticky={isActive}
@@ -251,7 +253,7 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
                 loading={loading}
                 className="shrink-0"
               >
-                Load All Groups
+                Load all groups
               </Button>
             </div>
           )}

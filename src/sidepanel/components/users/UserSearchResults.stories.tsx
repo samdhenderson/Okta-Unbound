@@ -120,7 +120,7 @@ export const FullPageButComplete: Story = {
   },
 };
 
-/** At 360px the two lines truncate rather than wrap, and the status badge keeps its width. */
+/** At 360px a long name wraps to two lines and the email wraps whole; the status badge keeps its width. */
 export const Compact360: Story = {
   args: {
     results: [

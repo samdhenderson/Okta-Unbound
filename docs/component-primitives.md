@@ -21,13 +21,12 @@ where a shadow repaints, and it carries no `translateY` so it never collides wit
 
 Shadows belong to overlays (layers drawn over the page): `Modal`, `Popover`, `Menu`, `SearchDropdown` and the launchpad (the menu the Menu button opens). The one
 shadow on a non-overlay surface is `--shadow-dock`, which an `ActionBar` (the strip of verbs under a page header) grows as it merges into the page
-header, because rows scroll under a docked band (a pinned bar).
+header, because rows scroll under a docked band.
 
 **The docking band** ([action-bars.md](./action-bars.md#the-band) owns the merge) paints an opaque
 `--color-canvas` slab behind itself in every motion mode, so rows disappear under a pinned strip instead
-of scrolling through the gutters. `useActionOverflow` publishes `--bar-bleed` on the band and
-`--dock-offset` on its _parent_, and only `tailwind.css` reads them, so never pass a `style` prop to the
-band: React would clear them.
+of scrolling through the gutters. `useActionOverflow` publishes `--bar-bleed` on the band and `--dock-offset` on its _parent_, and only
+`tailwind.css` reads them, so never pass the band a `style` prop: React would clear them.
 
 ## List rows
 
@@ -55,7 +54,7 @@ the meta line, badge and Undo legible. A strikethrough is not spoken, so the row
 **An entity row (for a user, group, app, rule or policy) has one action: clicking it opens the entity's detail rung (its own detail screen in the tab)**
 (`docs/adr/0024-one-entity-grammar.md`). This holds for the Users, Groups, Apps, Rules and Policies
 lists. The header carries a `StretchedButton` naming the entity, and no entity row expands in place or
-carries a `body`; a fact a peek used to show is a header fact on the rung the click opens.
+carries a `body`; a fact a peek used to show is in the header summary of the rung the click opens.
 `chevron-right` on a row means _go_. A section-scoped control on the row names itself (a group row's
 _Analyze member source_ and _Open in Okta_). Rows that are not entities, such as a staged change or a
 run's result, may use `body`.
@@ -70,12 +69,19 @@ so a tap anywhere ticks. A ticked row paints `selected`, and a deep-link `highli
 
 **The interior is a contract, not a component.**
 
-| Line              | Classes                                      |
-| ----------------- | -------------------------------------------- |
-| Primary           | `text-sm font-semibold text-neutral-900`     |
-| Secondary         | `text-xs text-neutral-600`                   |
-| Identifier / meta | `font-mono text-xs text-neutral-500`         |
-| Badge / pill      | `px-2 py-0.5 rounded-md text-xs font-medium` |
+| Line              | Classes                                                           |
+| ----------------- | ----------------------------------------------------------------- |
+| Primary           | `text-sm font-semibold text-neutral-900 line-clamp-2 break-words` |
+| Secondary         | `text-xs text-neutral-600 break-words`                            |
+| Identifier / meta | `font-mono text-xs text-neutral-500 break-all`                    |
+| Badge / pill      | `px-2 py-0.5 rounded-md text-xs font-medium`                      |
+
+**What the admin needs never ellipsizes** ([ADR-0035](./adr/0035-the-header-states-a-summary-that-never-truncates.md), applied to rows).
+A name, login or condition wraps: the primary line clamps at two lines. `truncate` is for a secondary
+line the row can afford to clip (a group's description) or a one-line strip (the path line), with the
+full text in `title`. Joined facts take a middot, the one that matters first. A `Badge` never
+truncates, so a row wraps its badges. A number a reader came for is
+`font-medium` or heavier. A non-answer is `italic text-neutral-600`, never `neutral-400`.
 
 Use no arbitrary type values (`text-[11px]`) and no unsized primary line: an unsized `font-semibold`
 renders at 16px next to a peer's 14px. Bordered rows separate with `space-y-3`, which is what
@@ -99,10 +105,9 @@ Apps, Rules and Groups follow it (`AppsToolbar`, `RulesSearchRow`, `GroupsTab`).
 mode renders its search row outside a band and drops the toggle, because live results are not what the
 cached filters filter.
 
-`FilterToggle` is a raw `<button>` (the `§3 exception` in
+`FilterToggle` is a raw `<button>` (see the exceptions in
 [components.md](./components.md#documented-raw-control-exceptions)) and icon-only. `label` sets the
-accessible name (default `Filters`), and above zero the count joins it (`Filters, 2 applied`) so a screen
-reader never meets a bare digit. The badge is `aria-hidden` and sits on the box's corner out of flow, so a
+accessible name (default `Filters`), and above zero the count joins it (`Filters, 2 applied`). The badge is `aria-hidden` and sits on the box's corner out of flow, so a
 filter applying cannot widen the button into the search field. `size` (`md` default, `lg`) matches the
 `Input` beside it. Pass `controls` (the region's `id`) for `aria-expanded` + `aria-controls`; omit it and
 the control reports `aria-pressed`.
@@ -144,8 +149,8 @@ those. Neither touches a row ticked on another screen, because the basket (the u
   `all-taken` or `none-selectable`, stated by the rung as a set comparison and never inferred from two
   counts of different populations. It sets `unavailableReason`, so it stays focusable.
 
-These controls are not on `ActionBar`'s selection register (the strip's second row for verbs on what you ticked), which holds selection verbs only. A rung
-with a selection but no selection verb (Applications, Auth Policies) passes no register.
+These controls are not on `ActionBar`'s selection register (the strip's second row), which holds
+selection verbs only. A rung with no selection verb (Applications, Auth Policies) passes none.
 
 ### Select mode
 
@@ -155,7 +160,7 @@ icon; pressed, it reads **Done** (`primary`). Rows follow the mode through `Sele
 
 - A tap anywhere on a row ticks it instead of opening it.
 - **Escape** on a row's checkbox or on **Done** leaves the mode with focus back on **Select**.
-- Entering and leaving are announced through a polite live region. Leaving keeps every tick.
+- Entering and leaving are announced politely, and leaving keeps every tick.
 
 The user search results carry the mode without _Select all shown_, because one capped page of matches is
 not a set to take.
@@ -180,8 +185,8 @@ The one way to reference another entity. Which of `name` and `id` you pass picks
 | a name, no id    | `name` only   | plain text with a tooltip saying why it cannot be opened                                              |
 | an id, no name   | `id` only     | the missing name stated as a non-answer, the raw id in `CopyableId`, and the entity still opens by id |
 
-Never pass the id as the `name`: an id in a name's slot cannot be told from a group actually called
-`00gFAKE…`. `type` is required. `unresolvedLabel` and `unresolvedReason` set the id-only wording, and
+Never pass the id as the `name`: it cannot be told from a group actually called `00gFAKE…`. `type` is
+required. `unresolvedLabel` and `unresolvedReason` set the id-only wording, and
 `unlinkableReason` replaces the name-only tooltip. `copyId` adds a ghost copy button beside a chip, and
 its `copyIdLabel` includes the id because two entities can share a display name. `size` is `sm` (default)
 in running text and `md` as a row's primary line, and all three modes take it so a resolved and an
@@ -216,8 +221,8 @@ get copied and the keyboard handling gets left behind.
   caller's body can be the `tabpanel` labelled by the selected tab.
 
 An `underline` strip too wide for its panel scrolls and never wraps. A 360px panel gives a strip 328px of
-track, so where a strip must fit, spend glyphs and badges before labels (the comparison bar's four tabs
-measure 489px with both and 292px as bare labels).
+track, so where a strip must fit, spend glyphs and badges before labels (the comparison bar's four
+tabs measure 489px with both, 292px as bare labels).
 
 **`spine`** is a vertical tablist down the left edge of one container (Home's kinds,
 `home/spine/TaskSpine.tsx`): a 60px column of 56px tabs, then a **foot** that fills the rest of it. The
@@ -232,10 +237,9 @@ keyboard user. It opens on hover and on focus after `--dur-hover-intent` (400ms,
 pointer-leave or any scroll that would move the trigger.
 
 A tooltip describes and does not name, so an icon-only control still needs its own `aria-label`. It
-renders no wrapper element: `children` is a render prop, `(trigger) => ReactNode`, that you spread onto
-the control, and the chip is portalled to `document.body`. That lets it sit inside a `role="tablist"` (an
-intervening `<span>` fails axe's, the accessibility checker's, `aria-required-children`) and inside a scroll container that would clip
-it.
+renders no wrapper: `children` is a render prop, `(trigger) => ReactNode`, spread onto the control, and
+the chip is portalled to `document.body`. That lets it sit inside a `role="tablist"` (a wrapping
+`<span>` fails axe's `aria-required-children`) and inside a scroll container that would clip it.
 
 ## `IconButton` and `StretchedButton`
 
@@ -243,9 +247,8 @@ it.
 region uses it, never a bare `<button>`.
 `variant="bare"` contributes only semantics and the focus ring, for a glyph that supplies its own
 feedback (`BrandMark`, `MenuTrigger`). It is also the **gesture handle**: `onPointerDown`,
-`onKeyDown` and `buttonRef` let a drag handle start a gesture, own a keyboard conversation and take focus
-back after the list re-renders (`ProfileDisplayGrip`). `describedBy` points at one paragraph explaining
-the keys, rendered once per surface.
+`onKeyDown` and `buttonRef` let a drag handle start a gesture and take focus back after the list
+re-renders (`ProfileDisplayGrip`). `describedBy` points at one paragraph explaining the keys.
 
 `StretchedButton` makes a whole card or row activatable: an empty, absolutely positioned button covering
 its `relative` ancestor, behind the card's own controls (`relative z-10`). It replaces `role="button"` on
@@ -262,15 +265,14 @@ card in a list shares one `label`, so pass `describedBy` pointing at that card's
   card, `-1` on the rest) makes the set one Tab stop.
 - **Intent.** Pass `onIntent` when the card opens something worth loading early. A pointer resting on the
   card, or focus landing on it, calls it once after `INTENT_DWELL_MS` (150ms, `hooks/useIntentPrefetch.ts`).
-  It is for prefetch only, a read whose result lands in the cache the click would read anyway, never
-  anything visible or undoable. The caller owns the gates: omit it on a hidden tab, and bound the cost.
+  It is for prefetch only, a read whose result lands in the cache the click would read anyway. The caller owns the gates: omit it on a hidden tab, and bound the cost.
 
 ## `StableWidth`
 
 Holds a slot open at its widest state. Pass that state as `reserve` and it renders invisibly in the same
-grid cell, so the browser measures it in the reader's own font. The twin is `aria-hidden` and carries
-`data-reserve-width`, which both test setups add to Testing Library's `defaultIgnore`. It reserves the
-box only, so a numeric readout still needs `tabular-nums`.
+grid cell, measured in the reader's own font. The twin is `aria-hidden` and carries
+`data-reserve-width`, which both test setups add to Testing Library's `defaultIgnore`. A numeric
+readout still needs `tabular-nums`.
 
 ## `TextLink`
 
@@ -285,32 +287,43 @@ the control is `inline-flex` and a bare text node does not ellipsize.
 ## `WashButton`
 
 A borderless, 36px row cell that acts, for dense lists with no rules between rows. On hover a rounded
-wash, inset 4px, marks the row; keyboard focus adds a `primary` ring on that same rounded inset, so hover
-and focus share one shape. Its content is laid out in a row with a 6px gap. The path field's section
-switcher is the one user today ([page-shell.md](./page-shell.md)). `className` takes layout only (flex,
-min width).
+wash, inset 4px, marks the row; keyboard focus adds a `primary` ring on that same inset, so hover and
+focus share one shape. Its content is a row with a 6px gap. The path field's section switcher is the
+one user today ([page-shell.md](./page-shell.md)). `className` takes layout only.
 
 ## `PageHeader`
 
-`PageHeader` draws the rung's facts row, or the `subtitle` blurb when there is no descriptor, and nothing
+`PageHeader` draws the rung's summary, or, when there is no descriptor, a `subtitle` that states data about the rung (names, counts) and never a static description, and nothing
 else: no title, badge, back control, breadcrumbs or verbs. It publishes its rung's address for the panel
 top's (the fixed area above the scroller) `PathLine` to render ([page-shell.md](./page-shell.md)).
 
-`descriptor` is an `EntityIdentityDescriptor` (`shared/identityDescriptor`, plain data for what a header draws) built by a pure per-entity
-function such as `groupIdentity(detailGroup)`. Its `key` (normally the entity's id) drives the facts row:
-a changed key is a different entity and crossfades, and an unchanged key is the same entity refreshed and
+`descriptor` is an `EntityIdentityDescriptor` (`shared/identityDescriptor`) built by a pure per-entity
+function such as `groupIdentity(detailGroup)`. Its `summary` renders through `HeaderSummary`, its `id`
+goes to the path field, and a changed `key` (normally the entity's id) crossfades while an unchanged one
 swaps silently.
 
 - `title` is required and renders as a visually hidden `<h1>`, one per rung.
-- `sticky` pins the header, collapses its facts and publishes `--header-h`. Pass the tab's `isActive`.
+- `sticky` pins the header, collapses its summary and publishes `--header-h`. Pass the tab's `isActive`.
 - `tabId` and `isActive` turn on publishing the address, and only the active tab's header publishes since
   every tab stays mounted. `trail` and `onBack` are published, not rendered.
 
+## `HeaderSummary`
+
+The header's summary of one entity (ADR-0035). **Nothing in it truncates; every part wraps.**
+
+- **lead**: a status dot and word (`Password expired`, `Broken`, `Okta group`), then traits
+  (`SAML 2.0`, `Priority 1`, `Last sign-in 2 days ago`).
+- **counts**: at most four `value label` pairs, each kept whole; the list wraps between them.
+- **notice**: one optional line in its tone, such as a certificate near expiry or a Broken rule.
+- Below 26rem of header the counts stack under the lead; wider, they share its line behind a rule.
+
+Labels say what they count without a tooltip (`assigning rules`, `rule references`). Timestamps are
+never summary facts: a rung states them in its body, with `TimestampFacts` where nothing else does.
+
 **A builder omits a fact it cannot answer instead of emitting a zero.** A group's rule count is absent
 until the rules payload loads, because "0 references" would state as fact something the panel never
-asked. `memberCount` is shown, `0` included, once read, and omitted when `null`. Adding an entity kind is
-one new builder beside that entity (`groupIdentity.ts`, `userIdentity.ts`, `ruleIdentity.ts`) plus a unit
-test, with no edit to anything shared.
+asked. `memberCount` is shown, `0` included, once read, and omitted when `null`. A new entity kind is
+one new builder beside it plus a unit test.
 
 ## `Textarea`
 
@@ -337,9 +350,9 @@ beside the chip, because opening in flow would move the rows the chip must never
 non-modal dialog for a few facts and buttons beside their opener.
 
 Both close three ways (`shared/useDismissable`): **Escape** (stopped there, so an enclosing `Modal` stays
-open), a **pointer-down outside** (the trigger counts as inside, so a toggle never closes then reopens),
-and **focus leaving**. Focus returns by one rule (`shared/useFocusReturn`, which `Modal` also uses): to
-`returnFocusTo` if focus was inside the overlay or died with it, and not if the reader already moved it.
+open), a **pointer-down outside** (the trigger counts as inside) and **focus leaving**. Focus returns by
+one rule (`shared/useFocusReturn`, which `Modal` also uses): to `returnFocusTo` if focus was inside the
+overlay or died with it, and not if the reader already moved it.
 Running an option calls `onClose` before its `onSelect`, so an option that opens the next popover gets
 the last word.
 
@@ -377,9 +390,9 @@ truncated, because a clipped attribute name names nothing. A label past 32 chara
 
 ## `DragHandle`
 
-The ⋮⋮ grip: a native HTML drag source, no library. It is a named `role="img"` and not a focus stop. The
-keyboard path to the same move is the row's ⋯ menu (Move up / Move down) and its Alt+↑/↓ shortcut. A
-handle that must itself be keyboard-operable is an `IconButton`, as `users/ProfileDisplayGrip` is. A drag
+The ⋮⋮ grip: a native HTML drag source, no library. It is a named `role="img"`, not a focus stop. The
+keyboard path is the row's ⋯ menu (Move up / Move down) and its Alt+↑/↓ shortcut. A handle that must
+itself be keyboard-operable is an `IconButton`, as `users/ProfileDisplayGrip` is. A drag
 that starts inside an `input`, `textarea`, `select` or editable region is a text selection and not a
 move. `DragHandle` applies that to its own `dragstart`, and a caller that makes the whole row draggable
 wraps the row's handler in `guardDragStart` (`shared/dragGuard`).

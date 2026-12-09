@@ -359,15 +359,14 @@ export function ruleStatusBadge(status: GroupRuleStatus): RuleStatusBadge {
       return {
         text: 'Inactive',
         variant: 'neutral',
-        title:
-          'This rule is deactivated, so it places nobody. Members it placed before remain in the group.',
+        title: 'This rule is deactivated, so it places nobody.',
       };
     case 'INVALID':
       return {
         text: 'Broken',
         variant: 'danger',
         title:
-          'Okta reports this rule as INVALID: it can no longer be evaluated — usually because a group it references was deleted — so it places nobody.',
+          'Okta reports this rule as INVALID: it can no longer be evaluated, so it places nobody.',
       };
   }
 }

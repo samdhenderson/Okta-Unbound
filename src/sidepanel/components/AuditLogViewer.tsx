@@ -212,11 +212,6 @@ const AuditLogViewer: React.FC<AuditLogViewerProps> = ({ targetTabId, isActive =
         <EmptyState
           icon="list"
           title={view === 'requests' ? 'No requests logged' : 'No audit history'}
-          description={
-            view === 'requests'
-              ? 'Every Okta API request the panel makes is logged here, grouped by why it was made'
-              : 'Actions you perform (user removals, profile edits, rule changes) will be logged here'
-          }
         />
       ) : (
         <>

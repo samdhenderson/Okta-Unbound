@@ -34,7 +34,7 @@ const GroupListItemSignal: React.FC<GroupListItemSignalProps> = ({ model }) => {
   const { source, memberCount, memberNoun, facts } = model;
 
   return (
-    <div className="mt-1 flex flex-wrap items-center gap-(--sp-inline) text-xs text-neutral-500">
+    <div className="mt-1 flex flex-wrap items-center gap-(--sp-inline) text-xs text-neutral-600">
       {source.kind === 'computed' && (
         <span
           aria-hidden="true"
@@ -53,7 +53,7 @@ const GroupListItemSignal: React.FC<GroupListItemSignalProps> = ({ model }) => {
 
       {memberCount !== null && (
         <span className="whitespace-nowrap">
-          <span className="font-semibold text-neutral-700">{memberCount.toLocaleString()}</span>{' '}
+          <span className="font-semibold text-neutral-900">{memberCount.toLocaleString()}</span>{' '}
           <span>{memberNoun}</span>
         </span>
       )}
@@ -65,7 +65,7 @@ const GroupListItemSignal: React.FC<GroupListItemSignalProps> = ({ model }) => {
       )}
 
       {source.kind === 'unknown' && (
-        <span className="text-neutral-400 italic" title={source.title}>
+        <span className="italic text-neutral-600" title={source.title}>
           {source.summary}
         </span>
       )}

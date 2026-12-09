@@ -51,7 +51,7 @@ export const Show: Story = {
 
 /**
  * Clicking a row opens that policy's page in the scene below: its rules, and the
- * header facts the panel's rung states. Retargeted from "opening a second card
+ * header summary the panel's rung states. Retargeted from "opening a second card
  * closes the first" when a row stopped expanding in place.
  */
 export const RowOpensRung: Story = {

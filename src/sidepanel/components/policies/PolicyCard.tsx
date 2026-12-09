@@ -95,7 +95,12 @@ const PolicyCard: React.FC<PolicyCardProps> = memo(
               )}
             </div>
             {policy.description && (
-              <p className="truncate text-xs text-neutral-600">{policy.description}</p>
+              <p
+                className="line-clamp-2 break-words text-xs text-neutral-600"
+                title={policy.description}
+              >
+                {policy.description}
+              </p>
             )}
           </div>
         </div>

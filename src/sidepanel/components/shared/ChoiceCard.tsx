@@ -45,7 +45,7 @@ const ChoiceCard: React.FC<ChoiceCardProps> = ({ label, description, selected, o
         {label}
       </span>
       {description !== undefined && (
-        <span className="block truncate text-xs text-neutral-500">{description}</span>
+        <span className="block break-words text-xs text-neutral-600">{description}</span>
       )}
     </span>
   </button>

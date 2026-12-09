@@ -92,7 +92,6 @@ const ProfileDisplayOptions: React.FC<ProfileDisplayOptionsProps> = ({
           checked={config.showRuleChips}
           onChange={onShowRuleChipsChange}
           label="Mark attributes read by rules"
-          description="Flags each attribute a group rule reads to decide membership."
         />
         <Checkbox
           checked={config.showEmpty}

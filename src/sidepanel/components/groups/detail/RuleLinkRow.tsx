@@ -33,8 +33,8 @@ const RuleLinkRow: React.FC<RuleLinkRowProps> = ({ name, trailing, detail, onSel
   const body = (
     <>
       <span className="flex min-w-0 flex-col items-start text-left">
-        <span className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate text-sm text-neutral-900">{name}</span>
+        <span className="flex min-w-0 items-start gap-1.5">
+          <span className="line-clamp-2 break-words text-sm text-neutral-900">{name}</span>
           {onSelect && (
             <span aria-hidden="true" className="flex shrink-0 text-neutral-400">
               <Icon type="chevron-right" size="sm" />
@@ -42,7 +42,7 @@ const RuleLinkRow: React.FC<RuleLinkRowProps> = ({ name, trailing, detail, onSel
           )}
         </span>
         {detail && (
-          <span className="mt-0.5 truncate font-mono text-xs text-neutral-500">{detail}</span>
+          <span className="mt-0.5 break-all font-mono text-xs text-neutral-500">{detail}</span>
         )}
       </span>
       {trailing && <span className="shrink-0">{trailing}</span>}

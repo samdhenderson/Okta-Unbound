@@ -7,8 +7,9 @@
  * `allGroupNamesMap` still empty and be handed the resolved set moments later.
  * That body is this view now, so the assertions moved with it, query for query.
  *
- * The rest cover what is new here — that a rule targeting nothing says so, and
- * that the "In Okta" section does not pretend Okta has a per-rule route.
+ * The rest cover what is new here — that a rule targeting nothing says so, that the
+ * "In Okta" section states the rule's dates, and that it does not pretend Okta has a
+ * per-rule route.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
@@ -197,9 +198,38 @@ describe('RuleDetailView', () => {
     expect(screen.getByText(/no direct link to a single rule/)).toBeInTheDocument();
   });
 
-  it('omits the Okta section entirely when no org origin is known', () => {
+  it('omits the Okta link when no org origin is known', () => {
     renderView();
     expect(screen.queryByRole('link', { name: /Open the rules page/ })).not.toBeInTheDocument();
+  });
+
+  it('omits the Okta section entirely with no org origin and no dates to state', () => {
+    renderView({ ...unresolved, created: '', lastUpdated: 'not-a-date' });
+    expect(screen.queryByText('In Okta')).not.toBeInTheDocument();
+  });
+
+  /*
+    Retargeted from `ruleIdentity.test.ts`: the header states no timestamps, so the rule's
+    Created and Updated dates live here, and one that cannot be read is left out rather
+    than printed as `null`.
+  */
+  it('states when Okta created and last updated the rule, the update with recency', () => {
+    renderView();
+
+    expect(screen.getByText('In Okta')).toBeInTheDocument();
+    expect(screen.getByText('Created')).toBeInTheDocument();
+    expect(screen.getByText('Updated')).toBeInTheDocument();
+    expect(screen.getByText(/ago$/)).toBeInTheDocument();
+    // The separator is decoration, hidden from assistive tech.
+    expect(screen.getByText('·')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('leaves out a date it cannot read rather than printing null', () => {
+    renderView({ ...unresolved, lastUpdated: 'not-a-date' }, ORIGIN);
+
+    expect(screen.getByText('Created')).toBeInTheDocument();
+    expect(screen.queryByText('Updated')).not.toBeInTheDocument();
+    expect(screen.queryByText(/null|Invalid Date/)).not.toBeInTheDocument();
   });
 
   /*

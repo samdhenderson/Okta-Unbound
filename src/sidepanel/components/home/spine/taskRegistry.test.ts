@@ -107,14 +107,14 @@ describe('tasksFor with no subject', () => {
         ],
         [
           'View members a rule alone holds',
-          'They stay in the group if the rule is turned off. Runs Preview impact, on a rule with target groups.',
+          'No other active rule assigns them. Runs Preview impact, on a rule with target groups.',
         ],
       ],
       policies: [
         ['View policy expressions', 'A sign-on policy’s rules as sentences.'],
         [
           'Draft a sign-in expression',
-          'Draft a change, on a readable expression in a policy that states its kind. Nothing is written to Okta.',
+          'On a readable expression in a policy that states its kind. Nothing is written to Okta.',
         ],
       ],
     };
@@ -535,13 +535,15 @@ describe('the list’s vocabulary', () => {
     for (const row of rows) expect(`${row.label} ${row.detail}`).not.toMatch(/\bsee\b/i);
   });
 
-  it('never says or implies that anyone is removed', () => {
+  // Okta does not document what turning a rule off does to existing members, so
+  // no row says they are removed, and none says they stay.
+  it('never says anyone is removed or kept when a rule is turned off', () => {
     for (const row of rows) {
       expect(`${row.label} ${row.detail}`).not.toMatch(/\b(remov\w*|kick\w*|evict\w*|drop\w*)\b/i);
     }
     const sole = rows.find((row) => row.id === 'sole-members');
-    expect(sole?.detail).toMatch(/^They stay in the group if the rule is turned off\./);
-    expect(`${sole?.label} ${sole?.detail}`).not.toMatch(/\b(leave|lose|lost)\b/i);
+    expect(sole?.detail).toMatch(/^No other active rule assigns them\./);
+    expect(`${sole?.label} ${sole?.detail}`).not.toMatch(/\b(leave|lose|lost|stays?|kept)\b/i);
   });
 
   it('ends every second line in a full stop', () => {

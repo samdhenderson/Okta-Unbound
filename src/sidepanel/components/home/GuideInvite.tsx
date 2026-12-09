@@ -26,10 +26,7 @@ const GuideInvite: React.FC<GuideInviteProps> = ({ onOpenGuide, onDismiss }) => 
     aria-label="User guide invitation"
     className="space-y-2 rounded-md bg-primary-light p-(--sp-card)"
   >
-    <p className="text-sm text-primary-text">
-      Home lists what the panel can do in your Okta org, by kind. The user guide walks through every
-      section.
-    </p>
+    <p className="text-sm text-primary-text">The user guide walks through every section.</p>
     <div className="flex flex-wrap items-center gap-2">
       <Button size="sm" onClick={onOpenGuide}>
         Open the user guide
