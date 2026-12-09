@@ -21,7 +21,10 @@ type Story = StoryObj<typeof meta>;
 /** Older events remain: the press and what it costs. */
 export const Offered: Story = {
   play: async ({ canvas, args }) => {
-    await expect(canvas.getByText(/^Reads up to 3 more pages of the System Log/)).toBeVisible();
+    await expect(canvas.getByText('≤ 3 requests')).toHaveAttribute(
+      'title',
+      'Up to 3,000 events. Stoppable in the activity bar.',
+    );
     await userEvent.click(canvas.getByRole('button', { name: 'Read 3 more pages' }));
     await expect(args.older.onReadMore).toHaveBeenCalledTimes(1);
   },
@@ -35,11 +38,11 @@ export const Reading: Story = {
   },
 };
 
-/** The last read failed on a page: said before the cost. */
+/** The last read failed: said before the cost. */
 export const AfterAFailure: Story = {
   args: { older: { available: true, reading: false, failed: true, onReadMore: fn() } },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText(/^The last read failed on a page\./)).toBeVisible();
+    await expect(canvas.getByText('Last read failed. ≤ 3 requests')).toBeVisible();
   },
 };
 

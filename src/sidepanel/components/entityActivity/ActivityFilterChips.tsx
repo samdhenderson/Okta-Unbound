@@ -20,6 +20,8 @@ export interface ActivityFilterChipsProps {
   filters: ActivityFilters;
   labelOf: LabelOf;
   onChange: (filters: ActivityFilters) => void;
+  /** Why the kind was picked out of the read here, for the kind chip's `title`. */
+  kindTitle?: string | null;
 }
 
 /** The chips. Renders nothing when no chip is in force. */
@@ -27,6 +29,7 @@ const ActivityFilterChips: React.FC<ActivityFilterChipsProps> = ({
   filters,
   labelOf,
   onChange,
+  kindTitle = null,
 }) => {
   const chips = chipsOf(filters, labelOf);
   if (chips.length === 0) return null;
@@ -40,7 +43,11 @@ const ActivityFilterChips: React.FC<ActivityFilterChipsProps> = ({
         return (
           <li
             key={chip.id}
-            title={chip.title}
+            title={
+              chip.ref.type === 'value' && chip.ref.key === 'kind' && kindTitle
+                ? kindTitle
+                : chip.title
+            }
             className="inline-flex max-w-full min-w-0 items-center gap-1 rounded-full border border-primary-highlight bg-primary-light py-0.5 pl-2.5 pr-0.5 text-xs text-primary-text"
           >
             <span className="min-w-0 truncate">

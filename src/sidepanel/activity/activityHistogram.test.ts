@@ -6,6 +6,7 @@ import { describe, it, expect } from 'vitest';
 import {
   bucketCount,
   bucketIndexAt,
+  BUCKET_LADDER_MS,
   bucketSizeLabel,
   bucketStepFor,
   buildHistogram,
@@ -22,7 +23,6 @@ import {
   timeAtPx,
   type HistogramItem,
 } from './activityHistogram';
-import { BUCKET_LADDER_MS } from './activityBuckets';
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;

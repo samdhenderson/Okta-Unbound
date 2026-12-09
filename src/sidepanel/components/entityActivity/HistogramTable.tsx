@@ -1,7 +1,7 @@
 /**
  * @module sidepanel/components/entityActivity/HistogramTable
  * @description Timeline A for a screen reader: one row per bucket that holds an event, with
- * its range, events, refused and tier-1 counts. A count not read is left blank.
+ * its range, events, refused and notable counts. A count not read is left blank.
  *
  * @see docs/activity.md
  */
@@ -31,7 +31,7 @@ const HistogramTable: React.FC<HistogramTableProps> = ({ histogram: h }) => {
           <th scope="col">To</th>
           <th scope="col">Events</th>
           <th scope="col">Refused</th>
-          <th scope="col">Tier 1</th>
+          <th scope="col">Notable</th>
         </tr>
       </thead>
       <tbody>

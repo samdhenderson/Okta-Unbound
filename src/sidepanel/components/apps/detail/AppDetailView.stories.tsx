@@ -83,7 +83,7 @@ export const Default: Story = {
 export const Activity: Story = {
   play: async ({ canvas, args }) => {
     await userEvent.click(canvas.getByRole('tab', { name: 'Activity' }));
-    await expect(await canvas.findByTestId('activity-count-line')).toBeVisible();
+    await expect(await canvas.findByTestId('activity-status-line')).toBeVisible();
     await expect(args.api.readActivity).toHaveBeenCalledTimes(1);
   },
 };

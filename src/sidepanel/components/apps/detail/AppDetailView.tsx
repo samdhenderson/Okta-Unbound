@@ -20,7 +20,7 @@
  * - *Add N users to {group}* runs through this rung's one `VerbRunner`, on the Apps tab's one
  *   Okta client.
  */
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Rung, Tabs, type TabItem } from '../../shared';
 import type { OktaAppListItem } from '../../../../shared/schemas/okta';
 import type { VerbApi } from '../../../selection/verbs/types';
@@ -31,13 +31,10 @@ import { appDisplayLabel } from '../appFilters';
 import AppActionBar from './AppActionBar';
 import AppAccessPane from './AppAccessPane';
 import AppUsePicture from '../../entityActivity/appUse/AppUsePicture';
-import EntityActivityPane from '../../entityActivity/EntityActivityPane';
+import EntityActivitySection from '../../entityActivity/EntityActivitySection';
 import { isAppDetailTab } from './appDetailTab';
 import { useAppDetailPane, useArrivalScan, type AppArrival } from './useAppArrival';
 import type { UseAppDetailResult } from './useAppDetail';
-import { useEntityActivityPane } from '../../entityActivity/useEntityActivityPane';
-import { useSnapshotRuleNames } from '../../entityActivity/ruleNames';
-import ActivityPivotStack from '../../entityActivity/ActivityPivotStack';
 import ProfilesPane from '../profiles/ProfilesPane';
 import { useAssignmentProfiles } from '../profiles/useAssignmentProfiles';
 import { useProfileAddRun } from '../profiles/useProfileAddRun';
@@ -98,14 +95,8 @@ const AppDetailView: React.FC<AppDetailViewProps> = ({
   });
 
   const activityScope = useMemo(() => ({ by: 'app' as const, id: app.id }), [app.id]);
-  const activity = useEntityActivityPane({
-    scope: activityScope,
-    viewpoint: 'app',
-    readActivity: api.readActivity,
-    ready: isActive && connected && activeTab === 'activity',
-    origin: oktaOrigin ?? null,
-  });
-  const ruleNames = useSnapshotRuleNames(oktaOrigin ?? null);
+  // Bumped by Refresh: the Activity pane re-reads if it was ever read.
+  const [activityReload, setActivityReload] = useState(0);
 
   const { resolveGroupName, resolveGroupType } = detail.access;
   const profiles = useAssignmentProfiles({
@@ -136,12 +127,10 @@ const AppDetailView: React.FC<AppDetailViewProps> = ({
   const openProfiles = useCallback(() => selectTab('profiles'), [selectTab]);
 
   const { refresh } = detail;
-  const { state: activityState, reload: reloadActivity } = activity;
   const refreshRung = useCallback(() => {
     refresh();
-    // A pane never opened owes nothing; re-reading it would spend a request unasked.
-    if (activityState.kind !== 'idle') reloadActivity();
-  }, [refresh, activityState.kind, reloadActivity]);
+    setActivityReload((n) => n + 1);
+  }, [refresh]);
 
   // Named by the app, not deictically: the panel top describes the live Okta tab,
   // which may be on another entity.
@@ -194,46 +183,39 @@ const AppDetailView: React.FC<AppDetailViewProps> = ({
             </div>
           )}
 
-          {activeTab === 'activity' && (
-            <div role="tabpanel" aria-label="Activity">
-              <ActivityPivotStack
-                rootLabel={label}
-                readActivity={api.readActivity}
-                connected={connected}
-                isActive={isActive}
-                ruleNames={ruleNames}
-              >
-                {(onPivot) => (
-                  <EntityActivityPane
-                    subjectLabel={label}
-                    state={activity.state}
-                    connected={connected}
-                    viewpoint="app"
-                    preset={activity.preset}
-                    onPresetChange={activity.setPreset}
-                    category={activity.category}
-                    onCategoryChange={activity.setCategory}
-                    emptyTitle={(since) => `No changes to ${label} since ${since}`}
-                    scopeNote="Assignment, status and settings changes. Sign-ins to the app are left out."
-                    onReadMore={activity.readMore}
-                    onRetry={activity.reload}
-                    onPivot={onPivot}
-                    ruleNames={ruleNames}
-                    picture={
-                      <AppUsePicture
-                        appId={app.id}
-                        appLabel={label}
-                        state={activity.state}
-                        readLogQueries={connected ? api.readLogQueries : undefined}
-                        listAppAssignees={connected ? api.listAppAssignees : undefined}
-                        knownTotal={detail.people.knownTotal}
-                      />
-                    }
-                  />
-                )}
-              </ActivityPivotStack>
-            </div>
-          )}
+          {/* Hidden, not unmounted: the read and any open investigation survive a tab switch,
+              and are discarded with the rung. */}
+          <div
+            role="tabpanel"
+            aria-label="Activity"
+            hidden={activeTab !== 'activity'}
+            className={activeTab === 'activity' ? undefined : 'hidden'}
+          >
+            <EntityActivitySection
+              key={app.id}
+              scope={activityScope}
+              viewpoint="app"
+              subjectLabel={label}
+              targetTabId={targetTabId}
+              oktaOrigin={oktaOrigin}
+              isActive={isActive && activeTab === 'activity'}
+              surface="app"
+              client={api}
+              reloadSignal={activityReload}
+              emptyTitle={(since) => `No changes since ${since}`}
+              note="Excludes sign-ins."
+              picture={({ state, readLogQueries }) => (
+                <AppUsePicture
+                  appId={app.id}
+                  appLabel={label}
+                  state={state}
+                  readLogQueries={connected ? readLogQueries : undefined}
+                  listAppAssignees={connected ? api.listAppAssignees : undefined}
+                  knownTotal={detail.people.knownTotal}
+                />
+              )}
+            />
+          </div>
         </div>
       </div>
 

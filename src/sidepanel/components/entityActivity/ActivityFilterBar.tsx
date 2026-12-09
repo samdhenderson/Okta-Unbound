@@ -28,6 +28,7 @@ import {
   type ActivityRangePreset,
 } from '../../activity/activityWindow';
 import { toggleFacet, type LabelOf } from './activityFilterEdits';
+import { READ_COST_TITLE } from './activityCopy';
 import ActivityFilterChips from './ActivityFilterChips';
 import FacetPanel from './FacetPanel';
 import ViewPills, { type ViewPillsProps } from './ViewPills';
@@ -48,6 +49,8 @@ export interface ActivityFilterBarProps {
   labelOf: LabelOf;
   views: ViewPillsProps;
   searchRef: React.RefObject<HTMLInputElement | null>;
+  /** Why the kind was picked out of the read here, for the kind chip's `title`. */
+  kindTitle?: string | null;
 }
 
 /** The bar, the panel and the chips. */
@@ -63,6 +66,7 @@ const ActivityFilterBar: React.FC<ActivityFilterBarProps> = ({
   labelOf,
   views,
   searchRef,
+  kindTitle = null,
 }) => {
   const [panelOpen, setPanelOpen] = useState(false);
   const panelId = useId();
@@ -109,7 +113,10 @@ const ActivityFilterBar: React.FC<ActivityFilterBarProps> = ({
             />
           </div>
           {preset && onPresetChange && (
-            <span title="≤ 3 requests" className="inline-flex shrink-0 items-center gap-1">
+            <span
+              title={`Reads again. ${READ_COST_TITLE}`}
+              className="inline-flex shrink-0 items-center gap-1"
+            >
               <Icon type="refresh" size="xs" className="text-neutral-500" />
               <Select
                 size="sm"
@@ -135,7 +142,12 @@ const ActivityFilterBar: React.FC<ActivityFilterBarProps> = ({
       {panelOpen && (
         <FacetPanel id={panelId} facets={facets} filters={filters} onToggle={onToggle} />
       )}
-      <ActivityFilterChips filters={filters} labelOf={labelOf} onChange={onChange} />
+      <ActivityFilterChips
+        filters={filters}
+        labelOf={labelOf}
+        onChange={onChange}
+        kindTitle={kindTitle}
+      />
     </>
   );
 };

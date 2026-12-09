@@ -47,12 +47,12 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The read stopped at its pages: the one press, its cost and why. Retargets `OlderPages`. */
+/** The read stopped at its pages: the one press and its cost; how far back is the status line's. Retargets `OlderPages`. */
 export const OlderPages: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.getByRole('button', { name: 'Read 3 more pages' })).toBeInTheDocument();
-    await expect(canvas.getByText('A read stops every 3 pages.')).toBeInTheDocument();
-    await expect(canvas.getByText(/can be stopped from the activity bar\.$/)).toBeInTheDocument();
+    await expect(canvas.getByText('≤ 3 requests')).toBeInTheDocument();
+    await expect(canvas.queryByText(/stops every 3 pages/)).toBeNull();
   },
 };
 
@@ -65,14 +65,14 @@ export const MoreHeld: Story = {
   },
 };
 
-/** The last read failed on a page: said beside the press. Retargets `StoppedAndFailed`. */
+/** The last read failed: said beside the press. Retargets `StoppedAndFailed`. */
 export const Failed: Story = {
   args: {
     stopped: 'failed',
     older: { available: true, reading: false, failed: true, onReadMore: fn() },
   },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText(/^The last read failed on a page\./)).toBeInTheDocument();
+    await expect(canvas.getByText('Last read failed. ≤ 3 requests')).toBeInTheDocument();
   },
 };
 

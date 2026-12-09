@@ -41,6 +41,35 @@ describe('chipsOf', () => {
     expect(chipsOf({ ...NO_FILTERS, search: 'priya' }, labelOf)).toEqual([]);
   });
 
+  it('shows one chip for a lens that implies a kind: the kind still applies', () => {
+    const trouble: ActivityFilters = {
+      ...NO_FILTERS,
+      lens: 'sign-in-trouble',
+      kinds: { include: ['signin'], exclude: [] },
+    };
+    expect(chipsOf(trouble, labelOf).map((c) => [c.prefix, c.text])).toEqual([
+      [null, 'Sign-in trouble'],
+    ]);
+    // A kind the lens does not imply keeps its own chip, and so does an exclude.
+    const more: ActivityFilters = {
+      ...trouble,
+      kinds: { include: ['policies', 'signin'], exclude: ['access'] },
+    };
+    expect(chipsOf(more, labelOf).map((c) => [c.prefix, c.text])).toEqual([
+      [null, 'Sign-in trouble'],
+      ['Kind', 'Policies'],
+      ['Not', 'Assignments'],
+    ]);
+    // The same kind without the lens is a chip of its own.
+    expect(chipsOf({ ...trouble, lens: null }, labelOf).map((c) => [c.prefix, c.text])).toEqual([
+      ['Kind', 'Sign-ins'],
+    ]);
+    // Taking the lens off takes its kind with it; another kind stays.
+    const [lensChip] = chipsOf(more, labelOf);
+    expect(removeChip(more, lensChip.ref).kinds.include).toEqual(['policies']);
+    expect(removeChip(trouble, lensChip.ref).kinds.include).toEqual([]);
+  });
+
   it('removes only the chip’s own value', () => {
     const [first] = chipsOf(filters, labelOf);
     expect(removeChip(filters, first.ref).actorIds.include).toEqual(['00uFAKEnobodyknows']);

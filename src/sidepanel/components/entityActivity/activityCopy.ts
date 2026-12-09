@@ -9,20 +9,22 @@
  * @see docs/claims.md
  */
 import type { ActorAttribution, ActorClass } from '../../activity/actorAttribution';
+import { ACTIVITY_KIND_LABELS } from '../../activity/activitySentences';
+import type { CategoryRead } from '../../activity/activityReadState';
 import { SYSTEM_LOG_RETENTION_DAYS } from '../../../shared/utils/systemLog';
 import { ACTIVITY_READ_PAGES } from '../../hooks/useOktaApi/activityOperations';
 
-/** The retention fact, stated wherever a window is shown. */
-export const RETENTION_LINE = `The System Log keeps ${SYSTEM_LOG_RETENTION_DAYS} days; nothing earlier exists to show.`;
+/** The retention fact, stated where a window is empty or chosen exactly. */
+export const RETENTION_LINE = `Okta keeps ${SYSTEM_LOG_RETENTION_DAYS} days.`;
 
-/** What a new read costs (a range, a kind, an investigation), stated on the control that starts it. */
-export const READ_COST = `Reads up to ${ACTIVITY_READ_PAGES} pages of the System Log, 1,000 events each, and can be stopped from the activity bar.`;
+/** What a press that reads costs, as the token printed beside it. */
+export const READ_COST = `≤ ${ACTIVITY_READ_PAGES} requests`;
+
+/** What {@link READ_COST} buys, for the `title` of the control that starts a read. */
+export const READ_COST_TITLE = `Up to ${(ACTIVITY_READ_PAGES * 1000).toLocaleString()} events. Stoppable in the activity bar.`;
 
 /** The one press that reads past where a read stopped. */
 export const READ_MORE_LABEL = `Read ${ACTIVITY_READ_PAGES} more pages`;
-
-/** What {@link READ_MORE_LABEL} costs, stated beside it. */
-export const READ_MORE_COST = `Reads up to ${ACTIVITY_READ_PAGES} more pages of the System Log, older events next, and can be stopped from the activity bar.`;
 
 /**
  * Why an event is attributed as it is, in one sentence.
@@ -33,19 +35,19 @@ export function attributionEvidenceText(attribution: ActorAttribution): string {
   const { evidence } = attribution;
   switch (evidence.code) {
     case 'request-id-recorded':
-      return 'Made through Unbound: its request id matches one this panel recorded for its own change.';
+      return 'Unbound: request id recorded by this panel.';
     case 'workflows-user-agent':
-      return `Okta Workflows: the client user agent is ${evidence.rawUserAgent}, the identifier Okta documents for Workflows. The actor is the account that authorized the Workflows connection.`;
+      return `Workflows: user agent ${evidence.rawUserAgent}. The actor authorized the connection.`;
     case 'api-token-id':
-      return `An API token: the request carried token ${evidence.tokenId}. The actor is the token's owner.`;
+      return `API token ${evidence.tokenId}; the actor is its owner.`;
     case 'triggered-by-group-rule':
-      return `A group rule: Okta recorded rule ${evidence.ruleId} as the trigger.`;
+      return `Rule ${evidence.ruleId}, recorded by Okta as the trigger.`;
     case 'actor-is-subject':
       return 'The actor is the person this page is about.';
     case 'actor-type':
       return evidence.actorType === 'SystemPrincipal'
-        ? 'Okta itself: the actor is Okta System, with no rule recorded as the trigger.'
-        : 'A person: the actor is a user account.';
+        ? 'Okta System; no rule recorded as the trigger.'
+        : 'A user account.';
     case 'actor-type-unmapped':
       return evidence.actorType
         ? `The actor's type, ${evidence.actorType}, is not one this panel classifies.`
@@ -82,3 +84,17 @@ export const ACTOR_CLASS_LABELS: Record<ActorClass, string> = {
   person: 'Person',
   unclassified: 'Actor',
 };
+
+/**
+ * Why a kind was picked out of the read rather than asked of Okta, for the kind chip's `title`;
+ * `null` when Okta was asked.
+ *
+ * @param category - Where the read applied the kind.
+ */
+export function pickedKindText(category: CategoryRead | null): string | null {
+  if (category?.at !== 'panel') return null;
+  const label = ACTIVITY_KIND_LABELS[category.kind];
+  return category.reason === 'no-clause'
+    ? `Okta's filter cannot ask for ${label} alone, so those events were picked out of every event read.`
+    : `Okta refused the ${label} filter, so those events were picked out of every event read.`;
+}

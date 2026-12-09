@@ -74,7 +74,7 @@ export function rovingAction(key: string, rows: readonly RovingRow[], index: num
 }
 
 /** The row `li` for an id. */
-const rowOf = (root: HTMLElement | null, id: string) =>
+export const rowOf = (root: HTMLElement | null, id: string) =>
   [...(root?.querySelectorAll<HTMLElement>('li[data-row-id]') ?? [])].find(
     (li) => li.dataset.rowId === id,
   );
@@ -84,6 +84,8 @@ export interface RovingOptions {
   rows: readonly RovingRow[];
   onExpand: (id: string) => void;
   onCollapse: (id: string) => void;
+  /** A key moved focus to another row (not a click or Tab). */
+  onMove?: (id: string) => void;
 }
 
 /**
@@ -91,7 +93,7 @@ export interface RovingOptions {
  *
  * @returns A ref and handlers for the list's container, the cursor row, and `focusRow`.
  */
-export function useRovingList({ rows, onExpand, onCollapse }: RovingOptions) {
+export function useRovingList({ rows, onExpand, onCollapse, onMove }: RovingOptions) {
   const container = useRef<HTMLDivElement | null>(null);
   const [cursor, setCursor] = useState<string | null>(null);
   const cursorId = rows.find((row) => row.id === cursor)?.id ?? rows[0]?.id ?? null;
@@ -117,10 +119,11 @@ export function useRovingList({ rows, onExpand, onCollapse }: RovingOptions) {
       if (action.type === 'move') {
         setCursor(action.id);
         focusRow(action.id);
+        onMove?.(action.id);
       } else if (action.type === 'expand') onExpand(action.id);
       else onCollapse(action.id);
     },
-    [rows, focusRow, onExpand, onCollapse],
+    [rows, focusRow, onExpand, onCollapse, onMove],
   );
 
   // Focus landing in a row (a click, or Tab from outside) makes it the cursor.

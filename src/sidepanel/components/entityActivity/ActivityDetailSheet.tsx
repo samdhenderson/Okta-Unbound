@@ -44,6 +44,8 @@ export interface ActivityDetailSheetProps {
   onPivot?: (pivot: ActivityPivot) => void;
   /** The pivot this pane already is, so it is not offered again. */
   currentPivot?: Pick<ActivityPivot, 'by' | 'id'>;
+  /** Links the pane adds under the header (*Show on picture*); omitted when it has none. */
+  actions?: React.ReactNode;
   /** Placement classes; the default docks to the bottom of the scroller. */
   className?: string;
 }
@@ -61,6 +63,7 @@ const ActivityDetailSheet: React.FC<ActivityDetailSheetProps> = ({
   onValueMenu,
   onPivot,
   currentPivot,
+  actions,
   className = DOCK,
 }) => {
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -126,6 +129,7 @@ const ActivityDetailSheet: React.FC<ActivityDetailSheetProps> = ({
           <Icon type="close" size="sm" />
         </IconButton>
       </header>
+      {actions && <div className="border-b border-neutral-200 px-4 py-1">{actions}</div>}
       <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
         <ActivitySheetSections detail={detail} oktaOrigin={oktaOrigin} onValueMenu={onValueMenu} />
         <ActivitySheetRecord detail={detail} item={item} onPivot={onPivot} />

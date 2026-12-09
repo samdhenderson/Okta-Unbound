@@ -140,9 +140,6 @@ export function attributeActor(
 /** The groups the actor filter offers, in pill order. */
 export type ActorGroup = 'people' | 'automation' | 'okta';
 
-/** Every actor group, in pill order. */
-export const ACTOR_GROUPS: readonly ActorGroup[] = ['people', 'automation', 'okta'];
-
 /**
  * Which filter group a class belongs to. `unclassified` belongs to none: it is
  * reachable only through *All*.

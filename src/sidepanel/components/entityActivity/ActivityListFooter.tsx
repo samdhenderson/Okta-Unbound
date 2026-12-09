@@ -2,22 +2,21 @@
  * @module sidepanel/components/entityActivity/ActivityListFooter
  * @description The foot of an Activity list: *Show N more* while events read are still
  * undrawn. Once every event read is drawn, and no walk is reading, it offers *Read 3 more
- * pages* (its cost stated), with why the last read stopped short of the window's start.
+ * pages* (its cost stated), and says when the last read was stopped from the activity bar.
+ *
+ * @remarks
+ * - How far back the read reaches is the status line's. A read that ended at its cap says
+ *   nothing more here.
  *
  * @see docs/activity.md
  */
 import React from 'react';
 import { Button } from '../shared';
-import { ACTIVITY_READ_PAGES } from '../../hooks/useOktaApi/activityOperations';
 import type { OlderEvents } from './ActivityFocus';
 import type { ActivityReadStop } from './useEntityActivity';
 import ReadMorePress from './ReadMorePress';
 
-/** Why the last read stopped short, where the press does not already say. */
-const STOPPED: Record<Exclude<ActivityReadStop, 'failed'>, string> = {
-  cap: `A read stops every ${ACTIVITY_READ_PAGES} pages.`,
-  cancelled: 'The read was stopped from the activity bar.',
-};
+const CANCELLED = 'The read was stopped from the activity bar.';
 
 /** Props for {@link ActivityListFooter}. */
 export interface ActivityListFooterProps {
@@ -46,9 +45,7 @@ const ActivityListFooter: React.FC<ActivityListFooterProps> = ({
   if (!older.available || older.reading) return null;
   return (
     <div className="space-y-1">
-      {stopped && stopped !== 'failed' && (
-        <p className="text-xs text-neutral-600">{STOPPED[stopped]}</p>
-      )}
+      {stopped === 'cancelled' && <p className="text-xs text-neutral-600">{CANCELLED}</p>}
       <ReadMorePress older={older} />
     </div>
   );

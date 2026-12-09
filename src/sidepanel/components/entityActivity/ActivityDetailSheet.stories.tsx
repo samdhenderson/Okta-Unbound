@@ -2,6 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import type { SystemLogEvent } from '../../../shared/schemas/okta';
 import { toActivityItems, type ActivityItem } from '../../activity/activityItems';
+import { Button } from '../shared';
 import ActivityDetailSheet from './ActivityDetailSheet';
 
 const ORIGIN = 'https://example.okta.com';
@@ -290,5 +291,20 @@ export const PivotsOffered: Story = {
     await expect(canvas.queryByRole('button', { name: "This request's events" })).toBeNull();
     await expect(canvas.getByRole('button', { name: "This session's events" })).toBeVisible();
     await expect(canvas.getByRole('button', { name: "Priya Natarajan's events" })).toBeVisible();
+  },
+};
+
+/** The pane can add a link under the header, such as *Show on picture*. */
+export const WithPaneAction: Story = {
+  args: {
+    actions: (
+      <Button variant="link" size="sm">
+        Show on picture
+      </Button>
+    ),
+  },
+  play: async ({ canvas }) => {
+    const sheet = canvas.getByRole('region', { name: 'Event' });
+    await expect(within(sheet).getByRole('button', { name: 'Show on picture' })).toBeVisible();
   },
 };

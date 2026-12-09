@@ -5,12 +5,16 @@
  * App rungs mount this with their own scope and copy. Everything below it is shared.
  *
  * @remarks
- * - Reads go through `useOktaApi`, which is the scheduler path.
+ * - Reads go through `useOktaApi`, which is the scheduler path, or through the rung's own client
+ *   (`client`) where one tab holds a single client for the activity bar's one cancel.
+ * - The opening read waits for the pane's last-used filters, so a restored kind or range is
+ *   read once, not twice.
+ * - `reloadSignal` re-reads a pane that has already been read when it changes (the rung's Refresh).
  * - Events stay in this component's memory and are discarded when it unmounts.
  *
  * @see docs/activity.md
  */
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import EntityActivityPane from './EntityActivityPane';
 import ActivityPivotStack from './ActivityPivotStack';
 import { useEntityActivityPane } from './useEntityActivityPane';
@@ -20,6 +24,8 @@ import { useOktaApi } from '../../hooks/useOktaApi';
 import type { ActivityScope } from '../../activity/activityScope';
 import type { ActivityViewpoint } from '../../activity/activitySentences';
 import type { ActivityRangePreset } from '../../activity/activityWindow';
+import type { ViewSurface } from '../../activity/savedViewStore';
+import type { VerbApi } from '../../selection/verbs/types';
 
 /** Props for {@link EntityActivitySection}. */
 export interface EntityActivitySectionProps {
@@ -31,8 +37,15 @@ export interface EntityActivitySectionProps {
   oktaOrigin?: string | null;
   /** The tab is visible and this pane is on screen. */
   isActive: boolean;
+  /** Where the pane lives, for its last-used filters and saved views. */
+  surface: ViewSurface;
   emptyTitle: (since: string) => string;
-  scopeNote?: string;
+  /** What the view leaves out, stated beside the count. */
+  note?: string;
+  /** The rung's own client; without it the section mounts one. */
+  client?: Pick<VerbApi, 'readActivity' | 'readLogQueries'>;
+  /** A change re-reads the pane, unless it has not been read yet. */
+  reloadSignal?: number;
   leading?: React.ReactNode;
   initialPreset?: ActivityRangePreset;
   /** The scope is an actor: chips leave the actor out. */
@@ -55,26 +68,39 @@ const EntityActivitySection: React.FC<EntityActivitySectionProps> = ({
   targetTabId,
   oktaOrigin,
   isActive,
+  surface,
   emptyTitle,
-  scopeNote,
+  note,
+  client,
+  reloadSignal = 0,
   leading,
   initialPreset,
   hideActor = false,
   picture,
 }) => {
-  const { readActivity, readLogQueries, listGroupApps } = useOktaApi({
-    targetTabId: targetTabId ?? null,
-  });
+  const own = useOktaApi({ targetTabId: targetTabId ?? null });
+  const { listGroupApps } = own;
+  const { readActivity, readLogQueries } = client ?? own;
   const connected = targetTabId != null;
+  const [filtersReady, setFiltersReady] = useState(false);
   const activity = useEntityActivityPane({
     scope,
     viewpoint,
     readActivity,
-    ready: isActive && connected,
+    ready: isActive && connected && filtersReady,
     initialPreset,
     origin: oktaOrigin ?? null,
   });
   const ruleNames = useSnapshotRuleNames(oktaOrigin ?? null);
+  const { reload, state } = activity;
+  const seenSignal = useRef(reloadSignal);
+  const readOnce = state.kind !== 'idle';
+  useEffect(() => {
+    if (seenSignal.current === reloadSignal) return;
+    seenSignal.current = reloadSignal;
+    // A pane never opened owes nothing; re-reading it would spend a request unasked.
+    if (readOnce) reload();
+  }, [reloadSignal, readOnce, reload]);
 
   return (
     <ActivityPivotStack
@@ -83,6 +109,8 @@ const EntityActivitySection: React.FC<EntityActivitySectionProps> = ({
       connected={connected}
       isActive={isActive}
       ruleNames={ruleNames}
+      range={{ kind: 'preset', preset: activity.preset }}
+      oktaOrigin={oktaOrigin ?? null}
     >
       {(onPivot) => (
         <EntityActivityPane
@@ -93,10 +121,13 @@ const EntityActivitySection: React.FC<EntityActivitySectionProps> = ({
           hideActor={hideActor}
           preset={activity.preset}
           onPresetChange={activity.setPreset}
-          category={activity.category}
           onCategoryChange={activity.setCategory}
           emptyTitle={emptyTitle}
-          scopeNote={scopeNote}
+          note={note}
+          surface={surface}
+          oktaOrigin={oktaOrigin ?? null}
+          isActive={isActive}
+          onFiltersReady={setFiltersReady}
           leading={leading}
           onReadMore={activity.readMore}
           onRetry={activity.reload}

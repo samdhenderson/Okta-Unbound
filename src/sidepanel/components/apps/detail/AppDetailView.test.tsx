@@ -7,7 +7,7 @@
  * The rung's one Okta client is handed in as a prop, so it is faked here directly.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import AppDetailView, { type AppDetailViewProps } from './AppDetailView';
 import type { AppArrival } from './useAppArrival';
@@ -19,6 +19,7 @@ import {
   resolveProfilesGroupType,
 } from '../profiles/profiles.fixtures';
 import { ACME_CRM, MODEL_WITH_FINDINGS, resolveFixtureGroupName } from './appDetail.fixtures';
+import { useCurrentRefreshSubject } from '../../../hooks/useRefreshSubject';
 import { readActivityOf } from '../../entityActivity/entityActivity.fixtures';
 
 const READY = {
@@ -172,5 +173,43 @@ describe("AppDetailView's arrival", () => {
       <AppDetailView {...props(api, { arrival: { appId: ACME_CRM.id, destination: {} } })} />,
     );
     expect(selected('Access')).toHaveAttribute('aria-selected', 'true');
+  });
+});
+
+describe("AppDetailView's Activity pane", () => {
+  it('keeps its read across a visit to another pane', async () => {
+    const api = fakeApi();
+    const user = userEvent.setup();
+    render(<AppDetailView {...props(api)} />);
+    await user.click(selected('Activity'));
+    await waitFor(() => expect(api.readActivity).toHaveBeenCalledTimes(1));
+
+    await user.click(selected('Access'));
+    await user.click(selected('Activity'));
+
+    // Mounted and hidden, not unmounted: the read is not asked for again.
+    expect(api.readActivity).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads again on Refresh once it has been read', async () => {
+    const api = fakeApi();
+    const user = userEvent.setup();
+    const subject = renderHook(() => useCurrentRefreshSubject());
+    render(<AppDetailView {...props(api)} />);
+    await user.click(selected('Activity'));
+    await waitFor(() => expect(api.readActivity).toHaveBeenCalledTimes(1));
+
+    act(() => subject.result.current?.run());
+    await waitFor(() => expect(api.readActivity).toHaveBeenCalledTimes(2));
+  });
+
+  it('does not read on Refresh before the pane has been opened', async () => {
+    const api = fakeApi();
+    const subject = renderHook(() => useCurrentRefreshSubject());
+    render(<AppDetailView {...props(api)} />);
+
+    act(() => subject.result.current?.run());
+    await act(async () => {});
+    expect(api.readActivity).not.toHaveBeenCalled();
   });
 });

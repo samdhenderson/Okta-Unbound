@@ -17,7 +17,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import type { ActivityEntry, ActivityItem } from '../../activity/activityItems';
 import type { ActivityViewpoint } from '../../activity/activitySentences';
 import type { ActivityPivot } from '../../activity/activityScope';
-import { dayBrush, NO_FILTERS, type ActivityFilterState } from '../../activity/activityFilters';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import type { ActivityFocusValue, FocusRequest, ListPlace, OlderEvents } from './ActivityFocus';
 
@@ -33,8 +32,14 @@ export interface ActivityFocusOptions {
   visible: number;
   /** Draw at least this many entries. */
   reveal: (count: number) => void;
-  filters: ActivityFilterState;
-  changeFilters: (next: ActivityFilterState) => void;
+  /** Lift every filter. */
+  onClear: () => void;
+  /** Narrow the list to the local day holding a moment. */
+  onOnlyDay: (at: number) => void;
+  /** The event the detail sheet shows. */
+  openId: string | null;
+  /** Show an event in the detail sheet. */
+  onOpen: (itemId: string) => void;
   viewpoint: ActivityViewpoint;
   hideActor: boolean;
   onPivot?: (pivot: ActivityPivot) => void;
@@ -57,8 +62,10 @@ export function useActivityFocusValue({
   entries,
   visible,
   reveal,
-  filters,
-  changeFilters,
+  onClear,
+  onOnlyDay,
+  openId,
+  onOpen,
   viewpoint,
   hideActor,
   onPivot,
@@ -131,8 +138,10 @@ export function useActivityFocusValue({
       if (index >= visible) reveal(index + 1);
       setScrollTo((n) => n + 1);
     },
-    clearFilters: () => changeFilters(NO_FILTERS),
-    onlyDay: (at) => changeFilters({ ...filters, brush: dayBrush(at) }),
+    clearFilters: onClear,
+    onlyDay: onOnlyDay,
+    openId,
+    open: onOpen,
     registerPlot,
     showOnPicture: () => {
       const element = plot.current;

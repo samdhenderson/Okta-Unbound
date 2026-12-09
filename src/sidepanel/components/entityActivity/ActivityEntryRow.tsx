@@ -160,7 +160,12 @@ const ActivityEntryRow: React.FC<ActivityEntryRowProps> = ({
       state={current || opened ? 'highlighted' : 'default'}
       ariaCurrent={current || opened}
       className={`hover:bg-neutral-50 ${compact ? 'min-h-7' : 'min-h-13'} ${member ? 'bg-neutral-50 pl-9' : ''} ${className}`}
-      dataAttributes={{ 'data-row-id': id, 'data-entry-id': id, 'data-kind': head.kind }}
+      dataAttributes={{
+        'data-row-id': id,
+        'data-entry-id': id,
+        'data-kind': head.kind,
+        ...(opened ? { 'data-opened': 'true' } : {}),
+      }}
     >
       <StretchedButton
         label={label}

@@ -4,7 +4,7 @@ import ActivityDayList from './ActivityDayList';
 import { RuleNamesContext } from './ruleNames';
 import { groupByDay } from '../../activity/activityItems';
 import { toChangeEntries } from '../../activity/digest/changes';
-import { MIXED_ITEMS, RULE_ITEMS } from './activityRow.fixtures';
+import { MIXED_ITEMS, NOTABLE, RULE_ITEMS } from './activityRow.fixtures';
 
 /** An Activity list: sticky day headings, rows with roving focus, folds that open in place. */
 const meta = {
@@ -103,10 +103,34 @@ export const RovingFocus: Story = {
   },
 };
 
-/** Opening an event shows its facts under the row, until the detail sheet takes over. */
+/** Pressing a row hands the event to the pane, whose sheet shows it. The list draws no facts of its own. */
 export const OpenEvent: Story = {
-  play: async ({ canvas }) => {
+  args: { onOpen: fn() },
+  play: async ({ canvas, args }) => {
     await userEvent.click(canvas.getByRole('button', { name: /^Notable\. / }));
-    await expect(canvas.getByText(/Request|Client|Event type/i)).toBeVisible();
+    await expect(args.onOpen).toHaveBeenCalledWith(NOTABLE.id);
+    await expect(canvas.queryByText(/Request|Client|Event type/i)).toBeNull();
+  },
+};
+
+/** The event the sheet shows is marked on its row and kept clear of the dock. */
+export const OpenedRow: Story = {
+  args: { openId: NOTABLE.id, docked: true },
+  play: async ({ canvasElement }) => {
+    const row = canvasElement.querySelector<HTMLElement>('li[data-opened="true"]');
+    await expect(row).not.toBeNull();
+    await expect(row).toHaveAttribute('aria-current', 'true');
+  },
+};
+
+/** With an event open, an arrow key moves to the next row and carries the sheet along. */
+export const FollowsArrows: Story = {
+  args: { openId: NOTABLE.id, onFollow: fn(), docked: true },
+  play: async ({ canvasElement, args }) => {
+    const row = canvasElement.querySelector<HTMLElement>('li[data-opened="true"] > button');
+    row?.focus();
+    await userEvent.keyboard('{ArrowDown}');
+    await expect(args.onFollow).toHaveBeenCalledTimes(1);
+    await expect(args.onFollow).not.toHaveBeenCalledWith(NOTABLE.id);
   },
 };

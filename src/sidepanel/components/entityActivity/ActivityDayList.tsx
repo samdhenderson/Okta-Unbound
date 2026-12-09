@@ -4,13 +4,15 @@
  * headings, each holding its events and folds as rows.
  *
  * @remarks
- * - Owns which folds are open, how many members each shows (ten at a time, refused first), and
- *   which event is opened, by id, so revealing more rows or reading an older page never closes one.
+ * - Owns which folds are open and how many members each shows (ten at a time, refused first), so
+ *   revealing more rows or reading an older page never closes one. Which event is opened is the
+ *   pane's (`openId`): a press calls `onOpen`, and its sheet shows the event.
  * - The rows are one tab stop with roving focus (`useRovingList`). A day heading is a plain
  *   heading, not a landmark. *Show N more* moves focus to the first row it adds and says how many
  *   events now show.
- * - Opening an event calls the pane's selection and, until the detail sheet takes over, shows the
- *   event's facts under its row.
+ * - While an event is open, the arrow keys step through the rows and `onFollow` carries the sheet
+ *   with them. `onOrder` reports the event each row opens, in order, for the sheet's own steps; the
+ *   opened row is kept in view above the docked sheet.
  * - Inside a pane with a picture (`ActivityFocus`), a row holding the picture's selection is
  *   current, and a row under the pointer or focus rings its stop. The readout under the
  *   picture (`headings` off) follows none of that.
@@ -19,15 +21,14 @@
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Button } from '../shared';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { formatDay } from '../../../shared/utils/dateFormat';
 import { localDayKey, type ActivityDay, type ActivityEntry } from '../../activity/activityItems';
 import { foldSummary, type FoldSummary } from '../../activity/digest/foldHeadline';
 import { sentenceText, type ActivityViewpoint } from '../../activity/activitySentences';
-import type { ActivityPivot } from '../../activity/activityScope';
 import ActivityEntryRow from './ActivityEntryRow';
-import ActivityEventFacts from './ActivityEventFacts';
 import { useActivityFocus } from './ActivityFocus';
-import { useRovingList, type RovingRow } from './useRovingList';
+import { rowOf, useRovingList, type RovingRow } from './useRovingList';
 
 /** Members a fold shows at first, and how many each *Show N more* adds. */
 export const FOLD_STEP = 10;
@@ -43,8 +44,16 @@ export interface ActivityDayListProps {
   days: ActivityDay[];
   viewpoint: ActivityViewpoint;
   hideActor?: boolean;
-  onPivot?: (pivot: ActivityPivot) => void;
-  currentPivot?: Pick<ActivityPivot, 'by' | 'id'>;
+  /** The event the sheet shows: its row is marked. */
+  openId?: string | null;
+  /** A press on a row: open this event (a fold opens its lead). The caller toggles. */
+  onOpen?: (itemId: string) => void;
+  /** An arrow key moved to a row while an event is open: show that row's event. */
+  onFollow?: (itemId: string) => void;
+  /** The event each drawn row opens, in order, when it changes. */
+  onOrder?: (order: readonly string[]) => void;
+  /** A sheet is docked under the list: rows keep clear of it when scrolled to. */
+  docked?: boolean;
   onHover?: (published: string | null) => void;
   /**
    * The pane's own list: day headings, and rows that follow the picture's selection. A cluster's
@@ -69,8 +78,11 @@ const ActivityDayList: React.FC<ActivityDayListProps> = ({
   days,
   viewpoint,
   hideActor,
-  onPivot,
-  currentPivot,
+  openId = null,
+  onOpen,
+  onFollow,
+  onOrder,
+  docked = false,
   onHover,
   headings = true,
 }) => {
@@ -78,7 +90,7 @@ const ActivityDayList: React.FC<ActivityDayListProps> = ({
   const focus = headings ? paneFocus : null;
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
   const [shown, setShown] = useState<ReadonlyMap<string, number>>(() => new Map());
-  const [openId, setOpenId] = useState<string | null>(null);
+  const reduced = useReducedMotion();
   const [announcement, setAnnouncement] = useState('');
   const pendingFocus = useRef<string | null>(null);
 
@@ -143,13 +155,65 @@ const ActivityDayList: React.FC<ActivityDayListProps> = ({
   );
   const onExpand = useCallback((id: string) => setFold(id, true), [setFold]);
   const onCollapse = useCallback((id: string) => setFold(id, false), [setFold]);
+  /** The event each row opens: a fold's lead event, an event or member its own. */
+  const targetOf = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const row of rows) {
+      const id = row.kind === 'member' ? row.id.slice((row.parent?.length ?? 0) + 1) : row.id;
+      map.set(
+        row.id,
+        row.kind === 'fold' ? (summaries.get(row.id)?.headline.leadItem.id ?? id) : id,
+      );
+    }
+    return map;
+  }, [rows, summaries]);
+
+  /** Rows in order, as the events they open: an event shows once, at its first row. */
+  const order = useMemo(() => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const row of rows) {
+      const target = targetOf.get(row.id);
+      if (target !== undefined && !seen.has(target)) {
+        seen.add(target);
+        out.push(target);
+      }
+    }
+    return out;
+  }, [rows, targetOf]);
+  useEffect(() => {
+    onOrder?.(order);
+  }, [order, onOrder]);
+
+  const onMove = useCallback(
+    (rowId: string) => {
+      const target = targetOf.get(rowId);
+      if (openId !== null && target !== undefined && target !== openId) onFollow?.(target);
+    },
+    [openId, targetOf, onFollow],
+  );
   const { container, cursorId, onKeyDown, onFocus, focusRow, setCursor } = useRovingList({
     rows,
     onExpand,
     onCollapse,
+    onMove,
   });
 
-  const onOpen = useCallback(
+  // The opened event's row becomes the cursor and stays in view above the docked sheet.
+  useEffect(() => {
+    if (openId === null) return;
+    const rowId = rows.find((row) => row.kind !== 'fold' && targetOf.get(row.id) === openId)?.id;
+    if (!rowId) return;
+    setCursor(rowId);
+    rowOf(container.current, rowId)?.scrollIntoView?.({
+      block: 'nearest',
+      behavior: reduced ? 'auto' : 'smooth',
+    });
+    // Only a new event moves the cursor; the rows around it changing must not.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openId]);
+
+  const press = useCallback(
     (itemId: string) => {
       const place = memberPlace.get(itemId);
       if (place) {
@@ -164,9 +228,9 @@ const ActivityDayList: React.FC<ActivityDayListProps> = ({
           );
         });
       }
-      setOpenId((was) => (was === itemId ? null : itemId));
+      onOpen?.(itemId);
     },
-    [memberPlace, setFold],
+    [memberPlace, setFold, onOpen],
   );
 
   const showMore = (foldId: string) => {
@@ -204,7 +268,7 @@ const ActivityDayList: React.FC<ActivityDayListProps> = ({
         hideActor={hideActor || (member ? summaries.get(member.fold)?.sharedActor : false)}
         isExpanded={open.has(id)}
         onToggle={toggle}
-        onOpen={onOpen}
+        onOpen={press}
         openId={entry.type === 'event' && openId === id ? openId : null}
         tabbable={cursorId === rowId}
         onHover={onHover}
@@ -216,37 +280,12 @@ const ActivityDayList: React.FC<ActivityDayListProps> = ({
     );
   };
 
-  const factsFor = (entry: ActivityEntry) => {
-    if (entry.type !== 'event' || openId !== entry.item.id) return null;
-    const ids = [entry.item.id];
-    const drawn = focus !== null && ids.some((itemId) => focus.drawnIds.has(itemId));
-    return (
-      <li key={`${entry.item.id}-facts`} className="border-t border-neutral-200 bg-neutral-50">
-        {focus !== null && drawn && (
-          <div className="px-(--sp-row-x) pt-(--sp-row-y)">
-            <Button
-              variant="link"
-              size="sm"
-              onClick={() => {
-                focus.requestSelect(ids);
-                focus.showOnPicture();
-              }}
-            >
-              Show on picture
-            </Button>
-          </div>
-        )}
-        <ActivityEventFacts item={entry.item} onPivot={onPivot} currentPivot={currentPivot} />
-      </li>
-    );
-  };
-
   return (
     <div
       ref={container}
       onKeyDown={onKeyDown}
       onFocus={onFocus}
-      className="space-y-(--sp-rung)"
+      className={`space-y-(--sp-rung) ${docked ? '[&_li[data-row-id]]:scroll-mb-[max(55vh,17.5rem)]' : ''}`}
       data-testid={headings ? 'activity-days' : undefined}
     >
       {days.map((day) => (
@@ -268,7 +307,6 @@ const ActivityDayList: React.FC<ActivityDayListProps> = ({
               return (
                 <React.Fragment key={id}>
                   {rowFor(entry)}
-                  {factsFor(entry)}
                   {entry.type === 'story' &&
                     open.has(id) &&
                     summary?.members.slice(0, have).map((item) => {
@@ -276,7 +314,6 @@ const ActivityDayList: React.FC<ActivityDayListProps> = ({
                       return (
                         <React.Fragment key={item.id}>
                           {rowFor(memberEntry, { fold: id })}
-                          {factsFor(memberEntry)}
                         </React.Fragment>
                       );
                     })}

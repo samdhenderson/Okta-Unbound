@@ -58,9 +58,9 @@ export function yLabel(h: Histogram): string {
 }
 
 /**
- * The readout of a range. On screen: `Tue 02:00 PM–03:00 PM · 42 · 3 refused · 1 tier 1`.
+ * The readout of a range. On screen: `Tue 02:00 PM–03:00 PM · 42 · 3 refused · 1 notable`.
  * Spoken: the same with `events`. A count of a range that touches the unread part is not
- * given, and a zero refused or tier-1 count is left out.
+ * given, and a zero refused or notable count is left out.
  *
  * @param read - The range's counts.
  * @param step - The bucket size, ms.
@@ -77,6 +77,6 @@ export function readoutText(read: RangeReadout, step: number, spoken = false): s
         : read.events.toLocaleString(),
     );
   if (read.refused) parts.push(`${read.refused.toLocaleString()} refused`);
-  if (read.tier1) parts.push(`${read.tier1.toLocaleString()} tier 1`);
+  if (read.tier1) parts.push(`${read.tier1.toLocaleString()} notable`);
   return parts.join(spoken ? ', ' : ' · ');
 }

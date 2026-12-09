@@ -14,7 +14,6 @@
  * @see docs/activity.md
  */
 import { formatTime } from '../../shared/utils/dateFormat';
-import { BUCKET_LADDER_MS, MAX_BUCKETS } from './activityBuckets';
 import type { ActivityItem } from './activityItems';
 import type { ActivityWindow } from './activityWindow';
 import type { ActivityKind } from './activitySentences';
@@ -26,6 +25,21 @@ export type HistogramItem = Pick<ActivityItem, 'id' | 'at' | 'kind' | 'outcomeCl
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
+
+/** Bucket sizes, smallest first. */
+export const BUCKET_LADDER_MS: readonly number[] = [
+  5 * MINUTE_MS,
+  15 * MINUTE_MS,
+  30 * MINUTE_MS,
+  HOUR_MS,
+  3 * HOUR_MS,
+  6 * HOUR_MS,
+  12 * HOUR_MS,
+  DAY_MS,
+];
+
+/** The most buckets a histogram draws. */
+export const MAX_BUCKETS = 96;
 
 /** Width of one bar with its gap, px. */
 export const BAR_PX = 4.4;

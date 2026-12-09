@@ -111,6 +111,11 @@ export const BUILT_IN_FILTERS: Record<BuiltInViewId, StoredFilters> = {
   'sign-in-trouble': { lens: 'sign-in-trouble', kinds: { include: ['signin'], exclude: [] } },
 };
 
+/** The one kind a lens itself implies: its chip stands for it, and the kind chip is not drawn. */
+const LENS_KIND: Partial<Record<ActivityLens, ActivityKind>> = {
+  'sign-in-trouble': BUILT_IN_FILTERS['sign-in-trouble'].kinds?.include[0] as ActivityKind,
+};
+
 const LENS_WORD: Record<ActivityLens, string> = {
   'admin-changes': 'Admin changes',
   'sign-in-trouble': 'Sign-in trouble',
@@ -291,6 +296,8 @@ export function chipsOf(f: ActivityFilters, labelOf: LabelOf): FilterChip[] {
     const set = facetSetOf(f, key);
     for (const side of ['include', 'exclude'] as const) {
       for (const value of set[side]) {
+        // The lens's own kind is part of the lens: it still applies, but says nothing twice.
+        if (key === 'kind' && side === 'include' && f.lens && LENS_KIND[f.lens] === value) continue;
         chips.push({
           id: `${side}:${key}:${value}`,
           prefix: side === 'exclude' ? 'Not' : FACET_WORD[key],
@@ -332,8 +339,17 @@ export function chipsOf(f: ActivityFilters, labelOf: LabelOf): FilterChip[] {
 /** The filters with one chip's filter taken off. */
 export function removeChip(f: ActivityFilters, ref: FilterChipRef): ActivityFilters {
   switch (ref.type) {
-    case 'lens':
-      return { ...f, lens: null };
+    case 'lens': {
+      // Taking the lens off takes its own kind with it, as the pill does.
+      const implied = f.lens ? LENS_KIND[f.lens] : undefined;
+      return {
+        ...f,
+        lens: null,
+        kinds: implied
+          ? { ...f.kinds, include: f.kinds.include.filter((kind) => kind !== implied) }
+          : f.kinds,
+      };
+    }
     case 'window':
       return { ...f, window: null };
     case 'class':

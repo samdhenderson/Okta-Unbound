@@ -50,30 +50,28 @@ const VIEWS: Record<
     label: (name: string) => string;
     by: 'user-about' | 'user-signins' | 'user-doneby';
     preset: ActivityRangePreset;
-    note: string;
-    empty: (name: string, since: string) => string;
+    note?: string;
+    empty: (since: string) => string;
   }
 > = {
   about: {
     label: (name) => `Changes to ${name}`,
     by: 'user-about',
     preset: '90d',
-    note: 'Group, app, status, account and factor changes.',
-    empty: (name, since) => `No changes to ${name} since ${since}`,
+    empty: (since) => `No changes since ${since}`,
   },
   signins: {
     label: (name) => `${name}'s sign-ins`,
     by: 'user-signins',
     preset: '7d',
-    note: 'Sign-ins to Okta, apps opened, and lockouts.',
-    empty: (name, since) => `No sign-ins by ${name} since ${since}`,
+    empty: (since) => `No sign-ins since ${since}`,
   },
   doneby: {
     label: (name) => `Done by ${name}`,
     by: 'user-doneby',
     preset: '90d',
-    note: 'Everything this person did, to anyone. Their own sign-ins are under Sign-ins.',
-    empty: (name, since) => `Nothing done by ${name} since ${since}`,
+    note: 'Their own sign-ins: see Sign-ins.',
+    empty: (since) => `No actions since ${since}`,
   },
 };
 
@@ -110,8 +108,9 @@ const UserActivityPane: React.FC<UserActivityPaneProps> = ({ initialView = 'abou
         targetTabId={props.targetTabId}
         oktaOrigin={props.oktaOrigin}
         isActive={props.isActive && key === view}
-        emptyTitle={(since) => spec.empty(name, since)}
-        scopeNote={`${spec.note} The first switch to a view reads up to 3 pages of the System Log.`}
+        emptyTitle={(since) => spec.empty(since)}
+        surface={spec.by}
+        note={spec.note}
         leading={switcher}
         initialPreset={spec.preset}
         picture={

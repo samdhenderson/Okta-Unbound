@@ -134,8 +134,8 @@ const EventRows: React.FC<{ itemIds: readonly string[] }> = ({ itemIds }) => {
         headings={false}
         viewpoint={focus?.viewpoint ?? 'user'}
         hideActor={focus?.hideActor}
-        onPivot={focus?.onPivot}
-        currentPivot={focus?.currentPivot}
+        openId={focus?.openId}
+        onOpen={focus?.open}
       />
       {entries.length > shown && (
         <Button variant="ghost" size="sm" onClick={() => setShown(entries.length)}>

@@ -4,6 +4,7 @@ import EntityActivityPane from './EntityActivityPane';
 import AboutPicture from './about/AboutPicture';
 import { toActivityItems } from '../../activity/activityItems';
 import { ACTIVITY_EVENTS } from '../apps/detail/appDetail.fixtures';
+import { resetStorageSeed } from '../../../../.storybook/mocks/chrome';
 import { GROUP_ITEMS, readyState, USER_ITEMS } from './entityActivity.fixtures';
 
 const APP_ITEMS = toActivityItems(ACTIVITY_EVENTS, {
@@ -12,12 +13,11 @@ const APP_ITEMS = toActivityItems(ACTIVITY_EVENTS, {
 });
 
 /**
- * An entity's Activity pane — the shared pane behind the App, User and Group
- * rungs' Activity tabs. Retargets the former `AppActivityPane` stories: the
- * complete and paged count lines, the refusal, the failure, no tab. The
- * one-page *Show older events* and ten-page *Read the rest of the window*
- * stories are retargeted onto the one *Read 3 more pages* press (`Capped`,
- * `Stopped`), and a kind pill is now a read (`AppComplete`, `KindRead`).
+ * An entity's Activity pane: the shared pane behind the App, User and Group rungs' Activity
+ * tabs. A filter bar, one status line, the list (or a histogram, on an investigation) and a
+ * docked sheet for the event you open. The status line replaces the former count line, scope
+ * note and read-cost text: while older events remain it says how far back the read reaches and
+ * gives no total.
  */
 const meta = {
   title: 'Components/App screens/Activity/EntityActivityPane',
@@ -30,27 +30,28 @@ const meta = {
     docs: {
       description: {
         component:
-          'What happened to an entity, who or what did it, and when — over a chosen window of ' +
-          'the System Log. Each row is written from the page’s point of view; the chip on line ' +
-          'two names the kind of actor and its tooltip states the field that proves it.\n\n' +
+          'What happened to an entity, who or what did it, and when, over a chosen window of ' +
+          'the System Log. Each row is written from the page’s point of view.\n\n' +
           'The opening read covers the chosen range and kind, up to 3 pages, drawn as each ' +
           'page lands; past that, *Read 3 more pages* goes on from where it stopped. Counts ' +
           'are totals only once the window is read to its start. A role that cannot read the ' +
-          'System Log gets an empty state that says so — not an error.',
+          'System Log gets an empty state that says so, not an error.',
       },
     },
   },
+  // The storage fake outlives a story: last-used filters from one would restore into the next.
+  beforeEach: () => resetStorageSeed(),
   args: {
     subjectLabel: 'Priya Natarajan',
     state: readyState(USER_ITEMS),
     connected: true,
     viewpoint: 'user',
+    surface: 'user-about',
+    oktaOrigin: 'https://example.okta.com',
     preset: '90d',
     onPresetChange: fn(),
-    category: null,
     onCategoryChange: fn(),
-    emptyTitle: (since: string) => `No changes to Priya Natarajan since ${since}`,
-    scopeNote: 'Group, app, status, account and factor changes.',
+    emptyTitle: (since: string) => `No changes since ${since}`,
     onReadMore: fn(),
     onRetry: fn(),
     onPivot: fn(),
@@ -64,7 +65,7 @@ type Story = StoryObj<typeof meta>;
 /** A user's page: Workflows, a rule, a person, the user themself and Unbound, each attributed. */
 export const UserChanges: Story = {
   play: async ({ canvas }) => {
-    await expect(canvas.getByTestId('activity-count-line')).toHaveTextContent(/^14 events since/);
+    await expect(canvas.getByTestId('activity-status-line')).toHaveTextContent(/^14 events since/);
     await expect(canvas.getAllByText(/^Workflows via /).length).toBeGreaterThan(0);
     await expect(canvas.getByText('Rule Dept is Finance')).toBeVisible();
     await expect(canvas.getByText('Unbound')).toBeVisible();
@@ -72,27 +73,25 @@ export const UserChanges: Story = {
 };
 
 /**
- * The whole window read: totals, and per-kind pill counts. Retargets `Complete`:
- * a kind pill is now a new read, so pressing one asks for that kind rather than
- * narrowing the list (the narrowed list is `KindRead`).
+ * The whole window read: a total, and per-kind counts in the Filters panel. Choosing a kind
+ * is a read of Okta, so it is passed on rather than narrowing the list.
  */
 export const AppComplete: Story = {
   args: { subjectLabel: 'Acme CRM', viewpoint: 'app', state: readyState(APP_ITEMS) },
   play: async ({ canvas, args }) => {
-    await expect(canvas.getByTestId('activity-count-line')).toHaveTextContent(/^4 events since/);
-    await userEvent.click(canvas.getByRole('button', { name: /Filters/ }));
-    await expect(canvas.getByText(/^Choosing a kind reads again/)).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: 'Assignments 2' }));
+    await expect(canvas.getByTestId('activity-status-line')).toHaveTextContent(/^4 events since/);
+    await userEvent.click(canvas.getByRole('button', { name: 'Filters' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Kind' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Assignments 2' }));
     await expect(args.onCategoryChange).toHaveBeenCalledWith('access');
   },
 };
 
-/** One kind read from Okta: the list and count are that kind's, and its chip clears it with a read. */
+/** One kind read from Okta: its chip names it, and removing the chip reads again. */
 export const KindRead: Story = {
   args: {
     subjectLabel: 'Acme CRM',
     viewpoint: 'app',
-    category: 'access',
     state: readyState(
       APP_ITEMS.filter((item) => item.kind === 'access'),
       null,
@@ -100,26 +99,33 @@ export const KindRead: Story = {
     ),
   },
   play: async ({ canvas, args }) => {
-    await expect(canvas.getByTestId('activity-count-line')).toHaveTextContent(/^2 events since/);
-    await expect(canvas.getByText('Kind: Assignments')).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: 'Clear Kind: Assignments' }));
-    await expect(args.onCategoryChange).toHaveBeenCalledWith(null);
+    await userEvent.click(canvas.getByRole('button', { name: 'Filters' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Kind' }));
+    await userEvent.click(await canvas.findByRole('button', { name: /^Assignments \d/ }));
+    await expect(args.onCategoryChange).toHaveBeenCalledWith('access');
+    await expect(canvas.getByRole('button', { name: 'Remove Kind: Assignments' })).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Remove Kind: Assignments' }));
+    await expect(args.onCategoryChange).toHaveBeenLastCalledWith(null);
   },
 };
 
-/** A kind Okta's filter cannot ask for alone, picked out of the read, and why. */
+/** A kind Okta's filter cannot ask for alone, picked out of the read: the chip's title says why. */
 export const KindPickedOut: Story = {
   args: {
     subjectLabel: 'Acme CRM',
     viewpoint: 'app',
-    category: 'other',
-    state: readyState([], '/api/v1/logs?after=FAKE', {
-      category: { kind: 'other', at: 'panel', reason: 'no-clause' },
+    state: readyState(APP_ITEMS, '/api/v1/logs?after=FAKE', {
+      category: { kind: 'access', at: 'panel', reason: 'no-clause' },
     }),
   },
   play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Filters' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Kind' }));
+    await userEvent.click(await canvas.findByRole('checkbox', { name: 'Assignments' }));
     await expect(
-      canvas.getByText(/^Okta's filter cannot ask for Other alone, so those events were picked/),
+      await canvas.findByTitle(
+        /^Okta's filter cannot ask for Assignments alone, so those events were picked/,
+      ),
     ).toBeVisible();
   },
 };
@@ -135,17 +141,16 @@ export const Reading: Story = {
     }),
   },
   play: async ({ canvas }) => {
-    await expect(canvas.getByTestId('activity-count-line')).toHaveTextContent(
-      '4 events read so far, newest first. Reading page 2 of up to 3.',
+    await expect(canvas.getByTestId('activity-status-line')).toHaveTextContent(
+      '4 events · reading page 2 of 3',
     );
-    await expect(canvas.queryByRole('button', { name: 'Read 3 more pages' })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: /^Read 3 more pages/ })).toBeNull();
   },
 };
 
 /**
- * The opening read stopped at its 3 pages: no totals, how far back it reached,
- * and the one press past it with its cost. Retargets `MorePages` and
- * `ReadTheRest`.
+ * The opening read stopped at its 3 pages: no total, how far back it reached, and the one
+ * press past it with its cost.
  */
 export const Capped: Story = {
   args: {
@@ -154,19 +159,16 @@ export const Capped: Story = {
     state: readyState(APP_ITEMS, '/api/v1/logs?after=FAKEcursor'),
   },
   play: async ({ canvas, args }) => {
-    await expect(canvas.getByTestId('activity-count-line')).toHaveTextContent(
-      /^4 events read, newest first, back to .+\. Older events were not read\.$/,
+    await expect(canvas.getByTestId('activity-status-line')).toHaveTextContent(
+      /^4 events read · back to .+/,
     );
-    await expect(canvas.getByText('A read stops every 3 pages.')).toBeVisible();
-    await expect(canvas.getByText(/^Reads up to 3 more pages of the System Log/)).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: /Filters/ }));
-    await expect(canvas.getByRole('button', { name: 'Assignments' })).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: 'Read 3 more pages' }));
+    await expect(canvas.getByTestId('activity-status-line')).not.toHaveTextContent('since');
+    await userEvent.click(canvas.getAllByRole('button', { name: /^Read 3 more pages/ })[0]);
     await expect(args.onReadMore).toHaveBeenCalledTimes(1);
   },
 };
 
-/** A read stopped from the activity bar: what was read stays, and why it is short is said. Retargets `ReadTheRestCapped`. */
+/** A read stopped from the activity bar: what was read stays, and why it is short is said. */
 export const Stopped: Story = {
   args: {
     subjectLabel: 'Acme CRM',
@@ -175,7 +177,7 @@ export const Stopped: Story = {
   },
   play: async ({ canvas }) => {
     await expect(canvas.getByText('The read was stopped from the activity bar.')).toBeVisible();
-    await expect(canvas.getByRole('button', { name: 'Read 3 more pages' })).toBeVisible();
+    await expect(canvas.getAllByRole('button', { name: /^Read 3 more pages/ })[0]).toBeVisible();
   },
 };
 
@@ -183,7 +185,7 @@ export const Stopped: Story = {
 export const StoppedBeforeAPage: Story = {
   args: { state: { kind: 'stopped' } },
   play: async ({ canvas, args }) => {
-    await expect(canvas.getByText('The read was stopped')).toBeVisible();
+    await expect(canvas.getByText('Read stopped')).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'Read again' }));
     await expect(args.onRetry).toHaveBeenCalledTimes(1);
   },
@@ -194,8 +196,8 @@ export const GroupBurst: Story = {
   args: {
     subjectLabel: 'Finance – AP',
     viewpoint: 'group',
+    surface: 'group',
     state: readyState(GROUP_ITEMS),
-    scopeNote: undefined,
   },
   play: async ({ canvas }) => {
     await expect(canvas.getByText('14 people added')).toBeVisible();
@@ -206,49 +208,128 @@ export const GroupBurst: Story = {
   },
 };
 
-/** An event opened in place: its facts, its attribution evidence, its pivots. */
+/** Opening a row docks the sheet: the event's facts, its attribution evidence, its pivots. */
 export const EventOpened: Story = {
   play: async ({ canvas, args }) => {
     await userEvent.click(canvas.getByRole('button', { name: /^Removed from Contractors/ }));
-    const facts = canvas.getByText('Attributed as').closest('dl') as HTMLElement;
-    await expect(within(facts).getByText(/client user agent is Azuqua/)).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: 'Everything in this request' }));
+    const sheet = await canvas.findByRole('region', { name: 'Event' });
+    await expect(within(sheet).getAllByText(/Azuqua/).length).toBeGreaterThan(0);
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Request and session' }));
+    await userEvent.click(within(sheet).getByRole('button', { name: "This request's events" }));
     await expect(args.onPivot).toHaveBeenCalledWith(
       expect.objectContaining({ by: 'transaction', id: 'YFAKEwf01' }),
     );
   },
 };
 
-/** The timeline on, over the whole window. */
-export const Timeline: Story = {
-  args: { initialView: 'timeline' },
+/** Typing narrows the list after a pause; the status line says how many of the read remain. */
+export const SearchNarrows: Story = {
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole('group', { name: /^Timeline\./ })).toBeVisible();
+    await userEvent.type(canvas.getByRole('searchbox', { name: 'Search events' }), 'Contractors');
+    await waitFor(() =>
+      expect(canvas.getByTestId('activity-status-line')).toHaveTextContent(/^\d+ of 14 events/),
+    );
+    await expect(canvas.getByRole('button', { name: /^Removed from Contractors/ })).toBeVisible();
+    await userEvent.type(canvas.getByRole('searchbox', { name: 'Search events' }), 'zzzznomatch');
+    await expect(await canvas.findByText('Nothing matches.')).toBeVisible();
+    await userEvent.click(canvas.getByRole('button', { name: 'Clear filters' }));
+    await waitFor(() =>
+      expect(canvas.getByTestId('activity-status-line')).toHaveTextContent(/^14 events since/),
+    );
   },
 };
 
-/** The timeline while another page exists: the unread part is hatched, not empty. */
-export const TimelinePartlyRead: Story = {
-  args: {
-    initialView: 'timeline',
-    state: readyState(USER_ITEMS.slice(0, 9), '/api/v1/logs?after=FAKE'),
-  },
+/** A facet applied from the panel narrows the list and shows as a chip that removes it. */
+export const FacetWithChip: Story = {
   play: async ({ canvas }) => {
-    // The timeline and the list's foot offer the same one press.
-    await expect(canvas.getAllByRole('button', { name: 'Read 3 more pages' })).toHaveLength(2);
+    await userEvent.click(canvas.getByRole('button', { name: 'Filters' }));
+    await userEvent.click(await canvas.findByRole('button', { name: /^Refused \d/ }));
+    await expect(canvas.getByRole('button', { name: 'Remove Outcome: Refused' })).toBeVisible();
+    await expect(canvas.getByTestId('activity-status-line')).toHaveTextContent(
+      /^\d+ of 14 events since/,
+    );
+    await userEvent.click(canvas.getByRole('button', { name: 'Remove Outcome: Refused' }));
+    await expect(canvas.getByTestId('activity-status-line')).toHaveTextContent(/^14 events since/);
   },
 };
 
-/** Reading the first page. */
+/** A saved view: save the filters in force, clear them, then apply the view by its pill. */
+export const SavedViewApplied: Story = {
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Filters' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Exclude Refused' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Save as view' }));
+    const pill = await canvas.findByRole('button', { name: /^Not Refused/ });
+    await userEvent.click(canvas.getByRole('button', { name: 'Clear' }));
+    await expect(canvas.getByTestId('activity-status-line')).toHaveTextContent(/^14 events since/);
+    await userEvent.click(pill);
+    await expect(canvas.getByRole('button', { name: 'Remove Not: Refused' })).toBeVisible();
+  },
+};
+
+/** The sheet follows the arrow keys through the list; Escape closes it and returns to the row. */
+export const SheetFollowsArrows: Story = {
+  play: async ({ canvas, canvasElement }) => {
+    const first = canvasElement.querySelector<HTMLElement>('li[data-row-id] > button');
+    if (!first) throw new Error('no row');
+    await userEvent.click(first);
+    const sheet = await canvas.findByRole('region', { name: 'Event' });
+    const before = sheet.querySelector('header p')?.textContent;
+    await userEvent.keyboard('{ArrowDown}');
+    await waitFor(() => expect(sheet.querySelector('header p')?.textContent).not.toBe(before));
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Previous event' }));
+    await waitFor(() => expect(sheet.querySelector('header p')?.textContent).toBe(before));
+    // Escape from the list closes the sheet, and focus stays on the opened row.
+    canvasElement.querySelector<HTMLElement>('li[data-opened="true"] > button')?.focus();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(canvas.queryByRole('region', { name: 'Event' })).toBeNull());
+    await waitFor(() => expect(document.activeElement?.closest('li[data-row-id]')).not.toBeNull());
+  },
+};
+
+/** An investigation's histogram: keying a bucket and pressing Enter sets the Window chip. */
+export const HistogramSetsWindow: Story = {
+  args: { histogram: true, surface: 'investigation' },
+  play: async ({ canvas }) => {
+    const slider = await canvas.findByRole('slider', { name: 'Events over time' });
+    slider.focus();
+    await userEvent.keyboard('{ArrowLeft}{Enter}');
+    await expect(await canvas.findByRole('button', { name: /^Remove Window:/ })).toBeVisible();
+    await expect(canvas.getByTestId('activity-status-line')).toHaveTextContent(
+      /^\d+ of 14 events since/,
+    );
+  },
+};
+
+/** Partly read: how far back, no total, and the panel lists names without counts. */
+export const PartlyReadNoCounts: Story = {
+  args: { state: readyState(USER_ITEMS.slice(0, 9), '/api/v1/logs?after=FAKE') },
+  play: async ({ canvas }) => {
+    const line = canvas.getByTestId('activity-status-line');
+    await expect(line).toHaveTextContent(/^9 events read · back to /);
+    await expect(line).not.toHaveTextContent('since');
+    await userEvent.click(canvas.getByRole('button', { name: 'Filters' }));
+    await expect(await canvas.findByRole('checkbox', { name: 'Refused' })).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: /^Refused \d/ })).toBeNull();
+  },
+};
+
+/** The first page is being read. */
 export const Loading: Story = {
   args: { state: { kind: 'loading', maxPages: 3 } },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('Reading the System Log: page 1 of up to 3.')).toBeVisible();
+    await expect(canvas.getByText('Reading… page 1 of 3')).toBeVisible();
   },
 };
 
-/** Nothing changed in the window. */
-export const NoChanges: Story = { args: { state: readyState([]) } };
+/** Nothing changed in the window: the retention line says why 90 days is the longest look. */
+export const NoChanges: Story = {
+  args: { state: readyState([]) },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText(/^No changes since /)).toBeVisible();
+    await expect(canvas.getByText('Okta keeps 90 days.')).toBeVisible();
+  },
+};
 
 /** The admin role cannot read the System Log. */
 export const Forbidden: Story = {
@@ -259,11 +340,23 @@ export const Forbidden: Story = {
   },
 };
 
-/** The read failed. */
-export const Failed: Story = { args: { state: { kind: 'failed' } } };
+/** The read failed: one alert, and the press that tries again. */
+export const Failed: Story = {
+  args: { state: { kind: 'failed' } },
+  play: async ({ canvas, args }) => {
+    await expect(canvas.getByRole('alert')).toHaveTextContent('Activity did not load.');
+    await userEvent.click(canvas.getByRole('button', { name: 'Retry' }));
+    await expect(args.onRetry).toHaveBeenCalledTimes(1);
+  },
+};
 
 /** No Okta tab connected. */
-export const NoTab: Story = { args: { state: { kind: 'idle' }, connected: false } };
+export const NoTab: Story = {
+  args: { state: { kind: 'idle' }, connected: false },
+  play: async ({ canvas }) => {
+    await expect(canvas.getByText('No Okta tab')).toBeVisible();
+  },
+};
 
 /** The About picture over the list, for the stories where the two follow each other. */
 const ABOUT_PICTURE = (

@@ -71,6 +71,11 @@ globalThis.chrome = {
     sendMessage,
     onMessage: { addListener: vi.fn(), removeListener: vi.fn() },
   },
+  // The Activity rung's filters restore last used from here and listen for changes.
+  storage: {
+    local: { get: vi.fn(async () => ({})), set: vi.fn(async () => {}), remove: vi.fn() },
+    onChanged: { addListener: vi.fn(), removeListener: vi.fn() },
+  },
 } as unknown as typeof chrome;
 
 /** Write app rows into the snapshot, as a completed background walk would. */
