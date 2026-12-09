@@ -65,8 +65,8 @@ type Story = StoryObj<typeof meta>;
 export const UserChanges: Story = {
   play: async ({ canvas }) => {
     await expect(canvas.getByTestId('activity-count-line')).toHaveTextContent(/^14 events since/);
-    await expect(canvas.getAllByText('Workflows').length).toBeGreaterThan(0);
-    await expect(canvas.getByText('Group rule')).toBeVisible();
+    await expect(canvas.getAllByText(/^Workflows via /).length).toBeGreaterThan(0);
+    await expect(canvas.getByText('Rule Dept is Finance')).toBeVisible();
     await expect(canvas.getByText('Unbound')).toBeVisible();
   },
 };
@@ -199,7 +199,9 @@ export const GroupBurst: Story = {
   },
   play: async ({ canvas }) => {
     await expect(canvas.getByText('14 people added')).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: 'Show details of 14 people added' }));
+    await userEvent.click(
+      canvas.getByRole('button', { name: 'Show the events in 14 people added' }),
+    );
     await expect(canvas.getByText('Jordan Wu')).toBeVisible();
   },
 };
@@ -207,9 +209,7 @@ export const GroupBurst: Story = {
 /** An event opened in place: its facts, its attribution evidence, its pivots. */
 export const EventOpened: Story = {
   play: async ({ canvas, args }) => {
-    await userEvent.click(
-      canvas.getByRole('button', { name: 'Show details of Removed from Contractors' }),
-    );
+    await userEvent.click(canvas.getByRole('button', { name: /^Removed from Contractors/ }));
     const facts = canvas.getByText('Attributed as').closest('dl') as HTMLElement;
     await expect(within(facts).getByText(/client user agent is Azuqua/)).toBeVisible();
     await userEvent.click(canvas.getByRole('button', { name: 'Everything in this request' }));
@@ -304,7 +304,7 @@ export const RowSelectsPicture: Story = {
     const rows = [...canvasElement.querySelectorAll<HTMLElement>('li[data-entry-id]')];
     const oldest = rows[rows.length - 1];
     await expect(oldest).not.toHaveAttribute('aria-current');
-    await userEvent.click(within(oldest).getAllByRole('button', { expanded: false })[0]);
+    await userEvent.click(within(oldest).getAllByRole('button')[0]);
     await waitFor(() => expect(oldest).toHaveAttribute('aria-current', 'true'));
     await expect(canvas.getByRole('slider').getAttribute('aria-valuetext')).toMatch(
       /Password, factors and status: /,

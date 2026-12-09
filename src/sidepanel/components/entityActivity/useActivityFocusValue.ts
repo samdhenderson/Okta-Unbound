@@ -98,7 +98,7 @@ export function useActivityFocusValue({
     const row = list.current?.querySelector<HTMLElement>('li[aria-current="true"]');
     if (!row) return;
     row.scrollIntoView?.({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
-    row.querySelector<HTMLElement>('button[aria-expanded]')?.focus({ preventScroll: true });
+    row.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
   }, [scrollTo, list, reduced]);
 
   return {

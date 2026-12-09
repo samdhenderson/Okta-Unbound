@@ -8,7 +8,7 @@
  * - Four forms. **One event** is one `ActivityEntryRow`; its header opens its facts.
  * - **A cluster** has a heading (`12 changes, Thu, Dec 3, 09:02 AM to 09:03 AM`), then its
  *   events folded by the list's own rule (`toChangeEntries`), the first eight, then *Show N
- *   more* (events already held, never a read). One opens at a time. Any stop whose events fold
+ *   more* (events already held, never a read). Any stop whose events fold
  *   to more than eight rows says so the same way, so nothing it holds is left off unsaid.
  * - **Facts the list does not hold** (a check-in stretch, an app's sign-ins) show the view's
  *   own row (`describe`), or each mark's words. They carry no list links, rather than links
@@ -32,7 +32,7 @@ import {
   stopWhen,
   type InstrumentStop,
 } from '../../activity/instrumentStops';
-import ActivityEntryRow from './ActivityEntryRow';
+import ActivityDayList from './ActivityDayList';
 import { useActivityFocus } from './ActivityFocus';
 import ReadMorePress from './ReadMorePress';
 
@@ -103,11 +103,10 @@ const ListLinks: React.FC<{ stop: InstrumentStop }> = ({ stop }) => {
   );
 };
 
-/** A stop's events with the list's own rows, one open at a time. */
+/** A stop's events with the list's own rows, in one block with no day heading. */
 const EventRows: React.FC<{ itemIds: readonly string[] }> = ({ itemIds }) => {
   const focus = useActivityFocus();
   const itemsById = focus?.itemsById;
-  const [open, setOpen] = useState<string | null>(null);
   const [shown, setShown] = useState(MEMBERS_SHOWN);
   // Memoised on the stop's ids: the fold runs once per stop, not on every render.
   const entries = useMemo(
@@ -120,31 +119,30 @@ const EventRows: React.FC<{ itemIds: readonly string[] }> = ({ itemIds }) => {
       ),
     [itemIds, itemsById],
   );
+  const day = useMemo(
+    () => ({
+      key: 'stop',
+      published: entries[0] ? entryHead(entries[0]).published : '',
+      entries: entries.slice(0, shown),
+    }),
+    [entries, shown],
+  );
   return (
-    <ul className="space-y-1">
-      {entries.slice(0, shown).map((entry) => {
-        const id = entry.type === 'story' ? entry.id : entryHead(entry).id;
-        return (
-          <ActivityEntryRow
-            key={id}
-            entry={entry}
-            viewpoint={focus?.viewpoint ?? 'user'}
-            hideActor={focus?.hideActor}
-            onPivot={focus?.onPivot}
-            currentPivot={focus?.currentPivot}
-            isExpanded={open === id}
-            onToggle={(next) => setOpen((was) => (was === next ? null : next))}
-          />
-        );
-      })}
+    <div className="space-y-1">
+      <ActivityDayList
+        days={[day]}
+        headings={false}
+        viewpoint={focus?.viewpoint ?? 'user'}
+        hideActor={focus?.hideActor}
+        onPivot={focus?.onPivot}
+        currentPivot={focus?.currentPivot}
+      />
       {entries.length > shown && (
-        <li>
-          <Button variant="ghost" size="sm" onClick={() => setShown(entries.length)}>
-            {`Show ${(entries.length - shown).toLocaleString()} more`}
-          </Button>
-        </li>
+        <Button variant="ghost" size="sm" onClick={() => setShown(entries.length)}>
+          {`Show ${(entries.length - shown).toLocaleString()} more`}
+        </Button>
       )}
-    </ul>
+    </div>
   );
 };
 

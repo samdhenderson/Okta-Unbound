@@ -11,22 +11,12 @@
  * @see docs/activity.md
  */
 import React from 'react';
-import Icon, { type IconType } from '../shared/Icon';
+import Icon from '../shared/Icon';
 import { EntityLink } from '../shared';
 import type { ActorAttribution, ActorClass } from '../../activity/actorAttribution';
 import { ACTOR_CLASS_LABELS, attributionEvidenceText } from './activityCopy';
 import { useRuleNames } from './ruleNames';
-
-const CLASS_ICON: Record<ActorClass, IconType> = {
-  'this-extension': 'okta-ring',
-  workflows: 'bolt',
-  'api-token': 'key',
-  'group-rule': 'shield',
-  'okta-system': 'okta-ring',
-  self: 'user',
-  person: 'user',
-  unclassified: 'user',
-};
+import { ACTOR_CLASS_ICON } from './activityActor';
 
 /** Chip paint per actor group: people, automation, Okta. Tokens only. */
 const CLASS_PAINT: Record<ActorClass, string> = {
@@ -59,7 +49,7 @@ const AttributionChip: React.FC<AttributionChipProps> = ({ attribution, hideActo
           className={`inline-flex shrink-0 items-center gap-1 rounded-md px-1.5 py-0.5 text-xs font-medium ${CLASS_PAINT[actorClass]}`}
           title={attributionEvidenceText(attribution)}
         >
-          <Icon type={CLASS_ICON[actorClass]} size="xs" />
+          <Icon type={ACTOR_CLASS_ICON[actorClass]} size="xs" />
           {ACTOR_CLASS_LABELS[actorClass]}
         </span>
       )}
