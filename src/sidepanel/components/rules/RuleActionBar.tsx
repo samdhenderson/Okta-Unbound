@@ -5,10 +5,8 @@
  * @remarks
  * - It follows `UserActionBar`'s reference shape: the entity plus one callback per verb in, the
  *   `ActionDescriptor[]` and the tier's contents out. `ActionBar` owns **More**.
- * - Activate and deactivate look reversible and are not: **deactivating a rule removes nobody**.
- *   Okta's rule engine only ever adds, so activation writes memberships deactivation will not take
- *   back, and deactivation strands memberships reactivation will not re-attribute. Both start
- *   behind **More**, with the consequence stated beside the control ({@link RuleLifecycleActions}).
+ * - Activate and deactivate both change what Okta does to real memberships, so both start behind
+ *   **More**, with the documented consequence beside the control ({@link RuleLifecycleActions}).
  * - The row holds *Preview impact*, which writes nothing and is `primary`. A rule that targets no
  *   groups has no population to compute a change for, so the verb is omitted and the strip has no
  *   `primary`.

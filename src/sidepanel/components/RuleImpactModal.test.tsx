@@ -52,16 +52,16 @@ const baseProps = {
 };
 
 describe('RuleImpactModal', () => {
-  it('shows the summary tiles and per-group breakdown when done', () => {
+  it('shows the headline count and per-group breakdown when done', () => {
     render(<RuleImpactModal {...baseProps} mode="preview" />);
-    // Summary metric tiles.
-    expect(screen.getByText('Held by this rule alone')).toBeInTheDocument();
-    expect(screen.getByText('Current members')).toBeInTheDocument();
+    // Headline: the count, what it counts, and the distinct roster it is out of.
+    expect(screen.getByText('held only by this rule')).toBeInTheDocument();
+    expect(screen.getByText(/^of 3 members across 2 target groups\./)).toBeInTheDocument();
     // Per-group breakdown.
     expect(screen.getByText('Eng All')).toBeInTheDocument();
-    expect(screen.getByText('2 held by this rule alone')).toBeInTheDocument();
-    // The group nothing is solely held in is labeled "No change".
-    expect(screen.getByText('No change')).toBeInTheDocument();
+    expect(screen.getByText('2 only via this rule')).toBeInTheDocument();
+    // The group nothing is solely held in reads zero, not a blank.
+    expect(screen.getByText('0 only via this rule')).toBeInTheDocument();
   });
 
   it('expands a group to list the members it holds up alone', async () => {
@@ -121,15 +121,17 @@ describe('RuleImpactModal', () => {
       />,
     );
     expect(screen.queryByRole('button', { name: 'Deactivate rule' })).not.toBeInTheDocument();
-    expect(screen.getByText(/deactivation is withheld/)).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(/Deactivation waits for it/);
     await userEvent.click(screen.getByRole('button', { name: 'Retry analysis' }));
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
   it('states the population as the fact the analysis supports, without a hedge', () => {
     render(<RuleImpactModal {...baseProps} mode="preview" />);
-    expect(screen.getByText(/no other active rule assigns the members below/)).toBeInTheDocument();
-    expect(screen.queryByText(/appear to be/)).not.toBeInTheDocument();
+    expect(screen.getByText('held only by this rule')).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).not.toHaveTextContent(
+      /appear to be|likely|probably|approximately/i,
+    );
   });
 
   it('surfaces an error state', () => {
@@ -160,21 +162,24 @@ describe('RuleImpactModal', () => {
   });
 
   /**
-   * Okta does not retract membership on deactivate. The modal must say so
-   * rather than reporting the solely-held population as an access loss.
+   * Okta documents that a deactivated rule stops assigning users and that only an
+   * inactive rule can be edited. It does not document what happens to existing
+   * members, so the modal states the first two and claims nothing about the third.
    */
-  it('deactivate mode says nobody is removed, never that members lose access', () => {
+  it('deactivate mode states only the documented facts, nothing about existing members', () => {
     render(<RuleImpactModal {...baseProps} mode="deactivate" onConfirmDeactivate={() => {}} />);
-    expect(screen.getByText(/Nobody is removed from a group/)).toBeInTheDocument();
-    expect(screen.queryByText(/lose access/)).not.toBeInTheDocument();
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent(/stops it assigning users/);
+    expect(dialog).toHaveTextContent(/Only inactive rules can be edited/);
+    expect(dialog).not.toHaveTextContent(
+      /removes nobody|nobody is removed|removed from|stay put|stays? in|lose access|reactivat/i,
+    );
   });
 
-  /** Preview mode is equally forbidden from pinning removal on deactivation. */
-  it('preview mode attributes removal to delete, not to deactivation', () => {
+  /** Preview mode makes no lifecycle claim at all: it reports the population. */
+  it('preview mode claims nothing about deactivating or deleting', () => {
     render(<RuleImpactModal {...baseProps} mode="preview" />);
-    expect(screen.getByText(/Deactivating it removes nobody/)).toBeInTheDocument();
-    expect(screen.getByText(/Only deleting the rule can remove them/)).toBeInTheDocument();
-    expect(screen.queryByText(/lose access/)).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog')).not.toHaveTextContent(/remov|delet|deactivat|lose access/i);
   });
 
   it('reports nobody solely held cleanly', () => {
@@ -197,8 +202,21 @@ describe('RuleImpactModal', () => {
         }}
       />,
     );
-    // No solely-held badge, and every group reads "No change".
-    expect(screen.queryByText(/^\d+ held by this rule alone$/)).not.toBeInTheDocument();
-    expect(screen.getByText('No change')).toBeInTheDocument();
+    // One terse line in place of the headline count, and the group reads zero.
+    expect(screen.getByText('No members held only by this rule.')).toBeInTheDocument();
+    expect(screen.queryByText('held only by this rule')).not.toBeInTheDocument();
+    expect(screen.getByText('0 only via this rule')).toBeInTheDocument();
+  });
+
+  it('says there was nothing to compare against when the org has no other rules', () => {
+    render(
+      <RuleImpactModal
+        {...baseProps}
+        mode="preview"
+        summary={{ ...summary, totalHeldSolely: 0, emptyRuleInventory: true }}
+      />,
+    );
+    expect(screen.getByText('No other group rules to compare against.')).toBeInTheDocument();
+    expect(screen.queryByText('No members held only by this rule.')).not.toBeInTheDocument();
   });
 });

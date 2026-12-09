@@ -10,7 +10,7 @@ import { ShowStage } from './rulesFrames';
 /** The still's line, said for the number the preview measured. */
 const STILL_CAPTION = `Deactivate measures before it writes: ${impactSummary.totalHeldSolely} ${
   impactSummary.totalHeldSolely === 1 ? 'person is' : 'people are'
-} held by this rule alone. Nobody is removed; they stay.`;
+} held only by this rule.`;
 
 /**
  * The beats. Holds are multiples of `--dur-tell`: the list is read in two and

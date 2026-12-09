@@ -6,11 +6,9 @@
  * @remarks
  * - It is the `UserLifecycleActions` shape, applied to a rule. All state lives in the tab
  *   (`useRuleLifecycle`, `useRuleImpact`).
- * - Both lifecycle verbs are in the tier because **deactivating a rule removes nobody**: Okta's
- *   rule engine only ever adds, so activating writes memberships into every target group and
- *   deactivating later leaves those people unattributed and indistinguishable from a manual add.
- *   Neither press undoes the other, so both sit behind a confirm with what they cost stated beside
- *   the control.
+ * - Both lifecycle verbs change what Okta does to real memberships, so both sit behind a confirm,
+ *   with the documented consequence beside the control. Okta does not document what deactivating
+ *   does to existing members, so no copy here claims they stay or go (`docs/claims.md`).
  * - Deactivate keeps its existing gate. `RuleImpactModal` already names the actual blast radius
  *   before the write, so a generic `Modal` in front of it would be two confirms for one verb.
  * - This component issues nothing and logs nothing.
@@ -83,8 +81,8 @@ const RuleLifecycleActions: React.FC<RuleLifecycleActionsProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-(--sp-field)">
           <span className="text-xs text-danger-text">
             {isActive
-              ? 'Stops adding members. Everyone it already added stays where they are.'
-              : `Adds every matching user to ${targetPhrase(rule)}. Deactivating it again removes nobody.`}
+              ? 'Stops the rule assigning users. Only inactive rules can be edited.'
+              : `Adds every matching user to ${targetPhrase(rule)}. Active rules can’t be edited.`}
           </span>
           {isActive ? (
             <Button
@@ -134,11 +132,7 @@ const RuleLifecycleActions: React.FC<RuleLifecycleActionsProps> = ({
           <span className="font-semibold">{rule.name}</span> will start adding every user its
           condition matches to {targetPhrase(rule)}.
         </p>
-        <p className="mt-2 text-sm text-neutral-700">
-          Deactivating the rule afterwards does <span className="font-semibold">not</span> remove
-          anyone it added — Okta&rsquo;s rule engine only ever adds members. Those people stay in
-          the groups, no longer attributed to any rule.
-        </p>
+        <p className="mt-2 text-sm text-neutral-700">Only inactive rules can be edited.</p>
       </Modal>
     </>
   );

@@ -206,8 +206,8 @@ the build fails.
   (`updateGroupRule`, used by the target, condition and merge runs) return the exclusions
   to Okta as Okta sent them, and no run clears one. The preflight states this and counts the
   exclusions per rule.
-- **Turning a rule back on is not an undo.** It re-evaluates the rule against every user,
-  and turning one off does not recall the memberships it granted.
+- **Turning a rule back on is not an undo.** Okta applies an active rule to the whole org,
+  and turning one off is a separate write, not a restore.
 
 ## A write that feeds a rule names the rule
 

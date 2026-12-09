@@ -29,7 +29,7 @@ const meta = {
       description: {
         component:
           'What sits behind **More** on the rule rung. Shown here on its own; in the app it is the `expansion` slot of `RuleActionBar`.\n\n' +
-          "Both lifecycle verbs live here because neither undoes the other: Okta's rule engine only ever adds, so deactivating leaves every membership the rule wrote exactly where it is. Only one of the two is ever offered — the other is not something you can do to a rule in this state, so it is absent rather than disabled.",
+          'Both lifecycle verbs live here because both change what Okta does to real memberships. Each states only what Okta documents, and nothing about what deactivating does to existing members, which Okta does not document. Only one of the two is ever offered — the other is not something you can do to a rule in this state, so it is absent rather than disabled.',
       },
     },
   },
@@ -54,13 +54,14 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** An ACTIVE rule: the lifecycle row offers the destructive verb, and says what it leaves behind. */
+/** An ACTIVE rule: the lifecycle row offers the destructive verb, and states what it does. */
 export const Active: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('button', { name: /Deactivate rule/ })).toBeInTheDocument();
     await expect(canvas.queryByRole('button', { name: /Activate rule/ })).not.toBeInTheDocument();
-    await expect(canvas.getByText(/Everyone it already added stays/)).toBeInTheDocument();
+    await expect(canvas.getByText(/Stops the rule assigning users/)).toBeInTheDocument();
+    await expect(canvas.queryByText(/stays|removes nobody/)).not.toBeInTheDocument();
   },
 };
 
@@ -70,16 +71,19 @@ export const Inactive: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('button', { name: /Activate rule/ })).toBeInTheDocument();
-    await expect(canvas.getByText(/removes nobody/)).toBeInTheDocument();
+    await expect(canvas.getByText(/Adds every matching user to 2 groups/)).toBeInTheDocument();
+    await expect(canvas.queryByText(/removes nobody/)).not.toBeInTheDocument();
   },
 };
 
-/** The activation confirm states the fact that makes the press irreversible, in the band's own words. */
+/** The activation confirm states what activating does, in the band's own words. */
 export const ConfirmingActivate: Story = {
   args: { rule: rule({ status: 'INACTIVE' }), isConfirmingActivate: true },
   play: async ({ canvasElement }) => {
     const dialog = within(canvasElement.ownerDocument.body).getByRole('dialog');
-    await expect(dialog).toHaveTextContent(/only ever adds members/);
+    await expect(dialog).toHaveTextContent(/will start adding every user its condition matches/);
+    await expect(dialog).toHaveTextContent(/Only inactive rules can be edited/);
+    await expect(dialog).not.toHaveTextContent(/only ever adds|does not remove/);
   },
 };
 

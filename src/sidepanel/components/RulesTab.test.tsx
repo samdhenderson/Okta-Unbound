@@ -315,12 +315,11 @@ describe('RulesTab characterization', () => {
   });
 
   /*
-    Okta's rule engine only ever adds: activating writes memberships into
-    every target group, and pausing the rule again removes none of them. With no
-    symmetric undo the verb sits behind **More** with a confirm, and the endpoint
+    Activating writes memberships into every target group, so the verb sits
+    behind **More** with a confirm that states what it does, and the endpoint
     fires only on confirm.
   */
-  it('gates activation behind a confirm that states what cannot be undone', async () => {
+  it('gates activation behind a confirm that states what it does', async () => {
     renderTab();
     await openRuleRung('r2');
 
@@ -329,7 +328,9 @@ describe('RulesTab characterization', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Activate rule' }));
 
     // The dialog is up and nothing has been written yet.
-    expect(await screen.findByRole('dialog')).toHaveTextContent(/only ever adds members/);
+    expect(await screen.findByRole('dialog')).toHaveTextContent(
+      /will start adding every user its condition matches/,
+    );
     expect(runtimeSendMessage).not.toHaveBeenCalledWith(
       expect.objectContaining({ endpoint: activateEndpoint }),
     );

@@ -183,10 +183,9 @@ const RulesTabRungs: React.FC<RulesTabRungsProps> = ({
     if (ruleId) void lifecycle.deactivateRule(ruleId);
   };
 
-  // Activation is confirm-gated because it is asymmetric: Okta's rule engine only ever
-  // adds, so activating writes memberships into every target group and pausing the rule
-  // again removes none of them. Deactivation keeps `RuleImpactModal` as its
-  // confirm — a dialog that names who is affected beats a sentence describing it.
+  // Activation is confirm-gated: it writes memberships into every target group.
+  // Deactivation keeps `RuleImpactModal` as its confirm — a dialog that names who is
+  // affected beats a sentence describing it.
   const handleConfirmActivate = () => {
     const ruleId = openRule?.id;
     setIsConfirmingActivate(false);

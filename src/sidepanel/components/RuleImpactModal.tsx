@@ -1,34 +1,29 @@
 /**
  * @module sidepanel/components/RuleImpactModal
- * @description Read-only "what does this rule hold up?" preview for a group rule.
+ * @description Read-only "what does this rule hold up?" preview for a group rule, and the
+ * confirm for deactivating it.
  *
  * @remarks
- * - Shows a rule's target groups with live member counts and how many members are held by
- *   this rule alone: nobody else's rule explains their membership. The computation is
- *   read-only; see `shared/membership/ruleImpact`.
- * - Doubles as the confirmation gate for a deactivation: in `deactivate` mode its footer
- *   commits the change.
- * - Deactivating a rule removes nobody. Okta keeps every existing membership and merely stops
- *   applying the rule to new users, so the deactivate headline is that these members stay put
- *   and become unattributed. Removal exists only on delete, which this panel does not offer.
- * - The population is stated exactly. The analysis reads every rule's target groups and
- *   exclusions, so what it can assert is that no other active rule assigns these members to
- *   these groups. The footnote names the one thing Okta's listing does not report: whether a
- *   member was also added by hand.
- * - A failed analysis blocks the deactivation. The analysis exists to gate the write, so while
- *   it has failed the Deactivate control is absent, not disabled, because no handler can
- *   honestly run, and **Retry analysis** asks again.
+ * - The headline is how many members no other active rule assigns to these target groups
+ *   (`shared/membership/ruleImpact`). The attribution cannot see manual additions, so one caveat
+ *   says so.
+ * - Deactivate copy states only what Okta documents: the rule stops assigning users, and only an
+ *   inactive rule can be edited. Okta does not document what deactivating does to existing
+ *   members, so the modal says nothing about it (`docs/claims.md`).
+ * - A failed analysis withholds Deactivate (absent, not disabled) and offers **Retry analysis**.
  */
 import React, { useId, useState } from 'react';
-import Modal from './shared/Modal';
-import Button from './shared/Button';
-import IconButton from './shared/IconButton';
-import LoadingSpinner from './shared/LoadingSpinner';
-import StatCard from './shared/StatCard';
+import {
+  AlertMessage,
+  Badge,
+  Button,
+  Eyebrow,
+  IconButton,
+  LoadingSpinner,
+  Modal,
+  TextLink,
+} from './shared';
 import Icon from './shared/Icon';
-import TextLink from './shared/TextLink';
-import AlertMessage from './shared/AlertMessage';
-import Eyebrow from './shared/Eyebrow';
 import type { RuleImpactSummary, TargetGroupImpact } from '../../shared/membership/ruleImpact';
 import type { RuleImpactMode, RuleImpactStatus, RuleImpactProgress } from '../hooks/useRuleImpact';
 import { userDisplayName } from '../../shared/utils/userDisplay';
@@ -77,13 +72,11 @@ const TargetGroupRow: React.FC<{
   const sharePct =
     group.memberCount > 0 ? Math.round((group.heldSolelyCount / group.memberCount) * 100) : 0;
 
-  const memberLine = (
-    <>
-      <p className="text-sm font-medium text-neutral-900 truncate">{group.groupName}</p>
-      <p className="text-xs text-neutral-500">
-        {group.memberCount.toLocaleString()} {pluralNoun(group.memberCount, 'member')}
-      </p>
-    </>
+  // Long names wrap to two lines rather than truncating to an unreadable stub.
+  const name = (
+    <span className="line-clamp-2 break-words text-sm font-medium text-neutral-900">
+      {group.groupName}
+    </span>
   );
 
   return (
@@ -93,39 +86,32 @@ const TargetGroupRow: React.FC<{
       }`}
     >
       <div className="flex items-center justify-between gap-3 px-(--sp-row-x) py-(--sp-row-y)">
-        {/* The group name opens the group in the Groups tab when navigation is wired. */}
-        {onNavigateToGroup ? (
-          <div className="min-w-0">
+        <div className="min-w-0">
+          {onNavigateToGroup ? (
             <TextLink
               tone="neutral"
               onClick={() => onNavigateToGroup(group.groupId)}
               title="View this group in the Groups tab"
               className="max-w-full gap-1.5"
             >
-              <span className="truncate text-neutral-900">{group.groupName}</span>
+              {name}
               <Icon type="chevron-right" size="xs" className="text-neutral-400 shrink-0" />
             </TextLink>
-            <p className="text-xs text-neutral-500">
-              {group.memberCount.toLocaleString()} {pluralNoun(group.memberCount, 'member')}
-            </p>
-          </div>
-        ) : (
-          <div className="min-w-0">{memberLine}</div>
-        )}
+          ) : (
+            name
+          )}
+          <p className="text-xs text-neutral-500">
+            {group.memberCount.toLocaleString()} {pluralNoun(group.memberCount, 'member')}
+          </p>
+        </div>
 
         <div className="flex items-center gap-(--sp-inline) shrink-0">
-          {hasSoleHolds ? (
-            <span className="px-2 py-0.5 rounded-md bg-warning-light text-warning-text text-xs font-bold border border-warning-light">
-              {group.heldSolelyCount.toLocaleString()} held by this rule alone
-            </span>
-          ) : (
-            <span className="px-2 py-0.5 rounded-md bg-success-light text-success-text text-xs font-medium border border-success-light">
-              No change
-            </span>
-          )}
+          <Badge variant={hasSoleHolds ? 'warning' : 'neutral'}>
+            {group.heldSolelyCount.toLocaleString()} only via this rule
+          </Badge>
           {hasSoleHolds && (
             <IconButton
-              label={`${expanded ? 'Hide' : 'Show'} members held by this rule alone in ${group.groupName}`}
+              label={`${expanded ? 'Hide' : 'Show'} members held only by this rule in ${group.groupName}`}
               variant="ghost"
               size="sm"
               expanded={expanded}
@@ -142,7 +128,7 @@ const TargetGroupRow: React.FC<{
         </div>
       </div>
 
-      {/* Share bar: at-a-glance proportion of the roster this rule alone accounts for. */}
+      {/* Share bar: the part of the roster no other rule assigns. */}
       {hasSoleHolds && (
         <div className="h-1 bg-neutral-100" title={`${sharePct}% of members`}>
           <div className="h-full bg-warning" style={{ width: `${sharePct}%` }} />
@@ -177,10 +163,41 @@ const TargetGroupRow: React.FC<{
 };
 
 /**
- * Renders the rule-impact preview / deactivation-confirmation modal: the count of
- * members held by this rule alone plus a per-target-group breakdown. The lead
- * paragraph names the consequence of the verb in play.
+ * The finished analysis's headline: the count no other rule assigns, or one line
+ * saying why there is none. The two zero lines are different facts.
  */
+const ImpactHeadline: React.FC<{ summary: RuleImpactSummary }> = ({ summary }) => {
+  const held = summary.totalHeldSolely;
+  const groups = summary.targetGroups.length;
+  const members = summary.distinctMemberCount;
+
+  if (held === 0) {
+    return (
+      <p className="text-sm text-neutral-700">
+        {summary.emptyRuleInventory
+          ? 'No other group rules to compare against.'
+          : 'No members held only by this rule.'}
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-1">
+      <p className="flex flex-wrap items-baseline gap-x-(--sp-inline)">
+        <span className="text-3xl font-bold tracking-tight tabular-nums text-warning-text">
+          {held.toLocaleString()}
+        </span>
+        <span className="text-sm font-medium text-neutral-900">held only by this rule</span>
+      </p>
+      <p className="text-xs text-neutral-500">
+        of {members.toLocaleString()} {pluralNoun(members, 'member')} across {groups}{' '}
+        {pluralNoun(groups, 'target group')}. Okta doesn’t report which were also added by hand.
+      </p>
+    </div>
+  );
+};
+
+/** The rule-impact preview, or in `deactivate` mode the deactivation confirm. */
 const RuleImpactModal: React.FC<RuleImpactModalProps> = ({
   isOpen,
   ruleName,
@@ -195,7 +212,6 @@ const RuleImpactModal: React.FC<RuleImpactModalProps> = ({
   onNavigateToGroup,
 }) => {
   const isDeactivate = mode === 'deactivate';
-  const totalHeldSolely = summary?.totalHeldSolely ?? 0;
 
   const footer = (
     <>
@@ -231,12 +247,11 @@ const RuleImpactModal: React.FC<RuleImpactModalProps> = ({
       footer={footer}
     >
       <div className="space-y-(--sp-card)">
-        <p className="text-sm text-neutral-600">
-          {isDeactivate ? 'Deactivating ' : 'Previewing '}
+        {/* Only Okta's documented facts: nothing about existing members. */}
+        <p className="text-sm text-neutral-600 break-words">
+          {isDeactivate && 'Deactivating '}
           <span className="font-semibold text-neutral-900">{ruleName}</span>
-          {isDeactivate
-            ? ' stops it placing new members. Nobody is removed from a group — Okta keeps existing memberships. No other active rule assigns the members below to these groups, so they would stay put with no rule left to explain their membership. Reactivating the rule restores it.'
-            : ' — no other active rule assigns the members below to these groups. Deactivating it removes nobody; they stay in the group, no longer explained by any rule. Only deleting the rule can remove them, and that choice is irreversible.'}
+          {isDeactivate && ' stops it assigning users. Only inactive rules can be edited.'}
         </p>
 
         {status === 'loading' && (
@@ -255,57 +270,21 @@ const RuleImpactModal: React.FC<RuleImpactModalProps> = ({
         )}
 
         {status === 'error' && (
-          <div className="space-y-(--sp-inline)">
-            <AlertMessage
-              message={{
-                text: 'The impact analysis failed.',
-                ...(failure ? { detail: readFailureText(failure) } : {}),
-                type: 'danger',
-              }}
-            />
-            <p className="text-sm text-neutral-700">
-              {isDeactivate
-                ? 'The impact analysis failed, so deactivation is withheld until it completes and you can see who this rule alone holds.'
-                : 'Retry analysis reads the rule, its target groups and every other rule again.'}
-            </p>
-          </div>
+          <AlertMessage
+            message={{
+              text: isDeactivate
+                ? 'The impact analysis failed. Deactivation waits for it.'
+                : 'The impact analysis failed.',
+              ...(failure ? { detail: readFailureText(failure) } : {}),
+              type: 'danger',
+            }}
+          />
         )}
 
         {status === 'done' && summary && (
           <>
-            <div className="grid grid-cols-2 gap-(--sp-rung)">
-              <StatCard
-                title="Held by this rule alone"
-                value={totalHeldSolely}
-                color={totalHeldSolely > 0 ? 'warning' : 'success'}
-                icon={totalHeldSolely > 0 ? 'alert' : 'check'}
-                subtitle={`across ${summary.targetGroups.length} ${pluralNoun(summary.targetGroups.length, 'target group')}`}
-              />
-              <StatCard
-                title="Current members"
-                value={summary.distinctMemberCount}
-                color="neutral"
-                icon="users"
-                subtitle="distinct, across targets"
-              />
-            </div>
+            {summary.targetGroups.length > 0 && <ImpactHeadline summary={summary} />}
 
-            {/* `totalHeldSolely === 0` reads the same whether this rule was checked
-                against a real inventory of other rules or there was none to check it
-                against — say which one this is. */}
-            {totalHeldSolely === 0 &&
-              (summary.emptyRuleInventory ? (
-                <p className="text-sm text-neutral-500">
-                  This org has no other group rules, so there was nothing to check this rule
-                  against.
-                </p>
-              ) : (
-                <p className="text-sm text-neutral-500">
-                  Checked against every other group rule in the org — none collide with this one.
-                </p>
-              ))}
-
-            {/* Per-group breakdown */}
             {summary.targetGroups.length > 0 ? (
               <div className="space-y-(--sp-rung)">
                 <Eyebrow>Target groups</Eyebrow>
@@ -320,11 +299,6 @@ const RuleImpactModal: React.FC<RuleImpactModalProps> = ({
             ) : (
               <p className="text-sm text-neutral-500">This rule has no target groups.</p>
             )}
-
-            <p className="text-xs text-neutral-400">
-              Read from every rule’s target groups and exclusions — the attribution used across the
-              app. Okta does not report whether a listed member was also added by hand.
-            </p>
           </>
         )}
       </div>

@@ -777,7 +777,7 @@ const TASKS: Readonly<Record<TaskKind, readonly TaskDef[]>> = {
       base: () => ({
         label: 'View members a rule alone holds',
         detail:
-          'They stay in the group if the rule is turned off. Runs Preview impact, on a rule with target groups.',
+          'No other active rule assigns them. Runs Preview impact, on a rule with target groups.',
         action: {
           kind: 'choose',
           chooser: 'rule',

@@ -96,7 +96,7 @@ export const VERDICT_LINE: Record<PersonKey, string> = {
 };
 
 /**
- * What deactivating the Engineering department rule leaves unattributed, computed
+ * Which members only the Engineering department rule assigns, computed
  * over the demo org's memberships with the same function the panel uses.
  */
 function engineeringImpact() {

@@ -29,12 +29,10 @@ const meta = {
       description: {
         component:
           'Every verb whose object is the whole rule. The row holds only what is ' +
-          'read-only — *Preview impact*, which works out who would stop being attributed and ' +
+          'read-only — *Preview impact*, which works out who no other rule assigns and ' +
           'writes nothing, and which is therefore also the `primary`.\n\n' +
-          'Activate and deactivate look like a reversible pair and are not: Okta’s rule ' +
-          'engine only ever adds, so activating writes memberships deactivating will not take ' +
-          'back, and deactivating strands memberships reactivating will not re-attribute. ' +
-          'Both start behind **More**, with the consequence stated beside the control. There ' +
+          'Activate and deactivate both change what Okta does to real memberships, so both ' +
+          'start behind **More**, with the documented consequence beside the control. There ' +
           'is no Delete and no Edit condition because neither has a live handler, and no ' +
           '*Edit groups*: its object is the target-groups card, so it lives in that card’s ' +
           'header (`RuleTargetsEditor`).\n\n' +
