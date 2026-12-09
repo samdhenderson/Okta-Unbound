@@ -26,6 +26,8 @@ import { createLogger } from '../../shared/utils/logger';
 import { ACTIVITY_PRESETS, type ActivityRangePreset } from './activityWindow';
 import { ACTIVITY_KINDS, type ActivityKind } from './activitySentences';
 import type { ActorClass } from './actorAttribution';
+import type { OutcomeClass } from './outcome';
+import type { ActivityLens, TargetType } from './activityFilterModel';
 import { isSafeEntityId, isSafeEventType } from './activityScope';
 
 const log = createLogger('SavedViewStore');
@@ -53,15 +55,6 @@ const FORBIDDEN_KEYS: ReadonlySet<string> = new Set(['__proto__', 'constructor',
 
 /** A saved view's local id: a UUID, or anything of letters, digits and dashes. */
 const VIEW_ID_PATTERN = /^[A-Za-z0-9-]{1,64}$/;
-
-/** What `outcome.result` says about whether an event landed. Owned by `outcome.ts` once it lands. */
-export type OutcomeClass = 'refused' | 'landed' | 'other';
-
-/** The two named lenses. Owned by the filter model once it lands. */
-export type ActivityLens = 'admin-changes' | 'sign-in-trouble';
-
-/** The entity types a target facet names. Owned by the filter model once it lands. */
-export type TargetType = 'user' | 'group' | 'app';
 
 /** The pages a view belongs to. */
 export type ViewSurface =
