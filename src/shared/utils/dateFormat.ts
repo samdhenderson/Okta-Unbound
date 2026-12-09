@@ -112,6 +112,31 @@ export function formatMoment(date: DateInput): string {
 }
 
 /**
+ * The exact instant an event happened, in the reader's zone, e.g.
+ * "Thu, Dec 3, 2026, 08:14:02 GMT": weekday, year, seconds and the zone's short name. For
+ * a record's own timestamp, where the second and the zone are the fact.
+ *
+ * @param date - A `Date`, epoch-ms number, ISO/parseable date string, or nullish.
+ * @returns The localized instant; `'Never'` for nullish input, or the stringified raw input
+ *   when it does not parse.
+ */
+export function formatInstant(date: DateInput): string {
+  if (!date) return 'Never';
+  const parsed = new Date(date);
+  if (Number.isNaN(parsed.getTime())) return String(date);
+  return parsed.toLocaleString(undefined, {
+    weekday: 'short',
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    timeZoneName: 'short',
+  });
+}
+
+/**
  * A month and day with no weekday, e.g. "Mar 5". Use it only where the weekday is
  * fixed by construction (a weekly gridline always falls on a Monday) and the
  * room is a gridline's.
