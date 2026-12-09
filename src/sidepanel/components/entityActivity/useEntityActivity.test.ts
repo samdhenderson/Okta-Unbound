@@ -21,8 +21,14 @@ import {
   resetSystemLogCapabilities,
 } from '../../activity/systemLogCapabilities';
 import { activityFilter } from '../../activity/activityScope';
+import { toActivityItems } from '../../activity/activityItems';
 import { kindClause } from '../../activity/activityReadPlan';
 import { browserSignIn, fakeEvent, passportCheck } from '../../activity/digest/digest.fixtures';
+
+vi.mock('../../activity/activityItems', async (importActual) => {
+  const actual = await importActual<typeof import('../../activity/activityItems')>();
+  return { ...actual, toActivityItems: vi.fn(actual.toActivityItems) };
+});
 
 const ORG = 'https://example.okta.com';
 const SCOPE = { by: 'user-signins', id: '00uFAKEalex' } as const;
@@ -277,5 +283,83 @@ describe('useEntityActivity: the category', () => {
       category: { kind: 'other', at: 'panel', reason: 'no-clause' },
       items: [],
     });
+  });
+});
+
+describe('useEntityActivity: derivation work', () => {
+  const derived = () =>
+    vi.mocked(toActivityItems).mock.calls.reduce((n, [events]) => n + events.length, 0);
+  const page = (n: number, at: string) =>
+    Array.from({ length: n }, (_, i) =>
+      fakeEvent({
+        eventType: 'user.account.lock',
+        published: at,
+        transaction: { id: `txn-${at}-${i}` },
+      }),
+    );
+  const pages = [
+    page(4, '2026-12-03T12:00:00.000Z'),
+    page(4, '2026-12-03T11:00:00.000Z'),
+    page(4, '2026-12-03T10:00:00.000Z'),
+  ];
+  const threePages = () => {
+    let i = 0;
+    return vi.fn().mockImplementation(async () => ok(pages[i++] ?? [], i < 3));
+  };
+  const items = (r: { current: ReturnType<typeof useEntityActivity> }) =>
+    r.current.state.kind === 'ready' ? r.current.state.items : [];
+
+  it('derives each event once as three pages land one at a time', async () => {
+    vi.mocked(toActivityItems).mockClear();
+    const gates: Array<() => void> = [];
+    let i = 0;
+    const get = vi.fn().mockImplementation(async () => {
+      const n = i++;
+      if (n > 0) await new Promise<void>((resolve) => gates.push(resolve));
+      return ok(pages[n] ?? [], n < 2);
+    });
+    const { result } = render(get);
+    await waitFor(() => expect(items(result)).toHaveLength(4));
+    for (const [n, want] of [8, 12].entries()) {
+      await waitFor(() => expect(gates).toHaveLength(n + 1));
+      act(() => gates[n]());
+      await waitFor(() => expect(items(result)).toHaveLength(want));
+    }
+    await settled(result);
+    expect(derived()).toBe(12);
+  });
+
+  it('derives nothing when an unrelated request id is recorded', async () => {
+    const { result, rerender } = render(threePages(), { recordedRequestIds: new Set() });
+    await settled(result);
+    vi.mocked(toActivityItems).mockClear();
+    rerender({ recordedRequestIds: new Set(['txn-elsewhere']) });
+    expect(derived()).toBe(0);
+    expect(items(result)).toHaveLength(12);
+  });
+
+  it('re-attributes only the event whose transaction id was recorded', async () => {
+    const { result, rerender } = render(threePages(), { recordedRequestIds: new Set() });
+    await settled(result);
+    const held = items(result)[5];
+    vi.mocked(toActivityItems).mockClear();
+    rerender({ recordedRequestIds: new Set([held.transactionId as string]) });
+    expect(derived()).toBe(1);
+    const after = items(result);
+    expect(after.filter((i) => i.attribution.actorClass === 'this-extension')).toHaveLength(1);
+    expect(after[5].attribution.evidence.code).toBe('request-id-recorded');
+  });
+
+  it('shows an event repeated across a page boundary once, in order', async () => {
+    const first = page(3, '2026-12-03T12:00:00.000Z');
+    const second = [first[2], ...page(2, '2026-12-03T11:00:00.000Z')];
+    let i = 0;
+    const get = vi.fn().mockImplementation(async () => ok([first, second][i++] ?? [], i < 2));
+    const { result } = render(get);
+    await settled(result);
+    const ids = items(result).map((item) => item.id);
+    expect(ids).toHaveLength(5);
+    expect(new Set(ids).size).toBe(5);
+    expect(ids.slice(0, 3)).toEqual(first.map((e) => e.uuid));
   });
 });

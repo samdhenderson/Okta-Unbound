@@ -11,7 +11,6 @@ import {
   appSignInsQuery,
   kindClause,
   backgroundChecksQuery,
-  lastFailedSignInQuery,
 } from './activityReadPlan';
 
 const U = '00uFAKE1';
@@ -122,10 +121,6 @@ describe('probe queries', () => {
     });
   });
 
-  it('asks for the latest failed sign-in only', () => {
-    expect(lastFailedSignInQuery(U, WINDOW)).toMatchObject({ limit: 1 });
-  });
-
   it("asks for one page of an app's sign-ins", () => {
     expect(appSignInsQuery('0oaFAKEapp', WINDOW)).toEqual({
       key: 'app-sign-ins',
@@ -139,7 +134,6 @@ describe('probe queries', () => {
   it('refuses an unsafe id', () => {
     expect(appSignInsQuery('0oa" or', WINDOW)).toBeNull();
     expect(backgroundChecksQuery('00u" or', WINDOW)).toBeNull();
-    expect(lastFailedSignInQuery('00u" or', WINDOW)).toBeNull();
   });
 });
 

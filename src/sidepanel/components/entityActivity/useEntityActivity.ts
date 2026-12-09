@@ -147,6 +147,22 @@ type RawState =
       owed: number;
     });
 
+/** `events` then those of `page` not already held (a page boundary can repeat one), in order. */
+function appendNew(events: SystemLogEvent[], page: readonly SystemLogEvent[]): SystemLogEvent[] {
+  const seen = new Set(events.map((event) => event.uuid));
+  const fresh = page.filter((event) => !seen.has(event.uuid) && !!seen.add(event.uuid));
+  return fresh.length === 0 ? events : [...events, ...fresh];
+}
+
+/** What the derived items were derived under; any change re-derives every item. */
+interface DerivedFor {
+  viewpoint: ActivityViewpoint;
+  subjectId: string | null;
+}
+
+/** Whether an item's attribution rests on a recorded request id. */
+const isRecorded = (item: ActivityItem) => item.attribution.evidence.code === 'request-id-recorded';
+
 /** Hold one scope's System Log activity. */
 export function useEntityActivity({
   scope,
@@ -203,7 +219,7 @@ export function useEntityActivity({
             if (lessons.requestUri) learnRequestUri(origin, lessons.requestUri);
             setRaw({
               kind: 'ready',
-              events: page.events,
+              events: appendNew([], page.events),
               next: page.next,
               window,
               reading,
@@ -216,7 +232,12 @@ export function useEntityActivity({
           }
           setRaw((prev) =>
             prev.kind === 'ready'
-              ? { ...prev, events: [...prev.events, ...page.events], next: page.next, reading }
+              ? {
+                  ...prev,
+                  events: appendNew(prev.events, page.events),
+                  next: page.next,
+                  reading,
+                }
               : prev,
           );
         },
@@ -289,9 +310,33 @@ export function useEntityActivity({
     scope && scope.by !== 'transaction' && scope.by !== 'session' && scope.by !== 'actor'
       ? scope.id
       : null;
+  // Items are derived once per event and kept by uuid. A new page derives only its own
+  // events; a change of recorded ids re-derives only the events whose recorded-ness flipped.
+  const derived = useRef<{ for: DerivedFor; items: Map<string, ActivityItem> } | null>(null);
   const state = useMemo<EntityActivityState>(() => {
     if (raw.kind !== 'ready') return raw;
     const { events, next, window, reading, stopped, leftOut, category } = raw;
+    const previous =
+      derived.current && derived.current.for.viewpoint === viewpoint
+        ? derived.current.for.subjectId === subjectId
+          ? derived.current.items
+          : null
+        : null;
+    const held = new Map<string, ActivityItem>();
+    const fresh: SystemLogEvent[] = [];
+    const context = { viewpoint, subjectId, recordedRequestIds };
+    const inKind = inCategory(events, category?.kind ?? null);
+    for (const event of inKind) {
+      const item = previous?.get(event.uuid);
+      const flipped =
+        !!item &&
+        !!item.transactionId &&
+        (recordedRequestIds?.has(item.transactionId) ?? false) !== isRecorded(item);
+      if (item && !flipped) held.set(event.uuid, item);
+      else fresh.push(event);
+    }
+    for (const item of toActivityItems(fresh, context)) held.set(item.id, item);
+    derived.current = { for: { viewpoint, subjectId }, items: held };
     return {
       kind: 'ready',
       next,
@@ -301,11 +346,7 @@ export function useEntityActivity({
       leftOut,
       category,
       readFrom: readFromOf(window, events, next),
-      items: toActivityItems([...inCategory(events, category?.kind ?? null)], {
-        viewpoint,
-        subjectId,
-        recordedRequestIds,
-      }),
+      items: inKind.flatMap((event) => held.get(event.uuid) ?? []),
     };
   }, [raw, viewpoint, subjectId, recordedRequestIds]);
 

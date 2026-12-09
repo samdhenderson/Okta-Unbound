@@ -15,20 +15,40 @@
 /** The most ids held. */
 export const RECORDED_REQUEST_ID_CAP = 5000;
 
-let ids: ReadonlySet<string> = new Set();
+/** Insertion-ordered, so the oldest id is the first one and leaves in O(1). */
+const held = new Set<string>();
+
+/** A read-only view of `held`: a fresh object per change is the snapshot identity. */
+class Snapshot implements ReadonlySet<string> {
+  get size(): number {
+    return held.size;
+  }
+  has = (id: string): boolean => held.has(id);
+  forEach = (fn: (value: string, key: string, set: ReadonlySet<string>) => void): void =>
+    held.forEach((id) => fn(id, id, this));
+  entries = () => held.entries();
+  keys = () => held.keys();
+  values = () => held.values();
+  [Symbol.iterator] = () => held.values();
+}
+
+let ids: ReadonlySet<string> = new Snapshot();
 const listeners = new Set<() => void>();
 
 /**
- * Record the request id of a write this panel made.
+ * Record the request id of a write this panel made. O(1): the set is changed in place
+ * and only the small view handed to `useSyncExternalStore` is replaced.
  *
  * @param requestId - The response's `X-Okta-Request-Id`.
  */
 export function recordRequestId(requestId: string): void {
-  if (!requestId || ids.has(requestId)) return;
-  const next = [...ids, requestId];
-  ids = new Set(
-    next.length > RECORDED_REQUEST_ID_CAP ? next.slice(-RECORDED_REQUEST_ID_CAP) : next,
-  );
+  if (!requestId || held.has(requestId)) return;
+  held.add(requestId);
+  if (held.size > RECORDED_REQUEST_ID_CAP) {
+    const oldest = held.values().next();
+    if (!oldest.done) held.delete(oldest.value);
+  }
+  ids = new Snapshot();
   for (const listener of listeners) listener();
 }
 
@@ -50,6 +70,7 @@ export function subscribeRecordedRequestIds(listener: () => void): () => void {
 
 /** Forget every id. For tests. */
 export function resetRecordedRequestIds(): void {
-  ids = new Set();
+  held.clear();
+  ids = new Snapshot();
   for (const listener of listeners) listener();
 }
