@@ -17,6 +17,7 @@ import {
   type InstrumentLane,
   type InstrumentMark,
 } from '../../../activity/instrument';
+import { didNotLand } from '../../../activity/outcome';
 import { byWhom } from '../byWhom';
 import { doneByMark } from '../doneBy/doneByLanes';
 
@@ -77,7 +78,7 @@ export function groupFlowLanes(
   const membership = /^group\.user_membership\./;
   // A move Okta did not complete is a tick on the lane of what tried it.
   for (const item of items) {
-    if (!membership.test(item.eventType) || item.outcome === null) continue;
+    if (!membership.test(item.eventType) || !didNotLand(item.outcomeClass)) continue;
     marks.get(causeOf(item).cause)?.push(doneByMark(item));
   }
   return [

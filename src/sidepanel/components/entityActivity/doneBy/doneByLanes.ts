@@ -29,7 +29,7 @@ export function doneByMark(item: ActivityItem): InstrumentMark {
   const at = Date.parse(item.published);
   const label = sentenceText(item.sentence);
   const named = { key: item.id, itemIds: [item.id], at };
-  if (item.outcome === 'FAILURE' || item.outcome === 'DENY') {
+  if (item.outcomeClass === 'refused') {
     return { ...named, kind: 'tick', tone: 'danger', label: `${label} · did not succeed` };
   }
   return {

@@ -94,7 +94,7 @@ export interface ActivityEntryRowProps {
 const Statement: React.FC<{ item: ActivityItem }> = ({ item }) => (
   <>
     {item.outcome && (
-      <Badge variant={item.outcome === 'FAILURE' ? 'danger' : 'neutral'} className="mr-1.5">
+      <Badge variant={item.outcomeClass === 'refused' ? 'danger' : 'neutral'} className="mr-1.5">
         {outcomeText(item.outcome)}
       </Badge>
     )}
@@ -132,7 +132,9 @@ const ActivityEntryRow: React.FC<ActivityEntryRowProps> = ({
   const isStory = entry.type === 'story';
   const id = isStory ? entry.id : entry.item.id;
   const headline = isStory ? storyHeadline(entry, viewpoint) : head.sentence;
-  const failures = isStory ? entry.items.filter((item) => item.outcome === 'FAILURE').length : 0;
+  const failures = isStory
+    ? entry.items.filter((item) => item.outcomeClass === 'refused').length
+    : 0;
   const sameActor =
     !isStory ||
     entry.items.every((item) => item.attribution.actor.id === head.attribution.actor.id);

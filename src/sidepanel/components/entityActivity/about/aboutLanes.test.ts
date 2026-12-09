@@ -85,4 +85,29 @@ describe('aboutLanes', () => {
     ]);
     expect(account.marks[0].itemIds).toEqual([items[2].id]);
   });
+
+  it('draws a denied membership change as a tick, as it draws a failed one', () => {
+    const items = toActivityItems(
+      [
+        fakeEvent({
+          published: '2026-12-03T10:00:00.000Z',
+          eventType: 'group.user_membership.add',
+          actor: JORDAN,
+          outcome: { result: 'DENY' },
+          target: [ALEX, GROUP],
+        }),
+        fakeEvent({
+          published: '2026-12-01T10:00:00.000Z',
+          eventType: 'user.account.update_password',
+          actor: ALEX,
+          outcome: { result: 'DENY' },
+          target: [ALEX],
+        }),
+      ],
+      { viewpoint: 'user', subjectId: ALEX.id },
+    );
+    const [groups, , account] = aboutLanes(items, accessChanges(items), NO_RULES);
+    expect(groups.marks.map((mark) => [mark.kind, mark.tone])).toEqual([['tick', 'danger']]);
+    expect(account.marks.map((mark) => mark.kind)).toEqual(['tick']);
+  });
 });

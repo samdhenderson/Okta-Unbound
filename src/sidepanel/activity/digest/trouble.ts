@@ -12,6 +12,7 @@
  */
 import type { SystemLogEvent } from '../../../shared/schemas/okta';
 import { deviceOf, entityLabel } from './eventFacts';
+import { outcomeClassOf } from '../outcome';
 
 /** What kind of trouble an event is. */
 export type TroubleTopic = 'sign-in' | 'mfa' | 'lockout';
@@ -64,7 +65,7 @@ function troubleOf(event: SystemLogEvent): TroubleTopic | null {
   if (topic === null) return null;
   if (topic === 'lockout' || event.eventType === 'user.mfa.okta_verify.deny_push') return topic;
   const result = event.outcome?.result;
-  return result === 'FAILURE' || result === 'DENY' ? topic : null;
+  return outcomeClassOf(result) === 'refused' ? topic : null;
 }
 
 /**

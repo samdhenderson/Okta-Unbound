@@ -21,6 +21,8 @@ import {
   type EntityRef,
   type Sentence,
 } from './activitySentences';
+import { tierOf, typeTierOf, type EventTier } from './eventTiers';
+import { outcomeClassOf, type OutcomeClass } from './outcome';
 
 /** One event, ready to draw. */
 export interface ActivityItem {
@@ -38,8 +40,18 @@ export interface ActivityItem {
    * say the change did not land; `null` for a success or no outcome.
    */
   outcome: string | null;
+  /** The result's class; `null` when the event carries none. */
+  outcomeClass: OutcomeClass | null;
+  /** The row's rank: 1 is read first, and a refused row is always 1. */
+  tier: EventTier;
+  /** The type's rank with the outcome ignored. */
+  typeTier: EventTier;
+  /** `Date.parse(published)`, or `null` when it does not parse: such an item leaves time views. */
+  at: number | null;
   /** Okta's `outcome.reason`, when it gave one. */
   outcomeReason: string | null;
+  /** The template's attempt phrase; `null` while no template states one. */
+  attempt: Sentence | null;
   attribution: ActorAttribution;
   transactionId: string | null;
   sessionId: string | null;
@@ -65,6 +77,16 @@ export function toActivityItems(
   return events.map((event) => {
     const result = event.outcome?.result ?? null;
     const stated = stateEvent(event, context.viewpoint);
+    const attribution = attributeActor(event, context);
+    const outcomeClass = outcomeClassOf(result);
+    const actorId = event.actor?.id;
+    const tierContext = {
+      actorIsTarget:
+        !!actorId && !!event.target?.some((t) => t.type === 'User' && t.id === actorId),
+      actorClass: attribution.actorClass,
+      outcomeClass,
+    };
+    const at = Date.parse(event.published);
     return {
       id: event.uuid,
       published: event.published,
@@ -73,8 +95,13 @@ export function toActivityItems(
       sentence: stated.sentence,
       raw: stated.raw,
       outcome: result && result !== 'SUCCESS' ? result : null,
+      outcomeClass,
+      tier: tierOf(event.eventType, tierContext),
+      typeTier: typeTierOf(event.eventType, tierContext),
+      at: Number.isFinite(at) ? at : null,
       outcomeReason: event.outcome?.reason ?? null,
-      attribution: attributeActor(event, context),
+      attempt: stated.attempt ?? null,
+      attribution,
       transactionId: event.transaction?.id ?? null,
       sessionId: event.authenticationContext?.externalSessionId ?? null,
       event,

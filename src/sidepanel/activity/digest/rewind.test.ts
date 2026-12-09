@@ -85,3 +85,13 @@ describe('accessAt', () => {
     expect(stale.groups).toEqual({ known: false, reason: 'disagrees' });
   });
 });
+
+describe('accessChanges with a denied change', () => {
+  it('skips a denied add, as it skips a failed one', () => {
+    const denied = toActivityItems(
+      [change('2026-12-02T09:00:00.000Z', 'group.user_membership.add', SALES, 'DENY')],
+      { viewpoint: 'user', subjectId: ALEX.id },
+    );
+    expect(accessChanges(denied)).toEqual([]);
+  });
+});

@@ -68,7 +68,7 @@ export function applyFilters(
   return items.filter((item) => {
     if (filters.kind && item.kind !== filters.kind) return false;
     if (filters.actor && actorGroupOf(item.attribution.actorClass) !== filters.actor) return false;
-    if (filters.failedOnly && item.outcome !== 'FAILURE') return false;
+    if (filters.failedOnly && item.outcomeClass !== 'refused') return false;
     if (filters.brush) {
       const at = Date.parse(item.published);
       if (!(at >= filters.brush.from && at <= filters.brush.to)) return false;

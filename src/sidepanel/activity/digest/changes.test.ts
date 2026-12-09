@@ -131,3 +131,41 @@ describe('what is worth a look', () => {
     expect(entryAttention({ type: 'event', item: plain })).toEqual([]);
   });
 });
+
+describe('a refusal, whichever word Okta used', () => {
+  const refusedAdd = (published: string, result: string) => ({
+    published,
+    eventType: 'group.user_membership.add',
+    actor: JORDAN,
+    outcome: { result, reason: 'Insufficient permissions' },
+    target: [ALEX, { id: '00gFAKE1', type: 'UserGroup', displayName: 'Finance – AP' }],
+  });
+
+  it('folds DENY and FAILURE bursts of one type, actor and reason together', () => {
+    const entries = toChangeEntries(
+      items([
+        refusedAdd('2026-12-03T10:03:00.000Z', 'DENY'),
+        refusedAdd('2026-12-03T10:02:00.000Z', 'FAILURE'),
+        refusedAdd('2026-12-03T10:01:00.000Z', 'DENY'),
+      ]),
+    );
+    expect(entries).toHaveLength(1);
+    expect(story(entries[0]).basis).toBe('repeat');
+  });
+
+  it('does not fold a refusal with a success', () => {
+    const entries = toChangeEntries(
+      items([
+        refusedAdd('2026-12-03T10:03:00.000Z', 'DENY'),
+        { ...refusedAdd('2026-12-03T10:02:00.000Z', 'SUCCESS'), outcome: { result: 'SUCCESS' } },
+        refusedAdd('2026-12-03T10:01:00.000Z', 'DENY'),
+      ]),
+    );
+    expect(entries).toHaveLength(3);
+  });
+
+  it('marks a denied change as one that did not land', () => {
+    const [denied] = items([refusedAdd('2026-12-03T10:03:00.000Z', 'DENY')]);
+    expect(changeAttention(denied)).toEqual(['change-failed']);
+  });
+});

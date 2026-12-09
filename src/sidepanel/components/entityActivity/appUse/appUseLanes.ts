@@ -15,10 +15,11 @@ import {
   type InstrumentMark,
   type TimeRange,
 } from '../../../activity/instrument';
+import { outcomeClassOf } from '../../../activity/outcome';
 import { doneByMark } from '../doneBy/doneByLanes';
 import type { ReadState, SignInsRead } from './useAppUse';
 
-const refused = (result: string | null | undefined) => result === 'FAILURE' || result === 'DENY';
+const refused = (result: string | null | undefined) => outcomeClassOf(result) === 'refused';
 
 /**
  * The lanes.

@@ -85,7 +85,7 @@ export function bucketize(
     const bucket = buckets[Math.min(buckets.length - 1, Math.floor((at - since) / step))];
     if (!bucket) continue;
     bucket.counts[actorGroupOf(item.attribution.actorClass) ?? 'other'] += 1;
-    if (item.outcome === 'FAILURE') bucket.failures += 1;
+    if (item.outcomeClass === 'refused') bucket.failures += 1;
   }
   return buckets;
 }

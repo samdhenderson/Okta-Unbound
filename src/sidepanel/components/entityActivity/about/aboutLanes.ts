@@ -50,7 +50,7 @@ export function aboutLanes(
     .map((item) => {
       const at = Date.parse(item.published);
       const label = changeLabel(item, ruleNames);
-      const sharp = SHARP.has(item.eventType) || item.outcome === 'FAILURE';
+      const sharp = SHARP.has(item.eventType) || item.outcomeClass === 'refused';
       const named = { key: item.id, itemIds: [item.id], at, label };
       return sharp
         ? { ...named, kind: 'tick', tone: 'danger' }
@@ -59,7 +59,7 @@ export function aboutLanes(
   // A membership change that did not land is a tick on its own lane.
   const failed = (prefix: string): InstrumentMark[] =>
     items
-      .filter((item) => item.eventType.startsWith(prefix) && item.outcome === 'FAILURE')
+      .filter((item) => item.eventType.startsWith(prefix) && item.outcomeClass === 'refused')
       .map((item) => ({
         kind: 'tick',
         key: item.id,

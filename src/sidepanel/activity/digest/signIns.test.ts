@@ -146,3 +146,12 @@ describe('toAppAccess', () => {
     expect(access[1]).toMatchObject({ lastOpened: null, lastDenied: { how: 'policy' } });
   });
 });
+
+describe('toSignIns with a denied start', () => {
+  it('states a session start that was denied as a failed sign-in', () => {
+    const [start] = browserSignIn('2026-12-03T15:42:00.000Z', { failed: 'INVALID_CREDENTIALS' });
+    const denied = fakeEvent({ ...start, outcome: { result: 'DENY', reason: 'POLICY' } });
+    const [signIn] = toSignIns([denied]);
+    expect(signIn.result).toBe('failed');
+  });
+});

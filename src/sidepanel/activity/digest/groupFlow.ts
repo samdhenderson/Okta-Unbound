@@ -13,6 +13,7 @@
 import type { ActivityItem } from '../activityItems';
 import type { ActorClass } from '../actorAttribution';
 import { entityLabel } from './eventFacts';
+import { didNotLand } from '../outcome';
 
 /** What moved a person in or out. */
 export type FlowCause = 'rule' | 'person' | 'automation';
@@ -58,7 +59,7 @@ export function groupFlow(items: readonly ActivityItem[], groupId: string): Flow
   const flow: FlowChange[] = [];
   for (const item of items) {
     const direction = DIRECTION[item.eventType];
-    if (!direction || item.outcome !== null) continue;
+    if (!direction || didNotLand(item.outcomeClass)) continue;
     const targets = item.event.target ?? [];
     if (!targets.some((target) => target.id === groupId)) continue;
     const user = targets.find((target) => target.type === 'User');

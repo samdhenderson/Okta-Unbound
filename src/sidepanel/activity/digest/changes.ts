@@ -75,7 +75,7 @@ const RULES: readonly FoldRule[] = [
       [
         item.eventType,
         actorKey(item),
-        item.outcome ?? '',
+        item.outcomeClass === 'refused' ? 'refused' : (item.outcome ?? ''),
         item.outcomeReason ?? '',
         localDayKey(item.published),
       ].join('|'),
@@ -127,7 +127,7 @@ export function changeAttention(item: ActivityItem): Attention[] {
   if (item.eventType === 'user.account.privilege.grant') reasons.push('role-granted');
   if (FACTOR_RESETS.has(item.eventType)) reasons.push('factors-reset');
   if (item.eventType === 'user.account.lock') reasons.push('locked');
-  if (item.outcome === 'FAILURE') reasons.push('change-failed');
+  if (item.outcomeClass === 'refused') reasons.push('change-failed');
   return reasons;
 }
 

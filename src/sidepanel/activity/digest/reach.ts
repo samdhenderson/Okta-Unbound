@@ -118,7 +118,7 @@ export function toReach(items: readonly ActivityItem[], actorId: string): Reach 
           failed: 0,
           lastAt: at,
         } satisfies Touched);
-      if (item.outcome === 'FAILURE' || item.outcome === 'DENY') touched.failed += 1;
+      if (item.outcomeClass === 'refused') touched.failed += 1;
       else touched.changes += 1;
       byId.set(target.id, touched);
     }
