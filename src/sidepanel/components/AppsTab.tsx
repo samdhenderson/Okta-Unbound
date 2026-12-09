@@ -245,9 +245,6 @@ const AppsTab: React.FC<AppsTabProps> = ({
           descriptor, which also feeds the address bar the name, id and link. */}
       <PageHeader
         title={detail.identity ? detail.identity.name : 'Applications'}
-        subtitle={
-          detail.identity ? undefined : "Browse the org's application inventory (read-only)"
-        }
         onBack={detailApp ? nav.pop : undefined}
         sticky={isActive}
         tabId="apps"

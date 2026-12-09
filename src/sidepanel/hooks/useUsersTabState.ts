@@ -111,15 +111,12 @@ export type UsersViewEntry =
 
 /**
  * What each org-wide report's rung is called: its crumb label and the header's
- * title, and the header's one-line blurb. Kept beside the stack, as
- * `useRulesTabNav` keeps its crumb labels, so the trail and the header read one
+ * title. Kept beside the stack, as `useRulesTabNav` keeps its crumb labels, so the trail and the header read one
  * table and never disagree about what a report is called.
  */
-export const USERS_REPORTS: Record<UsersReport, { title: string; blurb: string }> = {
+export const USERS_REPORTS: Record<UsersReport, { title: string }> = {
   'sign-in-trouble': {
     title: 'Refused or locked out today',
-    blurb:
-      'Across the org: people refused at sign-in or MFA, or locked out, and what two or more of them share',
   },
 };
 

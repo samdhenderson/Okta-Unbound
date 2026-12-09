@@ -1,5 +1,5 @@
 /**
- * Tests for PageHeader, the facts row: the hidden heading, the blurb on a rung
+ * Tests for PageHeader, the facts row: the hidden heading, the data subtitle on a rung
  * with no entity, the facts drawn from the descriptor (no id, a Type fact rather
  * than a badge), what crossfades and the one-heading invariant — plus the address
  * it publishes for the active tab.
@@ -44,10 +44,10 @@ describe('PageHeader', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Groups' })).toBeInTheDocument();
   });
 
-  it('states a rung with no entity by its one-line description', () => {
-    render(<PageHeader title="Groups" subtitle="Manage Okta group membership" />);
+  it('states a rung with no entity by its data subtitle', () => {
+    render(<PageHeader title="Groups" subtitle="Alpha vs Beta" />);
 
-    expect(screen.getByText('Manage Okta group membership')).toBeInTheDocument();
+    expect(screen.getByText('Alpha vs Beta')).toBeInTheDocument();
   });
 
   it('renders no controls of its own — no back button, no breadcrumb trail', () => {
@@ -96,10 +96,10 @@ describe('PageHeader', () => {
     expect(screen.getByText('Okta group')).toBeInTheDocument();
   });
 
-  it('does not state the blurb on an entity rung', () => {
-    render(<PageHeader title="Engineering" subtitle="Browse groups" descriptor={ENGINEERING} />);
+  it('does not state the subtitle on an entity rung', () => {
+    render(<PageHeader title="Engineering" subtitle="Alpha vs Beta" descriptor={ENGINEERING} />);
 
-    expect(screen.queryByText('Browse groups')).not.toBeInTheDocument();
+    expect(screen.queryByText('Alpha vs Beta')).not.toBeInTheDocument();
   });
 
   it('holds the outgoing facts through the crossfade, then swaps them', async () => {
@@ -153,7 +153,7 @@ describe('PageHeader', () => {
       <PageHeader title="Engineering" descriptor={withMembers('00gONE', 'Engineering', '1,284')} />,
     );
 
-    rerender(<PageHeader title="Groups" subtitle="Browse, search, and manage groups" />);
+    rerender(<PageHeader title="Groups" subtitle="Alpha vs Beta" />);
 
     await waitFor(() => {
       expect(screen.queryByText('1,284')).not.toBeInTheDocument();

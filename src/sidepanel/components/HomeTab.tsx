@@ -101,7 +101,6 @@ const HOME_ADDRESS: PanelAddress = {
   tabId: 'home',
   section: 'Home',
   trail: [],
-  blurb: 'Search the org, or choose a task by kind',
 };
 
 /** The org's host, for the subject panel's kind line. */

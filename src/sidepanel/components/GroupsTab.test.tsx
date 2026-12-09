@@ -1757,7 +1757,7 @@ describe('prop brokering', () => {
       'Alpha',
       'Beta',
     ]);
-    expect(screen.getByText('2 groups: Alpha, Beta')).toBeInTheDocument();
+    expect(screen.getByText('Alpha vs Beta')).toBeInTheDocument();
     // Back, and the ticks it returns to, are pinned in GroupsTab.navigation.test.
   });
 });

@@ -3,7 +3,7 @@
  * @description The rung's facts row: the slimmed header under the panel's address bar. It says
  * only what the address does not, which is an entity's facts (counts, status, type, timestamps)
  * from its {@link sidepanel/components/shared/identityDescriptor.EntityIdentityDescriptor}, or a
- * one-line description on a rung with no entity.
+ * one-line data subtitle (names, counts) on a rung with no entity.
  *
  * @remarks
  * - It renders no title, badge, back button, breadcrumbs or verbs. Its `title` is a visually
@@ -51,9 +51,9 @@ interface PageHeaderProps {
    */
   title: string;
   /**
-   * The one-line description of a rung with no entity: a section root, or a
-   * pushed view such as a comparison. Not rendered when
-   * {@link PageHeaderProps.descriptor} is set: an entity is described by its facts.
+   * A one-line fact about a rung with no entity, such as the names a comparison holds or a
+   * count of what is loaded. Only data the rung holds: a section root states no blurb. Not
+   * rendered when {@link PageHeaderProps.descriptor} is set: an entity is described by its facts.
    */
   subtitle?: string;
   /**
@@ -108,10 +108,7 @@ const PageHeader: React.FC<PageHeaderProps> = ({
   trail,
   onBack,
 }) => {
-  usePublishAddress(
-    tabId ? pageAddress({ tabId, descriptor, trail, subtitle, onBack }) : null,
-    isActive,
-  );
+  usePublishAddress(tabId ? pageAddress({ tabId, descriptor, trail, onBack }) : null, isActive);
 
   const reduced = useReducedMotion();
   const headerRef = useRef<HTMLDivElement>(null);

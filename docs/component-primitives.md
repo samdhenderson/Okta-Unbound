@@ -292,7 +292,7 @@ min width).
 
 ## `PageHeader`
 
-`PageHeader` draws the rung's facts row, or the `subtitle` blurb when there is no descriptor, and nothing
+`PageHeader` draws the rung's facts row, or, when there is no descriptor, a `subtitle` that states data about the rung (names, counts) and never a static description, and nothing
 else: no title, badge, back control, breadcrumbs or verbs. It publishes its rung's address for the panel
 top's (the fixed area above the scroller) `PathLine` to render ([page-shell.md](./page-shell.md)).
 

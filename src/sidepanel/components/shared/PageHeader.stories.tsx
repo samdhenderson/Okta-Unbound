@@ -57,7 +57,9 @@ const meta = {
   },
   argTypes: {
     title: { description: 'What the rung is, as a visually hidden `<h1>`.' },
-    subtitle: { description: 'One line describing a rung with no entity.' },
+    subtitle: {
+      description: 'A data line for a rung with no entity: names or a count, never a description.',
+    },
     descriptor: { description: 'The entity; its rows render as the facts row.' },
     sticky: { description: 'Pin under the chrome, collapsing the facts.' },
     tabId: { description: 'The owning tab; with `isActive`, publishes the address.' },
@@ -73,9 +75,9 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** A section root: one line saying what the section holds. */
+/** A section root: no subtitle, so the body opens on its first section. */
 export const SectionRoot: Story = {
-  args: { title: 'Groups', subtitle: 'Browse, search, and manage groups' },
+  args: { title: 'Groups' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole('heading', { level: 1, name: 'Groups' })).toBeInTheDocument();

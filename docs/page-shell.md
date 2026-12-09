@@ -264,7 +264,7 @@ browser; the rest is a manual pass in the loaded extension, plus `ActionBar`'s
 (`groupIdentity`, `userIdentity`, `appIdentity`, `policyIdentity`, `ruleIdentity`). The
 header renders the descriptor's rows as label-over-value facts, the id excluded, with status
 as a labelled `Status`/`Type` fact, not a badge, and its title is a visually hidden `<h1>`.
-A rung with no entity gets a one-line blurb. The body opens on its first real section.
+A rung with no entity gets no blurb: a section root carries none, and a subtitle appears only when it states data about the rung (names, counts). The body opens on its first real section.
 Adding an entity kind is one new builder plus a unit test.
 
 **One template on every entity rung** (ADR-0024). Users, Groups, Apps, Rules and Policies

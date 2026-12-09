@@ -89,12 +89,7 @@ const ApiExplorerTab: React.FC<ApiExplorerTabProps> = ({
 
   return (
     <div className="tab-content active" style={{ fontFamily: 'var(--font-primary)', padding: 0 }}>
-      <PageHeader
-        title="API Explorer"
-        subtitle="Fire a read-only GET request and inspect the response"
-        tabId="explorer"
-        isActive={isActive}
-      />
+      <PageHeader title="API Explorer" tabId="explorer" isActive={isActive} />
 
       <div className="max-w-7xl mx-auto px-(--sp-gutter) py-(--sp-gutter) space-y-(--sp-rung)">
         {FEATURE_FLAGS.samlTracer && (

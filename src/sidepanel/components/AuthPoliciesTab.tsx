@@ -228,11 +228,6 @@ const AuthPoliciesTab: React.FC<AuthPoliciesTabProps> = ({
     <div className="tab-content active" style={{ fontFamily: 'var(--font-primary)', padding: 0 }}>
       <PageHeader
         title={identity ? identity.name : 'Auth Policies'}
-        subtitle={
-          identity
-            ? undefined
-            : 'Browse the app authentication (sign-on) policies that govern how users authenticate into apps'
-        }
         onBack={detailPolicy ? nav.pop : undefined}
         sticky={isActive}
         tabId="policies"

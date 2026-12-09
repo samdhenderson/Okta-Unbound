@@ -1,7 +1,7 @@
 /**
  * Tests for pageAddress: the projection from a header's props to the address it
  * publishes — section label, the trail strictly between root and current, the
- * descriptor's name / id fact / link, and the blurb only on a rung with no entity.
+ * descriptor's name / id fact / link.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { pageAddress } from './pageAddress';
@@ -18,25 +18,23 @@ const ENGINEERING: EntityIdentityDescriptor = {
 };
 
 describe('pageAddress', () => {
-  it('names the section from TAB_DEFS and states a list rung by its blurb', () => {
-    expect(pageAddress({ tabId: 'apps', subtitle: 'Browse the inventory' })).toEqual({
+  it('names the section from TAB_DEFS and states a list rung by the section alone', () => {
+    expect(pageAddress({ tabId: 'apps' })).toEqual({
       tabId: 'apps',
       section: 'Apps',
       trail: [],
       name: undefined,
       id: undefined,
       link: undefined,
-      blurb: 'Browse the inventory',
       onUp: undefined,
     });
   });
 
-  it('takes name, id fact and link from the descriptor and drops the blurb', () => {
+  it('takes name, id fact and link from the descriptor', () => {
     const onBack = vi.fn();
     const address = pageAddress({
       tabId: 'groups',
       descriptor: ENGINEERING,
-      subtitle: 'ignored',
       onBack,
     });
 
@@ -47,7 +45,6 @@ describe('pageAddress', () => {
       link: { type: 'group', id: '00gFAKE1' },
       onUp: onBack,
     });
-    expect(address?.blurb).toBeUndefined();
   });
 
   it('omits the id when the descriptor carries no id fact', () => {
@@ -132,7 +129,7 @@ describe('pageAddress place', () => {
   });
 
   it('has no place and no restore for a tab with no view stack', () => {
-    const address = pageAddress({ tabId: 'apps', subtitle: 'Browse the inventory' });
+    const address = pageAddress({ tabId: 'apps' });
 
     expect(address?.place).toBeUndefined();
     expect(address?.restore).toBeUndefined();

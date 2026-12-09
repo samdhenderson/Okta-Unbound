@@ -103,7 +103,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'What the Users tab’s single `PageHeader` says on each rung of its view stack: **search** states the section’s blurb, **detail** the `userIdentity` facts, **compare** a one-line description, because the subject there is two users, and **report** the report’s name and what it covers, because the subject there is the org. The name itself is in the panel’s address bar; here it is a visually hidden `<h1>`.\n\n' +
+          'What the Users tab’s single `PageHeader` says on each rung of its view stack: **search** states nothing beyond the section, **detail** the `userIdentity` facts, **compare** the user compared from (`Name vs …`), because the subject there is two users, and **report** nothing beyond its title, because the subject there is the org. The name itself is in the panel’s address bar; here it is a visually hidden `<h1>`.\n\n' +
           'An unloaded count is absent, not `0` — `appCount: undefined` drops the metric entirely, and the group count does the same while memberships load. The header never falls back to the entity detected on the live Okta tab; that is the mark’s subject.',
       },
     },
@@ -222,7 +222,7 @@ export const CompareRung: Story = {
 
 /**
  * The report rung: the subject is the org, so there are no facts — the title names the
- * report and the blurb what it covers. The user still loaded behind the search is not
+ * report and no subtitle follows. The user still loaded behind the search is not
  * this rung's subject and is never described here.
  */
 export const ReportRung: Story = {
