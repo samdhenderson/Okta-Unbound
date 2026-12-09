@@ -7,9 +7,9 @@
  * - The third per-entity builder, beside `groupIdentity` and `userIdentity`. Being pure,
  *   the status word choice, the pluralisation and the omission rules are testable without
  *   rendering.
- * - The status is always a labelled `Status` fact, in the panel's one word for it (Active,
- *   Inactive, Broken), taken from {@link shared/ruleUtils.ruleStatusBadge} so the header
- *   and the row badge cannot disagree. `ACTIVE` is `success`, an inactive rule is
+ * - The status always leads, in the panel's one word for it (Active, Inactive, Broken),
+ *   taken from {@link shared/ruleUtils.ruleStatusBadge} so the header and the row badge
+ *   cannot disagree. `ACTIVE` is `success`, an inactive rule is
  *   `warning`, and `INVALID` takes the shared `danger` treatment.
  * - The status is a switch rather than an `isInactive = status !== 'ACTIVE'` flag: that
  *   flag gave a rule Okta can no longer evaluate the inactive word, asserting a decision no
@@ -22,65 +22,44 @@
  */
 import type { FormattedRule } from '../../../shared/types';
 import { ruleStatusBadge } from '../../../shared/ruleUtils';
-import type {
-  EntityIdentityDescriptor,
-  IdentityFact,
-  IdentityRow,
+import {
+  summaryCount,
+  type EntityIdentityDescriptor,
+  type SummaryCount,
+  type SummaryMark,
 } from '../shared/identityDescriptor';
-import { getRelativeTime } from '../../../shared/utils/dateFormat';
+
+/** What a Broken rule's notice says: Okta's own account of `INVALID`. */
+const BROKEN_NOTICE = 'Okta can no longer evaluate this rule, so it places nobody.';
 
 /**
- * The `Status` fact for a rule.
+ * The status mark for a rule.
  *
  * Exhaustive over the status union on purpose: a fourth Okta status becomes a
  * compile error here rather than inheriting a ternary's default arm.
  *
  * @param status - The rule's status exactly as Okta reported it.
- * @returns The labelled status fact for the identity row.
+ * @returns The lead's mark.
  */
-function statusFact(status: FormattedRule['status']): Extract<IdentityFact, { kind: 'status' }> {
+function statusMark(status: FormattedRule['status']): SummaryMark {
+  // One source for every word, shared with RuleCard's mark.
+  const { text } = ruleStatusBadge(status);
   switch (status) {
-    // One source for every word, shared with RuleCard's mark.
     case 'ACTIVE':
-      return {
-        kind: 'status',
-        label: 'Status',
-        variant: 'success',
-        text: ruleStatusBadge(status).text,
-      };
+      return { tone: 'success', text };
     case 'INACTIVE':
-      return {
-        kind: 'status',
-        label: 'Status',
-        variant: 'warning',
-        text: ruleStatusBadge(status).text,
-      };
-    case 'INVALID': {
-      const { text, variant } = ruleStatusBadge('INVALID');
-      return { kind: 'status', label: 'Status', variant, text };
-    }
+      return { tone: 'warning', text };
+    case 'INVALID':
+      return { tone: 'danger', text };
   }
 }
-
-/** A counted fact, with its label pluralised to match. */
-const metric = (
-  icon: Extract<IdentityFact, { kind: 'metric' }>['icon'],
-  n: number,
-  singular: string,
-  title?: string,
-): Extract<IdentityFact, { kind: 'metric' }> => ({
-  kind: 'metric',
-  icon,
-  value: n.toLocaleString(),
-  label: n === 1 ? singular : `${singular}s`,
-  title,
-});
 
 /**
  * Build the header identity descriptor for a group rule.
  *
- * Rows are identity, then counts, then timestamps: the same three-row
- * convention the group and user builders use.
+ * The lead is the status; the counts are target groups, the attributes the condition
+ * reads, and conflicts. A Broken rule carries a notice saying it places nobody. Its
+ * timestamps are the body's.
  *
  * Every count is **omitted at zero** rather than shown as `0`: a rule with no
  * target groups is a different object from one that assigns to two, a rule
@@ -88,52 +67,26 @@ const metric = (
  * the state most rules are in most of the time.
  *
  * @param rule - The formatted rule to describe.
- * @returns The descriptor `PageHeader` renders through `EntityIdentity`.
+ * @returns The descriptor `PageHeader` renders through `HeaderSummary`.
  */
 export function ruleIdentity(rule: FormattedRule): EntityIdentityDescriptor {
-  const identityRow: IdentityRow = [
-    statusFact(rule.status),
-    { kind: 'id', value: rule.id, copyLabel: `Copy rule id ${rule.id}` },
-  ];
-
-  const counts: IdentityRow = [];
-  if (rule.groupIds.length > 0) {
-    counts.push(
-      metric('users', rule.groupIds.length, 'target group', 'Groups this rule assigns users to'),
-    );
-  }
+  const counts: SummaryCount[] = [];
+  if (rule.groupIds.length > 0) counts.push(summaryCount(rule.groupIds.length, 'target group'));
   if (rule.userAttributes.length > 0) {
-    counts.push(
-      metric(
-        'clipboard',
-        rule.userAttributes.length,
-        'attribute',
-        'User profile attributes this rule’s condition reads',
-      ),
-    );
+    counts.push(summaryCount(rule.userAttributes.length, 'attribute read', 'attributes read'));
   }
   if (rule.conflicts && rule.conflicts.length > 0) {
-    counts.push(
-      metric(
-        'alert',
-        rule.conflicts.length,
-        'conflict',
-        'Other rules whose conditions overlap this one',
-      ),
-    );
+    counts.push(summaryCount(rule.conflicts.length, 'conflict'));
   }
-
-  // `getRelativeTime` returns `null` for an absent or unparseable timestamp, so
-  // the null gates the fact, not merely the presence of the field.
-  const timestamps: IdentityRow = [];
-  const updated = getRelativeTime(rule.lastUpdated);
-  if (updated) timestamps.push({ kind: 'text', icon: 'clock', label: 'Updated', text: updated });
-  const created = getRelativeTime(rule.created);
-  if (created) timestamps.push({ kind: 'text', label: 'Created', text: created });
 
   return {
     key: rule.id,
     name: rule.name,
-    rows: [identityRow, counts, timestamps],
+    id: rule.id,
+    summary: {
+      lead: { mark: statusMark(rule.status), traits: [] },
+      counts,
+      notice: rule.status === 'INVALID' ? { tone: 'danger', text: BROKEN_NOTICE } : undefined,
+    },
   };
 }

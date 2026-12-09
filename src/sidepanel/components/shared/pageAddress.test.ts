@@ -1,7 +1,7 @@
 /**
  * Tests for pageAddress: the projection from a header's props to the address it
  * publishes — section label, the trail strictly between root and current, the
- * descriptor's name / id fact / link.
+ * descriptor's name / id / link.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { pageAddress } from './pageAddress';
@@ -10,10 +10,8 @@ import type { EntityIdentityDescriptor } from './identityDescriptor';
 const ENGINEERING: EntityIdentityDescriptor = {
   key: '00gFAKE1',
   name: 'Engineering',
-  rows: [
-    [{ kind: 'metric', icon: 'users', value: '12', label: 'members' }],
-    [{ kind: 'id', value: '00gFAKE1', copyLabel: 'Copy group id' }],
-  ],
+  id: '00gFAKE1',
+  summary: { lead: { traits: [] }, counts: [{ value: '12', label: 'members' }] },
   link: { type: 'group', id: '00gFAKE1' },
 };
 
@@ -30,7 +28,7 @@ describe('pageAddress', () => {
     });
   });
 
-  it('takes name, id fact and link from the descriptor', () => {
+  it('takes name, id and link from the descriptor', () => {
     const onBack = vi.fn();
     const address = pageAddress({
       tabId: 'groups',
@@ -47,10 +45,10 @@ describe('pageAddress', () => {
     });
   });
 
-  it('omits the id when the descriptor carries no id fact', () => {
+  it('omits the id when the descriptor carries none', () => {
     const address = pageAddress({
       tabId: 'rules',
-      descriptor: { key: 'r1', name: 'Rule', rows: [] },
+      descriptor: { key: 'r1', name: 'Rule', summary: { lead: { traits: [] }, counts: [] } },
     });
 
     expect(address?.id).toBeUndefined();

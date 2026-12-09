@@ -236,7 +236,7 @@ const App: React.FC = () => {
           overlay scrollbar, so it is as wide as the panel top and a docked strip
           meets the panel top's edges (docs/page-shell.md). */}
                 {
-                  // `data-intro` reaches the rungs' facts rows (`.intro-reveal`), which
+                  // `data-intro` reaches the rungs' header summaries (`.intro-reveal`), which
                   // fade in at the intro's reveal with the panel top's address.
                   <div
                     className="flex flex-col h-screen overflow-hidden bg-canvas"

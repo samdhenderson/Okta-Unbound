@@ -13,6 +13,7 @@
 
 import type { EntityExport, FilterField } from '../types';
 import { userColumns, exportUserSchema, type ExportUser } from '../columns/userColumns';
+import { userStatusWord } from '../../components/shared/status';
 import {
   USERS_SEARCH_CONTAINS,
   USERS_SEARCH_CREATED_LT,
@@ -62,15 +63,15 @@ export const USER_FILTER_FIELDS: readonly FilterField[] = [
     type: 'enum',
     operators: { eq: USERS_SEARCH_STATUS_EQ },
     values: [
-      { value: 'ACTIVE', label: 'Active' },
-      { value: 'STAGED', label: 'Staged' },
-      { value: 'PROVISIONED', label: 'Pending activation' },
-      { value: 'RECOVERY', label: 'Password reset' },
-      { value: 'PASSWORD_EXPIRED', label: 'Password expired' },
-      { value: 'LOCKED_OUT', label: 'Locked out' },
-      { value: 'SUSPENDED', label: 'Suspended' },
-      { value: 'DEPROVISIONED', label: 'Deactivated' },
-    ],
+      'ACTIVE',
+      'STAGED',
+      'PROVISIONED',
+      'RECOVERY',
+      'PASSWORD_EXPIRED',
+      'LOCKED_OUT',
+      'SUSPENDED',
+      'DEPROVISIONED',
+    ].map((value) => ({ value, label: userStatusWord(value) })),
   },
   profileString('profile.department', 'Department'),
   profileString('profile.title', 'Title'),

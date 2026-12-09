@@ -1,15 +1,15 @@
 /**
  * @module sidepanel/components/shared/PageHeader
- * @description The rung's facts row: the slimmed header under the panel's address bar. It says
- * only what the address does not, which is an entity's facts (counts, status, type, timestamps)
- * from its {@link sidepanel/components/shared/identityDescriptor.EntityIdentityDescriptor}, or a
- * one-line data subtitle (names, counts) on a rung with no entity.
+ * @description The rung's summary: the slimmed header under the panel's address bar. It says
+ * only what the address does not, which is an entity's summary (status, kind, counts, a
+ * notice) from its {@link sidepanel/components/shared/identityDescriptor.EntityIdentityDescriptor},
+ * or a one-line data subtitle (names, counts) on a rung with no entity. Nothing in it truncates.
  *
  * @remarks
  * - It renders no title, badge, back button, breadcrumbs or verbs. Its `title` is a visually
  *   hidden `<h1>`.
  * - A tab using {@link sidepanel/hooks/useViewStack.useViewStack} keeps one header mounted and
- *   swaps its contents as views are pushed and popped. The facts crossfade on a change of
+ *   swaps its contents as views are pushed and popped. The summary crossfades on a change of
  *   entity and swap silently on a refresh.
  * - Given a {@link PageHeaderProps.tabId} and {@link PageHeaderProps.isActive}, it publishes
  *   its rung's address (section, trail, entity name, id and link) to
@@ -25,14 +25,14 @@
  * @see docs/page-shell.md
  */
 import React, { useEffect, useRef, useState } from 'react';
-import EntityIdentity from './EntityIdentity';
+import HeaderSummary from './HeaderSummary';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { usePinFloor } from '../../hooks/usePinFloor';
 import { usePublishedHeight } from '../../hooks/usePublishedHeight';
 import { useStuck } from '../../hooks/useStuck';
 import { usePublishAddress } from '../../contexts/PanelAddressContext';
 import type { TabType } from '../../tabs';
-import type { EntityIdentityDescriptor } from './identityDescriptor';
+import { isSummaryEmpty, type EntityIdentityDescriptor } from './identityDescriptor';
 import { pageAddress, type PageAddressCrumb } from './pageAddress';
 
 /**
@@ -53,12 +53,12 @@ interface PageHeaderProps {
   /**
    * A one-line fact about a rung with no entity, such as the names a comparison holds or a
    * count of what is loaded. Only data the rung holds: a section root states no blurb. Not
-   * rendered when {@link PageHeaderProps.descriptor} is set: an entity is described by its facts.
+   * rendered when {@link PageHeaderProps.descriptor} is set: an entity is described by its summary.
    */
   subtitle?: string;
   /**
-   * The rung's entity, when it describes one. Its `rows` render as the facts row
-   * (the `id` fact excepted, because the address bar carries it), and its `key` drives
+   * The rung's entity, when it describes one. Its `summary` renders through
+   * `HeaderSummary`, and its `key` drives
    * the crossfade: a changed key means a different entity and animates, an
    * unchanged key means the same entity's data refreshed and swaps silently. Its
    * name, id and link are published to the panel's address.
@@ -66,7 +66,7 @@ interface PageHeaderProps {
   descriptor?: EntityIdentityDescriptor;
   /**
    * Pin the header to the top of the scroller as the page scrolls under it,
-   * collapsing its facts so the action strip docks beneath a zero-height band.
+   * collapsing its summary so the action strip docks beneath a zero-height band.
    * Defaults to `false`, which leaves the header scrolling away.
    *
    * Pass the tab's `isActive`, not a bare `true`: a hidden panel is
@@ -97,7 +97,7 @@ interface PageHeaderProps {
   onBack?: () => void;
 }
 
-/** The rung's facts row: what the address bar does not already say. */
+/** The rung's summary: what the address bar does not already say. */
 const PageHeader: React.FC<PageHeaderProps> = ({
   title,
   subtitle,
@@ -115,7 +115,7 @@ const PageHeader: React.FC<PageHeaderProps> = ({
   const sentinelRef = useRef<HTMLDivElement>(null);
 
   const pinned = useStuck(sentinelRef, headerRef, sticky);
-  // Pinning collapses the facts, and the page loses that height. The floor keeps a page
+  // Pinning collapses the summary, and the page loses that height. The floor keeps a page
   // that only just overflows from being shortened back above the pin line — which would
   // un-pin the header, re-expand it, and loop on every wheel tick.
   usePinFloor(sentinelRef, headerRef, {
@@ -125,27 +125,30 @@ const PageHeader: React.FC<PageHeaderProps> = ({
   });
 
   // The action strip parks beneath this header, so it needs the header's current
-  // height — including mid-collapse, which keeps the two flush as the facts shut.
+  // height — including mid-collapse, which keeps the two flush as the summary shuts.
   usePublishedHeight(headerRef, '--header-h', {
     scopeSelector: '[data-header-scope]',
     enabled: sticky,
   });
 
   const identityKey = descriptor?.key;
-  const facts = descriptor ? <EntityIdentity rows={descriptor.rows} layout="facts" /> : undefined;
+  const summary =
+    descriptor && !isSummaryEmpty(descriptor.summary) ? (
+      <HeaderSummary summary={descriptor.summary} />
+    ) : undefined;
 
-  // The outgoing facts have to survive their own fade, so they are held in state
-  // while the incoming ones wait. `latest` reaches the current node from the swap
-  // timer without being an effect dependency — `facts` is a fresh element every
+  // The outgoing summary has to survive its own fade, so it is held in state
+  // while the incoming one waits. `latest` reaches the current node from the swap
+  // timer without being an effect dependency — `summary` is a fresh element every
   // render, so depending on it would re-arm the timer continuously.
-  const latest = useRef(facts);
+  const latest = useRef(summary);
   useEffect(() => {
-    latest.current = facts;
+    latest.current = summary;
   });
 
   const [held, setHeld] = useState<{ key: string | undefined; node: React.ReactNode }>({
     key: identityKey,
-    node: facts,
+    node: summary,
   });
   const [fading, setFading] = useState(false);
 
@@ -175,9 +178,9 @@ const PageHeader: React.FC<PageHeaderProps> = ({
 
   // While fading, the frozen outgoing node stays on screen; otherwise the live one does, so
   // a same-entity data refresh is reflected without waiting on any timer.
-  const shownFacts = fading ? held.node : facts;
-  const regionOpen = Boolean(shownFacts) && !fading && !pinned;
-  const hasRegion = Boolean(facts) || fading;
+  const shownSummary = fading ? held.node : summary;
+  const regionOpen = Boolean(shownSummary) && !fading && !pinned;
+  const hasRegion = Boolean(summary) || fading;
   const blurb = descriptor ? undefined : subtitle;
 
   return (
@@ -196,13 +199,13 @@ const PageHeader: React.FC<PageHeaderProps> = ({
         className={`border-b border-neutral-200 bg-white ${sticky ? 'sticky top-0 z-20' : ''}`}
       >
         {/*
-          `.intro-reveal`: during the first-run intro the facts row waits hidden and
+          `.intro-reveal`: during the first-run intro the summary waits hidden and
           fades in two steps after the panel top's address (`--i: 2`). Inert at rest.
         */}
         <div className="intro-reveal px-(--sp-gutter)" style={{ '--i': 2 } as React.CSSProperties}>
           <h1 className="sr-only">{title}</h1>
           {/*
-            Both the blurb and the facts collapse when the header pins, through the
+            Both the blurb and the summary collapse when the header pins, through the
             `.disclose` grid. `.disclose` needs exactly one child carrying the
             clipping; the padded content is that child's child, which is why its
             padding cannot add height while the region is closed.
@@ -222,7 +225,7 @@ const PageHeader: React.FC<PageHeaderProps> = ({
                     fading ? 'opacity-0 ease-exit' : 'opacity-100 ease-entrance'
                   }`}
                 >
-                  {shownFacts}
+                  {shownSummary}
                 </div>
               </div>
             </div>

@@ -6,19 +6,18 @@
  *
  * @remarks
  * - Pure: a `GroupSummary` in, plain data out, with no JSX and no `oktaOrigin`.
- * - The type is a dot-marked `status` fact labelled `Type`, always. The page header draws facts
- *   and no badge, so there is no louder place to promote it to.
+ * - The type leads the header summary as a dot-marked word (`Okta group`). The header draws no
+ *   badge, so there is no louder place to promote it to.
  *
  * @see docs/page-shell.md
  */
 import type { GroupSummary, GroupType } from '../../../shared/types';
-import type {
-  EntityIdentityDescriptor,
-  IdentityFact,
-  IdentityRow,
+import {
+  summaryCount,
+  type EntityIdentityDescriptor,
+  type SummaryCount,
 } from '../shared/identityDescriptor';
 import type { BadgeVariant } from '../shared/Badge';
-import { formatDateShort, getRelativeTime } from '../../../shared/utils/dateFormat';
 
 /**
  * The panel's one word for each Okta group type: on the row badge, the header
@@ -50,20 +49,6 @@ const TYPE_BADGES: Record<GroupType, { text: string; variant: BadgeVariant }> = 
   BUILT_IN: { text: TYPE_WORDS.BUILT_IN, variant: 'neutral' },
 };
 
-/** A counted fact, with its label pluralised to match. */
-const metric = (
-  icon: Extract<IdentityFact, { kind: 'metric' }>['icon'],
-  n: number,
-  singular: string,
-  title?: string,
-): Extract<IdentityFact, { kind: 'metric' }> => ({
-  kind: 'metric',
-  icon,
-  value: n.toLocaleString(),
-  label: n === 1 ? singular : `${singular}s`,
-  title,
-});
-
 /**
  * How a group's type reads as a status mark.
  *
@@ -77,81 +62,45 @@ export const groupTypeMark = (type: GroupType): { text: string; variant: BadgeVa
 /**
  * Build the header identity descriptor for a group.
  *
- * Rows are identity, then counts, then timestamps. A count Okta has not reported yet is
- * **omitted rather than shown as zero.** `usedInRuleCount` is `undefined` until the rules
- * payload loads, and `ruleCount` reads `0` in that same window, so neither is rendered
- * until it is positive. That is deliberately asymmetric with `memberCount`, where `0 members`
- * is a real answer; the member count is omitted only when it is unread (`null`, no
- * `expand=stats` on the response).
+ * The lead is the type (`Okta group`); the counts are members, then the rules that assign
+ * members here, then the rules whose condition mentions the group. Its timestamps are the
+ * About section's, not the header's.
+ *
+ * A count Okta has not reported yet is **omitted rather than shown as zero.**
+ * `usedInRuleCount` is `undefined` until the rules payload loads, and `ruleCount` reads `0`
+ * in that same window, so neither is stated until it is positive. That is deliberately
+ * asymmetric with `memberCount`, where `0 members` is a real answer; the member count is
+ * omitted only when it is unread (`null`, no `expand=stats` on the response).
  *
  * @param group - The group being browsed.
  * @returns The descriptor the Groups tab spreads onto `PageHeader`.
  *
  * @example
  * ```ts
- * const identity = groupIdentity(group);
- * // rows → [[Type ● Okta · id], [1,284 members · 2 rules],
- * //          [Created 12 Mar 2021 · Profile 4 days ago]]
+ * groupIdentity(group).summary;
+ * // → ● Okta group  |  1,284 members  2 assigning rules
  * ```
  */
 export function groupIdentity(group: GroupSummary): EntityIdentityDescriptor {
   const typeMark = groupTypeMark(group.type);
 
-  const identityRow: IdentityRow = [
-    { kind: 'status', label: 'Type', variant: typeMark.variant, text: typeMark.text },
-    { kind: 'id', value: group.id, copyLabel: 'Copy group id' },
-  ];
-
-  const counts: IdentityRow =
-    group.memberCount === null ? [] : [metric('users', group.memberCount, 'member')];
+  const counts: SummaryCount[] =
+    group.memberCount === null ? [] : [summaryCount(group.memberCount, 'member')];
   if (group.ruleCount > 0) {
-    counts.push(metric('bolt', group.ruleCount, 'rule', 'Rules that assign members here'));
+    counts.push(summaryCount(group.ruleCount, 'assigning rule'));
   }
   if (group.usedInRuleCount !== undefined && group.usedInRuleCount > 0) {
-    counts.push(
-      metric(
-        'link',
-        group.usedInRuleCount,
-        'reference',
-        'Rules whose condition mentions this group',
-      ),
-    );
-  }
-
-  const timestamps: IdentityRow = [];
-  if (group.created) {
-    timestamps.push({
-      kind: 'text',
-      icon: 'clock',
-      label: 'Created',
-      text: formatDateShort(group.created),
-    });
-  }
-  if (group.lastUpdated) {
-    // Relative rather than absolute: the exact timestamp lives in the About
-    // section below, and recency is what is read at a glance. Labelled "Profile"
-    // because that is all `lastUpdated` covers on a group — a rename or a
-    // description edit; the membership chip below answers the other question.
-    const relative = getRelativeTime(group.lastUpdated.toISOString());
-    timestamps.push({
-      kind: 'text',
-      label: 'Profile',
-      text: relative ?? formatDateShort(group.lastUpdated),
-    });
-  }
-  if (group.lastMembershipUpdated) {
-    const relative = getRelativeTime(group.lastMembershipUpdated.toISOString());
-    timestamps.push({
-      kind: 'text',
-      label: 'Membership',
-      text: relative ?? formatDateShort(group.lastMembershipUpdated),
-    });
+    counts.push(summaryCount(group.usedInRuleCount, 'rule reference'));
   }
 
   return {
     key: group.id,
     name: group.name,
-    rows: [identityRow, counts, timestamps],
+    id: group.id,
+    summary: {
+      lead: { mark: { tone: typeMark.variant, text: `${typeMark.text} group` }, traits: [] },
+      counts,
+    },
     link: { type: 'group', id: group.id },
   };
 }

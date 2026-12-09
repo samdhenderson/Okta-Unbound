@@ -48,7 +48,9 @@ The barrel (`components/shared/index.ts`) is the catalog, so check it before wri
 
 - Primitives with a written contract in component-primitives.md: `EntityLink` (reference an entity),
   `RuleExpressionText`, `TextLink`, `WashButton`, `StretchedButton`, `StableWidth`, `Tooltip`, `Menu` + `MenuButton`,
-  `Popover`, `Tabs`, `PageHeader`, `ListRow`.
+  `Popover`, `Tabs`, `PageHeader`, `HeaderSummary`, `ListRow`.
+- `TimestampFacts` states an entity's Okta dates in a rung body (label over date, with how long ago
+  when `recency` is set), since the page header states none; a date Okta did not report is left out.
 - Controls with their own shape: `ChoiceCard` (one of a few exclusive choices, as a card with a radio
   dot), `DisclosureRow` (a chevron and a label that fold a region), `ProportionRow` (a row filled to a
   percentage) and `LegendItem` (a chart legend entry that can toggle). `SpreadBar` draws a distribution,

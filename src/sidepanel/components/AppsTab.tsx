@@ -12,8 +12,8 @@
  *   pushed view is {@link AppDetailView}, as in the Groups tab. The list is hidden, never
  *   unmounted, so its search, filters and selection survive the round trip, and one
  *   `PageHeader` stays mounted and swaps its contents.
- * - The rung's reads are held here ({@link useAppRung}) because the header's facts come from
- *   them: the group and individual-assignment counts and the certificate.
+ * - The rung's reads are held here ({@link useAppRung}) because the header's summary comes from
+ *   them: the group and individual-assignment counts and the certificate notice.
  * - The list panel's checkboxes are backed by the panel-wide basket through
  *   {@link module:sidepanel/selection/useRungSelection}. Select-all replaces the app partition
  *   with the currently filtered apps and reports a refusal (the basket's cap) through this

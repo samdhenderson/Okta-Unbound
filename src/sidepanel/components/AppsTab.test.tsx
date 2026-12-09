@@ -476,8 +476,12 @@ describe("AppsTab's detail rung", () => {
 
     // The empty-group check fires from the snapshot, and the header counts the group.
     expect(await screen.findByText('Sales has no members')).toBeInTheDocument();
-    // The header's facts land after its swap fade.
-    expect(await screen.findByTitle('Groups this app is assigned to')).toHaveTextContent('1');
+    // The header's summary lands after its swap fade.
+    expect(
+      await screen.findByText(
+        (_, el) => el?.tagName === 'LI' && el.textContent?.replace('·', '') === '1 assigned group',
+      ),
+    ).toBeInTheDocument();
     expect(api.listAppGroupAssignments).not.toHaveBeenCalled();
   });
 

@@ -277,7 +277,7 @@
   /*
    * The first-run intro. Its strip's glyphs pop in after a lead that
    * lets the strip open first, one `--stagger-word` apart (the basket strip's step);
-   * at the reveal the address, Refresh and the facts row follow one step apart.
+   * at the reveal the address, Refresh and the header summary follow one step apart.
    */
   --stagger-intro-lead: 120ms; /* the strip's head start over its first glyph */
   --stagger-reveal: 90ms; /* one band of the reveal */
@@ -1378,7 +1378,7 @@
    * clipped by the shrinking strip.
    *
    * `.intro-reveal` is a band that waits hidden until the reveal — the
-   * address, Refresh, a rung's facts row — indexed by `--i` for its step. Only
+   * address, Refresh, a rung's header summary — indexed by `--i` for its step. Only
    * the `reveal` phase carries a transition: the hidden and resting states
    * snap, so an intro that turns out not to play (the flag read "played") or is
    * skipped shows the chrome at once rather than fading it.
@@ -1501,7 +1501,7 @@
    *
    * At full merge the card is gone, so the row padding that held the verbs off
    * its border is holding them off nothing. They travel out to where the page's
-   * other content starts — the list rows below and the header's facts above.
+   * other content starts — the list rows below and the header's summary above.
    *
    * **The travel is derived, never assumed.** `--dock-travel` is how far a
    * row's leading edge moves (negative is outward):

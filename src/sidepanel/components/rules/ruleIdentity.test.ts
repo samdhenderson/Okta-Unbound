@@ -26,8 +26,8 @@ const rule = (over: Partial<FormattedRule> = {}): FormattedRule => ({
   ...over,
 });
 
-/** Flatten the descriptor's rows so a test can ask "is this fact anywhere". */
-const facts = (r: FormattedRule) => ruleIdentity(r).rows.flat();
+/** The rule's header summary. */
+const summaryOf = (r: FormattedRule) => ruleIdentity(r).summary;
 
 describe('ruleIdentity', () => {
   it('names the rule and keys on its id', () => {
@@ -44,54 +44,44 @@ describe('ruleIdentity', () => {
     expect(ruleIdentity(rule()).link).toBeUndefined();
   });
 
-  it('always carries the copyable rule id', () => {
-    expect(facts(rule())).toContainEqual({
-      kind: 'id',
-      value: '0prFAKErule000000001',
-      copyLabel: 'Copy rule id 0prFAKErule000000001',
-    });
+  it('always hands the rule id to the address bar', () => {
+    expect(ruleIdentity(rule()).id).toBe('0prFAKErule000000001');
   });
 });
 
 describe('ruleIdentity status', () => {
-  it('states an active rule as an Active status fact, with no badge', () => {
-    const identity = ruleIdentity(rule({ status: 'ACTIVE' }));
+  it('leads an active rule with an Active mark, and no notice', () => {
+    const summary = summaryOf(rule({ status: 'ACTIVE' }));
 
-    expect(identity.badge).toBeUndefined();
-    expect(identity.rows.flat()).toContainEqual({
-      kind: 'status',
-      label: 'Status',
-      variant: 'success',
-      text: 'Active',
-    });
+    expect(summary.lead).toEqual({ mark: { tone: 'success', text: 'Active' }, traits: [] });
+    expect(summary.notice).toBeUndefined();
   });
 
-  it('states an inactive rule as one Inactive status fact, with no badge', () => {
+  it('leads an inactive rule with one Inactive mark', () => {
     // The counts describe what the rule *would* do; this says whether it is
     // doing it.
-    const identity = ruleIdentity(rule({ status: 'INACTIVE' }));
+    const summary = summaryOf(rule({ status: 'INACTIVE' }));
 
-    expect(identity.badge).toBeUndefined();
-    expect(identity.rows.flat().filter((f) => f.kind === 'status')).toEqual([
-      { kind: 'status', label: 'Status', variant: 'warning', text: 'Inactive' },
-    ]);
+    expect(summary.lead.mark).toEqual({ tone: 'warning', text: 'Inactive' });
+    expect(summary.notice).toBeUndefined();
   });
 
-  it('marks an INVALID rule Broken, never Inactive', () => {
+  it('marks an INVALID rule Broken, never Inactive, and says it places nobody', () => {
     // `isPaused = status !== 'ACTIVE'` gave a rule Okta can no longer evaluate
     // the inactive word, asserting a decision no admin made.
-    const identity = ruleIdentity(rule({ status: 'INVALID' }));
+    const summary = summaryOf(rule({ status: 'INVALID' }));
 
-    expect(identity.badge).toBeUndefined();
-    expect(identity.rows.flat().filter((f) => f.kind === 'status')).toEqual([
-      { kind: 'status', label: 'Status', variant: 'danger', text: 'Broken' },
-    ]);
+    expect(summary.lead.mark).toEqual({ tone: 'danger', text: 'Broken' });
+    expect(summary.notice).toEqual({
+      tone: 'danger',
+      text: 'Okta can no longer evaluate this rule, so it places nobody.',
+    });
   });
 });
 
 describe('ruleIdentity counts', () => {
   it('counts target groups, attributes and conflicts, pluralising each', () => {
-    const identity = ruleIdentity(
+    const { counts } = summaryOf(
       rule({
         groupIds: ['00gFAKE0000000000001'],
         userAttributes: ['user.department', 'user.title'],
@@ -101,12 +91,11 @@ describe('ruleIdentity counts', () => {
         ] as FormattedRule['conflicts'],
       }),
     );
-    const counted = identity.rows.flat().filter((f) => f.kind === 'metric');
 
-    expect(counted).toEqual([
-      expect.objectContaining({ value: '1', label: 'target group' }),
-      expect.objectContaining({ value: '2', label: 'attributes' }),
-      expect.objectContaining({ value: '2', label: 'conflicts' }),
+    expect(counts).toEqual([
+      { value: '1', label: 'target group' },
+      { value: '2', label: 'attributes read' },
+      { value: '2', label: 'conflicts' },
     ]);
   });
 
@@ -116,38 +105,21 @@ describe('ruleIdentity counts', () => {
     "0 conflicts" is the state most rules are in permanently.
   */
   it('omits every count at zero rather than stating it', () => {
-    const counted = facts(rule({ groupIds: [], userAttributes: [], conflicts: [] })).filter(
-      (f) => f.kind === 'metric',
-    );
-
-    expect(counted).toEqual([]);
+    expect(summaryOf(rule({ groupIds: [], userAttributes: [], conflicts: [] })).counts).toEqual([]);
   });
 
   it('omits the conflict count when conflicts were never populated', () => {
-    const counted = facts(rule({ conflicts: undefined })).filter((f) => f.kind === 'metric');
-
-    expect(counted).toEqual([]);
+    expect(summaryOf(rule({ conflicts: undefined })).counts).toEqual([]);
   });
 });
 
 describe('ruleIdentity timestamps', () => {
-  it('states both timestamps relatively', () => {
-    const labels = facts(rule())
-      .filter((f) => f.kind === 'text')
-      .map((f) => (f.kind === 'text' ? f.label : undefined));
-
-    expect(labels).toEqual(['Updated', 'Created']);
-  });
-
   /*
-    The guard that matters: `getRelativeTime` returns `null` for an absent or
-    unparseable date, and a header row reading "Updated null" is worse than no row.
+    Created and Updated moved to the detail view's In Okta section
+    (`RuleDetailView.test.tsx` asserts them there, and that an unparseable date is
+    left out rather than printed).
   */
-  it('omits a timestamp it cannot render rather than printing null', () => {
-    const texts = facts(rule({ created: '', lastUpdated: 'not-a-date' })).filter(
-      (f) => f.kind === 'text',
-    );
-
-    expect(texts).toEqual([]);
+  it('states no timestamps in the header summary', () => {
+    expect(JSON.stringify(summaryOf(rule()))).not.toMatch(/Updated|Created|ago|20\d\d/);
   });
 });

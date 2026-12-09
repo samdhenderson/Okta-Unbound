@@ -6,21 +6,22 @@
  * @remarks
  * - For an existing rule, the header describes that rule exactly as {@link ruleIdentity}
  *   does: status, id and counts. The descriptor is keyed apart from the detail rung, so the
- *   header crossfades on the push. It adds one `Draft` fact saying where the draft lives.
+ *   header crossfades on the push. Its notice says where the draft lives, in place of a
+ *   Broken rule's.
  * - A new rule has no Okta facts to state, so its header names it as new and says only that.
  * - Pure: no JSX, no `oktaOrigin`, and no `link`, because Okta has no per-rule route.
+ *
+ * @see docs/page-shell.md
  */
 import type { FormattedRule } from '../../../../shared/types';
-import type { EntityIdentityDescriptor, IdentityFact } from '../../shared/identityDescriptor';
+import type { EntityIdentityDescriptor, SummaryNotice } from '../../shared/identityDescriptor';
 import { ruleIdentity } from '../ruleIdentity';
 import type { RuleDraftKey } from './useRuleDrafts';
 
-/** Where a draft lives: the one fact the builder adds to a rule's identity. */
-const DRAFT_FACT: IdentityFact = {
-  kind: 'text',
-  label: 'Draft',
-  text: 'Held in this panel only',
-  title: 'Drafts are kept in memory while the panel is open and are never saved to disk',
+/** Where a draft lives: the notice the builder adds to a rule's summary. */
+const DRAFT_NOTICE: SummaryNotice = {
+  tone: 'info',
+  text: 'Draft, held in this panel only and never saved to disk.',
 };
 
 /**
@@ -35,11 +36,17 @@ export function ruleBuilderIdentity(
   draftKey: RuleDraftKey,
 ): EntityIdentityDescriptor {
   if (!rule) {
-    return { key: `builder:${draftKey}`, name: 'New rule', rows: [[DRAFT_FACT]] };
+    return {
+      key: `builder:${draftKey}`,
+      name: 'New rule',
+      summary: { lead: { traits: [] }, counts: [], notice: DRAFT_NOTICE },
+    };
   }
   const base = ruleIdentity(rule);
-  // Identity and counts are the rule's; its timestamps describe the saved rule, not
-  // this draft, so they give way to the draft fact.
-  const [identityRow = [], counts = []] = base.rows;
-  return { ...base, key: `builder:${draftKey}`, rows: [identityRow, counts, [DRAFT_FACT]] };
+  // The lead and counts are the rule's; the notice says where this draft lives.
+  return {
+    ...base,
+    key: `builder:${draftKey}`,
+    summary: { ...base.summary, notice: DRAFT_NOTICE },
+  };
 }

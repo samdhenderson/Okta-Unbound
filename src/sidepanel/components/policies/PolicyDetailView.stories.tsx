@@ -1,7 +1,8 @@
 /**
  * @module sidepanel/components/policies/PolicyDetailView.stories
  * @description Stories for {@link PolicyDetailView}, the policy rung's body: its rules
- * read once the rung is on screen, a failed read, and a hidden tab that reads nothing.
+ * read once the rung is on screen, its About dates, a failed read, and a hidden tab that reads
+ * nothing.
  */
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, within } from 'storybook/test';
@@ -40,7 +41,8 @@ const meta = {
       description: {
         component:
           "The policy rung's body. The tab's header states the policy, so the body " +
-          'opens on its rules, read once while the tab is on screen and cached per policy. ' +
+          'holds its description and dates in About, then its rules, read once while the tab ' +
+          'is on screen and cached per policy. ' +
           'Read-only: the strip holds no verb.',
       },
     },
@@ -74,6 +76,27 @@ export const RulesLoadFailure: Story = {
   },
   play: async ({ canvasElement }) => {
     await expect(await within(canvasElement).findByText(/rules did not load/)).toBeInTheDocument();
+  },
+};
+
+/**
+ * The description and Okta's dates in About: the header states neither, so they live
+ * here, the update with how long ago.
+ */
+export const About: Story = {
+  args: {
+    policy: {
+      ...policy,
+      description: 'Requires two factors for high-risk applications',
+      created: '2025-03-04T00:00:00.000Z',
+      lastUpdated: '2026-01-10T00:00:00.000Z',
+    },
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText('Requires two factors for high-risk applications')).toBeVisible();
+    await expect(canvas.getByText('Created')).toBeVisible();
+    await expect(canvas.getByText(/· .+ ago$/)).toBeVisible();
   },
 };
 

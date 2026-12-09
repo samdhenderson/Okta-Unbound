@@ -55,7 +55,7 @@ the meta line, badge and Undo legible. A strikethrough is not spoken, so the row
 **An entity row (for a user, group, app, rule or policy) has one action: clicking it opens the entity's detail rung (its own detail screen in the tab)**
 (`docs/adr/0024-one-entity-grammar.md`). This holds for the Users, Groups, Apps, Rules and Policies
 lists. The header carries a `StretchedButton` naming the entity, and no entity row expands in place or
-carries a `body`; a fact a peek used to show is a header fact on the rung the click opens.
+carries a `body`; a fact a peek used to show is in the header summary of the rung the click opens.
 `chevron-right` on a row means _go_. A section-scoped control on the row names itself (a group row's
 _Analyze member source_ and _Open in Okta_). Rows that are not entities, such as a staged change or a
 run's result, may use `body`.
@@ -292,25 +292,37 @@ min width).
 
 ## `PageHeader`
 
-`PageHeader` draws the rung's facts row, or, when there is no descriptor, a `subtitle` that states data about the rung (names, counts) and never a static description, and nothing
+`PageHeader` draws the rung's summary, or, when there is no descriptor, a `subtitle` that states data about the rung (names, counts) and never a static description, and nothing
 else: no title, badge, back control, breadcrumbs or verbs. It publishes its rung's address for the panel
 top's (the fixed area above the scroller) `PathLine` to render ([page-shell.md](./page-shell.md)).
 
-`descriptor` is an `EntityIdentityDescriptor` (`shared/identityDescriptor`, plain data for what a header draws) built by a pure per-entity
-function such as `groupIdentity(detailGroup)`. Its `key` (normally the entity's id) drives the facts row:
-a changed key is a different entity and crossfades, and an unchanged key is the same entity refreshed and
+`descriptor` is an `EntityIdentityDescriptor` (`shared/identityDescriptor`) built by a pure per-entity
+function such as `groupIdentity(detailGroup)`. Its `summary` renders through `HeaderSummary`, its `id`
+goes to the path field, and a changed `key` (normally the entity's id) crossfades while an unchanged one
 swaps silently.
 
 - `title` is required and renders as a visually hidden `<h1>`, one per rung.
-- `sticky` pins the header, collapses its facts and publishes `--header-h`. Pass the tab's `isActive`.
+- `sticky` pins the header, collapses its summary and publishes `--header-h`. Pass the tab's `isActive`.
 - `tabId` and `isActive` turn on publishing the address, and only the active tab's header publishes since
   every tab stays mounted. `trail` and `onBack` are published, not rendered.
 
+## `HeaderSummary`
+
+The header's summary of one entity (ADR-0035). **Nothing in it truncates; every part wraps.**
+
+- **lead**: a status dot and word (`Password expired`, `Broken`, `Okta group`), then traits
+  (`SAML 2.0`, `Priority 1`, `Last sign-in 2 days ago`).
+- **counts**: at most four `value label` pairs, each kept whole; the list wraps between them.
+- **notice**: one optional line in its tone, such as a certificate near expiry or a Broken rule.
+- Below 26rem of header the counts stack under the lead; wider, they share its line behind a rule.
+
+Labels say what they count without a tooltip (`assigning rules`, `rule references`). Timestamps are
+never summary facts: a rung states them in its body, with `TimestampFacts` where nothing else does.
+
 **A builder omits a fact it cannot answer instead of emitting a zero.** A group's rule count is absent
 until the rules payload loads, because "0 references" would state as fact something the panel never
-asked. `memberCount` is shown, `0` included, once read, and omitted when `null`. Adding an entity kind is
-one new builder beside that entity (`groupIdentity.ts`, `userIdentity.ts`, `ruleIdentity.ts`) plus a unit
-test, with no edit to anything shared.
+asked. `memberCount` is shown, `0` included, once read, and omitted when `null`. A new entity kind is
+one new builder beside it plus a unit test.
 
 ## `Textarea`
 

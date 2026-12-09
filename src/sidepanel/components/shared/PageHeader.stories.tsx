@@ -7,21 +7,14 @@ import type { EntityIdentityDescriptor } from './identityDescriptor';
 const GROUP: EntityIdentityDescriptor = {
   key: '00gFAKEeng00001',
   name: 'engineering.all',
-  rows: [
-    [
-      { kind: 'status', label: 'Type', variant: 'primary', text: 'Okta group' },
-      { kind: 'id', value: '00gFAKEeng00001', copyLabel: 'Copy group id' },
+  id: '00gFAKEeng00001',
+  summary: {
+    lead: { mark: { tone: 'primary', text: 'Okta group' }, traits: [] },
+    counts: [
+      { value: '1,284', label: 'members' },
+      { value: '2', label: 'assigning rules' },
     ],
-    [
-      { kind: 'metric', icon: 'users', value: '1,284', label: 'members' },
-      { kind: 'metric', icon: 'bolt', value: '2', label: 'rules' },
-    ],
-    [
-      { kind: 'text', icon: 'clock', label: 'Created', text: '12 Mar 2021' },
-      { kind: 'text', label: 'Profile', text: '4 days ago' },
-      { kind: 'text', label: 'Membership', text: '2 years ago' },
-    ],
-  ],
+  },
   link: { type: 'group', id: '00gFAKEeng00001' },
 };
 
@@ -29,18 +22,34 @@ const GROUP: EntityIdentityDescriptor = {
 const LOCKED_USER: EntityIdentityDescriptor = {
   key: '00uFAKEada00001',
   name: 'Ada Lovelace',
-  rows: [
-    [
-      { kind: 'status', label: 'Status', variant: 'danger', text: 'LOCKED_OUT' },
-      { kind: 'id', value: '00uFAKEada00001', copyLabel: 'Copy user id' },
+  id: '00uFAKEada00001',
+  summary: {
+    lead: { mark: { tone: 'danger', text: 'Locked out' }, traits: ['Last sign-in 2 days ago'] },
+    counts: [
+      { value: '42', label: 'groups' },
+      { value: '7', label: 'apps' },
     ],
-    [{ kind: 'metric', icon: 'users', value: '42', label: 'groups' }],
-    [{ kind: 'text', icon: 'clock', label: 'Last login', text: '2 days ago' }],
-  ],
+  },
   link: { type: 'user', id: '00uFAKEada00001' },
 };
 
-/** The rung's facts row — the slimmed header under the panel's address bar. */
+/** An app as `appIdentity` describes it, its certificate close to expiry. */
+const APP: EntityIdentityDescriptor = {
+  key: '0oaFAKEcrm00001',
+  name: 'Acme CRM',
+  id: '0oaFAKEcrm00001',
+  summary: {
+    lead: { mark: { tone: 'success', text: 'Active' }, traits: ['SAML 2.0'] },
+    counts: [
+      { value: '6', label: 'assigned groups' },
+      { value: '1,204', label: 'individual assignments' },
+    ],
+    notice: { tone: 'warning', text: 'Signing certificate expires in 12 days, Fri, Mar 12, 2027' },
+  },
+  link: { type: 'app', id: '0oaFAKEcrm00001', name: 'acme_crm' },
+};
+
+/** The rung's summary — the slimmed header under the panel's address bar. */
 const meta = {
   title: 'Components/Design system/PageHeader',
   component: PageHeader,
@@ -50,8 +59,8 @@ const meta = {
     docs: {
       description: {
         component:
-          'The one header a tab keeps mounted, slimmed to a facts row. The panel’s address bar names the section, the entity and its id and owns the way back up, so this renders no title, badge, back button, breadcrumbs or verbs. An entity rung states its `descriptor` facts as label-over-value cells (the `id` fact goes to the address bar); a rung with no entity states one line of description. The `title` is a visually hidden `<h1>`.\n\n' +
-          'A changed `descriptor.key` crossfades the facts; an unchanged one swaps silently. Sticky, the header pins, collapses, and publishes `--header-h` for the action strip.',
+          'The one header a tab keeps mounted, slimmed to a summary. The panel’s address bar names the section, the entity and its id and owns the way back up, so this renders no title, badge, back button, breadcrumbs or verbs. An entity rung states its `descriptor.summary` through `HeaderSummary` (a lead, counts and a notice that wrap and never truncate); a rung with no entity states one data line. Timestamps are the body’s. The `title` is a visually hidden `<h1>`.\n\n' +
+          'A changed `descriptor.key` crossfades the summary; an unchanged one swaps silently. Sticky, the header pins, collapses, and publishes `--header-h` for the action strip.',
       },
     },
   },
@@ -60,8 +69,8 @@ const meta = {
     subtitle: {
       description: 'A data line for a rung with no entity: names or a count, never a description.',
     },
-    descriptor: { description: 'The entity; its rows render as the facts row.' },
-    sticky: { description: 'Pin under the chrome, collapsing the facts.' },
+    descriptor: { description: 'The entity; its summary renders through `HeaderSummary`.' },
+    sticky: { description: 'Pin under the chrome, collapsing the summary.' },
     tabId: { description: 'The owning tab; with `isActive`, publishes the address.' },
     isActive: { description: 'Whether the owning tab is the visible one.' },
     trail: { description: 'The view stack’s trail, published to the address.' },
@@ -84,25 +93,49 @@ export const SectionRoot: Story = {
   },
 };
 
-/** A group: type, counts and timestamps as cells, with no id — the address bar has it. */
-export const GroupFacts: Story = {
+/** A group: its type, then its counts, with no id — the address bar has it. */
+export const Group: Story = {
   args: { title: GROUP.name, descriptor: GROUP },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('Type')).toBeInTheDocument();
+    await expect(canvas.getByText('Okta group')).toBeInTheDocument();
+    await expect(canvas.getByText('assigning rules')).toBeInTheDocument();
     await expect(canvas.queryByText('00gFAKEeng00001')).toBeNull();
   },
 };
 
-/** A locked-out user: the status fact is set in the danger ink — no badge. */
+/** A locked-out user: the status word is set in the danger ink — no badge. */
 export const UserLockedOut: Story = {
   args: { title: LOCKED_USER.name, descriptor: LOCKED_USER },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText('Locked out')).toBeInTheDocument();
+  },
 };
 
-/** The 360px floor, where the cells wrap onto further lines. */
-export const GroupFactsCompact: Story = {
-  args: { title: GROUP.name, descriptor: GROUP },
+/** An app with its certificate notice, at the default panel width. */
+export const AppWithNotice: Story = {
+  args: { title: APP.name, descriptor: APP },
+  parameters: { viewport: { value: 'sidepanelDefault' } },
+  play: async ({ canvasElement }) => {
+    await expect(
+      within(canvasElement).getByText('Signing certificate expires in 12 days, Fri, Mar 12, 2027'),
+    ).toBeInTheDocument();
+  },
+};
+
+/** The 360px floor: the counts stack under the lead and wrap, whole. */
+export const AppCompact: Story = {
+  args: { title: APP.name, descriptor: APP },
   parameters: { viewport: { value: 'sidepanelCompact' } },
+  play: async ({ canvasElement }) => {
+    await expect(within(canvasElement).getByText('individual assignments')).toBeInTheDocument();
+  },
+};
+
+/** A wide panel: the counts share the lead's line, behind a rule. */
+export const GroupWide: Story = {
+  args: { title: GROUP.name, descriptor: GROUP },
+  parameters: { viewport: { value: 'sidepanelWide' } },
 };
 
 /** No description and no entity: only the hidden heading, so the band takes no height. */

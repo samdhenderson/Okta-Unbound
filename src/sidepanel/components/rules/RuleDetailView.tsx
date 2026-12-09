@@ -6,6 +6,8 @@
  * @remarks
  * - It is a `DetailSection` stack, not tabbed panes: a rule has one condition and three facts
  *   about it, all already in hand.
+ * - **In Okta** holds the rule's created and updated dates, which the header does not state,
+ *   and the way to Okta's rules page.
  * - It fetches nothing on arrival. Everything here is on the `FormattedRule` the list was
  *   rendering, so `RulesTab` pushes the rung straight from a row with no loading state.
  * - Requests happen only when asked for: a user evaluated against the rule, a target-group edit
@@ -14,7 +16,13 @@
  *   runner.
  */
 import React, { useMemo } from 'react';
-import { AlertMessage, DetailSection, Rung, type GroupNameResolver } from '../shared';
+import {
+  AlertMessage,
+  DetailSection,
+  Rung,
+  TimestampFacts,
+  type GroupNameResolver,
+} from '../shared';
 import Icon from '../shared/Icon';
 import RuleActionBar from './RuleActionBar';
 import RuleConditionSection from './RuleConditionSection';
@@ -30,6 +38,7 @@ import { useRuleTargetMove } from './useRuleTargetMove';
 import { useRuleArrival, type RuleArrival } from './useRuleArrival';
 import RuleMovePicker from './RuleMovePicker';
 import type { FormattedRule } from '../../../shared/types';
+import { getRelativeTime } from '../../../shared/utils/dateFormat';
 
 /** Props for {@link RuleDetailView}. */
 export interface RuleDetailViewProps {
@@ -127,6 +136,8 @@ const RuleDetailView: React.FC<RuleDetailViewProps> = ({
   onArrivalSpent,
 }) => {
   const hasConflicts = Boolean(rule.conflicts && rule.conflicts.length > 0);
+  // `getRelativeTime` is null for an absent or unparseable date, as in `TimestampFacts`.
+  const hasDates = Boolean(getRelativeTime(rule.created) ?? getRelativeTime(rule.lastUpdated));
 
   // Per-rule map first, host resolver second. `allGroupNamesMap` is populated
   // only when the rules were fetched with `resolveGroupNames: true` and the
@@ -277,26 +288,36 @@ const RuleDetailView: React.FC<RuleDetailViewProps> = ({
         </DetailSection>
       )}
 
-      {oktaOrigin && (
+      {(hasDates || oktaOrigin) && (
         <DetailSection title="In Okta">
-          {/*
-            A real `<a>`, not an `OpenInOktaLink` and not a strip descriptor.
-            Okta's Admin Console has **no per-rule route**, so the honest target
-            is the org's rules list and the copy says so.
-          */}
-          <a
-            href={`${oktaOrigin}/admin/groups#rules`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="press inline-flex items-center gap-2 rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-sm font-medium text-neutral-900 hover:border-neutral-500 hover:bg-neutral-50"
-          >
-            <span>Open the rules page</span>
-            <Icon type="external-link" size="sm" />
-          </a>
-          <p className="mt-2 text-xs text-neutral-500">
-            Okta has no direct link to a single rule, so this opens the org&rsquo;s rules list.
-            Search it for <span className="font-medium text-neutral-700">{rule.name}</span>.
-          </p>
+          <TimestampFacts
+            facts={[
+              { label: 'Created', date: rule.created },
+              { label: 'Updated', date: rule.lastUpdated, recency: true },
+            ]}
+          />
+          {oktaOrigin && (
+            <div className={hasDates ? 'mt-4' : undefined}>
+              {/*
+                A real `<a>`, not an `OpenInOktaLink` and not a strip descriptor.
+                Okta's Admin Console has **no per-rule route**, so the honest target
+                is the org's rules list and the copy says so.
+              */}
+              <a
+                href={`${oktaOrigin}/admin/groups#rules`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="press inline-flex items-center gap-2 rounded-md border border-neutral-200 bg-white px-3 py-1.5 text-sm font-medium text-neutral-900 hover:border-neutral-500 hover:bg-neutral-50"
+              >
+                <span>Open the rules page</span>
+                <Icon type="external-link" size="sm" />
+              </a>
+              <p className="mt-2 text-xs text-neutral-500">
+                Okta has no direct link to a single rule, so this opens the org&rsquo;s rules list.
+                Search it for <span className="font-medium text-neutral-700">{rule.name}</span>.
+              </p>
+            </div>
+          )}
         </DetailSection>
       )}
 

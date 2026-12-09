@@ -8,8 +8,9 @@ import Assemble from '../../show/Assemble';
 import {
   DetailSection,
   EmptyState,
-  EntityIdentity,
+  HeaderSummary,
   ListCountRow,
+  TimestampFacts,
 } from '../../../sidepanel/components/shared';
 import PolicyRulesList from '../../../sidepanel/components/policies/PolicyRulesList';
 import { policyIdentity } from '../../../sidepanel/components/policies/policyIdentity';
@@ -27,7 +28,7 @@ interface GuidePolicyRungProps {
 }
 
 /**
- * The policy rung as the panel draws it, minus the fetch: the header's facts
+ * The policy rung as the panel draws it, minus the fetch: the header's summary
  * from the same `policyIdentity` builder the tab hands `PageHeader`, then the
  * real rules list in the rung's Rules section. The real `PolicyDetailView`
  * reads its rules through the entity cache, which the frame rule forbids, so
@@ -38,10 +39,18 @@ export const GuidePolicyRung: React.FC<GuidePolicyRungProps> = ({ fixture, casca
   const list = <PolicyRulesList rules={rules} isLoading={false} failure={null} />;
   return (
     <div className="space-y-(--sp-rung)">
-      <EntityIdentity rows={policyIdentity(policy).rows} layout="facts" />
-      {policy.description && (
+      <HeaderSummary summary={policyIdentity(policy).summary} />
+      {(policy.description || policy.created || policy.lastUpdated) && (
         <DetailSection title="About">
-          <p className="text-sm text-neutral-700">{policy.description}</p>
+          {policy.description && (
+            <p className="mb-3 text-sm text-neutral-700">{policy.description}</p>
+          )}
+          <TimestampFacts
+            facts={[
+              { label: 'Created', date: policy.created },
+              { label: 'Updated', date: policy.lastUpdated, recency: true },
+            ]}
+          />
         </DetailSection>
       )}
       <DetailSection
