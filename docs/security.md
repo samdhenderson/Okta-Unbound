@@ -287,7 +287,7 @@ Enforced at the single fetch choke point,
   `*.okta-emea.com`, with no `<all_urls>`, and pins an explicit `content_security_policy`.
   The seven `permissions` each map to a real consumer:
   - `storage`: `chrome.storage.local` (undo history, working set, saved collections,
-    selected tab, two first-run flags), `chrome.storage.session` (the request log, the Rules
+    saved Activity views, selected tab, two first-run flags), `chrome.storage.session` (the request log, the Rules
     tab's state and the rate-limit memo, all memory only) and one install-time
     `chrome.storage.sync` write (`version`, `operationDelay`) that nothing reads.
   - `sidePanel`: `chrome.sidePanel.open`, from the toolbar click and the context menu.
@@ -407,24 +407,28 @@ Enforced at the single fetch choke point,
   capped at 5 per org and expires after 14 days; `pinned` is capped at 20 and does not expire.
 - **Selection basket (memory only, never written to disk).**
   [`selectionStore.ts`](../src/sidepanel/selection/selectionStore.ts) (the users, groups and
-  rules you tick as you browse) is deliberately not persisted. The working set is bounded at twenty rows per org; a basket has no such bound
-  (the driving use case banks around 1,200 display names, usually email addresses), and
-  `chrome.storage` is plaintext with no TTL. A cohort worth keeping is saved deliberately as a
-  named collection. Do not persist the basket without first shrinking that bound.
+  rules you tick as you browse) is deliberately not persisted. The working set is bounded at twenty rows per org; a basket has no such bound, and
+  `chrome.storage` is plaintext with no TTL. A cohort worth keeping is saved as a
+  named collection.
 - **Saved collections.** [`collectionStore.ts`](../src/sidepanel/selection/collectionStore.ts)
-  persists named cohorts in one `chrome.storage.local` key, with the same
-  `{ version, origins }` envelope and untrusted-input `normalizeFile` as `workingSetStore`,
-  scoped by org origin. A row holds a `SelectionKind`, an id and optionally a display name.
-  Names for groups, rules, apps and policies resolve from the org snapshot or one shared
-  list, so none is written. Users are the exception, because the snapshot holds no user rows
-  and each name costs its own request, so the admin decides per save whether to store the
-  name (`Remember display names`). No email, status, profile or member list is stored either
-  way, and the store drops a name from any row that is not a user. The caps are 20
-  collections per org and 2,000 rows per collection (equal to `SELECTION_LIMIT`), enforced in
-  the writer and re-applied on read, and an over-cap save is refused whole. There is no TTL,
-  so the worst case is 40,000 display names in plaintext per org. That is registered as
+  persists named cohorts in one `chrome.storage.local` key, with `workingSetStore`'s
+  `{ version, origins }` envelope and untrusted-input `normalizeFile`, scoped by org origin. A
+  row holds a `SelectionKind`, an id and optionally a display name. Only users can carry a
+  name, because the snapshot holds no user rows and each name costs its own request; the admin
+  decides per save (`Remember display names`). No email, status, profile or member list is
+  stored. The caps are 20 collections per org and 2,000 rows each, enforced in the writer and
+  re-applied on read; an over-cap save is refused whole. There is no TTL, so the worst case is
+  40,000 display names in plaintext per org, registered as
   [risk 1](./security-risks.md#risk-1-data-on-disk-is-not-encrypted) and argued in
   [ADR-0006](./adr/0006-saved-collections.md).
+- **Saved Activity views.** [`savedViewStore.ts`](../src/sidepanel/activity/savedViewStore.ts)
+  keeps saved filters in one `chrome.storage.local` key, `okta_unbound_activity_views`, in the
+  `{ version, origins }` envelope, read only through `select(file, origin)`. A view holds enums, a range preset, entity ids and
+  event type codes that pass `activityScope`'s patterns. Never a name, search text, IP,
+  country, time window or event. Caps: 20 views per org, 25 values per facet side, applied on
+  write and on read; an over-cap save is refused whole. Last-used carries no ids and
+  expires in 30 days; a saved view does not expire. Argued in
+  [ADR-0036](./adr/0036-activity-saved-views-store-enums-and-ids.md).
 - **Activity events and recorded request ids (memory only, session only).** The Activity
   panes ([`activity.md`](./activity.md)) render System Log events, which carry IP addresses,
   approximate geolocation, user agents and session ids. They live in the reading hook's React
@@ -433,10 +437,9 @@ Enforced at the single fetch choke point,
   CSV), and never logged: `activityOperations` logs the scope kind and outcome only and passes
   `logQuery: false`, so the request log records `/api/v1/logs?<withheld>`. The one way event
   content leaves the panel is _Copy event JSON_, which puts one whole event on the clipboard.
-  The other reads the Activity pictures make on request (check-ins, an app's sign-ins and
-  assignee list via `listAppAssignees`, which apps a group grants, the org's refusals and
-  lockouts) are React state only and never cached, and the org report is keyed on the
-  connected tab and origin. `systemLogCapabilities` is a per-origin module map, memory only.
+  The other reads the Activity pictures make on request are React state only and never
+  cached, and the org report is keyed on the
+  connected tab and origin. `systemLogCapabilities` is a memory-only per-origin map.
   The request ids of this panel's own writes live in a module-level `Set` in
   `sidepanel/activity/recordedRequestIds.ts`, capped at 5,000 and gone with the panel. A pivot
   id (transaction or session) is pattern-checked before it goes into a filter.
@@ -444,7 +447,7 @@ Enforced at the single fetch choke point,
   [`rateLimitThreshold.ts`](../src/background/rateLimitThreshold.ts) stores one integer (or
   `null`) per org in `chrome.storage.session` under `rateLimitThreshold:<origin>`: the org's
   warning threshold, learned by one `GET /api/v1/rate-limit-settings/warning-threshold` per
-  org per browser session through the normal scheduler path. A failure is memoised (remembered) too, so a
+  org per browser session through the normal scheduler path. A failure is memoised too, so a
   non-super-admin's 403 costs one request. Session storage dies with the browser, and the key
   holds no tenant data.
 - **Logging discipline.** [`shared/utils/logger.ts`](../src/shared/utils/logger.ts) emits

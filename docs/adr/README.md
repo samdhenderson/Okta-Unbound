@@ -4,7 +4,7 @@ Records of decisions where the **reasoning** has to outlive the rule.
 
 Seventy-four records were deleted on 2026-09-09 and the rules that were still
 live were folded into the specs in `docs/` as plain house rules. Numbering
-restarts at **0001**. The shelf now holds 35 records: 24 Accepted and 11
+restarts at **0001**. The shelf now holds 36 records: 25 Accepted and 11
 Proposed.
 
 | Record                                                               | Status   | Decision                                                                                                                                                                                         |
@@ -44,6 +44,7 @@ Proposed.
 | [0033](0033-the-guide-scrolls-natively.md)                           | Proposed | the user guide scrolls natively; shows and scenes follow the scroll (pinned, scrubbed), and nothing takes a scroll gesture                                                                       |
 | [0034](0034-the-scroll-root-draws-its-own-scrollbar.md)              | Accepted | The panel's scroll root hides its native scrollbar and draws an overlay thumb, so the scroller is as wide as the panel top                                                                       |
 | [0035](0035-the-header-states-a-summary-that-never-truncates.md)     | Accepted | The page header states a per-entity summary (lead, counts, notice) that wraps and never truncates; timestamps live in the rung body                                                              |
+| [0036](0036-activity-saved-views-store-enums-and-ids.md)             | Accepted | Saved Activity views store enums, range presets, entity ids and event type codes, never names, search text, IPs, countries or events; capped per org, scoped by origin                           |
 
 ## What went wrong the first time
 
