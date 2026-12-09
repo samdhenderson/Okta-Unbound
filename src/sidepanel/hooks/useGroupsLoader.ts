@@ -192,7 +192,7 @@ export function useGroupsLoader({
       }
       // One request syncs the whole org, so only the groups hook issues it; the
       // rules hook repaints off the same walk's broadcast. Unforced by default —
-      // "Load All Groups" and the empty-state CTA mean "get me the groups", so
+      // "Load all groups" and the empty-state CTA mean "get me the groups", so
       // the delta and drift modes stay reachable. Only Refresh forces.
       const failure = await syncGroups(force);
       if (failure) {

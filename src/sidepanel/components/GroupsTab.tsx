@@ -253,7 +253,7 @@ const GroupsTab: React.FC<GroupsTabProps> = ({
                 loading={loading}
                 className="shrink-0"
               >
-                Load All Groups
+                Load all groups
               </Button>
             </div>
           )}

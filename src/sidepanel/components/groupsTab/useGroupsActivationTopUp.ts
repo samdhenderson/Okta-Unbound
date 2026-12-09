@@ -22,7 +22,7 @@ interface UseGroupsActivationTopUpOptions {
 // drift interval. Once per activation, a complete snapshot that old asks for the
 // cheapest honest sync — unforced, so `nextSyncMode` picks delta, drift check or
 // nothing. Never while hidden, and never a first load: a list never loaded stays
-// behind "Load All Groups". Silent: the user did not ask for it, so a failure
+// behind "Load all groups". Silent: the user did not ask for it, so a failure
 // raises no banner and clears none. `lastFullWalkAt` does not move on a delta, so this
 // tab's own last top-up also counts as fresh — one top-up per interval, at most.
 export function useGroupsActivationTopUp({

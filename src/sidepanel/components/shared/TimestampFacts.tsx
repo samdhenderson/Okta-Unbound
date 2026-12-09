@@ -42,7 +42,12 @@ const TimestampFacts: React.FC<TimestampFactsProps> = ({ facts }) => {
           <dt className="text-xs font-medium text-neutral-600">{fact.label}</dt>
           <dd className="mt-0.5 text-sm text-neutral-900">
             {formatDateShort(fact.date)}
-            {fact.recency && <span className="text-neutral-500"> · {fact.ago}</span>}
+            {fact.recency && (
+              <span className="text-neutral-600">
+                {' '}
+                <span aria-hidden="true">·</span> {fact.ago}
+              </span>
+            )}
           </dd>
         </div>
       ))}

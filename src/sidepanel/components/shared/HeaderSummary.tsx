@@ -54,6 +54,9 @@ const Sep: React.FC = () => (
   </span>
 );
 
+/** A comma for assistive tech between lead items, which the decorative middots do not give. */
+const Pause: React.FC = () => <span className="sr-only">, </span>;
+
 /** The header's summary of one entity. Renders nothing when it has nothing to say. */
 const HeaderSummary: React.FC<HeaderSummaryProps> = ({ summary }) => {
   if (isSummaryEmpty(summary)) return null;
@@ -78,6 +81,7 @@ const HeaderSummary: React.FC<HeaderSummaryProps> = ({ summary }) => {
                     className={`mr-1.5 inline-block h-2 w-2 rounded-full align-middle ${DOT_BG[lead.mark.tone]}`}
                   />
                   {lead.mark.text}
+                  {lead.traits.length > 0 && <Pause />}
                 </span>
               )}
               {lead.traits.map((trait, index) => (
@@ -85,19 +89,20 @@ const HeaderSummary: React.FC<HeaderSummaryProps> = ({ summary }) => {
                 <span key={index} className={ITEM}>
                   <Sep />
                   {trait}
+                  {index < lead.traits.length - 1 && <Pause />}
                 </span>
               ))}
             </p>
           )}
           {counts.length > 0 && (
-            <ul className="flex flex-wrap @[26rem]:contents">
+            // Explicit roles: `display: contents` can drop list semantics in some engines.
+            <ul role="list" className="flex flex-wrap @[26rem]:contents">
               {counts.map((count, index) => (
                 // Counts are a fixed, builder-authored sequence, so the index is stable.
-                <li key={index} className={`${ITEM} whitespace-nowrap`}>
+                <li key={index} role="listitem" className={`${ITEM} break-words`}>
                   <Sep />
-                  <span className="font-semibold text-neutral-900 tabular-nums">
-                    {count.value}
-                  </span>{' '}
+                  <span className="font-semibold text-neutral-900 tabular-nums">{count.value}</span>
+                  {'\u00a0'}
                   <span className="text-neutral-600">{count.label}</span>
                 </li>
               ))}
@@ -111,6 +116,9 @@ const HeaderSummary: React.FC<HeaderSummaryProps> = ({ summary }) => {
             <span aria-hidden="true" className="flex h-5 shrink-0 items-center">
               <Icon type="alert" size="xs" />
             </span>
+          )}
+          {(notice.tone === 'warning' || notice.tone === 'danger') && (
+            <span className="sr-only">{notice.tone === 'danger' ? 'Problem: ' : 'Warning: '}</span>
           )}
           <span>{notice.text}</span>
         </p>

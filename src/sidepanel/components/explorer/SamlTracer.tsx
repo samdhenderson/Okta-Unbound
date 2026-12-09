@@ -60,7 +60,7 @@ const REFUSAL_COPY: Readonly<Record<SamlDecodeReason, string>> = {
   'too-large': 'That value is larger than any real assertion. Check you pasted the right field.',
   'not-base64':
     'That is not base64. Copy the SAMLResponse form field, not the whole request or the URL around it.',
-  'not-xml': 'That decoded, but not into XML. It may be a different field from the same request.',
+  'not-xml': 'That decoded, but not into XML. Check you copied the SAMLResponse field.',
   'not-saml':
     'That is XML, but not a SAML response or assertion. Check you copied the SAMLResponse field.',
 };

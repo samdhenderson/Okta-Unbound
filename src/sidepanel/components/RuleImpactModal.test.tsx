@@ -92,6 +92,15 @@ describe('RuleImpactModal', () => {
     expect(onConfirmDeactivate).toHaveBeenCalledTimes(1);
   });
 
+  it('deactivate mode says Okta does not document the effect on members; preview does not', () => {
+    const line = 'Okta doesn’t document what deactivating does to existing members.';
+    const { unmount } = render(<RuleImpactModal {...baseProps} mode="deactivate" />);
+    expect(screen.getByText(line)).toBeInTheDocument();
+    unmount();
+    render(<RuleImpactModal {...baseProps} mode="preview" />);
+    expect(screen.queryByText(line)).not.toBeInTheDocument();
+  });
+
   it('disables the deactivate action while the analysis is still loading', () => {
     render(
       <RuleImpactModal

@@ -5,7 +5,7 @@
  * @remarks
  * - Wraps a {@link ScrollableList} of {@link PolicyCard}s, staggered in via `.rise-in-stagger`.
  * - The empty state follows `readState`: not yet read, read and empty, or refused by the admin
- *   role (a `403`). A search that filters everything out shows "No Matching Policies"
+ *   role (a `403`). A search that filters everything out shows "No matching policies"
  *   instead.
  * - The row shape is known ahead of a load, so the loading state is a {@link Skeleton} rather
  *   than the default spinner.
@@ -91,6 +91,7 @@ const noPoliciesState = (readState: PolicyReadState, onLoad: () => void) => {
       <EmptyState
         icon="shield"
         title="No app authentication policies"
+        description="Okta returned none. Reload to read them again."
         actions={[{ label: 'Reload policies', onClick: onLoad, variant: 'primary' }]}
       />
     );
@@ -181,7 +182,7 @@ const PoliciesListPanel: React.FC<PoliciesListPanelProps> = memo(function Polici
           testId="policies-list"
           emptyState={
             hasPolicies ? (
-              <EmptyState icon="search" title="No Matching Policies" />
+              <EmptyState icon="search" title="No matching policies" />
             ) : (
               noPoliciesState(readState, onLoad)
             )

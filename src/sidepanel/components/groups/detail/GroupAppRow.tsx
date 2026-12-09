@@ -77,7 +77,7 @@ const GroupAppRow: React.FC<GroupAppRowProps> = ({ row, expanded, onToggle, okta
               {row.signOnMode && (
                 <div className="flex items-baseline justify-between gap-3 text-xs">
                   <span className="shrink-0 text-neutral-600">Sign-on mode</span>
-                  <span className="min-w-0 truncate font-mono text-neutral-900">
+                  <span className="min-w-0 break-words text-right font-mono text-neutral-900">
                     {row.signOnMode}
                   </span>
                 </div>
@@ -86,7 +86,7 @@ const GroupAppRow: React.FC<GroupAppRowProps> = ({ row, expanded, onToggle, okta
               {row.lastUpdated && (
                 <div className="flex items-baseline justify-between gap-3 text-xs">
                   <span className="shrink-0 text-neutral-600">Last updated</span>
-                  <span className="min-w-0 truncate text-neutral-900">
+                  <span className="min-w-0 break-words text-right text-neutral-900">
                     {formatDate(row.lastUpdated)}
                   </span>
                 </div>

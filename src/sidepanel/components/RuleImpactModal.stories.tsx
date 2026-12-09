@@ -154,6 +154,9 @@ export const DeactivateConfirm: Story = {
   play: async () => {
     const dialog = await within(document.body).findByRole('dialog');
     await expect(dialog).toHaveTextContent(/stops it assigning users/);
+    await expect(dialog).toHaveTextContent(
+      'Okta doesn’t document what deactivating does to existing members.',
+    );
     await expect(dialog).not.toHaveTextContent(/removes nobody|stay put|reactivat/i);
   },
 };

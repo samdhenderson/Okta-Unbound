@@ -479,7 +479,9 @@ describe("AppsTab's detail rung", () => {
     // The header's summary lands after its swap fade.
     expect(
       await screen.findByText(
-        (_, el) => el?.tagName === 'LI' && el.textContent?.replace('·', '') === '1 assigned group',
+        (_, el) =>
+          el?.tagName === 'LI' &&
+          el.textContent?.replace('·', '').replace('\u00a0', ' ') === '1 assigned group',
       ),
     ).toBeInTheDocument();
     expect(api.listAppGroupAssignments).not.toHaveBeenCalled();

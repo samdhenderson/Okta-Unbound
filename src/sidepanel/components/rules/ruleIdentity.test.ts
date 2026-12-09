@@ -66,7 +66,7 @@ describe('ruleIdentity status', () => {
     expect(summary.notice).toBeUndefined();
   });
 
-  it('marks an INVALID rule Broken, never Inactive, and says it places nobody', () => {
+  it('marks an INVALID rule Broken, never Inactive, and states the status', () => {
     // `isPaused = status !== 'ACTIVE'` gave a rule Okta can no longer evaluate
     // the inactive word, asserting a decision no admin made.
     const summary = summaryOf(rule({ status: 'INVALID' }));
@@ -74,7 +74,7 @@ describe('ruleIdentity status', () => {
     expect(summary.lead.mark).toEqual({ tone: 'danger', text: 'Broken' });
     expect(summary.notice).toEqual({
       tone: 'danger',
-      text: 'Okta can no longer evaluate this rule, so it places nobody.',
+      text: 'Okta marks this rule invalid and can no longer evaluate it. It can only be deleted.',
     });
   });
 });
@@ -101,15 +101,19 @@ describe('ruleIdentity counts', () => {
 
   /*
     Each of these zeros means something, and none of them means "unknown" — which is
-    exactly why none is rendered. A rule with no target groups assigns nobody anywhere;
-    "0 conflicts" is the state most rules are in permanently.
+    exactly why attributes and conflicts are not rendered. A rule with no target groups is
+    stated as such; "0 conflicts" is the state most rules are in permanently.
   */
-  it('omits every count at zero rather than stating it', () => {
-    expect(summaryOf(rule({ groupIds: [], userAttributes: [], conflicts: [] })).counts).toEqual([]);
+  it('states zero target groups, and omits the other counts at zero', () => {
+    expect(summaryOf(rule({ groupIds: [], userAttributes: [], conflicts: [] })).counts).toEqual([
+      { value: '0', label: 'target groups' },
+    ]);
   });
 
   it('omits the conflict count when conflicts were never populated', () => {
-    expect(summaryOf(rule({ conflicts: undefined })).counts).toEqual([]);
+    expect(summaryOf(rule({ conflicts: undefined })).counts).toEqual([
+      { value: '0', label: 'target groups' },
+    ]);
   });
 });
 

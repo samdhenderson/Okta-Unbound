@@ -132,7 +132,7 @@ describe('AuthPoliciesTab', () => {
     // No match at all → the "no match" empty state, not the role caveat.
     await user.clear(search);
     await user.type(search, 'zzzz-no-such-policy');
-    expect(await screen.findByText('No Matching Policies')).toBeInTheDocument();
+    expect(await screen.findByText('No matching policies')).toBeInTheDocument();
   });
 
   /*

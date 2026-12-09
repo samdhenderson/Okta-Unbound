@@ -44,7 +44,7 @@ export const WithAction: Story = {
   args: {
     actions: [
       {
-        label: 'Clear Filters',
+        label: 'Clear filters',
         onClick: fn(),
       },
     ],
@@ -55,7 +55,7 @@ export const WithAction: Story = {
 export const WithMultipleActions: Story = {
   args: {
     actions: [
-      { label: 'Clear Filters', onClick: fn() },
+      { label: 'Clear filters', onClick: fn() },
       { label: 'Try Again', onClick: fn(), variant: 'secondary' },
     ],
   },

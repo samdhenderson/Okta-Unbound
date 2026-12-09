@@ -219,7 +219,9 @@ describe('RuleDetailView', () => {
     expect(screen.getByText('In Okta')).toBeInTheDocument();
     expect(screen.getByText('Created')).toBeInTheDocument();
     expect(screen.getByText('Updated')).toBeInTheDocument();
-    expect(screen.getByText(/· .+ ago$/)).toBeInTheDocument();
+    expect(screen.getByText(/ago$/)).toBeInTheDocument();
+    // The separator is decoration, hidden from assistive tech.
+    expect(screen.getByText('·')).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('leaves out a date it cannot read rather than printing null', () => {

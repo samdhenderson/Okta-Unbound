@@ -29,8 +29,9 @@ import {
   type SummaryMark,
 } from '../shared/identityDescriptor';
 
-/** What a Broken rule's notice says: Okta's own account of `INVALID`. */
-const BROKEN_NOTICE = 'Okta can no longer evaluate this rule, so it places nobody.';
+/** What a Broken rule's notice says: Okta's own account of `INVALID` and its enum docs. */
+const BROKEN_NOTICE =
+  'Okta marks this rule invalid and can no longer evaluate it. It can only be deleted.';
 
 /**
  * The status mark for a rule.
@@ -58,20 +59,22 @@ function statusMark(status: FormattedRule['status']): SummaryMark {
  * Build the header identity descriptor for a group rule.
  *
  * The lead is the status; the counts are target groups, the attributes the condition
- * reads, and conflicts. A Broken rule carries a notice saying it places nobody. Its
+ * reads, and conflicts. A Broken rule carries a notice stating Okta's status. Its
  * timestamps are the body's.
  *
- * Every count is **omitted at zero** rather than shown as `0`: a rule with no
- * target groups is a different object from one that assigns to two, a rule
- * reading no `user.*` attribute matches on something else, and "0 conflicts" is
- * the state most rules are in most of the time.
+ * Target groups is always stated, `0 target groups` included: the rule's group list is
+ * always loaded and a rule assigning nobody is worth knowing. Attributes read and
+ * conflicts are **omitted at zero**: a rule reading no `user.*` attribute matches on
+ * something else, and "0 conflicts" is the state most rules are in most of the time.
+ * `conflicts` is `undefined` until the analysis has run, which is also omitted, so an
+ * unknown count is never read as zero.
  *
  * @param rule - The formatted rule to describe.
  * @returns The descriptor `PageHeader` renders through `HeaderSummary`.
  */
 export function ruleIdentity(rule: FormattedRule): EntityIdentityDescriptor {
   const counts: SummaryCount[] = [];
-  if (rule.groupIds.length > 0) counts.push(summaryCount(rule.groupIds.length, 'target group'));
+  counts.push(summaryCount(rule.groupIds.length, 'target group'));
   if (rule.userAttributes.length > 0) {
     counts.push(summaryCount(rule.userAttributes.length, 'attribute read', 'attributes read'));
   }

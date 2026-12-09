@@ -9,7 +9,7 @@
  *   says so.
  * - Deactivate copy states only what Okta documents: the rule stops assigning users, and only an
  *   inactive rule can be edited. Okta does not document what deactivating does to existing
- *   members, so the modal says nothing about it (`docs/claims.md`).
+ *   members, so the modal says exactly that and nothing more about it (`docs/claims.md`).
  * - A failed analysis withholds Deactivate (absent, not disabled) and offers **Retry analysis**.
  */
 import React, { useId, useState } from 'react';
@@ -74,7 +74,10 @@ const TargetGroupRow: React.FC<{
 
   // Long names wrap to two lines rather than truncating to an unreadable stub.
   const name = (
-    <span className="line-clamp-2 break-words text-sm font-medium text-neutral-900">
+    <span
+      className="line-clamp-2 break-words text-sm font-medium text-neutral-900"
+      title={group.groupName}
+    >
       {group.groupName}
     </span>
   );
@@ -130,8 +133,9 @@ const TargetGroupRow: React.FC<{
 
       {/* Share bar: the part of the roster no other rule assigns. */}
       {hasSoleHolds && (
-        <div className="h-1 bg-neutral-100" title={`${sharePct}% of members`}>
+        <div className="h-1 bg-neutral-100 relative" title={`${sharePct}% of members`}>
           <div className="h-full bg-warning" style={{ width: `${sharePct}%` }} />
+          <span className="sr-only">{sharePct}% of members held only by this rule</span>
         </div>
       )}
 
@@ -145,8 +149,10 @@ const TargetGroupRow: React.FC<{
               key={user.id}
               className="px-(--sp-row-x) py-(--sp-row-y) flex items-center justify-between gap-3"
             >
-              <span className="text-sm text-neutral-800 truncate">{userDisplayName(user)}</span>
-              <span className="text-xs text-neutral-400 font-mono truncate">
+              <span className="min-w-0 text-sm text-neutral-800 break-words">
+                {userDisplayName(user)}
+              </span>
+              <span className="min-w-0 text-xs text-neutral-600 font-mono break-all text-right">
                 {user.profile.email || user.profile.login}
               </span>
             </li>
@@ -253,6 +259,11 @@ const RuleImpactModal: React.FC<RuleImpactModalProps> = ({
           <span className="font-semibold text-neutral-900">{ruleName}</span>
           {isDeactivate && ' stops it assigning users. Only inactive rules can be edited.'}
         </p>
+        {isDeactivate && (
+          <p className="text-sm text-neutral-600">
+            Okta doesn’t document what deactivating does to existing members.
+          </p>
+        )}
 
         {status === 'loading' && (
           <div className="py-6">

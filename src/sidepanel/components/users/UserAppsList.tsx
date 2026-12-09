@@ -162,7 +162,7 @@ const UserAppsList: React.FC<UserAppsListProps> = ({
           <AlertMessage
             message={{
               type: 'warning',
-              text: 'This list may be incomplete — the walk of this user’s app assignments did not finish, so it is short by an unknown number of apps. Treat any count or “not assigned” conclusion drawn from it as unavailable rather than as zero.',
+              text: 'This list is incomplete — the walk of this user’s app assignments did not finish, so it is short by an unknown number of apps. Treat any count or “not assigned” conclusion drawn from it as unavailable rather than as zero.',
             }}
           />
         )}

@@ -241,7 +241,7 @@ export const IncompleteWalk: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const alert = canvas.getByRole('alert');
-    await expect(alert).toHaveTextContent(/may be incomplete/i);
+    await expect(alert).toHaveTextContent(/is incomplete/i);
     // No dismiss control — the caveat cannot be cleared away from the list.
     await expect(within(alert).queryByRole('button')).toBeNull();
   },
