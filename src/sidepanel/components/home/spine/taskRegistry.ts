@@ -807,7 +807,7 @@ const TASKS: Readonly<Record<TaskKind, readonly TaskDef[]>> = {
       base: () => ({
         label: 'Draft a sign-in expression',
         detail:
-          'Draft a change, on a readable expression in a policy that states its kind. Nothing is written to Okta.',
+          'On a readable expression in a policy that states its kind. Nothing is written to Okta.',
         action: {
           kind: 'choose',
           chooser: 'policy',

@@ -107,7 +107,7 @@ const SelectionPane: React.FC<SelectionPaneProps> = ({
         <EmptyState
           icon="clipboard-check"
           title="Nothing selected"
-          description="Tick rows on any rung — a group's member list, the Users tab, wherever you're working — and they land here. The running count shows up beside Refresh at the top of the panel."
+          description="Tick rows anywhere and they land here."
         />
       ) : (
         <>

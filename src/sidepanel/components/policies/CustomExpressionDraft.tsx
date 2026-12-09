@@ -87,10 +87,7 @@ const CustomExpressionDraft: React.FC<CustomExpressionDraftProps> = ({
           Reset to the rule’s expression
         </Button>
       </div>
-      <p className="text-xs text-neutral-600">
-        Copying changes nothing in Okta. Paste the expression into the rule’s custom expression in
-        the Admin Console.
-      </p>
+      <p className="text-xs text-neutral-600">Copying changes nothing in Okta.</p>
     </div>
   );
 };

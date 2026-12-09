@@ -169,7 +169,7 @@ const EntityActivityPane: React.FC<EntityActivityPaneProps> = ({
       <EmptyState
         icon="clock"
         title="No Okta tab connected"
-        description={`Open an Okta admin tab to read ${subjectLabel}'s System Log activity.`}
+        description="Open an Okta admin tab to read the System Log."
       />
     );
   }
@@ -193,13 +193,7 @@ const EntityActivityPane: React.FC<EntityActivityPaneProps> = ({
   }
 
   if (state.kind === 'forbidden') {
-    return (
-      <EmptyState
-        icon="lock"
-        title="Your admin role can't read the System Log"
-        description={`Okta refused the read, so ${subjectLabel}'s activity is not shown.`}
-      />
-    );
+    return <EmptyState icon="lock" title="Your admin role can't read the System Log" />;
   }
 
   if (state.kind === 'stopped') {
@@ -209,7 +203,7 @@ const EntityActivityPane: React.FC<EntityActivityPaneProps> = ({
         <EmptyState
           icon="clock"
           title="The read was stopped"
-          description="It was stopped from the activity bar before a page was read, so no activity is shown."
+          description="Stopped from the activity bar before a page was read."
           actions={[{ label: 'Read again', onClick: onRetry, variant: 'secondary' }]}
         />
       </div>
@@ -223,7 +217,6 @@ const EntityActivityPane: React.FC<EntityActivityPaneProps> = ({
         <EmptyState
           icon="alert"
           title="The System Log could not be read"
-          description="Okta did not answer the read, so no activity is shown."
           actions={[{ label: 'Try again', onClick: onRetry, variant: 'secondary' }]}
         />
       </div>

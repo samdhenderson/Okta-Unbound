@@ -26,8 +26,8 @@ interface EmptyStateProps {
   icon: IconType;
   /** Bold headline. */
   title: string;
-  /** Supporting explanatory copy. */
-  description: string;
+  /** Supporting copy. Omit it when the title says everything. */
+  description?: string;
   /** Optional action buttons (rendered only when non-empty). */
   actions?: EmptyStateAction[];
   className?: string;
@@ -62,13 +62,13 @@ const EmptyState: React.FC<EmptyStateProps> = ({
       </div>
 
       <h3
-        className="text-xl font-semibold text-neutral-900 mb-2"
+        className={`text-xl font-semibold text-neutral-900 ${description ? 'mb-2' : 'mb-6'}`}
         style={{ fontFamily: 'var(--font-heading)' }}
       >
         {title}
       </h3>
 
-      <p className="text-neutral-600 max-w-md mx-auto mb-6">{description}</p>
+      {description && <p className="text-neutral-600 max-w-md mx-auto mb-6">{description}</p>}
 
       {actions && actions.length > 0 && (
         <div className="flex gap-3 justify-center">

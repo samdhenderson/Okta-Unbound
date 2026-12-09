@@ -114,7 +114,7 @@ describe('tasksFor with no subject', () => {
         ['View policy expressions', 'A sign-on policy’s rules as sentences.'],
         [
           'Draft a sign-in expression',
-          'Draft a change, on a readable expression in a policy that states its kind. Nothing is written to Okta.',
+          'On a readable expression in a policy that states its kind. Nothing is written to Okta.',
         ],
       ],
     };

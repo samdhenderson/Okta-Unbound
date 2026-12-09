@@ -97,10 +97,7 @@ const CompareGroupModal: React.FC<CompareGroupModalProps> = ({
     }
   >
     <div className="space-y-3">
-      <p className="text-sm text-neutral-600">
-        Reports who is in both groups, who is unique to each, and how far they overlap. Reading each
-        roster costs one pass per group.
-      </p>
+      <p className="text-sm text-neutral-600">Costs one roster pass per group.</p>
 
       <SearchDropdown
         label={`Compare ${group.name} with`}

@@ -106,7 +106,7 @@ const renderApp = () =>
     </ProgressProvider>,
   );
 
-const invite = () => screen.queryByText(/^Home lists what the panel can do in your Okta org/);
+const invite = () => screen.queryByText(/^The user guide walks through every section/);
 
 /** Every `chrome.storage.local.set` call that wrote `key`. */
 const writesOf = (key: string) => storageSet.mock.calls.filter(([value]) => value?.[key] === true);
@@ -131,7 +131,7 @@ describe('App first run', () => {
     renderApp();
 
     expect(
-      await screen.findByText(/^Home lists what the panel can do in your Okta org/),
+      await screen.findByText(/^The user guide walks through every section/),
     ).toBeInTheDocument();
     await uev.click(screen.getByRole('button', { name: 'Dismiss' }));
 

@@ -141,7 +141,7 @@ const AttributeSpreadSection: React.FC<AttributeSpreadSectionProps> = ({
   return (
     <DetailSection
       title="Attribute spread"
-      description="How each profile attribute is populated across this group's members. Flagged first: drift, a hidden long tail, or a rule that depends on it."
+      description="Flagged first: drift, a hidden long tail, or a rule that depends on it."
       collapsible={collapsible}
       defaultOpen={defaultOpen}
       itemCount={ranked.length > 0 ? ranked.length : undefined}

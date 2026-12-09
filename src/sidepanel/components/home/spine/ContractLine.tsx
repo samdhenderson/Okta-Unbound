@@ -30,16 +30,13 @@ export interface ContractLineProps {
 }
 
 /** The sentence while an Okta tab is open. */
-const CONTRACT_CONNECTED =
-  'Each task leads to the page or check that answers it. Nothing changes in Okta until you confirm there.';
+const CONTRACT_CONNECTED = 'Nothing changes in Okta until you confirm there.';
 
 /** The sentence with no Okta tab, when the rows are plain text. */
-const CONTRACT_NO_TAB =
-  'Each task leads to the page or check that answers it, once an Okta admin page is open in this window.';
+const CONTRACT_NO_TAB = 'Tasks work once an Okta admin page is open in this window.';
 
 /** The sentence with an Okta tab the panel cannot use, when the rows are plain text. */
-const CONTRACT_UNREACHABLE =
-  'Each task leads to the page or check that answers it, once the panel can reach your Okta session.';
+const CONTRACT_UNREACHABLE = 'Tasks work once the panel can reach your Okta session.';
 
 const SENTENCE: Readonly<Record<ContractState, string>> = {
   live: CONTRACT_CONNECTED,

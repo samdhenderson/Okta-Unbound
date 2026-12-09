@@ -332,7 +332,7 @@ export function editRuleConditionVerb(
         host.settled({ saved: false, stale: true, leftPaused: false, ruleId: draft.ruleId });
         return refusal(
           'changed-since',
-          'This rule changed in Okta after this view loaded it, so nothing will be overwritten. Close this to see the rule as it is now.',
+          'This rule changed in Okta after this view loaded it, so nothing will be overwritten.',
           conditionDriftLines(now, expected, names),
         );
       }

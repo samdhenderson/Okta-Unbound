@@ -56,7 +56,7 @@ import { anchorFindings } from './sentence/lintAnchors';
 
 /** Props for {@link ConditionEditor}. */
 export interface ConditionEditorProps {
-  /** The section's description: what the condition is, and why Save is withheld when it is. */
+  /** Why Save is withheld, when it is; empty otherwise. */
   description: string;
   /** The editor mode and its hand-offs. */
   mode: ConditionMode;
@@ -194,7 +194,7 @@ const ConditionEditor: React.FC<ConditionEditorProps> = ({
             ariaLabel="Condition editor mode"
           />
         </div>
-        <p className="mt-2 mb-3 text-xs text-neutral-600">{description}</p>
+        {description && <p className="mt-2 mb-3 text-xs text-neutral-600">{description}</p>}
         {visual ? (
           <SentenceEditor
             doc={doc}

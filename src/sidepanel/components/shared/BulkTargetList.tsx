@@ -115,9 +115,8 @@ const Quote: React.FC<{ list: BulkTargetListState }> = ({ list }) => {
       </p>
       {list.unsendable > 0 && (
         <p>
-          {pluralize(list.unsendable, { one: 'entry', other: 'entries' })} cannot be looked up as
-          typed — a space, a quote or another character no login carries — and will be flagged, not
-          sent.
+          {pluralize(list.unsendable, { one: 'entry', other: 'entries' })} contain a character no
+          login carries (a space or a quote, for example) and will be flagged, not sent.
         </p>
       )}
     </div>
@@ -230,7 +229,7 @@ const BulkTargetList: React.FC<BulkTargetListProps> = ({ list }) => {
       />
       <ChipGroup
         heading="Okta did not answer"
-        note="This says nothing about whether the user exists. Edit the list and look up again."
+        note="Says nothing about whether the user exists. Look up again."
         items={of('failed')}
         chip={(e, i) => removable(e, i, 'danger')}
       />

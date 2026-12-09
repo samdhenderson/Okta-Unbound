@@ -260,7 +260,6 @@ const GroupsListPanel: React.FC<GroupsListPanelProps> = ({
               <EmptyState
                 icon="users"
                 title={`No groups found matching "${liveSearchQuery}"`}
-                description="Try a different search term or load all groups for advanced filtering"
                 actions={[
                   { label: 'Load All Groups', onClick: onLoadAllGroups, variant: 'primary' },
                 ]}
@@ -269,7 +268,6 @@ const GroupsListPanel: React.FC<GroupsListPanelProps> = ({
               <EmptyState
                 icon="users"
                 title="No groups match your filters"
-                description="Try adjusting your search or filter criteria"
                 actions={
                   activeFilterCount > 0
                     ? [{ label: 'Clear Filters', onClick: onClearFilters, variant: 'secondary' }]

@@ -79,11 +79,7 @@ const AppAccessPane: React.FC<AppAccessPaneProps> = ({
 
   if (state.kind === 'refused') {
     return (
-      <EmptyState
-        icon="lock"
-        title="Your admin role can't read this app's group assignments"
-        description={`Okta refused the read, so the groups that give people ${appLabel} are not shown.`}
-      />
+      <EmptyState icon="lock" title="Your admin role can't read this app's group assignments" />
     );
   }
 
@@ -92,7 +88,6 @@ const AppAccessPane: React.FC<AppAccessPaneProps> = ({
       <EmptyState
         icon="alert"
         title="The group assignments could not be read"
-        description={`Okta did not answer the read of ${appLabel}'s group assignments, so nothing is shown.`}
         actions={onRetry ? [{ label: 'Try again', onClick: onRetry, variant: 'secondary' }] : []}
       />
     );

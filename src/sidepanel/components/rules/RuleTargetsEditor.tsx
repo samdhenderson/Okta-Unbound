@@ -121,8 +121,8 @@ const RuleTargetsEditor: React.FC<RuleTargetsEditorProps> = ({
   const description =
     rule.groupIds.length > 0
       ? missingTargetCount > 0
-        ? `Everyone the condition matches is added to each of these. ${missingTargetCount === 1 ? 'One target no longer exists' : `${missingTargetCount} targets no longer exist`}, so that part of the rule does nothing.`
-        : 'Everyone the condition matches is added to each of these.'
+        ? `${missingTargetCount === 1 ? 'One target no longer exists' : `${missingTargetCount} targets no longer exist`}, so that part of the rule does nothing.`
+        : undefined
       : undefined;
 
   const action = editing ? (
@@ -153,8 +153,7 @@ const RuleTargetsEditor: React.FC<RuleTargetsEditorProps> = ({
       */}
       {!editing && rule.groupIds.length === 0 && (
         <p className="text-sm text-neutral-500">
-          This rule assigns to no groups, so it adds nobody anywhere. Its condition is evaluated and
-          the result is discarded.
+          This rule assigns to no groups, so it adds nobody.
         </p>
       )}
 
@@ -166,7 +165,6 @@ const RuleTargetsEditor: React.FC<RuleTargetsEditorProps> = ({
                 <p className="text-sm font-semibold text-neutral-900">
                   {pluralize(keptCount, 'unchanged group')}
                 </p>
-                <p className="text-xs text-neutral-600">Kept as they are</p>
               </ListRow>
             )}
             {edit.rows

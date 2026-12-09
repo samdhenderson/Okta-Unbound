@@ -74,7 +74,6 @@ export const RefusedState: React.FC = () => (
   <EmptyState
     icon="shield"
     title="Policies are not readable by this admin role"
-    description="Okta refused the read. An admin role with policy read access can list app authentication policies; this one cannot, so the panel has nothing to show."
     actions={[{ label: 'Check again', onClick: noop, variant: 'secondary' }]}
   />
 );

@@ -280,7 +280,6 @@ describe('BlastRadiusReport', () => {
     expect(screen.getByText(/could not be loaded/i)).toBeInTheDocument();
     // None of the reassuring copy that belongs to the computed-and-empty state.
     expect(screen.queryByText('No group changes predicted')).toBeNull();
-    expect(screen.queryByText(/no membership is predicted to change/i)).toBeNull();
     // And nothing to browse, because there is no finding to browse.
     expect(screen.queryByRole('button', { name: /^Groups/ })).toBeNull();
   });

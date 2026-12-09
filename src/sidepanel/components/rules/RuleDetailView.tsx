@@ -255,10 +255,7 @@ const RuleDetailView: React.FC<RuleDetailViewProps> = ({
       />
 
       {hasConflicts && (
-        <DetailSection
-          title="Conflicts"
-          description="Other loaded rules whose conditions overlap this one."
-        >
+        <DetailSection title="Conflicts">
           <div className="space-y-2">
             {rule.conflicts!.map((conflict, idx) => (
               <div

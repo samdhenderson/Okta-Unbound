@@ -124,3 +124,8 @@ export const SecondaryAction: Story = {
     ],
   },
 };
+
+/** Title only, for a view whose headline says everything. */
+export const TitleOnly: Story = {
+  args: { icon: 'user', title: 'No users in this group', description: undefined },
+};

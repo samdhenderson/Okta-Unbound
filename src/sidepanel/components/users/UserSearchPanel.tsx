@@ -143,7 +143,7 @@ const UserSearchPanel: React.FC<UserSearchPanelProps> = ({
           <EmptyState
             icon="user"
             title="User Membership Tracing"
-            description="Search for users to analyze their group memberships and understand why they're in specific groups"
+            description="Find users to trace why they're in each group."
           />
         )}
     </Rung>

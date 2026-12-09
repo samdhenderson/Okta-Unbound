@@ -135,12 +135,8 @@ describe('CurrentGroupRuleRelations', () => {
   it('states both empty facts distinctly when no rule relates to the group', () => {
     renderPanel({ rules: [rule({ id: 'r-unrelated', name: 'Unrelated Rule' })] });
 
-    expect(
-      screen.getByText(/No loaded rule assigns users to this group\. Members are added manually/),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText(/No loaded rule references this group by ID in its condition\./),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/No loaded rule assigns users to this group\./)).toBeInTheDocument();
+    expect(screen.getByText(/No loaded rule references this group by ID\./)).toBeInTheDocument();
     expect(screen.queryByText('Unrelated Rule')).not.toBeInTheDocument();
     // No bare counts on either heading when a list is empty.
     expect(screen.getByRole('heading', { name: 'Assigns members into this group' })).toBeVisible();
@@ -155,7 +151,7 @@ describe('CurrentGroupRuleRelations', () => {
     // The 5 name-based membership functions are not detected — the copy must say so.
     expect(within(listUnder(REFERENCES)).getByText(/isMemberOfGroupName/)).toBeInTheDocument();
     expect(
-      within(listUnder(REFERENCES)).getByText(/Only references by group ID are detected/),
+      within(listUnder(REFERENCES)).getByText(/Name-based references.*are not listed/),
     ).toBeInTheDocument();
   });
 

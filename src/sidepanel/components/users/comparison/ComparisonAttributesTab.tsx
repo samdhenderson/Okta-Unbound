@@ -197,8 +197,8 @@ const ComparisonAttributesTab: React.FC<ComparisonAttributesTabProps> = ({
             title={listed.length === 0 ? 'No attributes to compare' : 'No attributes match'}
             description={
               listed.length === 0
-                ? 'Neither user has any profile attributes this org defines.'
-                : 'No attribute matches this filter. Try another term, or switch to All.'
+                ? 'Neither user has any defined profile attributes.'
+                : 'Try another term, or switch to All.'
             }
           />
         ) : (

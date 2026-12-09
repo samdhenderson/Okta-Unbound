@@ -271,7 +271,7 @@ const GroupMembersSection: React.FC<GroupMembersSectionProps> = ({
           onRetry={onAnalyze}
         />
       ) : !members || members.length === 0 ? (
-        <EmptyState icon="users" title="No members" description="This group's roster is empty." />
+        <EmptyState icon="users" title="No members" />
       ) : (
         <MemberExplorer
           members={members}

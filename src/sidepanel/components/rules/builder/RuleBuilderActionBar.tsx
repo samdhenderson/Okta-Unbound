@@ -14,7 +14,7 @@
  *   it is new), so the strip has at most one `primary`. With neither offered it has none, and Copy
  *   stays `secondary` rather than being promoted into the slot.
  * - **Save & activate** and **Create & activate** are in the tier. Activation adds everyone who
- *   matches and deactivating again removes no one, so there is no symmetric undo. Their confirm
+ *   matches. Their confirm
  *   (the verb's own preflight) states that the rule is turned on.
  * - **Copy expression** (object: the text) writes nothing. It is in the row, `secondary`, and
  *   omitted while there is no text to copy.
@@ -138,7 +138,7 @@ const RuleBuilderActionBar: React.FC<RuleBuilderActionBarProps> = ({
             label: 'Undo edit',
             variant: 'secondary',
             onClick: onUndo,
-            title: 'Step the condition back one edit. Redo edit brings it back.',
+            title: 'Step the condition back one edit.',
           } satisfies ActionDescriptor,
         ]
       : []),
@@ -149,7 +149,7 @@ const RuleBuilderActionBar: React.FC<RuleBuilderActionBarProps> = ({
             label: 'Redo edit',
             variant: 'secondary',
             onClick: onRedo,
-            title: 'Bring back the edit Undo edit stepped over.',
+            title: 'Reapply the edit Undo edit stepped over.',
           } satisfies ActionDescriptor,
         ]
       : []),
@@ -161,8 +161,7 @@ const RuleBuilderActionBar: React.FC<RuleBuilderActionBarProps> = ({
             icon: 'bolt',
             priority: 'tier',
             onClick: onSaveAndActivate,
-            title:
-              'Save, then turn the rule on. Turning it on adds everyone who matches; deactivating it again removes no one.',
+            title: 'Save, then turn the rule on. Turning it on adds everyone who matches.',
           } satisfies ActionDescriptor,
         ]
       : []),
@@ -174,8 +173,7 @@ const RuleBuilderActionBar: React.FC<RuleBuilderActionBarProps> = ({
             icon: 'bolt',
             priority: 'tier',
             onClick: onCreateAndActivate,
-            title:
-              'Create the rule and turn it on. Turning it on adds everyone who matches; deactivating it again removes no one.',
+            title: 'Create the rule and turn it on. Turning it on adds everyone who matches.',
           } satisfies ActionDescriptor,
         ]
       : []),

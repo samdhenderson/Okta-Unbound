@@ -151,7 +151,7 @@ const ActivityControls: React.FC<ActivityControlsProps> = ({
               </FilterPill>
             ))}
           </div>
-          <p className="text-xs text-neutral-600">{`Choosing a kind reads again, asking Okta for that kind alone. ${READ_COST}`}</p>
+          <p className="text-xs text-neutral-600">{`Choosing a kind reads again. ${READ_COST}`}</p>
           <div
             role="group"
             aria-label="Filter by who acted"

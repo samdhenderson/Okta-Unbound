@@ -81,7 +81,6 @@ const noPoliciesState = (readState: PolicyReadState, onLoad: () => void) => {
       <EmptyState
         icon="shield"
         title="Policies are not readable by this admin role"
-        description="Okta refused the read. An admin role with policy read access can list app authentication policies; this one cannot, so the panel has nothing to show."
         actions={[{ label: 'Check again', onClick: onLoad, variant: 'secondary' }]}
       />
     );
@@ -92,7 +91,6 @@ const noPoliciesState = (readState: PolicyReadState, onLoad: () => void) => {
       <EmptyState
         icon="shield"
         title="No app authentication policies"
-        description="Okta reports this org has no app authentication policies."
         actions={[{ label: 'Reload policies', onClick: onLoad, variant: 'primary' }]}
       />
     );
@@ -103,7 +101,6 @@ const noPoliciesState = (readState: PolicyReadState, onLoad: () => void) => {
     <EmptyState
       icon="shield"
       title="App authentication policies not loaded"
-      description="Nothing has been read from Okta yet."
       actions={[{ label: 'Load policies', onClick: onLoad, variant: 'primary' }]}
     />
   );
@@ -184,11 +181,7 @@ const PoliciesListPanel: React.FC<PoliciesListPanelProps> = memo(function Polici
           testId="policies-list"
           emptyState={
             hasPolicies ? (
-              <EmptyState
-                icon="search"
-                title="No Matching Policies"
-                description="No auth policies match your search."
-              />
+              <EmptyState icon="search" title="No Matching Policies" />
             ) : (
               noPoliciesState(readState, onLoad)
             )
