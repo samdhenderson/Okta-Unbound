@@ -1,5 +1,7 @@
 # System Log data shapes for the Activity redesign
 
+_This brief describes the code before the redesign. The two files it cites as treating only FAILURE as failed (activityFilters and activityBuckets) no longer exist, and outcomes are now classed in one place, `src/sidepanel/activity/outcome.ts`, where Refused is FAILURE or DENY. [activity.md](../activity.md) describes the code now._
+
 This brief fixes the data model the Activity panes are redesigned on: which System Log fields carry the story, which event in a burst is the headline, and what the panel withholds when the data cannot say. It obeys [activity.md](../activity.md) and [claims.md](../claims.md).
 
 ## 1. What is fetched
@@ -67,8 +69,8 @@ The code compares against `SUCCESS`, `FAILURE`, `DENY`, `ALLOW`. Okta's full enu
 
 | Treats only `FAILURE` as failed                                                                       | Treats `FAILURE` or `DENY` as refused                                              |
 | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| `src/sidepanel/activity/activityFilters.ts:71` (_Failed only_)                                        | `src/sidepanel/activity/digest/trouble.ts:67`                                      |
-| `src/sidepanel/activity/activityBuckets.ts:88` (timeline)                                             | `src/sidepanel/activity/digest/appUse.ts:50`                                       |
+| activityFilters (_Failed only_, since deleted)                                                        | `src/sidepanel/activity/digest/trouble.ts:67`                                      |
+| activityBuckets (timeline, since deleted)                                                             | `src/sidepanel/activity/digest/appUse.ts:50`                                       |
 | `src/sidepanel/activity/digest/changes.ts:130` (`change-failed`)                                      | `src/sidepanel/activity/digest/reach.ts:121`                                       |
 | `src/sidepanel/components/entityActivity/ActivityEntryRow.tsx:135` (fold badge), `:97` (danger badge) | `src/sidepanel/components/entityActivity/doneBy/doneByLanes.ts:32`                 |
 | `src/sidepanel/activity/digest/signIns.ts:80`                                                         | `src/sidepanel/activity/digest/signIns.ts:107` (DENY on `policy.evaluate_sign_on`) |

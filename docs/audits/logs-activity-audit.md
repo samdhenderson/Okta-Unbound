@@ -1,5 +1,7 @@
 # Logs and Activity audit
 
+_This audit describes the Activity code before the redesign. Several files it cites (ActivityTimeline, ActivityControls, ActivityCountLine, ActivityEventFacts, activityFilters, activityBuckets and useActivityPaneFilters) no longer exist, and line numbers into files that do may have moved. [activity.md](../activity.md) describes the code now._
+
 I audited the System Log Activity panes (User, Group and App rungs, the pivot investigations, the org sign-in report and the five pictures); the panel's own History tab is out of scope. I read the code in `src/sidepanel/activity` and `src/sidepanel/components/entityActivity` against `docs/activity.md` and `docs/claims.md`, ran knip, and ran no tests; every citation below was reopened in the tree.
 
 ## The five known problems
@@ -8,11 +10,11 @@ I audited the System Log Activity panes (User, Group and App rungs, the pivot in
 
 Verdict: confirmed. The panel can narrow a read by kind, three actor groups, one outcome and a time brush, and nothing else.
 
-- `ActivityFilterState` has no text field (`src/sidepanel/activity/activityFilters.ts:17-21`), and `applyFilters` tests exactly kind, actor group, outcome and brush (`activityFilters.ts:64-80`).
-- "Failed only" compares `item.outcome !== 'FAILURE'` (`activityFilters.ts:71`). Eight sites treat DENY as refused (for example `src/sidepanel/activity/digest/trouble.ts:67` and `src/sidepanel/components/entityActivity/appUse/appUseLanes.ts:21`); ten compare FAILURE only (for example `src/sidepanel/activity/activityBuckets.ts:88` and `src/sidepanel/components/entityActivity/ActivityEntryRow.tsx:97,135`). The picture and the list disagree about the same event.
-- The pill and chip say "Failed only" and "Outcome: Failed" (`src/sidepanel/components/entityActivity/ActivityControls.tsx:87`), which the data does not back once DENY is involved.
+- `ActivityFilterState` has no text field (activityFilters, since deleted), and `applyFilters` tests exactly kind, actor group, outcome and brush (the same file).
+- "Failed only" compares `item.outcome !== 'FAILURE'` (activityFilters). Eight sites treat DENY as refused (for example `src/sidepanel/activity/digest/trouble.ts:67` and `src/sidepanel/components/entityActivity/appUse/appUseLanes.ts:21`); ten compare FAILURE only (for example activityBuckets (since deleted) and `src/sidepanel/components/entityActivity/ActivityEntryRow.tsx:97,135`). The picture and the list disagree about the same event.
+- The pill and chip say "Failed only" and "Outcome: Failed" (ActivityControls, since deleted), which the data does not back once DENY is involved.
 - The URL builders send no `q` (`src/sidepanel/hooks/useOktaApi/activityOperations.ts:136-159`), and no panel-side substring search exists over the events already read.
-- Filter state is `useState` only (`src/sidepanel/components/entityActivity/useActivityPaneFilters.ts:44-46`, `src/sidepanel/components/entityActivity/useEntityActivityPane.ts:59-60`), so closing the side panel resets range, kind and filters.
+- Filter state is `useState` only (useActivityPaneFilters, since deleted, `src/sidepanel/components/entityActivity/useEntityActivityPane.ts:59-60`), so closing the side panel resets range, kind and filters.
 
 Consequence: an admin holding up to 3,000 events cannot find "that person", "that app" or an IP. A refused sign-in vanishes under "Failed only". The only route to one actor is a pivot, and each pivot is a new read.
 
@@ -33,7 +35,7 @@ Consequence: on the rows an admin most needs to read, they get Okta's own wordin
 Verdict: confirmed, and the code contradicts its own doc.
 
 - The list folds only the visible slice: `groupByDay(toChangeEntries(filtered.slice(0, visible)))` (`src/sidepanel/components/entityActivity/EntityActivityPane.tsx:120-123`). `docs/activity.md` (line 111) and the `changes.ts` header say folds span everything read.
-- `visible` counts events, not rows (`ACTIVITY_REVEAL_STEP = 50`, `useActivityPaneFilters.ts:23`), so "Show 50 more" can add 3 rows or 50.
+- `visible` counts events, not rows (`ACTIVITY_REVEAL_STEP = 50` in useActivityPaneFilters), so "Show 50 more" can add 3 rows or 50.
 - A fold's failures are a badge counting `FAILURE` only (`ActivityEntryRow.tsx:135`); the headline can describe a success while members failed. The preview is the 5 newest members (`ActivityEntryRow.tsx:67`), and "Show N more" mounts every remaining member at once (`ActivityEntryRow.tsx:202`).
 - Fold members cannot be opened: each is a sentence and a time, with no facts and no pivot.
 - `StopReadout` folds its own subset again, unmemoized (`src/sidepanel/components/entityActivity/StopReadout.tsx:111`), so a fold there can differ from the list's.
@@ -55,10 +57,10 @@ Consequence: scanning is slow, and the answer to "what failed today for this per
 
 Verdict: confirmed. `ActivityTimeline` (331 lines) renders only on pivot views; User, Group and App panes use `ActivityInstrument` instead.
 
-- Two date labels and no ticks, in two different formatters (`src/sidepanel/components/entityActivity/ActivityTimeline.tsx:274-285`). `instrumentTicks` and `axisLabels` already solve this in `src/sidepanel/activity/instrument.ts`.
-- One global scale with 16px lanes (`ActivityTimeline.tsx:44`): one 300-event bucket flattens the rest to 2px. The bucket size is never stated, and the only number is "Tallest bar".
+- Two date labels and no ticks, in two different formatters (ActivityTimeline, since deleted). `instrumentTicks` and `axisLabels` already solve this in `src/sidepanel/activity/instrument.ts`.
+- One global scale with 16px lanes (ActivityTimeline): one 300-event bucket flattens the rest to 2px. The bucket size is never stated, and the only number is "Tallest bar".
 - No hover or click readout. A reader cannot learn a bucket's count, its failures or its time of day from the plot; the table that does is screen-reader only.
-- The group has `role="group"` with a key handler, a static label, and silent arrow keys (`ActivityTimeline.tsx:139-141`); the instrument uses `role="slider"` with `aria-valuetext`. Pointer handling uses `touch-none` (line 142), blocking page scroll, and `setPointerCapture` is unguarded.
+- The group has `role="group"` with a key handler, a static label, and silent arrow keys (ActivityTimeline); the instrument uses `role="slider"` with `aria-valuetext`. Pointer handling uses `touch-none` (line 142), blocking page scroll, and `setPointerCapture` is unguarded.
 - The "Not read" label has no minimum width, so it can overlap lane labels.
 
 Consequence: the admin gets a shape with no units, no way to inspect it, and a different interaction model from every other Activity picture.
@@ -92,9 +94,9 @@ Consequence: the admin gets a shape with no units, no way to inspect it, and a d
 
 **Over-explaining copy.**
 
-- Worst case (User, Sign-ins, truncated read, filter panel open, two place alerts): 20 stacked lines before the first event. Order: kind sentence, two alert banners plus an overflow line, the picture title, legend, a "Managed devices" paragraph, a footnote, the count line (`src/sidepanel/components/entityActivity/ActivityCountLine.tsx:54-55`), the picked-out note, the scope note (`src/sidepanel/components/users/UserActivityPane.tsx:114`) and the retention line.
+- Worst case (User, Sign-ins, truncated read, filter panel open, two place alerts): 20 stacked lines before the first event. Order: kind sentence, two alert banners plus an overflow line, the picture title, legend, a "Managed devices" paragraph, a footnote, the count line (ActivityCountLine, since deleted), the picked-out note, the scope note (`src/sidepanel/components/users/UserActivityPane.tsx:114`) and the retention line.
 - Target: 10 stacked lines, of which 7 are prose, with the always-on retention sentence, both scope-note sentences, the first footnote sentence and "Older events were not read" gone. Reach stays in the count line's date and the hatched "Not read" region, which satisfy `docs/claims.md`.
-- The read-cost sentence repeats in full: `READ_COST` at `src/sidepanel/components/entityActivity/ActivityControls.tsx:154`, `ActivityEventFacts.tsx:183` and `ActivityQueryView.tsx`; `READ_MORE_COST` through `ReadMorePress` mounted from `ActivityListFooter.tsx:52`, `ActivityTimeline.tsx:294`, `StopReadout.tsx:156` and `src/sidepanel/components/entityActivity/about/AboutMoment.tsx:72`. A short token such as "up to 3 requests" beside each press, with the long form in a tooltip, keeps the required cost statement.
+- The read-cost sentence repeats in full: `READ_COST` at ActivityControls and ActivityEventFacts (both since deleted) and `ActivityQueryView.tsx`; `READ_MORE_COST` through `ReadMorePress` mounted from `ActivityListFooter.tsx:52`, ActivityTimeline, `StopReadout.tsx:156` and `src/sidepanel/components/entityActivity/about/AboutMoment.tsx:72`. A short token such as "up to 3 requests" beside each press, with the long form in a tooltip, keeps the required cost statement.
 - `RETENTION_LINE` is stated in the count line, the empty state (`EntityActivityPane.tsx:267`) and the exact-window form, which hard-codes 90.
 
 **Dead or duplicated code.**
@@ -102,7 +104,7 @@ Consequence: the admin gets a shape with no units, no way to inspect it, and a d
 - `lastFailedSignInQuery` (`src/sidepanel/activity/activityReadPlan.ts:343`) has no production caller; only `activityReadPlan.test.ts` uses it, so knip cannot see it and the tests give false coverage.
 - `queryUrl` and `firstPageUrl` (`activityOperations.ts:136-159`) are one template with a different limit.
 - The refused predicate is written 18 times (see problem 1). `published` is `z.string()` (`src/shared/schemas/okta.ts:1256`) and about twenty call sites run `Date.parse` on it without a guard; one malformed oldest event poisons `readFromOf`.
-- `useActivityPaneFilters.ts:53` calls `setSeen` during render. The pattern converges, but `seen` and `visible` survive a preset change because only `resetNarrowing` runs (`EntityActivityPane.tsx:150-155`).
+- useActivityPaneFilters calls `setSeen` during render. The pattern converges, but `seen` and `visible` survive a preset change because only `resetNarrowing` runs (`EntityActivityPane.tsx:150-155`).
 - Page append has no de-duplication by `uuid`.
 
 **Test gaps.** No test file exists for `applyFilters`, `dayBrush` and `activeFilterCount`, for `bucketize`, for `src/sidepanel/activity/activityScope.ts` (the id-safety patterns), for `recordedRequestIds.ts`, for `appUseLanes.ts`, or for the three pane hooks (`useActivityPaneFilters`, `useActivityFocusValue`, `useEntityActivityPane`). Nothing checks that each `EXACT` template yields a sentence per viewpoint, or that every event type named in the read plan has a template. `ActivityEventFacts`, `ActivityControls` and `ActivityDayList` have no story.
