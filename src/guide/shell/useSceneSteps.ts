@@ -5,6 +5,10 @@
  *
  * @remarks
  * - Which half pins is decided from measurements, with no breakpoint.
+ * - `both`: side by side, the frame fits at a readable scale and the rail (heading, intro,
+ *   steps, outro) fits the screen too. Both hold still, centred, and the scene is given a
+ *   stretch of scroll per step: how far the page is through that track is the step being
+ *   read. Nothing the reader is reading leaves the screen while the frame is held.
  * - `figure`: the frame fits the screen at a readable scale, so it pins and the steps scroll
  *   past it. The step whose sentence has crossed the reading line is the one being read.
  * - `steps`: wide, the frame is too tall to pin at a readable scale, so the steps pin beside
@@ -19,10 +23,10 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { useReducedMotion } from '../../sidepanel/hooks/useReducedMotion';
-import { useScrollProgress } from './useScrollProgress';
+import { trackProgress, useScrollProgress } from './useScrollProgress';
 
 /** Which half of the scene holds still. */
-export type PinMode = 'figure' | 'steps' | 'none';
+export type PinMode = 'both' | 'figure' | 'steps' | 'none';
 
 /** The smallest scale a pinned frame may be drawn at and still be read. */
 const READABLE = 0.72;
@@ -82,7 +86,9 @@ export function useSceneSteps(
         ? viewport - top - 64
         : (viewport - rootLength('--guide-dock-reserve')) * 0.55 - top;
       const fits = stage.offsetHeight * READABLE <= room;
-      setMode(fits ? 'figure' : wide ? 'steps' : 'none');
+      setMode(
+        fits ? (wide && railFits(section, room) ? 'both' : 'figure') : wide ? 'steps' : 'none',
+      );
     };
     decide();
     window.addEventListener('resize', decide);
@@ -116,6 +122,16 @@ export function useSceneSteps(
     ({ viewport }) => {
       if (!section || !figure) return;
       const top = rootLength('--guide-top');
+      if (mode === 'both') {
+        const body = section.querySelector<HTMLElement>('.guide-scene-body');
+        if (!body) return;
+        const box = body.getBoundingClientRect();
+        const room = viewport - top - rootLength('--guide-dock-reserve');
+        const progress = trackProgress(box.top - top, box.height, room);
+        setScrolled(Math.min(count, Math.floor(progress * count) + 1));
+        setPointed(null);
+        return;
+      }
       const figureBox = figure.getBoundingClientRect();
       // Stacked and pinned, the steps are read in the room under the frame.
       const stacked = mode === 'figure' && !sideBySide(section);
@@ -162,6 +178,29 @@ export function useSceneSteps(
 
   const active = focused ?? pointed ?? (mode === 'none' ? (told ? 1 : null) : scrolled);
   return { active, mode, onPoint };
+}
+
+/** Gaps in the rail the text heights below leave out: between steps, and around the outro. */
+const RAIL_GAPS = 20;
+
+/**
+ * Whether the rail fits the room when pinned. Measured from the text itself
+ * rather than the rail's box, which the `figure` mode stretches with scroll
+ * room, so the answer never depends on the mode it decides.
+ */
+function railFits(section: HTMLElement, room: number): boolean {
+  const height = (selector: string) =>
+    [...section.querySelectorAll<HTMLElement>(selector)].reduce(
+      (sum, node) => sum + node.offsetHeight,
+      0,
+    );
+  const steps = section.querySelectorAll('.guide-step').length;
+  const need =
+    height('.guide-scene-head') +
+    height('.guide-step-text') +
+    height('.guide-scene-outro') +
+    RAIL_GAPS * (steps + 3);
+  return need <= room;
 }
 
 /**

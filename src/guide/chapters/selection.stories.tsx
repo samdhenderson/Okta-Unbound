@@ -143,8 +143,15 @@ export const MarkersLightTheirLines: Story = {
       '[data-testid="guide-body"]',
     ) as HTMLElement;
     const spot = (id: string) => body.querySelectorAll(`[data-spot="${id}"]`);
-    const [verbTarget, verbLine] = Array.from(spot('verb:1'));
-    const [otherTarget, otherLine] = Array.from(spot('verb:2'));
+    // The target is the one in the frame and the line the one in the legend,
+    // whichever the scene puts first.
+    const pair = (id: string) => {
+      const all = Array.from(spot(id)) as HTMLElement[];
+      const inFrame = (el: HTMLElement) => el.closest('.guide-scene-figure') !== null;
+      return [all.find(inFrame), all.find((el) => !inFrame(el))] as HTMLElement[];
+    };
+    const [verbTarget, verbLine] = pair('verb:1');
+    const [otherTarget, otherLine] = pair('verb:2');
 
     // Element to line.
     await userEvent.hover(verbTarget);
@@ -165,7 +172,7 @@ export const MarkersLightTheirLines: Story = {
     // Load ticks the collection's rows back into the basket, and the count in
     // the strip above the card says so. Loading the same one again leaves the
     // count where it is, because the basket keys on the entity.
-    const [countStrip] = Array.from(spot('keep:1')) as HTMLElement[];
+    const [countStrip] = pair('keep:1');
     const countOf = () =>
       within(countStrip).queryByRole('button', { name: /selected$/ })?.textContent ?? null;
     await expect(countOf()).toBe(null);

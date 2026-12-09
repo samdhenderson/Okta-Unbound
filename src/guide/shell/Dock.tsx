@@ -20,6 +20,8 @@
  *   frame, so a row is only ever in one place. A row with no counterpart cascades in behind.
  * - The dock's own chrome (the title block, the rules and the source link) arrives once the
  *   rows have landed.
+ * - Whether the dock forms out of the overture is decided once, on the first render. Leaving
+ *   the welcome chapter never replays an entrance: the rows stay where they are.
  *
  * @see docs/guide.md
  */
@@ -173,9 +175,13 @@ function formFromRail(list: HTMLElement): boolean {
 
 const Dock: React.FC<DockProps> = ({
   chapter,
-  formsOnScroll = false,
+  formsOnScroll: formsOnScrollProp = false,
   install = IS_HOSTED_GUIDE,
 }) => {
+  // Latched from the first render. The prop drops when the reader leaves the
+  // welcome chapter, and following it would re-arm the cascade and blank the
+  // rows that have already landed.
+  const [formsOnScroll] = useState(formsOnScrollProp);
   // The cascade is the stagger hook's, except when the dock forms out of the
   // overture: then whole rows fly and the chrome follows (`guide.css`).
   const setRailRef = useStaggerReveal(!formsOnScroll);
