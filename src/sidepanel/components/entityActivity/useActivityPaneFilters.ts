@@ -19,8 +19,8 @@ import { actorGroupOf } from '../../activity/actorAttribution';
 import { applyFilters, NO_FILTERS, type ActivityFilterState } from '../../activity/activityFilters';
 import type { ActivityKind } from '../../activity/activitySentences';
 
-/** How many more events one press of *Show N more* draws. */
-export const ACTIVITY_REVEAL_STEP = 50;
+/** How many more entries (rows, folds counted once) one press of *Show N more* draws. */
+export const ACTIVITY_REVEAL_ROWS = 50;
 
 /** Options for {@link useActivityPaneFilters}. */
 export interface ActivityPaneFiltersOptions {
@@ -42,7 +42,7 @@ export function useActivityPaneFilters({
   onCategoryChange,
 }: ActivityPaneFiltersOptions) {
   const [narrowing, setNarrowing] = useState<ActivityFilterState>(NO_FILTERS);
-  const [visible, setVisible] = useState(ACTIVITY_REVEAL_STEP);
+  const [visible, setVisible] = useState(ACTIVITY_REVEAL_ROWS);
   const [seen, setSeen] = useState<ReadonlySet<ActivityKind>>(() => new Set());
 
   const filters = useMemo(() => ({ ...narrowing, kind: category }), [narrowing, category]);
@@ -71,7 +71,7 @@ export function useActivityPaneFilters({
   const changeFilters = (next: ActivityFilterState) => {
     if (next.kind !== category) onCategoryChange(next.kind);
     setNarrowing({ ...next, kind: null });
-    setVisible(ACTIVITY_REVEAL_STEP);
+    setVisible(ACTIVITY_REVEAL_ROWS);
   };
   /** Narrow only: the category stays as read (the readout's *Clear filters*, *Only this day*). */
   const narrow = (next: ActivityFilterState) => changeFilters({ ...next, kind: category });
@@ -86,6 +86,7 @@ export function useActivityPaneFilters({
     narrow,
     /** Drop the narrowing filters, keeping the category (a new range). */
     resetNarrowing: () => setNarrowing(NO_FILTERS),
+    /** How many entries the list draws. */
     visible,
     setVisible,
   };

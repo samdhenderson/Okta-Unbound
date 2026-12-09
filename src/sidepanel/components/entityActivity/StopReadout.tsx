@@ -20,7 +20,7 @@
  *
  * @see docs/activity.md
  */
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Button, ListRow } from '../shared';
 import { formatTime } from '../../../shared/utils/dateFormat';
 import { toChangeEntries } from '../../activity/digest/changes';
@@ -104,11 +104,22 @@ const ListLinks: React.FC<{ stop: InstrumentStop }> = ({ stop }) => {
 };
 
 /** A stop's events with the list's own rows, one open at a time. */
-const EventRows: React.FC<{ items: readonly ActivityItem[] }> = ({ items }) => {
+const EventRows: React.FC<{ itemIds: readonly string[] }> = ({ itemIds }) => {
   const focus = useActivityFocus();
+  const itemsById = focus?.itemsById;
   const [open, setOpen] = useState<string | null>(null);
   const [shown, setShown] = useState(MEMBERS_SHOWN);
-  const entries = toChangeEntries(items);
+  // Memoised on the stop's ids: the fold runs once per stop, not on every render.
+  const entries = useMemo(
+    () =>
+      toChangeEntries(
+        itemIds
+          .map((id) => itemsById?.get(id))
+          .filter((item): item is ActivityItem => item !== undefined)
+          .sort((a, b) => b.published.localeCompare(a.published)),
+      ),
+    [itemIds, itemsById],
+  );
   return (
     <ul className="space-y-1">
       {entries.slice(0, shown).map((entry) => {
@@ -212,7 +223,7 @@ const StopReadout: React.FC<StopReadoutProps> = ({ stop, describe, context, ...r
         </div>
       )}
       {items.length > 0 ? (
-        <EventRows key={stop.key} items={items} />
+        <EventRows key={stop.key} itemIds={stop.itemIds} />
       ) : (
         (describe?.(stop) ?? <MarkRows stop={stop} />)
       )}

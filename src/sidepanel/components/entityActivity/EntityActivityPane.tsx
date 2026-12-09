@@ -28,7 +28,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { EmptyState, Skeleton } from '../shared';
 import { formatDateShort } from '../../../shared/utils/dateFormat';
 import { groupByDay } from '../../activity/activityItems';
-import { toChangeEntries } from '../../activity/digest/changes';
+import { revealEntries, toChangeEntries } from '../../activity/digest/changes';
 import {
   ACTIVITY_KIND_LABELS,
   type ActivityKind,
@@ -46,7 +46,7 @@ import { RuleNamesContext } from './ruleNames';
 import { ActivityFocusContext, type OlderEvents } from './ActivityFocus';
 import ActivityListFooter from './ActivityListFooter';
 import { useActivityFocusValue } from './useActivityFocusValue';
-import { ACTIVITY_REVEAL_STEP, useActivityPaneFilters } from './useActivityPaneFilters';
+import { ACTIVITY_REVEAL_ROWS, useActivityPaneFilters } from './useActivityPaneFilters';
 
 /** Props for {@link EntityActivityPane}. */
 export interface EntityActivityPaneProps {
@@ -117,10 +117,10 @@ const EntityActivityPane: React.FC<EntityActivityPaneProps> = ({
   const complete = ready !== null && ready.next === null;
   const panel = useActivityPaneFilters({ items, complete, category, onCategoryChange });
   const { filters, filtered, visible, setVisible } = panel;
-  const days = useMemo(
-    () => groupByDay(toChangeEntries(filtered.slice(0, visible))),
-    [filtered, visible],
-  );
+  // Fold everything the filters let through, then reveal by entry: a fold's members never
+  // depend on how far the reader has scrolled.
+  const entries = useMemo(() => toChangeEntries(filtered), [filtered]);
+  const days = useMemo(() => groupByDay(revealEntries(entries, visible)), [entries, visible]);
   const older: OlderEvents = {
     available: ready !== null && ready.next !== null,
     reading: (ready?.reading ?? null) !== null,
@@ -130,10 +130,11 @@ const EntityActivityPane: React.FC<EntityActivityPaneProps> = ({
   const focus = useActivityFocusValue({
     items: items ?? [],
     filtered,
+    entries,
     visible,
     reveal: (count) =>
       setVisible((n) =>
-        Math.max(n, Math.ceil(count / ACTIVITY_REVEAL_STEP) * ACTIVITY_REVEAL_STEP),
+        Math.max(n, Math.ceil(count / ACTIVITY_REVEAL_ROWS) * ACTIVITY_REVEAL_ROWS),
       ),
     filters,
     changeFilters: panel.narrow,
@@ -224,8 +225,8 @@ const EntityActivityPane: React.FC<EntityActivityPaneProps> = ({
   }
 
   const since = formatDateShort(state.window.since);
-  const hidden = filtered.length - Math.min(visible, filtered.length);
-  const reveal = Math.min(ACTIVITY_REVEAL_STEP, hidden);
+  const hidden = entries.length - Math.min(visible, entries.length);
+  const reveal = Math.min(ACTIVITY_REVEAL_ROWS, hidden);
 
   return (
     <RuleNamesContext.Provider value={ruleNames}>

@@ -3,10 +3,11 @@
  * repeats, precedence, order, and what is worth a look.
  */
 import { describe, it, expect } from 'vitest';
-import { toActivityItems, storyHeadline, type ActivityEntry } from '../activityItems';
+import { toActivityItems, type ActivityEntry } from '../activityItems';
 import { sentenceText } from '../activitySentences';
-import { changeAttention, entryAttention, toChangeEntries } from './changes';
+import { changeAttention, entryAttention, revealEntries, toChangeEntries } from './changes';
 import { ALEX, fakeEvent, JORDAN } from './digest.fixtures';
+import { foldHeadline } from './foldHeadline';
 
 const SYSTEM = { id: '0oaFAKEsystem', type: 'SystemPrincipal', displayName: 'Okta System' };
 const SLACK = { id: '0oaFAKEslack', type: 'AppInstance', alternateId: 'Slack' };
@@ -40,7 +41,7 @@ describe('toChangeEntries', () => {
     );
     expect(entries).toHaveLength(1);
     expect(story(entries[0]).basis).toBe('import');
-    expect(sentenceText(storyHeadline(story(entries[0]), 'user'))).toBe(
+    expect(sentenceText(foldHeadline(story(entries[0]), 'user').sentence)).toBe(
       '2 changes in one import job',
     );
     expect(sentenceText(story(entries[0]).items[0].sentence)).toBe(
@@ -64,7 +65,7 @@ describe('toChangeEntries', () => {
       ]),
     );
     expect(entries).toHaveLength(1);
-    expect(sentenceText(storyHeadline(story(entries[0]), 'user'))).toBe(
+    expect(sentenceText(foldHeadline(story(entries[0]), 'user').sentence)).toBe(
       'Profile refreshed by Okta ×3',
     );
   });
@@ -110,6 +111,48 @@ describe('toChangeEntries', () => {
       'request',
       'event',
     ]);
+  });
+});
+
+describe('folding over everything read, then revealing by entry', () => {
+  /** 150 adds by 150 admins, except the events at 2 and 120 share one request. */
+  const many = () =>
+    items(
+      Array.from({ length: 150 }, (_, i) => ({
+        published: new Date(Date.UTC(2026, 11, 3, 12, 0, 0) - i * 1000).toISOString(),
+        eventType: 'group.user_membership.add',
+        actor: { ...JORDAN, id: `00uFAKEadmin${i}` },
+        transaction: { id: i === 2 || i === 120 ? 'txFAKE-shared' : `txFAKE-${i}` },
+        target: [ALEX],
+      })),
+    );
+
+  it('folds members far apart in the list into one story', () => {
+    const all = many();
+    const entries = toChangeEntries(all);
+    const stories = entries.filter((entry) => entry.type === 'story');
+    expect(stories).toHaveLength(1);
+    expect(story(stories[0]).items.map((item) => item.id)).toEqual([all[2].id, all[120].id]);
+    expect(entries).toHaveLength(149);
+  });
+
+  it('draws the same fold at every reveal count', () => {
+    const all = many();
+    for (const rows of [3, 50, 149]) {
+      const shown = revealEntries(toChangeEntries(all), rows);
+      expect(shown).toHaveLength(rows);
+      const folded = shown.find((entry) => entry.type === 'story');
+      expect(story(folded as ActivityEntry).items).toHaveLength(2);
+    }
+  });
+
+  it('reveals by entry, not by event', () => {
+    const all = many();
+    // 149 entries hold 150 events; revealing 149 entries must reach the last event.
+    const shown = revealEntries(toChangeEntries(all), 149);
+    const ids = shown.flatMap((entry) => (entry.type === 'story' ? entry.items : [entry.item]));
+    expect(ids).toHaveLength(150);
+    expect(revealEntries(toChangeEntries(all), 1_000)).toHaveLength(149);
   });
 });
 

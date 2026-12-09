@@ -5,7 +5,8 @@
  * newest first. It is pure.
  *
  * @remarks
- * - The folds themselves live in `digest/changes` (`toChangeEntries`). They group by what
+ * - The folds live in `digest/changes` (`toChangeEntries`) and their headlines in
+ *   `digest/foldHeadline`. They group by what
  *   events share (a request, an import job, a rule, a day), not by whether they sit next to
  *   each other in the list.
  *
@@ -18,7 +19,6 @@ import {
   stateEvent,
   type ActivityKind,
   type ActivityViewpoint,
-  type EntityRef,
   type Sentence,
 } from './activitySentences';
 import { tierOf, typeTierOf, type EventTier } from './eventTiers';
@@ -205,72 +205,4 @@ export function countBy<K extends string>(
     if (key !== null) counts[key] = (counts[key] ?? 0) + 1;
   }
   return counts;
-}
-
-/** `1 person` / `14 people`, `1 group` / `3 groups`. */
-function counted(n: number, one: string, many: string): string {
-  return `${n.toLocaleString()} ${n === 1 ? one : many}`;
-}
-
-/** The single entity of one type every item names, or `null` when they differ. */
-function sharedRef(items: readonly ActivityItem[], type: EntityRef['type']): EntityRef | null {
-  let shared: EntityRef | null = null;
-  for (const item of items) {
-    const found = item.sentence.find(
-      (part): part is EntityRef => typeof part !== 'string' && part.type === type,
-    );
-    if (!found || found.id === null) return null;
-    if (shared && shared.id !== found.id) return null;
-    shared = found;
-  }
-  return shared;
-}
-
-/**
- * A story's headline: what its events did, counted. The count is the events
- * read in the fold, never an estimate of a job's size.
- *
- * @param story - A story entry.
- * @param viewpoint - Whose page the headline is written for.
- */
-export function storyHeadline(
-  story: Extract<ActivityEntry, { type: 'story' }>,
-  viewpoint: ActivityViewpoint,
-): Sentence {
-  const n = story.items.length;
-  if (story.basis === 'sync') return [`Profile refreshed by Okta ×${n.toLocaleString()}`];
-  const types = new Set(story.items.map((item) => item.eventType));
-  if (types.size > 1) {
-    return [
-      `${counted(n, 'change', 'changes')} in one ${story.basis === 'import' ? 'import job' : 'request'}`,
-    ];
-  }
-  const [eventType] = types;
-  const verb = eventType.endsWith('.add') ? 'add' : eventType.endsWith('.remove') ? 'remove' : null;
-  if (verb && eventType.startsWith('group.user_membership.')) {
-    if (viewpoint === 'group')
-      return [`${counted(n, 'person', 'people')} ${verb === 'add' ? 'added' : 'removed'}`];
-    if (viewpoint === 'user')
-      return [`${verb === 'add' ? 'Added to' : 'Removed from'} ${counted(n, 'group', 'groups')}`];
-    const group = sharedRef(story.items, 'group');
-    if (group)
-      return [
-        `${verb === 'add' ? 'Added' : 'Removed'} ${counted(n, 'person', 'people')} ${verb === 'add' ? 'to' : 'from'} `,
-        group,
-      ];
-  }
-  if (verb && eventType.startsWith('application.user_membership.')) {
-    if (viewpoint === 'app')
-      return [`${verb === 'add' ? 'Assigned to' : 'Unassigned'} ${counted(n, 'person', 'people')}`];
-    if (viewpoint === 'user')
-      return [`${verb === 'add' ? 'Assigned' : 'Unassigned from'} ${counted(n, 'app', 'apps')}`];
-    const app = sharedRef(story.items, 'app');
-    if (app)
-      return [
-        verb === 'add' ? 'Assigned ' : 'Unassigned ',
-        app,
-        ` ${verb === 'add' ? 'to' : 'from'} ${counted(n, 'person', 'people')}`,
-      ];
-  }
-  return [...story.items[0].sentence, `, and ${(n - 1).toLocaleString()} more of the same kind`];
 }

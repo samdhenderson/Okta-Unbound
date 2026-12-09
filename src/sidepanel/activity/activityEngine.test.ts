@@ -8,14 +8,9 @@ import { systemLogEventSchema, type SystemLogEvent } from '../../shared/schemas/
 import { activityFilter, isSafeScope } from './activityScope';
 import { attributeActor, actorGroupOf, WORKFLOWS_RAW_USER_AGENT } from './actorAttribution';
 import { activityKindOf, sentenceText, stateEvent } from './activitySentences';
-import {
-  countBy,
-  groupByDay,
-  storyHeadline,
-  toActivityItems,
-  type ActivityEntry,
-} from './activityItems';
+import { countBy, groupByDay, toActivityItems, type ActivityEntry } from './activityItems';
 import { toChangeEntries } from './digest/changes';
+import { foldHeadline } from './digest/foldHeadline';
 
 const USER = { id: '00uFAKEpriya', type: 'User', displayName: 'Priya Natarajan' };
 const GROUP = { id: '00gFAKEfinap', type: 'UserGroup', displayName: 'Finance – AP' };
@@ -302,7 +297,7 @@ describe('toActivityItems and toChangeEntries', () => {
     expect(entries.map((entry) => entry.type)).toEqual(['event', 'story']);
     const story = entries[1] as Extract<ActivityEntry, { type: 'story' }>;
     expect(story.basis).toBe('rule');
-    expect(sentenceText(storyHeadline(story, 'group'))).toBe('4 people added');
+    expect(sentenceText(foldHeadline(story, 'group').sentence)).toBe('4 people added');
   });
 
   it('folds two events of one request, whoever made them', () => {
@@ -328,7 +323,7 @@ describe('toActivityItems and toChangeEntries', () => {
     expect(entries.map((entry) => entry.type)).toEqual(['story', 'event']);
     const story = entries[0] as Extract<ActivityEntry, { type: 'story' }>;
     expect(story.basis).toBe('request');
-    expect(sentenceText(storyHeadline(story, 'user'))).toBe('2 changes in one request');
+    expect(sentenceText(foldHeadline(story, 'user').sentence)).toBe('2 changes in one request');
   });
 
   it('keeps an unparseable date as its own day rather than dropping it', () => {

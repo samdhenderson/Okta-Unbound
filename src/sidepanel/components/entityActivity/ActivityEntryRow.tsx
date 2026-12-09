@@ -22,12 +22,8 @@ import React, { useId, useState } from 'react';
 import { Badge, Button, IconButton, ListRow } from '../shared';
 import Icon, { type IconType } from '../shared/Icon';
 import { formatTime } from '../../../shared/utils/dateFormat';
-import {
-  storyHeadline,
-  type ActivityEntry,
-  type ActivityItem,
-  type StoryBasis,
-} from '../../activity/activityItems';
+import type { ActivityEntry, ActivityItem } from '../../activity/activityItems';
+import { foldHeadline, STORY_BASIS_LABEL } from '../../activity/digest/foldHeadline';
 import {
   ACTIVITY_KIND_LABELS,
   sentenceText,
@@ -39,15 +35,6 @@ import ActivitySentence from './ActivitySentence';
 import AttributionChip from './AttributionChip';
 import ActivityEventFacts from './ActivityEventFacts';
 import { eventsText, outcomeText } from './activityCopy';
-
-/** What a fold's events share, in words. */
-const STORY_BASIS_LABEL: Record<StoryBasis, string> = {
-  request: '1 request',
-  import: '1 import job',
-  rule: '1 rule, 1 day',
-  sync: 'Okta, 1 day',
-  repeat: 'Same actor and outcome, 1 day',
-};
 
 /** The glyph per kind. */
 const KIND_ICON: Record<ActivityKind, IconType> = {
@@ -131,7 +118,7 @@ const ActivityEntryRow: React.FC<ActivityEntryRowProps> = ({
   const head = entry.type === 'event' ? entry.item : entry.items[0];
   const isStory = entry.type === 'story';
   const id = isStory ? entry.id : entry.item.id;
-  const headline = isStory ? storyHeadline(entry, viewpoint) : head.sentence;
+  const headline = isStory ? foldHeadline(entry, viewpoint).sentence : head.sentence;
   const failures = isStory
     ? entry.items.filter((item) => item.outcomeClass === 'refused').length
     : 0;
