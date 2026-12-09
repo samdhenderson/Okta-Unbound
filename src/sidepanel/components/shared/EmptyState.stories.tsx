@@ -28,8 +28,8 @@ const meta = {
   },
   args: {
     icon: 'search',
-    title: 'No results found',
-    description: 'Try adjusting your search or filter criteria',
+    title: 'No attributes to show',
+    description: 'Every attribute is hidden, or empty and set not to show.',
   },
 } satisfies Meta<typeof EmptyState>;
 

@@ -83,11 +83,15 @@ export const LaunchpadEntityRow: React.FC<LaunchpadEntityRowProps> = ({
       elementRef={ref}
       dataAttributes={{ 'data-entity-key': entityKeyOf(entity) }}
     >
-      <span className="flex min-w-0 items-center justify-between gap-3">
+      <span className="flex min-w-0 items-start justify-between gap-3">
         <span className="flex min-w-0 flex-col">
-          <span className="truncate text-sm font-semibold text-neutral-900">{entity.name}</span>
+          <span className="line-clamp-2 break-words text-sm font-semibold text-neutral-900">
+            {entity.name}
+          </span>
           {entity.secondary && (
-            <span className="truncate text-xs text-neutral-600">{entity.secondary}</span>
+            <span className="truncate text-xs text-neutral-600" title={entity.secondary}>
+              {entity.secondary}
+            </span>
           )}
         </span>
         <span

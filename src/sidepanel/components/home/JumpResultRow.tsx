@@ -48,7 +48,7 @@ const JumpResultRow: React.FC<JumpResultRowProps> = ({ result, onSelect, oktaOri
   const oktaTarget = oktaAdminTargetFor(result);
 
   const mark = onSelect ? (
-    <span className="text-xs font-medium text-neutral-600 shrink-0">
+    <span className="shrink-0 self-center text-xs font-medium text-neutral-600">
       {destinationLabel(result.kind)} ›
     </span>
   ) : oktaTarget ? (
@@ -62,12 +62,20 @@ const JumpResultRow: React.FC<JumpResultRowProps> = ({ result, onSelect, oktaOri
       onClick={onSelect ? () => onSelect(result) : undefined}
       ariaLabel={onSelect ? `${result.name} — open in ${destinationLabel(result.kind)}` : undefined}
     >
-      <div className="flex items-center gap-3 min-w-0 w-full">
-        <Icon type={KIND_ICON[result.kind]} size="sm" className="text-neutral-500 shrink-0" />
+      <div className="flex items-start gap-3 min-w-0 w-full">
+        <Icon
+          type={KIND_ICON[result.kind]}
+          size="sm"
+          className="mt-0.5 shrink-0 text-neutral-500"
+        />
         <div className="min-w-0 flex-1 text-left">
-          <div className="text-sm font-medium text-neutral-900 truncate">{result.name}</div>
+          <div className="line-clamp-2 break-words text-sm font-semibold text-neutral-900">
+            {result.name}
+          </div>
           {result.secondary && (
-            <div className="text-xs text-neutral-600 truncate">{result.secondary}</div>
+            <div className="truncate text-xs text-neutral-600" title={result.secondary}>
+              {result.secondary}
+            </div>
           )}
         </div>
         {mark}

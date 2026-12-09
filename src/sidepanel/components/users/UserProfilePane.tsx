@@ -223,7 +223,6 @@ const UserProfilePane: React.FC<UserProfilePaneProps> = ({
           <EmptyState
             icon="search"
             title="No attributes match"
-            description="Nothing matches the current filter."
             actions={[{ label: 'Clear filter', onClick: clearFilters, variant: 'secondary' }]}
           />
         ) : (

@@ -145,20 +145,19 @@ const UserSearchResults: React.FC<UserSearchResultsProps> = ({
                   onClick={() => onSelectUser(user)}
                 />
 
-                <div className="flex items-center gap-(--sp-inline)">
-                  <div className="flex-1 min-w-0 text-left">
+                <div className="text-left">
+                  <div className="flex items-start gap-(--sp-inline)">
                     <h4
                       id={nameId}
-                      className="truncate text-sm font-semibold text-neutral-900 group-hover/row:text-primary-text transition-colors duration-(--dur-instant)"
+                      className="line-clamp-2 min-w-0 flex-1 break-words text-sm font-semibold text-neutral-900 group-hover/row:text-primary-text transition-colors duration-(--dur-instant)"
                     >
                       {name}
                     </h4>
-                    <div className="truncate text-xs text-neutral-600">{user.profile.email}</div>
+                    <Badge variant={userStatusVariant(user.status)} className="shrink-0">
+                      {user.status}
+                    </Badge>
                   </div>
-
-                  <Badge variant={userStatusVariant(user.status)} className="shrink-0">
-                    {user.status}
-                  </Badge>
+                  <div className="break-words text-xs text-neutral-600">{user.profile.email}</div>
                 </div>
               </ListRow>
             );

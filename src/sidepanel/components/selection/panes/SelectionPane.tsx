@@ -175,13 +175,13 @@ const SelectionPane: React.FC<SelectionPaneProps> = ({
                   {shown.map((ref) => (
                     <ListRow key={ref.id} density="row">
                       <div className="flex items-center justify-between gap-(--sp-inline)">
-                        <span className="flex min-w-0 items-center gap-(--sp-inline)">
+                        <span className="flex min-w-0 items-start gap-(--sp-inline)">
                           <Icon
                             type={typeIcon[kind]}
                             size="sm"
-                            className="shrink-0 text-neutral-400"
+                            className="mt-0.5 shrink-0 text-neutral-400"
                           />
-                          <span className="truncate text-sm font-semibold text-neutral-900">
+                          <span className="line-clamp-2 break-words text-sm font-semibold text-neutral-900">
                             {ref.name}
                           </span>
                         </span>

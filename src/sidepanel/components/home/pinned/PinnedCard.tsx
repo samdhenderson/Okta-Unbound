@@ -54,12 +54,12 @@ const PinRow: React.FC<PinRowProps> = ({ pin, onOpen, onUnpin }) => {
   return (
     <ListRow density="row" className="relative">
       {onOpen && <StretchedButton label={`Open ${pin.name}`} onClick={onOpen} />}
-      <div className="flex min-w-0 items-center gap-2">
-        <Icon type={KIND_ICON[pin.kind]} size="sm" className="shrink-0 text-neutral-500" />
-        <span className="min-w-0 flex-1 truncate text-sm font-medium text-neutral-900">
+      <div className="flex min-w-0 items-start gap-2">
+        <Icon type={KIND_ICON[pin.kind]} size="sm" className="mt-0.5 shrink-0 text-neutral-500" />
+        <span className="min-w-0 flex-1 line-clamp-2 break-words text-sm font-semibold text-neutral-900">
           {pin.name}
         </span>
-        <span className="shrink-0 text-xs text-neutral-600">{KIND_NOUN[pin.kind]}</span>
+        <span className="shrink-0 pt-0.5 text-xs text-neutral-600">{KIND_NOUN[pin.kind]}</span>
         <IconButton
           label={`Unpin ${pin.name}`}
           variant="ghost"

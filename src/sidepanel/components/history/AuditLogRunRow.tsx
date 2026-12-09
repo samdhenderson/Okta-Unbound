@@ -106,11 +106,11 @@ const AuditLogRunRow: React.FC<AuditLogRunRowProps> = ({
     >
       <div className="flex items-center gap-(--sp-inline)">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold text-neutral-900">{title}</p>
+          <p className="line-clamp-2 break-words text-sm font-semibold text-neutral-900">{title}</p>
           <div className="mt-1 flex flex-wrap items-center gap-(--sp-inline)">
             <Badge>{`One run · ${run.actions.length} entries`}</Badge>
             {failed > 0 && <Badge variant="danger">{`${failed} failed`}</Badge>}
-            <span className="text-xs text-neutral-500">{formatActionTime(newest.timestamp)}</span>
+            <span className="text-xs text-neutral-600">{formatActionTime(newest.timestamp)}</span>
           </div>
           {sharedCode !== null && (
             <p className="mt-1 text-xs text-neutral-600">

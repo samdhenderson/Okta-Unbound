@@ -242,16 +242,11 @@ const UserAppsList: React.FC<UserAppsListProps> = ({
         </div>
 
         {rows.length === 0 ? (
-          <EmptyState
-            icon="app"
-            title="No apps assigned"
-            description="Okta reports none for this user."
-          />
+          <EmptyState icon="app" title="No apps assigned" />
         ) : visible.length === 0 ? (
           <EmptyState
             icon="app"
             title="No apps match"
-            description="Clear the filter to see every app."
             actions={[{ label: 'Clear filters', onClick: clearFilters, variant: 'secondary' }]}
           />
         ) : (

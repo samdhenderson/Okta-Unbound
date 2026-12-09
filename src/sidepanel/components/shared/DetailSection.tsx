@@ -144,7 +144,7 @@ const DetailSection: React.FC<DetailSectionProps> = ({
       {(heading || description) && (
         <div className="min-w-0 grow basis-40">
           {heading}
-          {description && <p className="mt-1 text-xs text-neutral-500">{description}</p>}
+          {description && <p className="mt-1 text-xs text-neutral-600">{description}</p>}
         </div>
       )}
       {actions && <div className="ms-auto min-w-0 max-w-full">{actions}</div>}

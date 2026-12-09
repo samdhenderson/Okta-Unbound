@@ -195,11 +195,7 @@ const ComparisonAttributesTab: React.FC<ComparisonAttributesTabProps> = ({
           <EmptyState
             icon="list"
             title={listed.length === 0 ? 'No attributes to compare' : 'No attributes match'}
-            description={
-              listed.length === 0
-                ? 'Neither user has any defined profile attributes.'
-                : 'Try another term, or switch to All.'
-            }
+            description={listed.length === 0 ? undefined : 'Try another term, or switch to All.'}
           />
         ) : (
           <div className="scrollable-list min-h-0 flex-1 divide-y divide-neutral-100 overflow-y-auto">

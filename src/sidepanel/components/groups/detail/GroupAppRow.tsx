@@ -133,9 +133,11 @@ const GroupAppRow: React.FC<GroupAppRowProps> = ({ row, expanded, onToggle, okta
         <Icon type="app" size="sm" className="mt-0.5 shrink-0 text-neutral-400" />
 
         <div className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold text-neutral-900">{row.label}</span>
+          <span className="line-clamp-2 break-words text-sm font-semibold text-neutral-900">
+            {row.label}
+          </span>
           {row.signOnMode && (
-            <span className="block truncate font-mono text-xs text-neutral-500">
+            <span className="block break-all font-mono text-xs text-neutral-500">
               {row.signOnMode}
             </span>
           )}

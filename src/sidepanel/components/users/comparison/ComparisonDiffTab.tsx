@@ -165,10 +165,10 @@ const ParityListRow: React.FC<{
 
   return (
     <li className="flex flex-col gap-1.5 px-(--sp-row-x) py-(--sp-row-y) hover:bg-neutral-50/70">
-      {/* `min-w-0` + `items-start`: the label truncates and the meta line hugs
+      {/* `min-w-0` + `items-start`: the label wraps and the meta line hugs
           its text instead of stretching into a full-width bar. */}
       <span className="flex min-w-0 flex-col items-start gap-0.5">
-        <span className="w-full truncate text-sm text-neutral-800" title={row.label}>
+        <span className="w-full break-words text-sm text-neutral-900" title={row.label}>
           {row.label}
         </span>
         {/* A fixed-height slot, occupied or not: the indicators that live here

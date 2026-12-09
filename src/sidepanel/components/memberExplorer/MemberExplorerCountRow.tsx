@@ -42,7 +42,7 @@ const MemberExplorerCountRow: React.FC<MemberExplorerCountRowProps> = ({
       grows into `47 of 250` and pushes the Copy button beside it in this
       `justify-between` row. `tabular-nums` holds it still as digits change.
     */}
-      <span className="ml-2 text-xs font-normal tabular-nums text-neutral-500">
+      <span className="ml-2 text-xs font-medium tabular-nums text-neutral-700">
         {shownCount.toLocaleString()} of {totalCount.toLocaleString()}
       </span>
       {/*
@@ -60,7 +60,7 @@ const MemberExplorerCountRow: React.FC<MemberExplorerCountRowProps> = ({
       bending the primitive to fit one caller.
     */}
       {selectedHere > 0 && (
-        <span className="ml-2 text-xs font-normal tabular-nums text-primary-text">
+        <span className="ml-2 text-xs font-medium tabular-nums text-primary-text">
           · {selectedHere.toLocaleString()} selected
         </span>
       )}

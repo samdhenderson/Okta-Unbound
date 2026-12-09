@@ -266,11 +266,7 @@ const SearchScene: React.FC = () => {
           />
         </Marker>
       ) : query.trim().length === 0 ? (
-        <EmptyState
-          icon="user"
-          title="User Membership Tracing"
-          description="Find users to trace why they're in each group."
-        />
+        <EmptyState icon="user" title="User Membership Tracing" />
       ) : null}
     </div>
   );

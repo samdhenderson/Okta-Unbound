@@ -57,8 +57,7 @@ const UserAppRow: React.FC<UserAppRowProps> = ({
     <div id={detailId} className="disclose" data-open={open} inert={!open || undefined}>
       <div>
         <div className="space-y-(--sp-rung) border-t border-neutral-200 px-(--sp-row-x) py-(--sp-row-y)">
-          {/* The caveat in full. The row above shows the same sentence truncated
-              to one line; this is where it is actually readable. */}
+          {/* The caveat in full; the badge above carries it only as a tooltip. */}
           <p className="text-pretty text-xs text-neutral-600">{row.caveat}</p>
 
           {row.grantGroupName && (
@@ -104,8 +103,10 @@ const UserAppRow: React.FC<UserAppRowProps> = ({
         <Icon type="app" size="sm" className="mt-0.5 shrink-0 text-neutral-400" />
 
         <div className="min-w-0 flex-1">
-          <div className="flex min-w-0 items-center gap-(--sp-inline)">
-            <span className="truncate text-sm font-semibold text-neutral-900">{row.label}</span>
+          <div className="flex min-w-0 flex-wrap items-start gap-(--sp-inline)">
+            <span className="line-clamp-2 min-w-0 break-words text-sm font-semibold text-neutral-900">
+              {row.label}
+            </span>
             {row.isPrivileged && (
               <Badge
                 variant="warning"
@@ -115,12 +116,8 @@ const UserAppRow: React.FC<UserAppRowProps> = ({
               </Badge>
             )}
           </div>
-          {/* `title` carries the whole sentence, because the non-answer states
-              are longer than one line at the 360px floor. */}
-          <p
-            className={`truncate text-xs text-neutral-600 ${row.sourceKnown ? '' : 'italic'}`}
-            title={row.sourceLine}
-          >
+          {/* Wraps whole: the non-answer states run past one line at the 360px floor. */}
+          <p className={`break-words text-xs text-neutral-600 ${row.sourceKnown ? '' : 'italic'}`}>
             {row.sourceLine}
           </p>
         </div>

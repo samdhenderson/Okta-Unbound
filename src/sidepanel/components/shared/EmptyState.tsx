@@ -38,13 +38,15 @@ interface EmptyStateProps {
  *
  * @example
  * ```tsx
+ * // The title says everything, so it stands alone.
+ * <EmptyState icon="app" title="No apps assigned" />
+ *
+ * // A description only for what the title does not say.
  * <EmptyState
- *   icon="search"
- *   title="No results found"
- *   description="Try adjusting your search or filter criteria"
- *   actions={[
- *     { label: 'Clear Filters', onClick: handleClear, variant: 'secondary' }
- *   ]}
+ *   icon="settings"
+ *   title="No attributes to show"
+ *   description="Every attribute is hidden, or empty and set not to show."
+ *   actions={[{ label: 'Customize', onClick: handleCustomize, variant: 'secondary' }]}
  * />
  * ```
  */

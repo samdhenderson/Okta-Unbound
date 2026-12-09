@@ -239,10 +239,10 @@ const CollectionsSection: React.FC<CollectionsSectionProps> = ({
                   ) : (
                     <div className="flex items-center justify-between gap-2">
                       <span className="flex min-w-0 flex-col">
-                        <span className="truncate text-sm font-semibold text-neutral-900">
+                        <span className="line-clamp-2 break-words text-sm font-semibold text-neutral-900">
                           {collection.name}
                         </span>
-                        <span className="text-xs text-neutral-500">
+                        <span className="text-xs text-neutral-600">
                           {summary === '' ? 'No entities saved' : summary} · Saved{' '}
                           {formatDateShort(collection.savedAt)}
                         </span>

@@ -71,7 +71,7 @@ const RuleTargetRow: React.FC<RuleTargetRowProps> = ({
           <div className="flex flex-wrap items-center gap-(--sp-inline)">
             <span
               data-row-primary
-              className={`truncate text-sm font-semibold ${group.name ? 'text-neutral-900' : 'text-neutral-600'}`}
+              className={`line-clamp-2 break-words text-sm font-semibold ${group.name ? 'text-neutral-900' : 'text-neutral-600'}`}
             >
               {name}
             </span>

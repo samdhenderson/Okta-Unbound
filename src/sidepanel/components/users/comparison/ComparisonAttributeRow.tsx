@@ -122,7 +122,7 @@ const ValueCell: React.FC<{
         invalid={cell.invalid}
       />
     ) : value === '' ? (
-      <span className="text-xs text-neutral-400 italic">— not set</span>
+      <span className="text-xs text-neutral-600 italic">— not set</span>
     ) : (
       <span className="min-w-0 text-sm break-words text-pretty text-neutral-900">{value}</span>
     )}
