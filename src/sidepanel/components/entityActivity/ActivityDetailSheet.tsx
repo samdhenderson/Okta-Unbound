@@ -53,11 +53,9 @@ export interface ActivityDetailSheetProps {
 }
 
 /**
- * The sheet's height, one value for the sheet and for the list's scroll margin behind it
- * (`ActivityDayList`): a share of the panel, capped so the list keeps room on a short one.
+ * The list's rows scroll clear of a docked sheet (`ActivityDayList`). The height is the
+ * sheet's own (`DOCK`): a share of the panel, capped so the list keeps room on a short one.
  */
-export const SHEET_HEIGHT = 'clamp(12rem,55vh,30rem)';
-/** The list's rows scroll clear of a docked sheet: {@link SHEET_HEIGHT} as a class. */
 export const DOCKED_ROW_SCROLL_MARGIN = '[&_li[data-row-id]]:scroll-mb-[clamp(12rem,55vh,30rem)]';
 const DOCK = 'sticky bottom-0 z-30 h-[clamp(12rem,55vh,30rem)]';
 
