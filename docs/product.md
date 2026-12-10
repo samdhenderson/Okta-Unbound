@@ -87,7 +87,7 @@ detected page is never such an object.
 | Apps      | Who can reach this, through what?              | Has a detail rung                                                       |
 | Rules     | What does this do, and what breaks?            | Has a detail rung                                                       |
 | Export    | Give me the evidence                           | Done; capped                                                            |
-| History   | What changed, and can I undo it?               | Needs widening                                                          |
+| History   | What changed, and can I undo it?               | Shipped                                                                 |
 | Policies  | How do people sign in to these apps?           | Has a detail rung                                                       |
 | Selection | What have I ticked, and what can I do with it? | Shipped; in Go to even with nothing ticked                              |
 | Explorer  | (developer tool)                               | Disabled: `FEATURE_FLAGS.explorer` is `false`, so it has no Go to entry |
