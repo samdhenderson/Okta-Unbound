@@ -43,6 +43,27 @@ describe('toFilterWindow', () => {
   });
 });
 
+describe('toFilterWindow on day buckets', () => {
+  it('gives exactly one local day for an interior day bucket', () => {
+    const until = new Date(2026, 11, 3, 12, 17).getTime();
+    const since = until - 90 * 24 * HOUR;
+    const h = buildHistogram(
+      [],
+      { since: new Date(since).toISOString(), until: new Date(until).toISOString() },
+      448,
+      {
+        readFrom: since,
+        complete: true,
+      },
+    );
+    const b = h.buckets[40];
+    const w = toFilterWindow(h, { from: b.start, to: b.end });
+    const day = new Date(b.start);
+    expect(w.from).toBe(new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime());
+    expect(w.to).toBe(new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime() - 1);
+  });
+});
+
 describe('fromFilterWindow', () => {
   it('reads a filter window back to the buckets it was made from', () => {
     const h = build([]);

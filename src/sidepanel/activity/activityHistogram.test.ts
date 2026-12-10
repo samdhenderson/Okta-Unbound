@@ -584,3 +584,69 @@ describe('readouts and the screen-reader table', () => {
     expect(histogramRows(buildHistogram([], W24H, WIDE, READ_ALL))).toEqual([]);
   });
 });
+
+describe('buckets on the local clock', () => {
+  // The suite does not pin a time zone, so these use local Date arithmetic and hold in any zone.
+  const localMidnight = (at: number) => {
+    const d = new Date(at);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  };
+  const nextDay = (at: number) => {
+    const d = new Date(at);
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime();
+  };
+  const ODD_END = new Date(2026, 11, 3, 12, 17, 41).getTime();
+  const odd = (from: number, to: number) => ({
+    since: new Date(from).toISOString(),
+    until: new Date(to).toISOString(),
+  });
+  const spread = (from: number, to: number, n: number) =>
+    Array.from({ length: n }, (_, i) => item(from + Math.floor(((to - from) * i) / (n - 1))));
+
+  it('puts every interior day bucket on local midnight over 90 days', () => {
+    const from = ODD_END - 90 * DAY;
+    const h = buildHistogram([], odd(from, ODD_END), PANEL, READ_ALL);
+    expect(h.size).toEqual({ count: 1, unit: 'day' });
+    const interior = h.buckets.slice(1, -1);
+    expect(interior.length).toBeGreaterThan(80);
+    for (const b of interior) {
+      expect(b.start).toBe(localMidnight(b.start));
+      expect(b.end).toBe(nextDay(b.start));
+    }
+  });
+
+  it('puts a 24h window on clock multiples of the step', () => {
+    const h = buildHistogram([], odd(ODD_END - DAY, ODD_END), PANEL, READ_ALL);
+    expect(h.step).toBeLessThan(DAY);
+    const minutes = (at: number) => new Date(at).getHours() * 60 + new Date(at).getMinutes();
+    for (const b of h.buckets.slice(1)) expect(minutes(b.start) % (h.step / MIN)).toBe(0);
+    for (const b of h.buckets.slice(0, -1)) expect(minutes(b.end) % (h.step / MIN)).toBe(0);
+  });
+
+  it('clips the first and last bucket and counts every event once', () => {
+    const from = ODD_END - 90 * DAY;
+    const items = spread(from, ODD_END, 500);
+    const h = buildHistogram(items, odd(from, ODD_END), PANEL, READ_ALL);
+    expect(h.buckets[0].start).toBe(from);
+    expect(h.buckets[h.buckets.length - 1].end).toBe(ODD_END);
+    expect(h.buckets[0].end).toBe(nextDay(from));
+    expect(h.buckets.reduce((n, b) => n + (bucketCount(b) ?? 0), 0)).toBe(items.length);
+    const ids = h.buckets.flatMap((b) => [...b.itemIds]);
+    expect(new Set(ids).size).toBe(items.length);
+    h.buckets.forEach((b, i) => {
+      if (i > 0) expect(b.start).toBe(h.buckets[i - 1].end);
+    });
+  });
+
+  it('keeps midnight-to-midnight day buckets across a DST change', () => {
+    // Every zone with DST changes in March or October/November; a span over both months crosses one.
+    const from = new Date(2026, 1, 20, 9, 13).getTime();
+    const to = new Date(2026, 10, 10, 9, 13).getTime();
+    const h = buildHistogram([], odd(from, to), PANEL, READ_ALL);
+    expect(h.size).toEqual({ count: 1, unit: 'day' });
+    for (const b of h.buckets.slice(1, -1)) {
+      expect(b.start).toBe(localMidnight(b.start));
+      expect(b.end).toBe(nextDay(b.start));
+    }
+  });
+});

@@ -5,8 +5,10 @@
  * and the selection arithmetic (px to time, snapping, stepping). It is pure.
  *
  * @remarks
- * - Buckets start at the span's start, so a bucket's edges are the window's, not the clock's.
- *   The last bucket is clipped to the span's end and holds an event exactly at it.
+ * - Bucket edges fall on the local clock, as the axis ticks do: day buckets on local midnight
+ *   (by calendar, so a DST day is 23 or 25 hours), shorter ones on multiples of the step. The
+ *   first and last buckets are clipped to the span, so they can be narrower than the step. The
+ *   last holds an event exactly at the span's end.
  * - A bucket that touches the unread range is `partial`. It has no count, and the maximum
  *   ignores it: what was not read is never drawn as a number.
  * - A zoom re-bins a sub-range of the items already read. Nothing is read again.
@@ -240,6 +242,68 @@ function ticksFor(span: TimeRange, plotPx: number): HistogramTick[] {
   }));
 }
 
+/** Local-clock offset (epoch minus local wall time), ms, at an instant. */
+function offsetAt(at: number): number {
+  return new Date(at).getTimezoneOffset() * MINUTE_MS;
+}
+
+/** The first local-clock multiple of a sub-day step strictly after `at`. */
+function nextClockEdge(at: number, step: number): number {
+  const o = offsetAt(at);
+  let edge = (Math.floor((at - o) / step) + 1) * step + o;
+  // Across a DST change the offset differs at the edge: re-snap on the edge's own clock.
+  const o2 = offsetAt(edge);
+  if (o2 !== o) {
+    edge = Math.floor((edge - o2) / step) * step + o2;
+    if (edge <= at) edge = (Math.floor((at - o2) / step) + 1) * step + o2;
+  }
+  return edge;
+}
+
+/** The next local midnight strictly after `at`, by calendar arithmetic. */
+function nextLocalMidnight(at: number): number {
+  const d = new Date(at);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime();
+}
+
+/**
+ * Bucket edges over a span: the span's ends, and between them every local-clock multiple
+ * of the step (local midnights for a day step).
+ */
+function bucketEdges(span: TimeRange, step: number): number[] {
+  const edges = [span.from];
+  let at = span.from;
+  for (;;) {
+    at = step >= DAY_MS ? nextLocalMidnight(at) : nextClockEdge(at, step);
+    if (at >= span.to) break;
+    edges.push(at);
+  }
+  edges.push(span.to);
+  return edges;
+}
+
+/** The smallest ladder step whose clock-aligned buckets over a span fit in `maxBuckets`. */
+function stepFitting(span: TimeRange, maxBuckets: number): number {
+  const first = BUCKET_LADDER_MS.indexOf(bucketStepFor(span.to - span.from, maxBuckets));
+  for (let i = first; i < BUCKET_LADDER_MS.length - 1; i++) {
+    const step = BUCKET_LADDER_MS[i];
+    if (bucketEdges(span, step).length - 1 <= maxBuckets) return step;
+  }
+  return BUCKET_LADDER_MS[BUCKET_LADDER_MS.length - 1];
+}
+
+/** The index of the bucket holding a time: the last whose start is at or before it. */
+function indexIn(buckets: readonly { start: number }[], at: number): number {
+  let lo = 0;
+  let hi = buckets.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (buckets[mid].start <= at) lo = mid;
+    else hi = mid - 1;
+  }
+  return lo;
+}
+
 /**
  * Bin items on the size ladder over the window, or over a zoom inside it.
  *
@@ -277,16 +341,17 @@ export function buildHistogram(
     };
   }
   const span = clampZoom(zoom, since, until) ?? { from: since, to: until };
-  const step = bucketStepFor(span.to - span.from, maxBucketsFor(widthPx));
+  const step = stepFitting(span, maxBucketsFor(widthPx));
   const complete = read.complete || read.readFrom <= span.from;
   const unread: TimeRange | null = complete
     ? null
     : { from: span.from, to: Math.min(span.to, read.readFrom) };
 
-  const count = Math.ceil((span.to - span.from) / step);
+  const edges = bucketEdges(span, step);
+  const count = edges.length - 1;
   const buckets = Array.from({ length: count }, (_, i) => ({
-    start: span.from + i * step,
-    end: Math.min(span.from + (i + 1) * step, span.to),
+    start: edges[i],
+    end: edges[i + 1],
     landed: 0,
     refused: 0,
     other: 0,
@@ -294,7 +359,7 @@ export function buildHistogram(
     tier1: [] as string[],
     tier1Refused: false,
     itemIds: [] as string[],
-    partial: unread !== null && span.from + i * step < unread.to,
+    partial: unread !== null && edges[i] < unread.to,
   }));
 
   const kindTotals = new Map<ActivityKind, number>();
@@ -303,7 +368,7 @@ export function buildHistogram(
   for (const item of items) {
     const at = item.at;
     if (at === null || !(at >= span.from && at <= span.to)) continue;
-    const bucket = buckets[Math.min(count - 1, Math.floor((at - span.from) / step))];
+    const bucket = buckets[indexIn(buckets, at)];
     const slot =
       item.outcomeClass === 'landed'
         ? 'landed'
@@ -358,7 +423,7 @@ export function buildHistogram(
 export function bucketIndexAt(h: Histogram, at: number): number {
   const last = h.buckets.length - 1;
   if (last < 0) return 0;
-  return Math.max(0, Math.min(last, Math.floor((at - h.span.from) / h.step)));
+  return indexIn(h.buckets, at);
 }
 
 /**
@@ -429,7 +494,7 @@ export function rangeContains(h: Histogram, range: TimeRange, at: number): boole
  * @param range - The range to zoom to.
  */
 export function canZoomIn(h: Histogram, range: TimeRange): boolean {
-  return bucketStepFor(range.to - range.from, maxBucketsFor(h.widthPx)) < h.step;
+  return stepFitting(range, maxBucketsFor(h.widthPx)) < h.step;
 }
 
 /** What a key does to a selection. */
