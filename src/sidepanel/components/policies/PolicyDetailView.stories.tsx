@@ -96,7 +96,10 @@ export const About: Story = {
     const canvas = within(canvasElement);
     await expect(canvas.getByText('Requires two factors for high-risk applications')).toBeVisible();
     await expect(canvas.getByText('Created')).toBeVisible();
-    await expect(canvas.getByText(/· .+ ago$/)).toBeVisible();
+    // The dot is its own element, so the fact is read whole.
+    await expect(
+      canvas.getByText((_, el) => el?.tagName === 'DD' && /· .+ ago$/.test(el.textContent ?? '')),
+    ).toBeVisible();
   },
 };
 

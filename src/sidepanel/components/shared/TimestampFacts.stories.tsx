@@ -35,7 +35,10 @@ export const Default: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText('Created')).toBeInTheDocument();
-    await expect(canvas.getByText(/· .+ ago$/)).toBeInTheDocument();
+    // The dot is its own element, so the fact is read whole.
+    await expect(
+      canvas.getByText((_, el) => el?.tagName === 'DD' && /· .+ ago$/.test(el.textContent ?? '')),
+    ).toBeInTheDocument();
   },
 };
 
