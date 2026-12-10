@@ -47,3 +47,11 @@ export const FocusFollowsTheStack: Story = {
     );
   },
 };
+
+/** A pushed level is a named group, named by its heading. */
+export const LevelIsNamed: Story = {
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Everything by Marcus Lee' }));
+    await expect(await canvas.findByRole('group', { name: "Marcus Lee's events" })).toBeVisible();
+  },
+};

@@ -77,6 +77,10 @@ export interface ActivityFocusValue {
   clearFilters: () => void;
   /** Narrow the list to the local day holding a moment. */
   onlyDay: (at: number) => void;
+  /** The event the pane's detail sheet shows, or `null`. */
+  openId: string | null;
+  /** Show an event in the pane's detail sheet (a readout row's press). */
+  open: (itemId: string) => void;
   /** The picture's plot registers itself, for *Show on picture*. */
   registerPlot: (element: HTMLElement | null) => void;
   /** Scroll the picture into view and focus its plot. */
@@ -94,9 +98,9 @@ export function useActivityFocus(): ActivityFocusValue | null {
 
 /**
  * The scroll margin a row or the picture takes so a sticky band never covers it:
- * the page header's and the docked strip's published heights, plus the rung gap.
+ * the page header's, the docked strip's and the filter bar's published heights, plus the rung gap.
  * `PageHeader` publishes `--header-h`; a docked `ActionBar` publishes `--strip-h`
  * on its tab panel (0 on a rung with no docked strip).
  */
 export const STICKY_SCROLL_MARGIN =
-  'scroll-mt-[calc(var(--header-h,0px)+var(--strip-h,0px)+var(--sp-rung))]';
+  'scroll-mt-[calc(var(--header-h,0px)+var(--strip-h,0px)+var(--filter-bar-h,0px)+var(--sp-rung))]';

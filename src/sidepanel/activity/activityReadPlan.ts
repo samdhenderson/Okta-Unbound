@@ -333,20 +333,3 @@ export function signInTroubleQuery(window: ActivityWindow): LogQuery {
     limit: SIGN_IN_TROUBLE_LIMIT,
   };
 }
-
-/**
- * A person's most recent failed sign-in in a window.
- *
- * @param userId - The person.
- * @param window - Usually the 90-day retention window.
- */
-export function lastFailedSignInQuery(userId: string, window: ActivityWindow): LogQuery | null {
-  if (!isSafeScope({ by: 'user-signins', id: userId })) return null;
-  return {
-    key: 'last-failed-sign-in',
-    reason: 'Read the latest failed sign-in',
-    filter: `actor.id eq "${userId}" and eventType eq "user.session.start" and outcome.result eq "FAILURE"`,
-    window,
-    limit: 1,
-  };
-}

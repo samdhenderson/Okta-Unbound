@@ -75,7 +75,7 @@ const RULES: readonly FoldRule[] = [
       [
         item.eventType,
         actorKey(item),
-        item.outcome ?? '',
+        item.outcomeClass === 'refused' ? 'refused' : (item.outcome ?? ''),
         item.outcomeReason ?? '',
         localDayKey(item.published),
       ].join('|'),
@@ -114,6 +114,17 @@ export function toChangeEntries(items: readonly ActivityItem[]): ActivityEntry[]
   return entries.sort((a, b) => head(a) - head(b));
 }
 
+/**
+ * The first `rows` entries of a fold that was made over everything read. Reveal counts entries,
+ * so a fold's members never depend on how far the reader has scrolled.
+ *
+ * @param entries - Entries from {@link toChangeEntries} over every filtered item.
+ * @param rows - How many entries to draw.
+ */
+export function revealEntries(entries: readonly ActivityEntry[], rows: number): ActivityEntry[] {
+  return entries.slice(0, rows);
+}
+
 /** Event types that change who can do what, or how they prove who they are. */
 const FACTOR_RESETS = new Set(['user.mfa.factor.reset_all', 'user.mfa.factor.deactivate']);
 
@@ -127,7 +138,7 @@ export function changeAttention(item: ActivityItem): Attention[] {
   if (item.eventType === 'user.account.privilege.grant') reasons.push('role-granted');
   if (FACTOR_RESETS.has(item.eventType)) reasons.push('factors-reset');
   if (item.eventType === 'user.account.lock') reasons.push('locked');
-  if (item.outcome === 'FAILURE') reasons.push('change-failed');
+  if (item.outcomeClass === 'refused') reasons.push('change-failed');
   return reasons;
 }
 

@@ -64,7 +64,7 @@ export const NewRuleScene: React.FC = () => (
         text: 'The condition, as text. It completes profile attributes after user. and functions on a bare word. Text that does not parse is flagged on the field, with its line and character.',
       },
     ]}
-    outro="Create opens a confirm before anything is written. Okta creates a rule Inactive, so it adds no one until it is turned on. Create & activate does both, and sits behind More, because turning a rule on adds everyone it matches and deactivating it again removes no one. A created rule is recorded in the audit trail; removing it is a delete in Okta."
+    outro="Create opens a confirm before anything is written. Okta creates a rule Inactive, so it adds no one until it is turned on. Create & activate does both, and sits behind More, because turning a rule on adds everyone it matches. A created rule is recorded in the audit trail; removing it is a delete in Okta."
   >
     <NewRuleFrame />
   </Scene>

@@ -46,6 +46,38 @@ export type ActivityScopeBy = ActivityScope['by'];
 /** An Okta entity id: alphanumeric only. */
 const ENTITY_ID_PATTERN = /^[A-Za-z0-9]+$/;
 
+/** The longest entity id accepted. An Okta id is 20 characters. */
+const ENTITY_ID_MAX = 64;
+
+/** An event type code such as `user.account.lock.limit`: lower-case segments, dot separated. */
+const EVENT_TYPE_PATTERN = /^[a-z][a-z0-9_]*(\.[a-z0-9_]+){1,8}$/;
+
+/** The longest event type code accepted. */
+const EVENT_TYPE_MAX = 100;
+
+/**
+ * Whether a value is an Okta entity id: 1 to 64 alphanumerics, nothing that could close a
+ * filter's string literal. Anything read back from storage passes this before it is used.
+ *
+ * @param id - The candidate id; any type, since callers hand it untrusted input.
+ */
+export function isSafeEntityId(id: unknown): id is string {
+  return typeof id === 'string' && id.length <= ENTITY_ID_MAX && ENTITY_ID_PATTERN.test(id);
+}
+
+/**
+ * Whether a value is an event type code, such as `user.mfa.attempt_bypass`.
+ *
+ * @param eventType - The candidate code; any type, since callers hand it untrusted input.
+ */
+export function isSafeEventType(eventType: unknown): eventType is string {
+  return (
+    typeof eventType === 'string' &&
+    eventType.length <= EVENT_TYPE_MAX &&
+    EVENT_TYPE_PATTERN.test(eventType)
+  );
+}
+
 /**
  * A transaction or session id. Okta's request ids carry `-`, `_`, `.` and `@`
  * beside alphanumerics; nothing that could close a string literal is allowed.

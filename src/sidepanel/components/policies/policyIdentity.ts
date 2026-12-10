@@ -18,8 +18,7 @@ import {
   type AccessPolicyKind,
   type OktaPolicyListItem,
 } from '../../../shared/schemas/okta';
-import type { EntityIdentityDescriptor, IdentityRow } from '../shared/identityDescriptor';
-import { formatDateShort, getRelativeTime } from '../../../shared/utils/dateFormat';
+import type { EntityIdentityDescriptor } from '../shared/identityDescriptor';
 import { policyStatusMark } from './policyStatus';
 
 /** How each kind of `ACCESS_POLICY` reads. */
@@ -31,54 +30,27 @@ const KIND_WORDS: Record<AccessPolicyKind, string> = {
 /**
  * Build the header identity descriptor for an app authentication policy.
  *
- * Rows are identity (status, kind, id), then evaluation (priority, system), then
- * timestamps.
+ * The lead is the status, then the kind, the priority and whether Okta keeps the policy. A
+ * policy states no counts; its timestamps are the About section's.
  *
  * @param policy - The validated policy.
  * @returns The descriptor the Auth Policies tab hands `PageHeader`.
  */
 export function policyIdentity(policy: OktaPolicyListItem): EntityIdentityDescriptor {
-  const identity: IdentityRow = [];
   const status = policyStatusMark(policy.status);
-  if (status) {
-    identity.push({ kind: 'status', label: 'Status', variant: status.variant, text: status.text });
-  }
   const kind = extractAccessPolicyKind(policy._embedded);
-  if (kind) identity.push({ kind: 'text', label: 'Kind', text: KIND_WORDS[kind] });
-  identity.push({ kind: 'id', value: policy.id, copyLabel: 'Copy policy id' });
-
-  const evaluation: IdentityRow = [];
-  if (typeof policy.priority === 'number') {
-    evaluation.push({
-      kind: 'text',
-      label: 'Priority',
-      text: String(policy.priority),
-    });
-  }
-  if (policy.system === true) {
-    evaluation.push({
-      kind: 'text',
-      label: 'Origin',
-      text: 'System',
-      title: 'Okta created this policy and keeps it.',
-    });
-  }
-
-  const timestamps: IdentityRow = [];
-  if (policy.created) {
-    timestamps.push({ kind: 'text', label: 'Created', text: formatDateShort(policy.created) });
-  }
-  if (policy.lastUpdated) {
-    timestamps.push({
-      kind: 'text',
-      label: 'Updated',
-      text: getRelativeTime(policy.lastUpdated) ?? formatDateShort(policy.lastUpdated),
-    });
-  }
+  const traits: string[] = [];
+  if (kind) traits.push(KIND_WORDS[kind]);
+  if (typeof policy.priority === 'number') traits.push(`Priority ${policy.priority}`);
+  if (policy.system === true) traits.push('System policy');
 
   return {
     key: policy.id,
     name: policy.name ?? policy.id,
-    rows: [identity, evaluation, timestamps],
+    id: policy.id,
+    summary: {
+      lead: { mark: status ? { tone: status.variant, text: status.text } : undefined, traits },
+      counts: [],
+    },
   };
 }

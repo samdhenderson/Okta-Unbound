@@ -210,7 +210,7 @@ continuous pinned bar. The merge animates the
 band's `::before`, so the fitted row's width and padding never change and the overflow
 observer sees no churn. Never put a layout property on a fitted row's timeline.
 
-Docked, the first verb moves onto the list rows' and the header facts' left edge, **More**
+Docked, the first verb moves onto the list rows' and the header summary's left edge, **More**
 and the register onto the right edge, and a full-width sub-row and an open tier widen to
 both. The verbs move by `translate` and the full-width rows by their padding, so the fit
 pass never re-splits while scrolling. The travel (`--dock-travel`)

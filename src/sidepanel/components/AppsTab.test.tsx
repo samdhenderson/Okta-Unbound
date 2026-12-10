@@ -71,6 +71,11 @@ globalThis.chrome = {
     sendMessage,
     onMessage: { addListener: vi.fn(), removeListener: vi.fn() },
   },
+  // The Activity rung's filters restore last used from here and listen for changes.
+  storage: {
+    local: { get: vi.fn(async () => ({})), set: vi.fn(async () => {}), remove: vi.fn() },
+    onChanged: { addListener: vi.fn(), removeListener: vi.fn() },
+  },
 } as unknown as typeof chrome;
 
 /** Write app rows into the snapshot, as a completed background walk would. */
@@ -476,8 +481,14 @@ describe("AppsTab's detail rung", () => {
 
     // The empty-group check fires from the snapshot, and the header counts the group.
     expect(await screen.findByText('Sales has no members')).toBeInTheDocument();
-    // The header's facts land after its swap fade.
-    expect(await screen.findByTitle('Groups this app is assigned to')).toHaveTextContent('1');
+    // The header's summary lands after its swap fade.
+    expect(
+      await screen.findByText(
+        (_, el) =>
+          el?.tagName === 'LI' &&
+          el.textContent?.replace('·', '').replace('\u00a0', ' ') === '1 assigned group',
+      ),
+    ).toBeInTheDocument();
     expect(api.listAppGroupAssignments).not.toHaveBeenCalled();
   });
 

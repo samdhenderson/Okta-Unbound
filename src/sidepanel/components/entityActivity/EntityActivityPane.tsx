@@ -1,52 +1,49 @@
 /**
  * @module sidepanel/components/entityActivity/EntityActivityPane
- * @description An entity's Activity pane: what happened to it (or what an
- * actor did), who or what did it, and when, over a chosen window of the System
- * Log, as a list under the view's picture, or, with no picture, with an
- * opt-in timeline (an investigation's pane).
+ * @description An entity's Activity pane: what happened to it (or what an actor did), who or
+ * what did it, and when, over a chosen window of the System Log: a filter bar, a status line,
+ * the list under the view's picture (or a histogram, on an investigation), and a docked sheet
+ * for the event you open.
  *
  * @remarks
  * - With a picture, the pane provides `ActivityFocus`: the picture's selection marks the rows
  *   it holds, a row under the pointer rings its stop, a row opened selects it on the picture,
  *   and the readout's *Show in list*, *Clear filters* and *Only this day in the list* act on
- *   this list. A picture draws every fact once, so the timeline toggle is not offered beside
- *   it.
+ *   this list. A picture draws every fact once, so a histogram is not drawn beside it.
  * - Presentational over {@link module:sidepanel/components/entityActivity/useEntityActivity}'s
- *   state.
- * - The opening read covers the chosen range and category, up to 3 pages (3,000 events), and
- *   is drawn as each page lands.
- * - The pane draws the list 50 at a time behind *Show N more*. It offers *Read 3 more pages*,
- *   its cost stated, only once every event read is shown and no read is running.
- * - A count is a total only once the window is read to its start. Until then the count line
- *   says how many were read and how far back, and filter pills carry no counts.
+ *   state and {@link module:sidepanel/components/entityActivity/useActivityPaneView}'s filters.
+ * - The opening read covers the chosen range and kind, up to 3 pages (3,000 events), and is
+ *   drawn as each page lands. The list draws 50 entries at a time behind *Show N more*.
+ * - One status line says what was read. While older events remain it states how far back the
+ *   read reaches and no total (`docs/claims.md`).
  * - A 403 is a standing fact about the admin role and renders as an `EmptyState`, never as an
- *   error banner. The retention line is always stated.
+ *   error banner.
  *
  * @see docs/activity.md
  */
-import React, { useMemo, useRef, useState } from 'react';
-import { EmptyState, Skeleton } from '../shared';
+import React, { useRef } from 'react';
+import { Button, EmptyState, ReadFailureAlert, Skeleton } from '../shared';
+import { isRetryable } from '../../../shared/readFailure';
 import { formatDateShort } from '../../../shared/utils/dateFormat';
-import { groupByDay } from '../../activity/activityItems';
-import { toChangeEntries } from '../../activity/digest/changes';
-import {
-  ACTIVITY_KIND_LABELS,
-  type ActivityKind,
-  type ActivityViewpoint,
-} from '../../activity/activitySentences';
+import { categoryOf } from '../../activity/activityFilterModel';
+import type { ActivityKind, ActivityViewpoint } from '../../activity/activitySentences';
 import type { ActivityPivot } from '../../activity/activityScope';
 import type { ActivityRangePreset } from '../../activity/activityWindow';
+import { instrumentWhen } from '../../activity/instrument';
+import type { ViewSurface } from '../../activity/savedViewStore';
 import type { EntityActivityState } from './useEntityActivity';
-import ActivityControls from './ActivityControls';
 import ActivityDayList from './ActivityDayList';
-import ActivityTimeline from './ActivityTimeline';
-import ActivityCountLine from './ActivityCountLine';
-import { RETENTION_LINE } from './activityCopy';
-import { RuleNamesContext } from './ruleNames';
-import { ActivityFocusContext, type OlderEvents } from './ActivityFocus';
+import ActivityFilterBar from './ActivityFilterBar';
+import ActivityHistogram from './ActivityHistogram';
 import ActivityListFooter from './ActivityListFooter';
-import { useActivityFocusValue } from './useActivityFocusValue';
-import { ACTIVITY_REVEAL_STEP, useActivityPaneFilters } from './useActivityPaneFilters';
+import ActivityPaneSheet from './ActivityPaneSheet';
+import ActivityStatusLine from './ActivityStatusLine';
+import ReadMorePress from './ReadMorePress';
+import { pickedKindText } from './activityCopy';
+import { RuleNamesContext } from './ruleNames';
+import { ActivityFocusContext } from './ActivityFocus';
+import { ACTIVITY_REVEAL_ROWS } from './useActivityFilters';
+import { useActivityPaneView } from './useActivityPaneView';
 
 /** Props for {@link EntityActivityPane}. */
 export interface EntityActivityPaneProps {
@@ -56,23 +53,29 @@ export interface EntityActivityPaneProps {
   /** Whether a tab is connected; without one, nothing can be read. */
   connected: boolean;
   viewpoint: ActivityViewpoint;
+  /** Where the pane lives: its last-used filters and saved views are filed under it. */
+  surface: ViewSurface;
+  /** The validated org origin: Okta links, saved views and last used are filed under it. */
+  oktaOrigin?: string | null;
+  /** The pane is on screen. Hidden, nothing is read from or written to storage. Defaults to `true`. */
+  isActive?: boolean;
   /** The pane is about an actor: chips leave the actor out. */
   hideActor?: boolean;
   /** The preset in force; omitted where the window is set elsewhere. */
   preset?: ActivityRangePreset;
   onPresetChange?: (preset: ActivityRangePreset) => void;
-  /** The kind read; `null` for every kind. */
-  category: ActivityKind | null;
-  /** Read a kind instead: a new read, stated on its control. */
+  /** The kind to read changed (a filter on kind): read again; `null` for every kind. */
   onCategoryChange: (category: ActivityKind | null) => void;
+  /** Told when last-used filters have been restored, so the read can wait for them. */
+  onFiltersReady?: (ready: boolean) => void;
   /** Title of the empty state: what has not happened, since when. */
   emptyTitle: (since: string) => string;
-  /** One line saying what this view includes. */
-  scopeNote?: string;
-  /** Controls before the range: a view switch. */
+  /** What the view leaves out, stated beside the count (`Excludes sign-ins.`). */
+  note?: string;
+  /** Controls before the search field: a view switch. */
   leading?: React.ReactNode;
-  /** Open the timeline at first. Ignored beside a picture, which offers no timeline. */
-  initialView?: 'list' | 'timeline';
+  /** Draw a histogram over the list (an investigation, which has no picture). */
+  histogram?: boolean;
   /** Read up to 3 more pages from where the last read stopped. */
   onReadMore: () => void;
   onRetry: () => void;
@@ -92,15 +95,18 @@ const EntityActivityPane: React.FC<EntityActivityPaneProps> = ({
   state,
   connected,
   viewpoint,
+  surface,
+  oktaOrigin = null,
+  isActive = true,
   hideActor = false,
   preset,
   onPresetChange,
-  category,
   onCategoryChange,
+  onFiltersReady,
   emptyTitle,
-  scopeNote,
+  note,
   leading,
-  initialView = 'list',
+  histogram = false,
   onReadMore,
   onRetry,
   onPivot,
@@ -108,108 +114,74 @@ const EntityActivityPane: React.FC<EntityActivityPaneProps> = ({
   ruleNames = NO_RULE_NAMES,
   picture,
 }) => {
-  const [view, setView] = useState<'list' | 'timeline'>(initialView);
-  const [hovered, setHovered] = useState<string | null>(null);
   const list = useRef<HTMLDivElement>(null);
-
-  const ready = state.kind === 'ready' ? state : null;
-  const items = ready?.items ?? null;
-  const complete = ready !== null && ready.next === null;
-  const panel = useActivityPaneFilters({ items, complete, category, onCategoryChange });
-  const { filters, filtered, visible, setVisible } = panel;
-  const days = useMemo(
-    () => groupByDay(toChangeEntries(filtered.slice(0, visible))),
-    [filtered, visible],
-  );
-  const older: OlderEvents = {
-    available: ready !== null && ready.next !== null,
-    reading: (ready?.reading ?? null) !== null,
-    failed: ready?.stopped === 'failed',
-    onReadMore,
-  };
-  const focus = useActivityFocusValue({
-    items: items ?? [],
-    filtered,
-    visible,
-    reveal: (count) =>
-      setVisible((n) =>
-        Math.max(n, Math.ceil(count / ACTIVITY_REVEAL_STEP) * ACTIVITY_REVEAL_STEP),
-      ),
-    filters,
-    changeFilters: panel.narrow,
+  const view = useActivityPaneView({
+    state,
     viewpoint,
     hideActor,
+    surface,
+    oktaOrigin,
+    isActive,
+    preset,
+    onPresetChange,
+    onCategoryChange,
+    onReadMore,
+    onFiltersReady,
     onPivot,
     currentPivot,
-    older,
+    histogram,
     list,
   });
-  const timeline = picture ? null : view;
+  const { ready, filters: f, focus, open, older } = view;
 
-  const controls = (
-    <ActivityControls
+  const bar = (
+    <ActivityFilterBar
+      filters={f.filters}
+      onChange={f.setFilters}
+      searchText={f.searchText}
+      onSearchText={f.setSearchText}
       preset={preset}
-      onPresetChange={(next) => {
-        panel.resetNarrowing();
-        onPresetChange?.(next);
-      }}
-      view={timeline ?? undefined}
-      onViewChange={timeline ? setView : undefined}
-      filters={filters}
-      onFiltersChange={panel.changeFilters}
-      kindCounts={panel.kindCounts}
-      actorCounts={panel.actorCounts}
-      presentKinds={panel.presentKinds}
+      onPresetChange={onPresetChange}
       leading={leading}
+      facets={f.facets}
+      labelOf={f.labelOf}
+      views={f.views}
+      searchRef={view.searchRef}
+      kindTitle={pickedKindText(ready?.category ?? null)}
     />
   );
 
   if (state.kind === 'idle' && !connected) {
-    return (
-      <EmptyState
-        icon="clock"
-        title="No Okta tab connected"
-        description={`Open an Okta admin tab to read ${subjectLabel}'s System Log activity.`}
-      />
-    );
+    return <EmptyState icon="clock" title="No Okta tab" description="Open an Okta admin tab." />;
   }
 
   if (state.kind === 'idle') {
     // Connected but not yet asked (the pane has not been on screen): nothing is in
     // flight, so no skeleton claims a read.
-    return <div className="space-y-3">{controls}</div>;
+    return <div className="space-y-(--sp-rung)">{bar}</div>;
   }
 
   if (state.kind === 'loading') {
     return (
-      <div className="space-y-3" aria-busy="true">
-        {controls}
-        <p className="text-xs text-neutral-600">
-          {`Reading the System Log: page 1 of up to ${state.maxPages}.`}
-        </p>
+      <div className="space-y-(--sp-rung)" aria-busy="true">
+        {bar}
+        <p className="px-(--sp-row-x) text-xs text-neutral-600">Reading page 1</p>
         <Skeleton variant="row" count={4} label={`Loading ${subjectLabel}'s activity`} />
       </div>
     );
   }
 
   if (state.kind === 'forbidden') {
-    return (
-      <EmptyState
-        icon="lock"
-        title="Your admin role can't read the System Log"
-        description={`Okta refused the read, so ${subjectLabel}'s activity is not shown.`}
-      />
-    );
+    return <EmptyState icon="lock" title="Your admin role can't read the System Log" />;
   }
 
   if (state.kind === 'stopped') {
     return (
-      <div className="space-y-3">
-        {controls}
+      <div className="space-y-(--sp-rung)">
+        {bar}
         <EmptyState
           icon="clock"
-          title="The read was stopped"
-          description="It was stopped from the activity bar before a page was read, so no activity is shown."
+          title="Read stopped"
           actions={[{ label: 'Read again', onClick: onRetry, variant: 'secondary' }]}
         />
       </div>
@@ -217,76 +189,144 @@ const EntityActivityPane: React.FC<EntityActivityPaneProps> = ({
   }
 
   if (state.kind === 'failed') {
+    // The reason is the hook's (`readFailureOf`); Retry only where a retry can change it.
     return (
-      <div className="space-y-3">
-        {controls}
-        <EmptyState
-          icon="alert"
-          title="The System Log could not be read"
-          description="Okta did not answer the read, so no activity is shown."
-          actions={[{ label: 'Try again', onClick: onRetry, variant: 'secondary' }]}
+      <div className="space-y-(--sp-rung)">
+        {bar}
+        <ReadFailureAlert
+          subject="Activity did not load."
+          failure={state.failure}
+          onRetry={isRetryable(state.failure) ? onRetry : undefined}
         />
       </div>
     );
   }
 
   const since = formatDateShort(state.window.since);
-  const hidden = filtered.length - Math.min(visible, filtered.length);
-  const reveal = Math.min(ACTIVITY_REVEAL_STEP, hidden);
+  const kind = categoryOf(f.filters);
+  const hidden = view.entries.length - Math.min(f.visible, view.entries.length);
+  const reveal = Math.min(ACTIVITY_REVEAL_ROWS, hidden);
+  const none = state.items.length === 0;
+  const item = view.openItem;
+  const onPicture = picture !== undefined && item !== null && focus.drawnIds.has(item.id);
 
   return (
     <RuleNamesContext.Provider value={ruleNames}>
       <ActivityFocusContext.Provider value={picture ? focus : null}>
-        <div className="space-y-(--sp-rung)">
-          {controls}
+        <div className="space-y-(--sp-rung)" onKeyDown={view.onKeyDown}>
+          {bar}
           {picture}
 
-          {timeline === 'timeline' && (
-            <ActivityTimeline
-              items={state.items}
-              window={state.window}
-              unreadBefore={complete ? null : Date.parse(state.readFrom)}
-              brush={filters.brush}
-              onBrush={(brush) => panel.narrow({ ...filters, brush })}
-              marker={hovered}
-              older={older}
-            />
+          {histogram && (
+            <div className="px-(--sp-row-x)">
+              <ActivityHistogram
+                items={view.histogramItems}
+                window={state.window}
+                read={{ readFrom: Date.parse(state.readFrom), complete: view.complete }}
+                range={f.filters.window}
+                onRange={f.setWindow}
+                kinds={view.histogramKinds}
+                barKinds={view.histogramKinds.include.filter(
+                  (kind) => !f.filters.kinds.include.includes(kind),
+                )}
+                onKind={view.onKind}
+                refusedOnly={
+                  f.filters.outcome.include.length === 1 &&
+                  f.filters.outcome.include[0] === 'refused'
+                }
+                onRefused={() => f.toggle('outcome', 'refused', 'include')}
+                onOpenItem={(id) => {
+                  open.show(id);
+                  focus.showInList([id]);
+                }}
+                pointedAt={view.pointedAt}
+                older={older}
+              />
+            </div>
           )}
 
-          <ActivityCountLine state={state} shown={filtered.length} scopeNote={scopeNote} />
+          <ActivityStatusLine
+            state={state}
+            shown={view.filtered.length}
+            older={older}
+            note={note}
+            offersRead={reveal > 0}
+          />
 
-          {state.items.length === 0 ? (
-            complete && (
+          {none ? (
+            !older.available ? (
               <EmptyState
                 icon="clock"
-                title={
-                  category
-                    ? `No events of kind ${ACTIVITY_KIND_LABELS[category]} since ${since}`
-                    : emptyTitle(since)
-                }
-                description={RETENTION_LINE}
+                title={kind ? `No events since ${since}` : emptyTitle(since)}
               />
+            ) : (
+              state.reading === null && (
+                <div className="space-y-1">
+                  <EmptyState
+                    icon="clock"
+                    title={`No events back to ${instrumentWhen(Date.parse(state.readFrom))}`}
+                  />
+                  <div className="flex justify-center">
+                    <ReadMorePress older={older} />
+                  </div>
+                </div>
+              )
             )
-          ) : filtered.length > 0 ? (
+          ) : view.filtered.length > 0 ? (
             <div ref={list}>
               <ActivityDayList
-                days={days}
+                days={view.days}
                 viewpoint={viewpoint}
                 hideActor={hideActor}
-                onPivot={onPivot}
-                currentPivot={currentPivot}
-                onHover={timeline ? setHovered : undefined}
+                openId={open.openId}
+                onOpen={open.onOpen}
+                onFollow={open.show}
+                onOrder={open.setOrder}
+                docked={item !== null}
+                onHover={histogram ? view.onHover : undefined}
               />
             </div>
           ) : (
-            <p className="text-sm text-neutral-600">No event read matches these filters.</p>
+            <div className="flex flex-wrap items-center gap-(--sp-inline) px-(--sp-row-x)">
+              <p className="text-sm text-neutral-700">Nothing matches.</p>
+              <Button variant="link" size="sm" onClick={view.clear}>
+                Clear
+              </Button>
+            </div>
           )}
 
           <ActivityListFooter
             reveal={reveal}
-            onReveal={() => setVisible((n) => n + reveal)}
+            onReveal={() => view.revealMore(reveal)}
             older={older}
-            stopped={state.stopped}
+            announcement={view.announcement}
+          />
+
+          <ActivityPaneSheet
+            item={item}
+            oktaOrigin={oktaOrigin}
+            onClose={open.close}
+            onStep={open.step}
+            canStepPrevious={open.canStepPrevious}
+            canStepNext={open.canStepNext}
+            onFilter={f.only}
+            labelOf={f.labelOf}
+            onPivot={onPivot}
+            currentPivot={currentPivot}
+            actions={
+              onPicture && item ? (
+                <Button
+                  variant="link"
+                  size="sm"
+                  onClick={() => {
+                    focus.requestSelect([item.id]);
+                    focus.showOnPicture();
+                  }}
+                >
+                  Show on picture
+                </Button>
+              ) : undefined
+            }
           />
         </div>
       </ActivityFocusContext.Provider>

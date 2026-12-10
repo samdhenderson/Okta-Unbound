@@ -182,7 +182,7 @@ const FilterBuilder: React.FC<FilterBuilderProps> = (props) => {
           value={mode === 'raw' ? props.rawText : props.compiled}
           placeholder={props.placeholder}
           onChange={props.onRawText}
-          hint={`Sent as Okta ${props.param}= exactly as written. Okta may ignore an attribute it does not support for this list, so a hand-typed expression's count is what Okta returned, not proof it filtered.`}
+          hint={`Sent as Okta ${props.param}= as written. Okta may ignore an unsupported attribute, so the count is what Okta returned, not proof it filtered.`}
           disabled={disabled}
         />
       </CollapsibleSection>

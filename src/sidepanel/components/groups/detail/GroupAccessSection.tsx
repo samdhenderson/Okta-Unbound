@@ -106,10 +106,7 @@ const GroupAccessSection: React.FC<GroupAccessSectionProps> = ({
   const genuinelyEmpty = !loading && appsStatus === 'done' && apps.length === 0 && confirmedNoRoles;
 
   return (
-    <DetailSection
-      title="Grants access to"
-      description="What membership in this group actually gives a member."
-    >
+    <DetailSection title="Grants access to">
       {loading ? (
         <LoadingSpinner size="sm" message="Loading access grants…" centered />
       ) : appsStatus === 'error' ? (
@@ -119,11 +116,7 @@ const GroupAccessSection: React.FC<GroupAccessSectionProps> = ({
           onRetry={onRetry}
         />
       ) : genuinelyEmpty ? (
-        <EmptyState
-          icon="shield"
-          title="No access granted"
-          description="This group is not assigned to any app and carries no admin role."
-        />
+        <EmptyState icon="shield" title="No access granted" />
       ) : (
         <div className="space-y-4">
           <div>

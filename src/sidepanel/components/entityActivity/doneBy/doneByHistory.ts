@@ -70,7 +70,7 @@ export function namedIn(
 }
 
 /**
- * One object's actions in a line: `3 changes, 1 did not complete, latest Thu,
+ * One object's actions in a line: `3 changes, 1 refused, latest Thu,
  * Dec 3, 09:02 AM`.
  *
  * @param touched - The object.
@@ -78,7 +78,7 @@ export function namedIn(
 export function doneByDetail(touched: Touched): string {
   const parts = [
     touched.changes > 0 && counted(touched.changes, ['change', 'changes']),
-    touched.failed > 0 && `${touched.failed.toLocaleString()} did not complete`,
+    touched.failed > 0 && `${touched.failed.toLocaleString()} refused`,
   ].filter(Boolean);
   return `${parts.join(', ')}, latest ${when(touched.lastAt)}`;
 }

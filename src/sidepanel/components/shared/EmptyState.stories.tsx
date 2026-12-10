@@ -28,8 +28,8 @@ const meta = {
   },
   args: {
     icon: 'search',
-    title: 'No results found',
-    description: 'Try adjusting your search or filter criteria',
+    title: 'No attributes to show',
+    description: 'Every attribute is hidden, or empty and set not to show.',
   },
 } satisfies Meta<typeof EmptyState>;
 
@@ -44,7 +44,7 @@ export const WithAction: Story = {
   args: {
     actions: [
       {
-        label: 'Clear Filters',
+        label: 'Clear filters',
         onClick: fn(),
       },
     ],
@@ -55,7 +55,7 @@ export const WithAction: Story = {
 export const WithMultipleActions: Story = {
   args: {
     actions: [
-      { label: 'Clear Filters', onClick: fn() },
+      { label: 'Clear filters', onClick: fn() },
       { label: 'Try Again', onClick: fn(), variant: 'secondary' },
     ],
   },
@@ -123,4 +123,9 @@ export const SecondaryAction: Story = {
       },
     ],
   },
+};
+
+/** Title only, for a view whose headline says everything. */
+export const TitleOnly: Story = {
+  args: { icon: 'user', title: 'No users in this group', description: undefined },
 };

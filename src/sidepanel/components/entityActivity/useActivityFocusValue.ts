@@ -14,10 +14,9 @@
  * @see docs/activity.md
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
-import type { ActivityItem } from '../../activity/activityItems';
+import type { ActivityEntry, ActivityItem } from '../../activity/activityItems';
 import type { ActivityViewpoint } from '../../activity/activitySentences';
 import type { ActivityPivot } from '../../activity/activityScope';
-import { dayBrush, NO_FILTERS, type ActivityFilterState } from '../../activity/activityFilters';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import type { ActivityFocusValue, FocusRequest, ListPlace, OlderEvents } from './ActivityFocus';
 
@@ -27,12 +26,20 @@ export interface ActivityFocusOptions {
   items: readonly ActivityItem[];
   /** What the filters let through, newest first. */
   filtered: readonly ActivityItem[];
-  /** How many filtered events the list draws. */
+  /** The filtered events folded, newest first. */
+  entries: readonly ActivityEntry[];
+  /** How many entries the list draws. */
   visible: number;
-  /** Draw at least this many. */
+  /** Draw at least this many entries. */
   reveal: (count: number) => void;
-  filters: ActivityFilterState;
-  changeFilters: (next: ActivityFilterState) => void;
+  /** Lift every filter. */
+  onClear: () => void;
+  /** Narrow the list to the local day holding a moment. */
+  onOnlyDay: (at: number) => void;
+  /** The event the detail sheet shows. */
+  openId: string | null;
+  /** Show an event in the detail sheet. */
+  onOpen: (itemId: string) => void;
   viewpoint: ActivityViewpoint;
   hideActor: boolean;
   onPivot?: (pivot: ActivityPivot) => void;
@@ -52,10 +59,13 @@ const same = (a: ReadonlySet<string>, ids: readonly string[]) =>
 export function useActivityFocusValue({
   items,
   filtered,
+  entries,
   visible,
   reveal,
-  filters,
-  changeFilters,
+  onClear,
+  onOnlyDay,
+  openId,
+  onOpen,
   viewpoint,
   hideActor,
   onPivot,
@@ -95,7 +105,7 @@ export function useActivityFocusValue({
     const row = list.current?.querySelector<HTMLElement>('li[aria-current="true"]');
     if (!row) return;
     row.scrollIntoView?.({ block: 'start', behavior: reduced ? 'auto' : 'smooth' });
-    row.querySelector<HTMLElement>('button[aria-expanded]')?.focus({ preventScroll: true });
+    row.querySelector<HTMLElement>('button')?.focus({ preventScroll: true });
   }, [scrollTo, list, reduced]);
 
   return {
@@ -119,13 +129,19 @@ export function useActivityFocusValue({
     },
     showInList: (itemIds) => {
       const wanted = new Set(itemIds);
-      const index = filtered.findIndex((item) => wanted.has(item.id));
+      const index = entries.findIndex((entry) =>
+        entry.type === 'event'
+          ? wanted.has(entry.item.id)
+          : entry.items.some((i) => wanted.has(i.id)),
+      );
       if (index < 0) return;
       if (index >= visible) reveal(index + 1);
       setScrollTo((n) => n + 1);
     },
-    clearFilters: () => changeFilters(NO_FILTERS),
-    onlyDay: (at) => changeFilters({ ...filters, brush: dayBrush(at) }),
+    clearFilters: onClear,
+    onlyDay: onOnlyDay,
+    openId,
+    open: onOpen,
     registerPlot,
     showOnPicture: () => {
       const element = plot.current;

@@ -247,7 +247,7 @@ const RulesTab: React.FC<RulesTabProps> = ({
                 duplicateSets.length > 0
                 ? duplicatesMeta(duplicateSets)
                 : undefined
-              : 'Analyze group rules and detect potential conflicts'
+              : undefined
         }
         onBack={nav.isRoot ? undefined : nav.pop}
         sticky={isActive}

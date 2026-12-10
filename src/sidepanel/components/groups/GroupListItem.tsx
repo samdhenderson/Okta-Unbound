@@ -149,15 +149,15 @@ const GroupListItem: React.FC<GroupListItemProps> = memo(
         )}
 
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-(--sp-inline)">
-            {/*
-              `title` carries the untruncated name for the visual reader when
-              `truncate` clips it; the accessibility tree already has it from the
-              visible text. Omitted rather than `""` when the name is empty.
-            */}
+          {/*
+            The name is primary: it wraps to two lines, and the type badge follows it on
+            the same line only while there is room. `title` carries the name for the rare
+            one the two-line clamp still clips (omitted rather than `""` when empty).
+          */}
+          <div className="flex flex-wrap items-start gap-x-(--sp-inline) gap-y-1">
             <h3
               id={nameId}
-              className="min-w-0 truncate text-sm font-semibold text-neutral-900 group-hover/row:text-primary-text"
+              className="line-clamp-2 min-w-0 max-w-full break-words text-sm font-semibold text-neutral-900 group-hover/row:text-primary-text"
               title={group.name || undefined}
             >
               {group.name}
@@ -171,35 +171,12 @@ const GroupListItem: React.FC<GroupListItemProps> = memo(
 
             {model.sourceApp && (
               <span
-                className="shrink-0 truncate rounded-md border border-primary-highlight bg-primary-light px-2 py-0.5 text-xs font-medium text-primary-text"
+                className="max-w-full break-words rounded-md border border-primary-highlight bg-primary-light px-2 py-0.5 text-xs font-medium text-primary-text"
                 title={`Mastered by ${model.sourceApp}`}
               >
                 {model.sourceApp}
               </span>
             )}
-
-            <div className="relative z-10 ml-auto flex shrink-0 items-center gap-0.5">
-              {canAnalyze && (
-                <span className={REVEAL_ON_HOVER}>
-                  <IconButton
-                    label="Analyze member source"
-                    title={`Analyze where ${group.name}'s ${model.memberCount === null ? '' : `${model.memberCount.toLocaleString()} `}${model.memberNoun} came from — reads them all once`}
-                    onClick={handleAnalyzeSource}
-                    size="sm"
-                  >
-                    <Icon type="chart" size="sm" />
-                  </IconButton>
-                </span>
-              )}
-
-              {oktaOrigin && (
-                <span className={REVEAL_ON_HOVER}>
-                  <IconButton label="Open in Okta" onClick={handleOpenInOkta} size="sm">
-                    <Icon type="external-link" size="sm" />
-                  </IconButton>
-                </span>
-              )}
-            </div>
           </div>
 
           {/*
@@ -217,6 +194,29 @@ const GroupListItem: React.FC<GroupListItemProps> = memo(
           </p>
 
           <GroupListItemSignal model={model} />
+        </div>
+
+        <div className="relative z-10 flex shrink-0 items-center gap-0.5">
+          {canAnalyze && (
+            <span className={REVEAL_ON_HOVER}>
+              <IconButton
+                label="Analyze member source"
+                title={`Analyze where ${group.name}'s ${model.memberCount === null ? '' : `${model.memberCount.toLocaleString()} `}${model.memberNoun} came from — reads them all once`}
+                onClick={handleAnalyzeSource}
+                size="sm"
+              >
+                <Icon type="chart" size="sm" />
+              </IconButton>
+            </span>
+          )}
+
+          {oktaOrigin && (
+            <span className={REVEAL_ON_HOVER}>
+              <IconButton label="Open in Okta" onClick={handleOpenInOkta} size="sm">
+                <Icon type="external-link" size="sm" />
+              </IconButton>
+            </span>
+          )}
         </div>
       </ListRow>
     );

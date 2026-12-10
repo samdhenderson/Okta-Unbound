@@ -44,8 +44,9 @@ export const PeopleLine: React.FC<Omit<AccessSummaryProps, 'summary'>> = ({
     case 'done':
       return (
         // The individual count is the header's; this line adds the total only.
-        <p className="text-xs text-neutral-700" data-testid="access-people-count">
-          {people(count.counts.people)} {count.counts.people === 1 ? 'has' : 'have'} {appLabel}.
+        <p className="text-sm text-neutral-700" data-testid="access-people-count">
+          <span className="font-semibold text-neutral-900">{people(count.counts.people)}</span>{' '}
+          {count.counts.people === 1 ? 'has' : 'have'} {appLabel}.
         </p>
       );
     case 'running':

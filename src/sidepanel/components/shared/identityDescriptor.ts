@@ -3,66 +3,65 @@
  * @description The descriptor a tab hands the header to describe the entity you are browsing.
  *
  * @remarks
- * - {@link sidepanel/components/shared/PageHeader.PageHeader} renders its facts row from this
+ * - {@link sidepanel/components/shared/PageHeader.PageHeader} renders its summary from this
  *   descriptor and does not know what a group or a user is. A pure function per entity kind
  *   turns the entity into this plain data, and one shared renderer
- *   ({@link sidepanel/components/shared/EntityIdentity.EntityIdentity}) turns the data into
- *   markup. Adding an entity kind is one new pure function plus a unit test, with no edit to
- *   anything shared.
+ *   ({@link sidepanel/components/shared/HeaderSummary.HeaderSummary}) turns the data into
+ *   markup. Adding an entity kind is one new pure function plus a unit test.
  * - A builder omits a fact it cannot answer yet rather than emitting a zero (a group's
- *   `usedInRuleCount` arrives only with the rules payload). An empty row is dropped, so the
- *   region shrinks to what is known.
+ *   `usedInRuleCount` arrives only with the rules payload).
+ * - Timestamps are not summary facts: they live in each rung's body.
  * - A descriptor carries no `oktaOrigin` and no resolved URL. The panel's chrome builds the
  *   Admin Console link from {@link EntityIdentityDescriptor.link} itself.
- * - The `id` fact is published to the address bar, not drawn in the facts row.
  *
  * @see docs/page-shell.md
  */
-import type { IconType } from '../shared/Icon';
 import type { OktaAdminTarget } from '../../../shared/utils/oktaUrl';
 import type { BadgeVariant } from './Badge';
 
-/** One fact in the header's expanded region. */
-export type IdentityFact =
-  /** A counted fact: `1,284 members`. The value is emphasised, the label is not. */
-  | { kind: 'metric'; icon: IconType; value: string; label: string; title?: string }
-  /**
-   * A plain fact. With a `label` it is a labelled value (`Created` / `12 Mar 2021`),
-   * which is how the header's facts row draws it; without one, `text` is the whole
-   * statement.
-   */
-  | { kind: 'text'; icon?: IconType; label?: string; text: string; title?: string }
-  /** The entity's Okta id, rendered with an inline copy control. */
-  | { kind: 'id'; value: string; copyLabel: string }
-  /**
-   * A status demoted out of the header's trailing badge column: a dot in the
-   * status colour plus the label at secondary-text weight. A builder reserves the
-   * loud {@link EntityIdentityDescriptor.badge} for `danger` only and routes every
-   * calmer status through this kind, so the header's height stops depending on how
-   * many statuses an entity carries.
-   */
-  | {
-      kind: 'status';
-      variant: BadgeVariant;
-      text: string;
-      /** What the status is of: `Type` for a group, `Status` for a user or rule. */
-      label?: string;
-    };
+/** The lead's dot-marked word: a status (`Password expired`) or a kind (`Okta group`). */
+export interface SummaryMark {
+  /** The dot's colour. A `danger` mark also sets its word in the danger ink. */
+  tone: BadgeVariant;
+  text: string;
+}
+
+/** One counted fact: `1,284 members`. Its value is emphasised, its label is not. */
+export interface SummaryCount {
+  /** The number, already formatted (`1,284`). */
+  value: string;
+  /** What is counted, agreeing in number with the value (`member`, `members`). */
+  label: string;
+}
+
+/** The one line an admin must notice about the entity. */
+export interface SummaryNotice {
+  /** `neutral` states a fact quietly; the others colour it. */
+  tone: 'neutral' | 'info' | 'warning' | 'danger';
+  text: string;
+}
 
 /**
- * Facts that share one line, separated by a middot and wrapping together.
- * Grouping is the builder's call; the convention is one row per category:
- * identity, counts, timestamps.
+ * What the header says about an entity. Nothing in it is ever cut short: every part wraps.
+ *
+ * - `lead`: the mark, then the words that say what kind of thing it is (`SAML 2.0`,
+ *   `Priority 1`) or, for a user, when they last signed in.
+ * - `counts`: at most four, in the builder's order. An unread count is left out.
+ * - `notice`: optional, for something an admin must act on or know before acting.
  */
-export type IdentityRow = IdentityFact[];
+export interface EntitySummary {
+  lead: { mark?: SummaryMark; traits: string[] };
+  counts: SummaryCount[];
+  notice?: SummaryNotice;
+}
 
 /**
  * Everything the header needs to describe one entity.
  *
- * `name` and `link` are published to the panel's address bar, which names the
- * entity and offers its Admin Console actions. They live here so the builder
- * stays the single place those decisions are made. Only
- * {@link EntityIdentityDescriptor.rows} is rendered by `EntityIdentity`.
+ * `name`, `id` and `link` are published to the panel's address bar, which names the
+ * entity, offers its id to copy and its Admin Console actions. They live here so the
+ * builder stays the single place those decisions are made. Only
+ * {@link EntityIdentityDescriptor.summary} is drawn by the header.
  */
 export interface EntityIdentityDescriptor {
   /**
@@ -73,14 +72,36 @@ export interface EntityIdentityDescriptor {
   key: string;
   /** The entity's display name, for the address bar and the header's `<h1>`. */
   name: string;
-  /**
-   * A loud mark for a `danger` status, read by the Home pinned card only. The
-   * detail builders state every status as a labelled `status` fact instead: the
-   * page header renders facts, never a badge.
-   */
-  badge?: { text: string; variant?: BadgeVariant };
-  /** Rows of facts for the expanded region, in render order. Empty rows are dropped. */
-  rows: IdentityRow[];
+  /** The entity's Okta id, for the address bar. Absent for an entity Okta has not created. */
+  id?: string;
+  summary: EntitySummary;
   /** Admin Console deep-link target, when the entity kind supports one. */
   link?: OktaAdminTarget;
+}
+
+/**
+ * A counted fact, its label agreeing in number.
+ *
+ * @param n - The count.
+ * @param singular - The label for one.
+ * @param plural - The label for any other number; defaults to `singular` plus `s`.
+ * @returns The count, its value grouped with thousands separators.
+ */
+export function summaryCount(n: number, singular: string, plural = `${singular}s`): SummaryCount {
+  return { value: n.toLocaleString(), label: n === 1 ? singular : plural };
+}
+
+/**
+ * Whether a summary has nothing to say, so the header draws no region for it.
+ *
+ * @param summary - The summary to test.
+ * @returns `true` when it has no mark, trait, count or notice.
+ */
+export function isSummaryEmpty(summary: EntitySummary): boolean {
+  return (
+    !summary.lead.mark &&
+    summary.lead.traits.length === 0 &&
+    summary.counts.length === 0 &&
+    !summary.notice
+  );
 }

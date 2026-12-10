@@ -6,14 +6,15 @@
  * - Renders only fields Okta actually returns: description, group id (copyable, since every
  *   API call and rule condition keys off it), `created`, `lastUpdated`, and
  *   `lastMembershipUpdated`.
- * - A missing timestamp renders as "Not reported by Okta" rather than a placeholder date.
+ * - A missing timestamp renders as "Not reported by Okta" rather than a placeholder date. The
+ *   two update clocks add how long ago, which the page header no longer states.
  * - Body-only: it carries no section chrome, because its one caller
  *   {@link module:sidepanel/components/groups/detail/GroupInsightsPane} folds the content
  *   into a `CollapsibleSection` titled "About this group".
  */
 import React from 'react';
 import { CopyButton } from '../../shared';
-import { formatDate } from '../../../../shared/utils/dateFormat';
+import { formatDate, getRelativeTime } from '../../../../shared/utils/dateFormat';
 
 /** Props for {@link GroupMetadataSection}. */
 interface GroupMetadataSectionProps {
@@ -39,6 +40,21 @@ const Field: React.FC<{ label: string; children: React.ReactNode }> = ({ label, 
     <div className="mt-0.5 text-sm text-neutral-900">{children}</div>
   </div>
 );
+
+/**
+ * A timestamp Okta reported, absolute and, when `recency` is set, how long ago; or that
+ * Okta did not report it.
+ */
+const DateValue: React.FC<{ date?: Date; recency?: boolean }> = ({ date, recency }) => {
+  if (!date) return <span className="text-neutral-500 italic">Not reported by Okta</span>;
+  const ago = recency ? getRelativeTime(date.toISOString()) : null;
+  return (
+    <>
+      {formatDate(date)}
+      {ago && <span className="text-neutral-500"> · {ago}</span>}
+    </>
+  );
+};
 
 /** Renders the group's description and id plus its Okta-reported timestamps. */
 const GroupMetadataSection: React.FC<GroupMetadataSectionProps> = ({
@@ -68,25 +84,13 @@ const GroupMetadataSection: React.FC<GroupMetadataSectionProps> = ({
 
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <Field label="Created">
-        {created ? (
-          formatDate(created)
-        ) : (
-          <span className="text-neutral-500 italic">Not reported by Okta</span>
-        )}
+        <DateValue date={created} />
       </Field>
       <Field label="Profile updated">
-        {lastUpdated ? (
-          formatDate(lastUpdated)
-        ) : (
-          <span className="text-neutral-500 italic">Not reported by Okta</span>
-        )}
+        <DateValue date={lastUpdated} recency />
       </Field>
       <Field label="Membership changed">
-        {lastMembershipUpdated ? (
-          formatDate(lastMembershipUpdated)
-        ) : (
-          <span className="text-neutral-500 italic">Not reported by Okta</span>
-        )}
+        <DateValue date={lastMembershipUpdated} recency />
       </Field>
     </div>
   </div>

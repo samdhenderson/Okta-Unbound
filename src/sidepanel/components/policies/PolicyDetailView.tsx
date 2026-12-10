@@ -4,9 +4,9 @@
  * evaluation order.
  *
  * @remarks
- * - The tab's `PageHeader` states the policy (status, kind, priority, timestamps) from
- *   {@link policyIdentity}, and the body never repeats them. It holds what a fact cell cannot:
- *   the description, then the rules.
+ * - The tab's `PageHeader` states the policy (status, kind, priority) from
+ *   {@link policyIdentity}, and the body never repeats them. Its About section holds the
+ *   description and the created and updated dates, then come the rules.
  * - The strip is {@link PolicyActionBar}, which holds no verb on a read-only rung.
  * - The rules are read through {@link useEntityQuery} keyed `cacheKeys.policyRules(id)`: one
  *   request, gated on the tab being on screen, and served from the session cache on a return
@@ -17,7 +17,8 @@
  * @see docs/page-shell.md
  */
 import React from 'react';
-import { DetailSection, Rung } from '../shared';
+import { DetailSection, Rung, TimestampFacts } from '../shared';
+import { getRelativeTime } from '../../../shared/utils/dateFormat';
 import PolicyActionBar from './PolicyActionBar';
 import PolicyRulesList from './PolicyRulesList';
 import { useCustomExpressionSchema } from './customExpressionSchema';
@@ -59,15 +60,26 @@ const PolicyDetailView: React.FC<PolicyDetailViewProps> = ({ policy, loadRules, 
   );
   const expressionSchema = useCustomExpressionSchema(showsExpression);
 
+  const dates = [
+    { label: 'Created', date: policy.created },
+    { label: 'Updated', date: policy.lastUpdated, recency: true },
+  ];
+  // `getRelativeTime` is null for an absent or unparseable date, as in `TimestampFacts`.
+  const hasDates = dates.some((fact) => getRelativeTime(fact.date) !== null);
+
   return (
     <Rung
       data-testid="policy-detail-view"
       strip={<PolicyActionBar policyName={policy.name ?? policy.id} />}
     >
-      {/* Admin-written prose: the header's fact cells would truncate it. */}
-      {policy.description && (
+      {(policy.description || hasDates) && (
         <DetailSection title="About">
-          <p className="text-sm text-neutral-700">{policy.description}</p>
+          {policy.description && (
+            <p className={`text-sm text-neutral-700 ${hasDates ? 'mb-3' : ''}`}>
+              {policy.description}
+            </p>
+          )}
+          <TimestampFacts facts={dates} />
         </DetailSection>
       )}
       <DetailSection

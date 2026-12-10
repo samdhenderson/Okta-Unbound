@@ -36,12 +36,12 @@ export const CONNECTION_BANNER: Readonly<Record<OktaSession, ConnectionBannerCop
   live: null,
   connecting: null,
   'no-tab': {
-    sentence: 'No Okta admin tab in this window. Open one and the panel connects to it.',
+    sentence: 'No Okta admin tab in this window. Open one to connect.',
     action: null,
     tone: 'neutral',
   },
   unreachable: {
-    sentence: 'The Okta tab is not answering. Reloading it reconnects the panel.',
+    sentence: 'The Okta tab is not answering. Reload it to reconnect.',
     action: 'reload',
     tone: 'warning',
   },

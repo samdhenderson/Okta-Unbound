@@ -95,8 +95,7 @@ const Demo = ({ initial, subject = null, offer = null, plain = false, chooserRow
     <div className="w-[448px] space-y-3">
       <TaskSpine {...props} />
       <p id="demo-contract" className="px-0.5 text-xs text-neutral-600">
-        Each task leads to the page or check that answers it. Nothing changes in Okta until you
-        confirm there.
+        Nothing changes in Okta until you confirm there.
       </p>
     </div>
   );

@@ -30,7 +30,7 @@ const meta = {
           'Three panes behind one `Tabs` strip: **Access** (where it lands), answered from the ' +
           'org snapshot; **Profiles**, whose scan runs only when asked; and **Activity**, read ' +
           'from the System Log the first time it is ' +
-          "opened. The header's facts — status, sign-on mode, assignment counts, certificate " +
+          "opened. The header's summary — status, sign-on mode, assignment counts, certificate " +
           'expiry — belong to the Apps tab and are not drawn here.',
       },
     },
@@ -83,7 +83,7 @@ export const Default: Story = {
 export const Activity: Story = {
   play: async ({ canvas, args }) => {
     await userEvent.click(canvas.getByRole('tab', { name: 'Activity' }));
-    await expect(await canvas.findByTestId('activity-count-line')).toBeVisible();
+    await expect(await canvas.findByTestId('activity-status-line')).toBeVisible();
     await expect(args.api.readActivity).toHaveBeenCalledTimes(1);
   },
 };

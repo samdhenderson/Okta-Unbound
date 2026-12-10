@@ -57,12 +57,9 @@ export function useBuilderSave({
   // Why Save is not here, said once: it rides the section's own description. Not
   // connected is the rung's alert's to say, so the description leaves it out.
   const disconnected = !saving.gate.offered && saving.gate.reason === 'not-connected';
-  const base = options.rule
-    ? 'Okta evaluates this against every user in the org.'
-    : 'The condition a new rule would evaluate against every user in the org.';
   const description = useMemo(
-    () => (saving.notice && !disconnected ? `${base} ${saving.notice}` : base),
-    [base, saving.notice, disconnected],
+    () => (saving.notice && !disconnected ? saving.notice : ''),
+    [saving.notice, disconnected],
   );
   return { saving, disconnected, description };
 }

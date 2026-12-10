@@ -89,10 +89,7 @@ class ErrorBoundary extends Component<Props, State> {
             </div>
 
             <div className="p-(--sp-card) space-y-(--sp-card)">
-              <p className="text-neutral-700">
-                The application encountered an error and couldn't continue. This has been logged for
-                debugging.
-              </p>
+              <p className="text-neutral-700">The panel hit an error and could not continue.</p>
 
               {this.state.error && (
                 <details>

@@ -187,7 +187,9 @@ const RuleCard: React.FC<RuleCardProps> = memo(
               </Badge>
             )}
           </div>
-          <p className="truncate text-sm text-neutral-600">{rule.condition}</p>
+          <p className="line-clamp-2 break-words text-xs text-neutral-600" title={rule.condition}>
+            {rule.condition}
+          </p>
         </div>
         {/* A chevron, not a disclosure control: it points at a destination, so it is
             decorative and the row's own click target carries the affordance. */}

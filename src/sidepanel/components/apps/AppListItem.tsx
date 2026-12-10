@@ -81,7 +81,7 @@ const AppListItem: React.FC<AppListItemProps> = memo(
           <div className="flex-1 min-w-0">
             <h3
               id={labelId}
-              className="text-sm font-semibold text-neutral-900 truncate group-hover/item:text-primary-text transition-colors duration-(--dur-instant)"
+              className="line-clamp-2 break-words text-sm font-semibold text-neutral-900 group-hover/item:text-primary-text transition-colors duration-(--dur-instant)"
             >
               {label}
             </h3>
@@ -102,14 +102,17 @@ const AppListItem: React.FC<AppListItemProps> = memo(
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 mt-2 text-xs">
-              {app.name && <span className="truncate font-mono text-neutral-500">{app.name}</span>}
-              {app.created && (
-                <span className="text-neutral-600" title="Created">
-                  Created {formatDateShort(app.created)}
-                </span>
-              )}
-            </div>
+            {/* The technical name and the created date, joined by a middot like the
+                header summary's traits; both wrap whole, neither clips. */}
+            {(app.name || app.created) && (
+              <p className="mt-2 flex flex-wrap items-baseline gap-x-1.5 text-xs text-neutral-600">
+                {app.name && (
+                  <span className="break-all font-mono text-neutral-500">{app.name}</span>
+                )}
+                {app.name && app.created && <span aria-hidden="true">·</span>}
+                {app.created && <span>Created {formatDateShort(app.created)}</span>}
+              </p>
+            )}
           </div>
         </div>
       </ListRow>

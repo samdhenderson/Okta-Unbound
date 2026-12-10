@@ -88,7 +88,7 @@ export const Default: Story = {};
 
 /**
  * A row opens its app; the list reads nothing per row. Retargeted from
- * "expanding a row fetches counts": the counts are the app rung's header facts.
+ * "expanding a row fetches counts": the counts are in the app rung's header summary.
  */
 export const OpeningARow: Story = {
   play: async ({ args, canvasElement }) => {

@@ -137,15 +137,18 @@ Every feature not listed here is Shipped. Each entry's **Gaps** say what is miss
 
 - Shows what was done to a person (groups, apps, status, account, factors) and who or what did it: a person, the person themself, a group rule, Okta Workflows, an API token, Okta, or this panel.
 - Also shows their sign-ins, the apps they opened, lockouts, and everything they did to anyone (Done by).
-- Each view opens on a picture; selecting a mark reads its events in place, and picture and list follow each other. Investigations open everything by one actor, request or session.
+- Each view opens on a picture; selecting a mark reads its events in place, and picture and list follow each other. Investigations open everything by one actor, request or session, at the range of the pane they came from, and draw a histogram of events over time: landed against refused, the unread part hatched, a range you select narrows the list, and zoom reads nothing more.
 - The opening read covers the chosen range and kind, up to 3 pages (3,000 events), stoppable from the activity bar. **Read 3 more pages** goes on from where it stopped.
+- Search the events read (people, apps, addresses, types), and narrow them by actor, person, group, app, kind, event type, outcome, address or country, each included or excluded. **Refused** (failed or denied by Okta), **Admin changes** and **Sign-in trouble** are one press. Save a filter as a view; saved views and the last range and kind are kept in this browser, by org, and hold no names, searches or addresses. A refused event leads its row and says what was attempted; a landed event of a type that matters is marked **Notable**.
+- Opening an event shows its detail in a sheet at the pane's foot: outcome and Okta's reason, the actor and why it was named so, the targets, the source, Okta's verdicts, and links into Okta. From it, filter to or away from a value, or open that request, session or actor's events.
 - About opens on access rewind: the groups and apps the person had just before and just after the latest change, each marked against today and tickable into the selection. It is withheld when today's list has not loaded, the changes do not reach back, or the two disagree. **Latest group removals** selects the newest run of removals, ready for Add to groups.
 - Sign-ins shows devices and sign-ins on one clock, with "two places within minutes" stated as a finding. Done by lists what the person changed, each item openable.
 - Session-only: events are held in memory and discarded with the panel.
 
 **Gaps**
 
-- The Workflows actor chip is unchecked against a real Workflows event, and the pictures against a real org.
+- The Workflows actor class is unchecked against a real Workflows event, and the pictures against a real org.
+- An app named in an event has no Okta link: its Admin Console route needs the app type, which an event lacks.
 
 **Code:** `src/sidepanel/components/users/UserActivityPane.tsx`, `src/sidepanel/components/entityActivity/EntityActivitySection.tsx`
 
@@ -275,7 +278,7 @@ Every feature not listed here is Shipped. Each entry's **Gaps** say what is miss
 **Where:** Users tab, its own page: the search strip's **View refusals and lockouts**
 
 - Finds who was refused or locked out today, org-wide, counted as people per fifteen minutes.
-- States what two or more of them share (an address, a reason, a device, or a password changed in the hour before their first refusal), never a cause. Each person's Activity opens in one press.
+- States what two or more of them share (an address, a reason, a device, or a password changed in the hour before their first refusal), never a cause. Each person's Activity opens in one press, with its **Refused** view one press away.
 - Read on request, one page at a time back to midnight, each read's cost stated. Held in memory only, and dropped when you go back to the search.
 
 **Gaps**
@@ -369,12 +372,12 @@ Every feature not listed here is Shipped. Each entry's **Gaps** say what is miss
 **Where:** Groups tab, group page, Activity pane
 
 - Shows who joined or left a group, its app assignments and its own changes, and the person, rule, Okta Workflows flow or API token behind each. A rule's run of adds folds into one row ("14 people added").
-- Same picture, filters, investigations and 3-page read as a person's activity. Opens on who came in and who left, by what moved them, and lists people added and removed three or more times. Rules and people open their page, and people tick into the selection.
+- Same picture, search, filters, saved views, event detail, investigations and 3-page read as a person's activity. Opens on who came in and who left, by what moved them, and lists people added and removed three or more times. Rules and people open their page, and people tick into the selection.
 - Session-only.
 
 **Gaps**
 
-- The Workflows actor chip is unchecked against a real Workflows event, and the pictures against a real org.
+- The Workflows actor class is unchecked against a real Workflows event, and the pictures against a real org.
 
 **Code:** `src/sidepanel/components/groups/detail/GroupDetailView.tsx`, `src/sidepanel/components/entityActivity/EntityActivitySection.tsx`
 
@@ -507,14 +510,14 @@ Every feature not listed here is Shipped. Each entry's **Gaps** say what is miss
 **Status:** Needs refinement
 **Where:** Apps tab, app page, Activity pane
 
-- Shows who or what changed an app's assignments, status or settings, within the System Log's 90 days. Same picture, filters, investigations and 3-page read as a person's activity.
+- Shows who or what changed an app's assignments, status or settings, within the System Log's 90 days. Same picture, search, filters, saved views, event detail, investigations and 3-page read as a person's activity.
 - Opens on who has it and who uses it: a read of the window's sign-ins and a walk of who it is assigned to (1 request per 200 people), each on request and held in memory only. People are set against each other (assigned and not seen opening it, opened while not assigned, refused), each openable and tickable. A not-seen row says whether the app is assigned directly or through a group.
 
 **Gaps**
 
 - Has vs uses is unchecked in a real org.
 
-**Code:** `src/sidepanel/components/apps/detail/AppDetailView.tsx`, `src/sidepanel/components/entityActivity/EntityActivityPane.tsx`
+**Code:** `src/sidepanel/components/apps/detail/AppDetailView.tsx`, `src/sidepanel/components/entityActivity/EntityActivitySection.tsx`
 
 ### Who gets an app
 
@@ -584,12 +587,12 @@ Every feature not listed here is Shipped. Each entry's **Gaps** say what is miss
 **Status:** Needs refinement
 **Where:** Rules tab, rule page, Preview impact
 
-- Shows the members only this rule accounts for. They stay in the group if the rule is turned off; Okta removes nobody.
+- Shows the members no other active rule assigns to this rule's target groups. It says nothing about what turning the rule off does to them: Okta does not document that.
 - A link can open the rule with the preview started, on a rule with target groups.
 
 **Gaps**
 
-- The rule page's button reads "Preview impact", which names an impact on membership that does not exist.
+- The rule page's button reads "Preview impact", but it measures who no other rule assigns, not an outcome Okta documents for deactivating.
 
 **Code:** `src/sidepanel/components/RuleImpactModal.tsx`, `src/sidepanel/hooks/useRuleImpact.ts`
 
@@ -607,7 +610,7 @@ Every feature not listed here is Shipped. Each entry's **Gaps** say what is miss
 **Status:** Shipped
 **Where:** Rules tab, rule page, More
 
-- Activate or deactivate a rule after a confirm. Deactivating removes nobody; members stay in the group, no longer explained by any rule.
+- Activate or deactivate a rule after a confirm. Deactivating stops the rule assigning users, and only an inactive rule can be edited.
 - History records it; it cannot be undone from there.
 
 **Code:** `src/sidepanel/components/rules/RuleLifecycleActions.tsx`, `src/sidepanel/hooks/useRuleLifecycle.ts`

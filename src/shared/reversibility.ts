@@ -155,10 +155,10 @@ export const NOT_UNDOABLE_TEXT: Record<NotUndoableCode, NotUndoableText> = {
       'its own cost and confirmation, not a restore.',
   },
   'rule-activation': {
-    short: 'its memberships stay',
+    short: 'turning it off is a new write',
     long:
-      'Rule activations cannot be undone here. Deactivating the rule does not recall the memberships ' +
-      'it granted while it was active.',
+      'Rule activations cannot be undone here. Deactivating the rule is a separate write, not a ' +
+      'restore of the memberships before it ran.',
   },
   'rule-deactivation': {
     short: 'reactivating re-evaluates everyone',
@@ -237,7 +237,7 @@ export const CONFIRM_REVERSAL: Record<ReversibleAs, string> = {
   BULK_ADD_USERS_TO_GROUP:
     'Not undoable here. Removing them again is a new run with its own confirmation, and can remove access a rule has since granted.',
   ACTIVATE_RULE:
-    'Turning a rule on cannot be undone from here: turning it off again does not recall the memberships it granted while it was on.',
+    'Turning a rule on cannot be undone from here: turning it off again is a separate write, not a restore.',
   DEACTIVATE_RULE:
     'Turning a rule off cannot be undone from here: turning it back on re-evaluates it against every user, which is a new run with its own cost and confirmation, not a restore.',
   CREATE_RULE:

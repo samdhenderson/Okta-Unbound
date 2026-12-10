@@ -104,8 +104,8 @@ Exact truth ([claims.md](./claims.md)):
 - A row never says "Then press ...": a row that would need it is not finished.
 - A row landing on a group's Members pane states the roster cost; Members walks
   (reads page after page to the end of) the whole roster.
-- No row implies that turning a rule off removes anyone: it removes nobody
-  (Okta's group-rule API reference). The rule page's
+- No row says what turning a rule off does to existing members, either way:
+  Okta's group-rule API reference does not document it. The rule page's
   button reads "Preview impact"; the Home row says View.
 - No pronoun for a person: the panel reads none.
 

@@ -170,7 +170,7 @@ const EntityLink: React.FC<EntityLinkProps> = ({
             className={`${nonAnswerClasses} ${nonAnswerSizeClasses[size]} rounded-sm hover:underline transition-colors duration-(--dur-instant) focus:outline-2 focus:outline-offset-2 focus:outline-primary ${className}`}
           >
             {glyph}
-            <span className="truncate">{label}</span>
+            <span className="min-w-0 break-words text-left">{label}</span>
             <Icon type="chevron-right" size="xs" className="shrink-0 opacity-60" />
           </button>
         ) : (
@@ -180,7 +180,7 @@ const EntityLink: React.FC<EntityLinkProps> = ({
             data-testid={testId}
           >
             {glyph}
-            <span className="truncate">{label}</span>
+            <span className="min-w-0 break-words text-left">{label}</span>
           </span>
         )}
         {id !== undefined && (
@@ -214,7 +214,7 @@ const EntityLink: React.FC<EntityLinkProps> = ({
         .replace(/\s+/g, ' ')}
     >
       <Icon type={typeIcon[type]} size="xs" className="shrink-0" />
-      <span className="truncate">{name}</span>
+      <span className="line-clamp-2 min-w-0 break-words text-left">{name}</span>
       <Icon type="chevron-right" size="xs" className="shrink-0 opacity-60" />
     </button>
   ) : (
@@ -227,7 +227,7 @@ const EntityLink: React.FC<EntityLinkProps> = ({
       data-testid={testId}
     >
       <Icon type={typeIcon[type]} size="xs" className="shrink-0 text-neutral-500" />
-      <span className="truncate">{name}</span>
+      <span className="line-clamp-2 min-w-0 break-words text-left">{name}</span>
     </span>
   );
 

@@ -175,11 +175,11 @@ export const StickyInAScroller: Story = {
         descriptor={{
           key: '00uFAKE1a2b3c4d5e6',
           name: 'Jane Doe',
-          rows: [
-            [{ kind: 'status', label: 'Status', variant: 'success', text: 'ACTIVE' }],
-            [{ kind: 'id', value: '00uFAKE1a2b3c4d5e6', copyLabel: 'Copy user id' }],
-            [{ kind: 'metric', icon: 'users', value: '14', label: 'groups' }],
-          ],
+          id: '00uFAKE1a2b3c4d5e6',
+          summary: {
+            lead: { mark: { tone: 'success', text: 'Active' }, traits: [] },
+            counts: [{ value: '14', label: 'groups' }],
+          },
         }}
       />
       <div className="px-6 py-6">
@@ -232,11 +232,11 @@ export const DockedInsideAnAnimatedRung: Story = {
         descriptor={{
           key: '00gFAKE1a2b3c4d5e6',
           name: 'Engineering - All',
-          rows: [
-            [{ kind: 'status', label: 'Type', variant: 'primary', text: 'Okta group' }],
-            [{ kind: 'id', value: '00gFAKE1a2b3c4d5e6', copyLabel: 'Copy group id' }],
-            [{ kind: 'metric', icon: 'users', value: '128', label: 'members' }],
-          ],
+          id: '00gFAKE1a2b3c4d5e6',
+          summary: {
+            lead: { mark: { tone: 'primary', text: 'Okta group' }, traits: [] },
+            counts: [{ value: '128', label: 'members' }],
+          },
         }}
       />
       {/*

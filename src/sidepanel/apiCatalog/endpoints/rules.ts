@@ -54,7 +54,8 @@ const RULE_ENDPOINTS: readonly CatalogEndpoint[] = [
     path: '/api/v1/groups/rules/{ruleId}',
     method: 'DELETE',
     group: 'rules',
-    summary: 'Delete a rule. Members it added stay in the group as manual members.',
+    summary:
+      'Delete a rule. removeUsers=true also removes the users it assigned to groups; default false.',
     collection: false,
   },
   {
@@ -70,7 +71,8 @@ const RULE_ENDPOINTS: readonly CatalogEndpoint[] = [
     path: '/api/v1/groups/rules/{ruleId}/lifecycle/deactivate',
     method: 'POST',
     group: 'rules',
-    summary: 'Deactivate a rule. Members it added stay where they are.',
+    summary:
+      'Deactivate a rule. Takes no parameters; Okta does not document the effect on existing members.',
     collection: false,
   },
 ] as const;

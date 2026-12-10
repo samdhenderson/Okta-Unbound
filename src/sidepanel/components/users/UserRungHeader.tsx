@@ -59,12 +59,12 @@ export interface UserRungHeaderProps {
 /**
  * The Users tab's single page header, filled in for whichever rung is on screen.
  *
- * | Rung    | Title (hidden `<h1>`)                      | Facts                               |
- * | ------- | ------------------------------------------ | ----------------------------------- |
- * | search  | `User Search`, the stack's own `rootLabel` | the blurb                           |
- * | detail  | the user's display name                    | `userIdentity(user)`                |
- * | compare | `Compare users`                            | the blurb; the subject is two users |
- * | report  | the report's title (`USERS_REPORTS`)       | its blurb; the subject is the org   |
+ * | Rung    | Title (hidden `<h1>`)                      | Facts                                      |
+ * | ------- | ------------------------------------------ | ------------------------------------------ |
+ * | search  | `User Search`, the stack's own `rootLabel` | none                                       |
+ * | detail  | the user's display name                    | `userIdentity(user)`                       |
+ * | compare | `Compare users`                            | the user compared from, as `Name vs …`     |
+ * | report  | the report's title (`USERS_REPORTS`)       | none; the title says what the report is    |
  */
 const UserRungHeader: React.FC<UserRungHeaderProps> = ({
   nav,
@@ -118,15 +118,7 @@ const UserRungHeader: React.FC<UserRungHeaderProps> = ({
               ? (currentName ?? 'User')
               : 'User Search'
       }
-      subtitle={
-        report
-          ? USERS_REPORTS[report].blurb
-          : isCompareOpen
-            ? `${currentName} vs. another user`
-            : isDetailOpen
-              ? undefined
-              : 'Search users and analyze their group memberships'
-      }
+      subtitle={isCompareOpen && !report && currentName ? `${currentName} vs …` : undefined}
       onBack={nav.isRoot ? undefined : nav.pop}
       sticky={isActive}
       tabId="users"

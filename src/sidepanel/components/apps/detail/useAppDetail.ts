@@ -4,7 +4,7 @@
  * by the rung.
  *
  * @remarks
- * - The header's facts and the Access pane share these reads, and the header is the tab's.
+ * - The header's summary and the Access pane share these reads, and the header is the tab's.
  * - Opening an app spends, at most: 0 requests for the Access answer when the org snapshot
  *   walked the app's group assignments (otherwise one per 200 assigned groups), and 1 request
  *   for the signing certificate, on an app with a signing key.

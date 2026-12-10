@@ -91,8 +91,8 @@ const GroupDetailViewBody: React.FC<GroupDetailViewBodyProps> = ({
           targetTabId={targetTabId}
           oktaOrigin={oktaOrigin}
           isActive={isActive && activeTab === 'activity'}
-          emptyTitle={(since) => `No changes to ${group.name} since ${since}`}
-          scopeNote="Membership, app assignment and group changes."
+          surface="group"
+          emptyTitle={(since) => `No changes since ${since}`}
           picture={({ state, ruleNames }) => (
             <GroupFlowPicture
               groupId={group.id}

@@ -274,9 +274,7 @@ export const RuleConditionDrifted: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement.ownerDocument.body);
     await expect(canvas.getByRole('dialog', { name: 'Undo refused' })).toBeVisible();
-    await expect(
-      canvas.getByText('Open the rule to see its current definition and decide what should stand.'),
-    ).toBeVisible();
+    await expect(canvas.getByText('Open the rule to check its current definition.')).toBeVisible();
     await expect(canvas.queryByRole('button', { name: 'Restore' })).toBeNull();
   },
 };

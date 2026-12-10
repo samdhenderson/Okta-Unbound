@@ -52,7 +52,6 @@ const RuleConditionSection: React.FC<RuleConditionSectionProps> = ({
   return (
     <DetailSection
       title="When"
-      description="The condition Okta evaluates against every user in the org."
       actions={
         onDraftCondition && !showNotice ? (
           <Button variant="secondary" size="sm" icon="pencil" onClick={onDraftCondition}>

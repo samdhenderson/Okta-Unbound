@@ -145,9 +145,13 @@ const AccessGroupRow: React.FC<AccessGroupRowProps> = ({
       <div className="flex items-start gap-2">
         <Icon type="users" size="sm" className="mt-0.5 shrink-0 text-neutral-400" />
         <div className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold text-neutral-900">{name}</span>
+          <span className="line-clamp-2 break-words text-sm font-semibold text-neutral-900">
+            {name}
+          </span>
           {row.name === null && (
-            <span className="block truncate font-mono text-xs text-neutral-500">{row.groupId}</span>
+            <span className="block break-all font-mono text-xs text-neutral-500">
+              {row.groupId}
+            </span>
           )}
           <span className="block text-xs text-neutral-600">
             {[

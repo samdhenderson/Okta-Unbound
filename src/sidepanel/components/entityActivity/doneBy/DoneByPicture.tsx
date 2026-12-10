@@ -93,7 +93,7 @@ const DoneByPicture: React.FC<DoneByPictureProps> = ({
   const jumps: InstrumentJump[] = [
     { label: 'Latest action', at: latest, select: markRef(laneOf(items[0].id), items[0].id) },
   ];
-  const failed = items.find((item) => item.outcome === 'FAILURE' || item.outcome === 'DENY');
+  const failed = items.find((item) => item.outcomeClass === 'refused');
   if (failed)
     jumps.push({
       label: 'Latest that did not succeed',

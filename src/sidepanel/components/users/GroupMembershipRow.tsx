@@ -183,13 +183,13 @@ const GroupMembershipRow: React.FC<GroupMembershipRowProps> = ({
           {/*
             Name, then verdict, then "On page" — the order `GroupListItem` and
             `BlastRadiusGroupRow` use. `flex-wrap` because at the 360px floor a
-            long name plus two `shrink-0` badges do not fit one line; the `<h4>`
-            keeps `truncate` so a single unbroken token still clips. `title` is
-            the untruncated name for the visual reader, omitted when empty.
+            long name plus two `shrink-0` badges do not fit one line. The `<h4>`
+            wraps to two lines; `title` carries the name for one the clamp still
+            clips, omitted when empty.
           */}
-          <div className="flex min-w-0 flex-wrap items-center gap-(--sp-inline)">
+          <div className="flex min-w-0 flex-wrap items-start gap-(--sp-inline)">
             <h4
-              className="truncate text-sm font-semibold text-neutral-900"
+              className="line-clamp-2 max-w-full break-words text-sm font-semibold text-neutral-900"
               title={groupName || undefined}
             >
               {groupName}
@@ -206,7 +206,7 @@ const GroupMembershipRow: React.FC<GroupMembershipRowProps> = ({
 
           {/* The caption stays its own node so it is findable as a phrase and a
               label expecting a value is not glued to what follows it. */}
-          <p className="mt-0.5 truncate text-xs text-neutral-600">
+          <p className="mt-0.5 break-words text-xs text-neutral-600">
             <span>{line.caption}</span>
             {line.detail && <span> {line.detail}</span>}
           </p>

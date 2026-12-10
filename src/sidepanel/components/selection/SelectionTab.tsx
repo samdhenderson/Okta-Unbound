@@ -161,13 +161,7 @@ const SelectionTab: React.FC<SelectionTabProps> = ({
 
   return (
     <div className="tab-content active" style={{ fontFamily: 'var(--font-primary)', padding: 0 }}>
-      <PageHeader
-        title="Selection"
-        subtitle="Review what you've ticked across the panel, and keep it"
-        sticky={isActive}
-        tabId="selection"
-        isActive={isActive}
-      />
+      <PageHeader title="Selection" sticky={isActive} tabId="selection" isActive={isActive} />
 
       <Rung
         layout="bleed"

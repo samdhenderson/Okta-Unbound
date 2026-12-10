@@ -7,7 +7,9 @@
  * @remarks
  * - Stacked over the pane it was opened from, inside the same tab panel; *Back* returns to it
  *   exactly as it was left.
- * - Its reads are its own, up to 3 pages a read, stated. Its events are held in memory only.
+ * - It opens at the range of the pane it was opened from, not at 90 days. Its reads are its
+ *   own, up to 3 pages a read, stated. Its events are held in memory only.
+ * - Its filters are the pane's (`surface="investigation"`) and its first read waits for them.
  *
  * @see docs/activity.md
  */
@@ -26,29 +28,38 @@ import {
   type ActivityRangePreset,
 } from '../../activity/activityWindow';
 import { formatDate } from '../../../shared/utils/dateFormat';
-import { READ_COST } from './activityCopy';
+import { READ_COST_TITLE } from './activityCopy';
 
 /** Props for {@link ActivityQueryView}. */
 export interface ActivityQueryViewProps {
   pivot: ActivityPivot;
   onBack: () => void;
-  onPivot: (pivot: ActivityPivot) => void;
+  /** Open another view over this one, at the range this one is on. */
+  onPivot: (pivot: ActivityPivot, range: ActivityRange) => void;
   readActivity: ReadActivity;
   recordedRequestIds?: ReadonlySet<string>;
   connected: boolean;
   /** The tab is visible. */
   isActive: boolean;
+  /** The range of the pane this was opened from. Defaults to 90 days. */
+  initialRange?: ActivityRange;
+  /** The validated org origin, for Okta links and saved views. */
+  oktaOrigin?: string | null;
   /** What the reader pivoted from, for the Back control. */
   backLabel: string;
   ruleNames?: ReadonlyMap<string, string>;
+  /** `id` of the heading, so the level that holds this view can be named by it. */
+  headingId?: string;
   /** Injected clock, for stories. */
   now?: () => number;
 }
 
+const DEFAULT_RANGE: ActivityRange = { kind: 'preset', preset: '90d' };
+
 /** The heading per pivot kind. */
 function heading(pivot: ActivityPivot): string {
-  if (pivot.by === 'actor') return `Everything by ${pivot.label}`;
-  return pivot.by === 'transaction' ? 'Everything in this request' : 'Everything in this session';
+  if (pivot.by === 'actor') return `${pivot.label}'s events`;
+  return pivot.by === 'transaction' ? "This request's events" : "This session's events";
 }
 
 /** `2026-12-02T08:00` in local time, for a `datetime-local` field. */
@@ -77,13 +88,25 @@ const ActivityQueryView: React.FC<ActivityQueryViewProps> = ({
   isActive,
   backLabel,
   ruleNames,
+  initialRange = DEFAULT_RANGE,
+  oktaOrigin = null,
+  headingId,
   now = Date.now,
 }) => {
   const scope = useMemo(() => pivotScope(pivot), [pivot]);
-  const [range, setRange] = useState<ActivityRange>({ kind: 'preset', preset: '90d' });
-  const [from, setFrom] = useState(() => localInput(now() - 4 * 3_600_000));
-  const [to, setTo] = useState(() => localInput(now()));
-  const [custom, setCustom] = useState(false);
+  const [range, setRange] = useState<ActivityRange>(initialRange);
+  const [from, setFrom] = useState(() =>
+    localInput(
+      initialRange.kind === 'custom'
+        ? Date.parse(initialRange.window.since)
+        : now() - 4 * 3_600_000,
+    ),
+  );
+  const [to, setTo] = useState(() =>
+    localInput(initialRange.kind === 'custom' ? Date.parse(initialRange.window.until) : now()),
+  );
+  const [custom, setCustom] = useState(initialRange.kind === 'custom');
+  const [filtersReady, setFiltersReady] = useState(false);
   const [category, setCategory] = useState<ActivityKind | null>(null);
   const activity = useEntityActivity({
     scope,
@@ -91,7 +114,7 @@ const ActivityQueryView: React.FC<ActivityQueryViewProps> = ({
     category,
     viewpoint: 'actor',
     readActivity,
-    ready: isActive && connected,
+    ready: isActive && connected && filtersReady,
     recordedRequestIds,
     now,
   });
@@ -134,12 +157,16 @@ const ActivityQueryView: React.FC<ActivityQueryViewProps> = ({
           <Icon type="arrow-left" size="sm" />
           {`Back to ${backLabel}`}
         </Button>
-        <h3 className="text-sm font-semibold text-neutral-900">{heading(pivot)}</h3>
+        <h3 id={headingId} className="text-sm font-semibold text-neutral-900">
+          {heading(pivot)}
+        </h3>
         {pivot.by === 'actor' && pivot.actorType === 'User' && (
           <EntityLink type="user" id={pivot.id} name={pivot.label} />
         )}
         {pivot.by !== 'actor' && (
-          <p className="font-mono text-xs break-all text-neutral-600">{pivot.id}</p>
+          <p className="truncate font-mono text-xs text-neutral-600" title={pivot.id}>
+            {pivot.id}
+          </p>
         )}
       </div>
 
@@ -159,19 +186,32 @@ const ActivityQueryView: React.FC<ActivityQueryViewProps> = ({
           }}
         >
           <div className="space-y-(--sp-inline)">
-            <Input type="datetime-local" label="From" size="sm" value={from} onChange={setFrom} />
-            <Input type="datetime-local" label="To" size="sm" value={to} onChange={setTo} />
+            <Input
+              type="datetime-local"
+              label="From"
+              size="sm"
+              value={from}
+              onChange={setFrom}
+              hint={`Times in ${utcOffset(now())}. Earliest: ${formatDate(floorIso)}.`}
+            />
+            <Input
+              type="datetime-local"
+              label="To"
+              size="sm"
+              value={to}
+              onChange={setTo}
+              error={windowError ?? undefined}
+            />
           </div>
-          <p className="text-xs text-neutral-600">
-            {`Times in ${utcOffset(now())}. The System Log keeps 90 days; the earliest you can read is ${formatDate(floorIso)}.`}
-          </p>
-          {windowError && <p className="text-xs text-danger-text">{windowError}</p>}
-          <div className="flex flex-wrap items-center gap-(--sp-inline)">
-            <Button type="submit" variant="primary" size="sm" disabled={Boolean(windowError)}>
-              Read this window
-            </Button>
-            <span className="text-xs text-neutral-600">{READ_COST}</span>
-          </div>
+          <Button
+            type="submit"
+            variant="primary"
+            size="sm"
+            title={READ_COST_TITLE}
+            disabled={Boolean(windowError)}
+          >
+            Read this window
+          </Button>
         </form>
       )}
 
@@ -182,13 +222,17 @@ const ActivityQueryView: React.FC<ActivityQueryViewProps> = ({
         viewpoint="actor"
         hideActor={pivot.by === 'actor'}
         emptyTitle={(since) => `No events since ${since}`}
+        surface="investigation"
+        oktaOrigin={oktaOrigin}
+        isActive={isActive}
+        preset={range.kind === 'preset' ? range.preset : undefined}
         leading={rangeSelect}
-        initialView="timeline"
-        category={category}
+        histogram
         onCategoryChange={setCategory}
+        onFiltersReady={setFiltersReady}
         onReadMore={activity.readMore}
         onRetry={activity.reload}
-        onPivot={onPivot}
+        onPivot={(next) => onPivot(next, range)}
         currentPivot={pivot}
         ruleNames={ruleNames}
       />

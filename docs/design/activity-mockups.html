@@ -1,0 +1,1995 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Activity mockups: timeline and list options</title>
+<style>
+/* ===== Tokens ===== */
+:root{
+  --bg:#ececee; --paper:#fff; --n50:#fafafa; --n100:#f4f4f5; --n200:#e4e4e7; --n300:#d4d4d8; --n400:#a1a1aa;
+  --n500:#6b6b74; --n600:#52525b; --n700:#3f3f46; --n900:#18181b;
+  --accent:#2f5bd8; --accent-soft:#e8eefc; --danger:#b42318; --danger-soft:#fdeceb;
+  --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --bar-h:76px; --strip-h:0px;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);font:13px/1.4 var(--font);color:var(--n900)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+button:disabled{cursor:default;opacity:.5}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.sr{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+svg.ic{width:14px;height:14px;flex:none;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.mono{font-family:var(--mono);font-size:12px}
+
+/* ===== Mockup chrome (not product) ===== */
+.stage{max-width:980px;margin:0 auto;padding:12px 16px 40px;display:flex;flex-direction:column;align-items:center;gap:14px}
+.mockbar{width:100%;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:8px 10px;border:1px dashed var(--n400);background:#f8f8d8;font-size:12px}
+.mockbar .tag{font-weight:600;text-transform:uppercase;letter-spacing:.04em;font-size:11px;color:var(--n700)}
+.mockbar .grp{display:flex;align-items:center;gap:6px}
+.seg{display:inline-flex;border:1px solid var(--n500);border-radius:4px;overflow:hidden;background:#fff}
+.seg button{padding:3px 9px;border-right:1px solid var(--n300);min-height:24px}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--n900);color:#fff}
+.mockbar select,.mockbar .reset{min-height:26px;border:1px solid var(--n500);border-radius:4px;background:#fff;font:inherit;padding:2px 8px}
+.reco{width:100%;border:1px dashed var(--n400);padding:10px 12px;background:#f8f8d8;font-size:12px}
+.reco h2{margin:0 0 4px;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+.reco p{margin:0 0 3px}
+
+/* ===== Product frame ===== */
+.frame{position:relative;box-sizing:content-box;width:480px;height:860px;background:var(--paper);border:1px solid var(--n400);overflow:hidden;display:flex;flex-direction:column}
+.scroller{flex:1;overflow-y:auto;position:relative;scroll-behavior:auto;scrollbar-width:none}.scroller::-webkit-scrollbar{display:none}
+.bar{position:sticky;top:0;z-index:20;background:var(--paper);border-bottom:1px solid var(--n200)}
+.bar .r1{display:flex;gap:8px;align-items:center;height:44px;padding:0 16px}
+.bar .r2{display:flex;gap:6px;align-items:center;height:32px;padding:0 16px 0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;white-space:nowrap}
+.search{flex:1;position:relative;min-width:0}
+.search svg{position:absolute;left:8px;top:50%;margin-top:-7px;color:var(--n500)}
+.search input{width:100%;height:30px;border:1px solid var(--n300);border-radius:4px;padding:0 8px 0 28px;font:inherit;background:#fff}
+.sel{height:30px;border:1px solid var(--n300);border-radius:4px;background:#fff;font:inherit;padding:0 6px}
+.iconbtn{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:30px;height:30px;border:1px solid var(--n300);border-radius:4px;background:#fff;padding:0 6px;color:var(--n700);flex:none}
+.iconbtn[aria-expanded="true"],.iconbtn.on{background:var(--n900);color:#fff;border-color:var(--n900)}
+.iconbtn .n{font-size:12px}
+.pill{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 9px;border:1px solid var(--n300);border-radius:12px;background:#fff;font-size:12px;flex:none;color:var(--n700)}
+.pill[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--n900)}
+.pill svg.ic{width:11px;height:11px;color:var(--n500)}
+.pillgrp{display:inline-flex;flex:none}
+.pillgrp .pill:first-child{border-radius:12px 0 0 12px;border-right:0}
+.pillgrp .pill:last-child{border-radius:0 12px 12px 0;padding:0 5px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;padding:6px 16px 0}
+.chip{display:inline-flex;align-items:center;height:24px;border:1px solid var(--n300);background:var(--n100);border-radius:4px;font-size:12px;padding-left:6px;max-width:100%}
+.chip .lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip button.x{width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;color:var(--n600)}
+.chip.clear{background:none;border-color:transparent;color:var(--accent);padding:0 6px;text-decoration:underline}
+.status{padding:6px 16px;font-size:12px;color:var(--n600);display:flex;gap:8px;align-items:center;min-height:28px}
+.linkbtn{color:var(--accent);text-decoration:underline;font-size:12px}
+.linkbtn svg.ic{width:11px;height:11px;vertical-align:-1px}
+
+/* Filters panel */
+.panel{border-bottom:1px solid var(--n200);background:var(--n50);padding:4px 16px 8px}
+.facet>button.fh{display:flex;align-items:center;gap:6px;width:100%;min-height:30px;padding:2px 0;font-weight:600}
+.facet>button.fh .cnt{margin-left:auto;font-weight:400;color:var(--n600);font-size:12px}
+.facet .fh svg.chev{transition:transform .12s}
+.facet>button.fh[aria-expanded="true"] svg.chev{transform:rotate(90deg)}
+.vals{margin:0 0 6px 18px;padding:0;list-style:none}
+.val{display:flex;align-items:stretch;border-radius:3px}
+.val>button.vm{flex:1;min-width:0;display:grid;grid-template-columns:14px 1fr auto;grid-template-areas:"box name cnt" "box bar bar";column-gap:6px;padding:3px 4px;align-items:center}
+.val .box{grid-area:box;width:12px;height:12px;border:1.5px solid var(--n500);border-radius:2px;display:flex;align-items:center;justify-content:center;font-size:10px;line-height:1}
+.val .nm{grid-area:name;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.val .ct{grid-area:cnt;color:var(--n600);font-size:12px;font-variant-numeric:tabular-nums}
+.val .pbar{grid-area:bar;height:3px;background:var(--n200);border-radius:2px;margin-top:2px}
+.val .pbar i{display:block;height:100%;background:var(--n500);border-radius:2px}
+.val[data-st="in"] .box{background:var(--accent);border-color:var(--accent);color:#fff}
+.val[data-st="ex"] .box{background:var(--n900);border-color:var(--n900);color:#fff}
+.val[data-st="ex"] .nm{text-decoration:line-through}
+.val .ex{width:26px;color:var(--n500);display:flex;align-items:center;justify-content:center}
+.showall{margin-left:22px;font-size:12px}
+
+/* Day headers and rows */
+.day{position:sticky;top:calc(var(--bar-h) + var(--strip-h));z-index:10;height:24px;background:var(--n100);border-bottom:1px solid var(--n200);padding:0 16px;display:flex;align-items:center}
+.day h3{margin:0;font-size:12px;font-weight:600;color:var(--n700)}
+ul.list{list-style:none;margin:0;padding:0}
+.row{position:relative;display:flex;gap:8px;align-items:flex-start;min-height:52px;padding:7px 12px 7px 16px;border-bottom:1px solid var(--n200)}
+.row:hover{background:var(--n50)}
+.row.t3{min-height:28px;padding-top:4px;padding-bottom:4px;align-items:center}
+.row.member{min-height:28px;padding:4px 12px 4px 36px;align-items:center;background:var(--n50)}
+.row.t1::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--n900)}
+.row.hl::after{content:"";position:absolute;left:3px;top:0;bottom:0;width:2px;background:var(--accent)}
+.row[aria-current="true"]{background:var(--accent-soft)}
+.row-main{position:absolute;inset:0;width:100%;height:100%;z-index:0}
+.row-main:focus-visible{outline-offset:-2px}
+.row .mark{width:16px;flex:none;color:var(--n600);display:flex;justify-content:center;padding-top:2px}
+.row.t3 .mark,.row.member .mark{padding-top:0}
+.row .mark.red{color:var(--danger)}
+.row .body{flex:1;min-width:0}
+.row .l1{display:block;font-size:13px;color:var(--n700);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.row.t2 .l1{font-weight:500;color:var(--n900)}
+.row.t1 .l1{font-weight:600;color:var(--n900)}
+.row .l2{font-size:12px;color:var(--n600);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;gap:4px;align-items:center;min-width:0}
+.row .l2>*{flex:none}
+.row .l2 .fit{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.row .time{width:44px;flex:none;text-align:right;font-size:12px;color:var(--n600);font-variant-numeric:tabular-nums;line-height:1.3}
+.row .time small{display:block;font-size:11px;color:var(--n500)}
+.row .time{white-space:nowrap}.row.fold .l2{white-space:normal;display:block}.row.fold .time{width:84px}
+.row.t3 .l1,.row.member .l1{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;-webkit-line-clamp:unset;font-size:12.5px;font-weight:400;color:var(--n700)}
+.row.t3 .actor3{color:var(--n600)}
+.badge{display:inline-block;font-size:11px;line-height:16px;font-weight:600;padding:0 5px;border-radius:3px;margin-right:5px;vertical-align:1px;border:1px solid var(--n400);color:var(--n700);background:#fff}
+.badge.ref{color:var(--danger);border-color:var(--danger);background:var(--danger-soft)}
+.vbtn{position:relative;z-index:1;display:inline-flex;align-items:center;gap:3px;color:var(--n600);text-decoration:underline dotted var(--n400);text-underline-offset:2px;max-width:100%;min-width:0}
+.vbtn:hover{color:var(--n900)}
+.vbtn .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vbtn:focus-visible{outline-offset:0}
+.nl{color:var(--n500);font-style:normal}
+.chev{position:relative;z-index:1;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;color:var(--n600);flex:none}
+.chev svg.ic{transition:transform .12s}
+.chev[aria-expanded="true"] svg.ic{transform:rotate(90deg)}
+.more{display:block;width:100%;padding:10px 16px;color:var(--accent);text-decoration:underline;font-size:12px;border-bottom:1px solid var(--n200)}
+.more.sub{padding:5px 16px 5px 36px;background:var(--n50)}
+.skel{height:52px;border-bottom:1px solid var(--n200);padding:10px 16px;display:flex;gap:8px}
+.skel i{display:block;height:10px;background:var(--n200);border-radius:2px}
+.empty{padding:36px 24px;text-align:center;color:var(--n700)}
+.empty b{display:block;font-size:14px;margin-bottom:6px;color:var(--n900)}
+.empty .linkbtn{display:inline-block;margin-top:6px}
+
+/* Stories */
+.card{border-bottom:1px solid var(--n200)}
+.card .row{border-bottom:0}.card .row.member{border-top:1px solid var(--n200)}.row.rf .l1{font-weight:600;color:var(--n900)}.row.low .l1{color:var(--n700)}
+.trail{list-style:none;margin:0;padding:0 12px 6px 40px;font-size:12px;color:var(--n700)}
+.trail li{height:20px;line-height:20px;display:flex;gap:8px;white-space:nowrap;overflow:hidden}
+.trail li b{font-weight:400;color:var(--n600);font-variant-numeric:tabular-nums;flex:none}
+.trail li span{overflow:hidden;text-overflow:ellipsis}
+.trail li.ref span{color:var(--danger)}
+.tailrow{padding:0 12px 8px 40px;font-size:12px;display:flex;gap:10px}
+.tailrow .linkbtn{position:relative;z-index:1}
+.card .members .row{border-top:1px solid var(--n200)}
+
+/* Actors */
+.arow .l1{display:flex;align-items:center;gap:6px}
+.arow .cls{font-size:11px;border:1px solid var(--n300);border-radius:3px;padding:0 4px;color:var(--n600);font-weight:400}
+.arow .spark{margin-left:auto;flex:none}
+.arow .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seg2{display:inline-flex;border:1px solid var(--n300);border-radius:4px;overflow:hidden;margin:6px 16px 4px}
+.seg2 button{padding:2px 10px;font-size:12px;min-height:24px;border-right:1px solid var(--n300);background:#fff}
+.seg2 button:last-child{border-right:0}
+.seg2 button[aria-pressed="true"]{background:var(--n900);color:#fff}
+
+/* Timelines */
+.tl{padding:6px 16px 4px;border-bottom:1px solid var(--n200);background:var(--paper)}
+.tl.C{position:sticky;top:var(--bar-h);z-index:15;padding:4px 16px 2px}
+.tlhead{display:flex;justify-content:space-between;align-items:center;height:18px;font-size:12px;color:var(--n600)}
+.tlhead .l{display:flex;gap:6px;align-items:center;min-width:0}
+.crumb{color:var(--accent);text-decoration:underline}
+.toggle{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 6px;border:1px solid var(--n300);border-radius:10px;font-size:12px;color:var(--n700);background:#fff;flex:none}
+.toggle[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--n900)}
+.toggle .sw{display:inline-block;width:8px;height:8px;background:var(--danger)}
+.krow{display:flex;gap:4px;margin-top:6px;height:20px;align-items:center;overflow:hidden;position:relative}
+.plot{display:block;width:100%;height:auto;touch-action:pan-y;user-select:none;cursor:crosshair;position:relative;border-radius:2px}
+.plot:focus-visible{outline:2px solid var(--accent);outline-offset:1px}.tl.B .tlhead{height:26px;margin-bottom:2px}.readout .rh .linkbtn{white-space:nowrap;flex:none}
+.plotwrap{position:relative}
+.zoombtn{position:absolute;width:24px;height:24px;background:#fff;border:1px solid var(--n500);border-radius:4px;display:flex;align-items:center;justify-content:center;z-index:2}
+svg text{font-family:var(--font);fill:var(--n600);font-size:11px}
+svg text.big{font-size:12px}
+.lbl-lane{font-size:12px}
+.readout{background:var(--n50);border:1px solid var(--n200);margin-top:4px;font-size:12px}
+.readout .row{min-height:28px;padding:3px 8px 3px 8px;align-items:center}
+.readout .row .l1{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;-webkit-line-clamp:unset;font-weight:400;font-size:12px}
+.readout .rh{display:flex;justify-content:space-between;gap:8px;padding:4px 8px;color:var(--n600);align-items:center}
+.menu{position:absolute;z-index:60;background:#fff;border:1px solid var(--n500);border-radius:4px;min-width:130px;padding:3px 0}
+.menu button{display:block;width:100%;padding:5px 12px;font-size:13px}
+.menu button:hover,.menu button:focus-visible{background:var(--accent-soft)}
+.menu .info{padding:4px 12px;font-size:12px;color:var(--n600);max-width:260px;word-break:break-all}
+.menu hr{border:0;border-top:1px solid var(--n200);margin:3px 0}
+
+/* Sheet */
+.sheet{position:absolute;left:0;right:0;bottom:0;height:55%;min-height:280px;background:#fff;border-top:2px solid var(--n900);z-index:40;display:flex;flex-direction:column}
+.sheet.big{height:92%}
+.sheet header{display:flex;align-items:flex-start;gap:8px;padding:8px 12px 6px 16px;border-bottom:1px solid var(--n200)}
+.sheet header .hd{flex:1;min-width:0}
+.sheet header .s{font-weight:600;font-size:14px}
+.sheet header .tm{font-size:12px;color:var(--n600)}
+.sheet .sbody{flex:1;overflow:auto;padding:4px 16px 16px}
+.sheet h4{margin:10px 0 3px;font-size:12px;font-weight:600;color:var(--n600)}
+.sheet dl{margin:0;display:grid;grid-template-columns:70px 1fr;gap:2px 8px;font-size:13px}
+.sheet dt{color:var(--n600);font-size:12px}
+.sheet dd{margin:0;min-width:0;word-break:break-word}
+.sheet details{border-top:1px solid var(--n200);margin-top:8px;padding-top:2px}
+.sheet summary{cursor:pointer;font-size:12px;font-weight:600;color:var(--n600);padding:5px 0}
+.sheet .acts{display:flex;gap:10px;margin-top:3px;flex-wrap:wrap;align-items:center}
+.sheet .pv{display:block;color:var(--accent);text-decoration:underline;padding:3px 0;font-size:12.5px}
+.sheet a.okta{color:var(--accent);font-size:12px;display:inline-flex;align-items:center;gap:3px}
+.sheet .cid{display:inline-flex;gap:4px;align-items:center}
+.sheet .cid button{color:var(--accent);font-size:12px;text-decoration:underline}
+.sheet .tgt{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:2px 0}
+.sheet .noun{font-size:11px;border:1px solid var(--n300);border-radius:3px;padding:0 4px;color:var(--n600)}
+.sheet .btn{border:1px solid var(--n400);border-radius:4px;padding:2px 8px;font-size:12px;background:#fff}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="#fff"/><line x1="0" y1="0" x2="0" y2="6" stroke="#a1a1aa" stroke-width="1.5"/></pattern></defs></svg>
+<div class="stage">
+  <div class="mockbar" role="group" aria-label="Mockup controls">
+    <span class="tag">Mockup</span>
+    <div class="grp"><span>Timeline</span><div class="seg" id="mb-tl"></div></div>
+    <div class="grp"><span>List</span><div class="seg" id="mb-list"></div></div>
+    <div class="grp"><label for="mb-scn">Scenario</label><select id="mb-scn"></select></div>
+    <div class="grp"><span>Range</span><div class="seg" id="mb-range"></div></div>
+    <button class="reset" id="mb-reset" type="button">Reset saved state</button>
+  </div>
+  <div class="frame" id="frame">
+    <div class="scroller" id="scroller">
+      <div class="bar" id="bar">
+        <div class="r1">
+          <div class="search"><svg class="ic" viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg><input id="q" type="search" placeholder="Search events" aria-label="Search events" autocomplete="off"></div>
+          <select class="sel" id="range" aria-label="Range"></select>
+          <button class="iconbtn" id="ftoggle" type="button" aria-label="Filters" aria-expanded="false" aria-controls="panel"></button>
+        </div>
+        <div class="r2" id="pills" role="group" aria-label="Views"></div>
+      </div>
+      <div id="panel" class="panel" hidden></div>
+      <div id="chips" class="chips" hidden></div>
+      <div id="status" class="status" role="status" aria-live="polite"></div>
+      <div id="tl"></div>
+      <div id="list"></div>
+      <div id="pad" aria-hidden="true"></div>
+    </div>
+    <section id="sheet" class="sheet" role="region" aria-label="Event" hidden></section>
+    <div id="menuhost"></div>
+  </div>
+  <div class="reco" id="reco">
+    <h2>Recommendation</h2>
+    <p><b>Build Timeline A with List A.</b> A for investigations, collapsing to C's sticky strip when scrolled; keep B for entity pages.</p>
+    <p><b>Timeline A:</b> ranges, counts and zoom answer when and how much. Events stay hidden until you narrow; 4.4px bars are hard to tap on 90 days.</p>
+    <p><b>Timeline B:</b> what happened by kind or actor, with every tier-1 event as its own stop. No range selection, and up to 166px tall.</p>
+    <p><b>Timeline C:</b> 52px and the best fit. It shows where, not how much, and its scroll sync is the riskiest code.</p>
+    <p><b>List A:</b> best for time questions and cheapest to build. A repeat fold hides its spread over the day.</p>
+    <p><b>List B:</b> best within one story, at 2.5 times the height; its actor burst groups by adjacency and needs an owner decision.</p>
+    <p><b>List C:</b> answers who did most but loses time order; get that from the Actor facet instead.</p>
+  </div>
+</div>
+<script>
+(function () {
+'use strict';
+
+/* =====================================================================
+   1. DATA: seeded synthetic System Log events (placeholders only)
+   ===================================================================== */
+const NOW = Date.UTC(2026, 11, 9, 14, 37, 0);
+const MIN = 60000, HOUR = 3600000, DAY = 86400000;
+function mulberry32(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+const rnd = mulberry32(20261209);
+const ri = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+const pick = a => a[Math.floor(rnd() * a.length)];
+const chance = p => rnd() < p;
+
+const PEOPLE = {};
+function person(id, name, login) { return PEOPLE[id] = { id, type: 'User', displayName: name, alternateId: login }; }
+const priya = person('00uFAKEpriya', 'Priya Raman', 'priya.raman@example.com');
+const marcus = person('00uFAKEmarcus', 'Marcus Lee', 'marcus.lee@example.com');
+const ana = person('00uFAKEana', 'Ana Costa', 'ana.costa@example.com');
+const tomas = person('00uFAKEtomas', 'Tomas Weber', 'tomas.weber@example.com');
+const FIRST = ['Ivo', 'Nadia', 'Kofi', 'Mei', 'Rafael', 'Sana', 'Jonas', 'Elif', 'Tariq', 'Hanne', 'Mateo', 'Yuki'];
+const LAST = ['Brandt', 'Ortega', 'Mensah', 'Lindqvist', 'Haddad', 'Novak', 'Petrov', 'Silva', 'Kowal', 'Aydin', 'Moreau', 'Tanaka'];
+const staff = [];
+for (let i = 1; i <= 24; i++) {
+  const f = FIRST[i % 12], l = LAST[(i * 5 + 3 + Math.floor(i / 12)) % 12];
+  staff.push(person('00uFAKEu' + i, f + ' ' + l, (f + '.' + l).toLowerCase() + '@example.com'));
+}
+const G = {
+  finap: { id: '00gFAKEfinap', type: 'UserGroup', displayName: 'Finance – AP' },
+  eng: { id: '00gFAKEeng', type: 'UserGroup', displayName: 'Engineering' },
+  sales: { id: '00gFAKEsales', type: 'UserGroup', displayName: 'Sales EMEA' },
+  all: { id: '00gFAKEall', type: 'UserGroup', displayName: 'All Staff' },
+  help: { id: '00gFAKEhelp', type: 'UserGroup', displayName: 'Helpdesk' },
+};
+const APPS = {
+  slack: { id: '0oaFAKEslack', type: 'AppInstance', alternateId: 'Chatterbox', displayName: 'OpenID Connect Client' },
+  ledger: { id: '0oaFAKEledger', type: 'AppInstance', alternateId: 'Ledgerly', displayName: 'SAML 2.0' },
+  payroll: { id: '0oaFAKEpayroll', type: 'AppInstance', alternateId: 'Payroll Hub', displayName: 'SAML 2.0' },
+  wiki: { id: '0oaFAKEwiki', type: 'AppInstance', alternateId: 'Wikiwell', displayName: 'OpenID Connect Client' },
+  track: { id: '0oaFAKEtrack', type: 'AppInstance', alternateId: 'Trackline', displayName: 'SAML 2.0' },
+};
+const GROUPS = Object.values(G), APPLIST = Object.values(APPS);
+const RULES = { '0prFAKEdeptfin': 'Dept → Finance' };
+const SYS = { id: '0oaFAKEsystem', type: 'SystemPrincipal', displayName: 'Okta System', alternateId: 'okta.system' };
+const TOKEN_ID = '00TFAKEtok1';
+const DEV = {
+  edge: { os: 'Windows 11', browser: 'EDGE', rawUserAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Edg/120.0' },
+  chrome: { os: 'Mac OS X', browser: 'CHROME', rawUserAgent: 'Mozilla/5.0 (Macintosh) Chrome/120.0' },
+  ff: { os: 'Linux', browser: 'FIREFOX', rawUserAgent: 'Mozilla/5.0 (X11; Linux x86_64) Firefox/121.0' },
+  safari: { os: 'iOS', browser: 'SAFARI', rawUserAgent: 'Mozilla/5.0 (iPhone) Safari/605.1' },
+  wf: { os: 'Unknown', browser: 'UNKNOWN', rawUserAgent: 'Azuqua/1.0' },
+  unb: { os: 'Mac OS X', browser: 'CHROME', rawUserAgent: 'UnboundForOkta/0.9 Chrome/120.0' },
+};
+const PLACE = {
+  dub: { city: 'Dublin', country: 'Ireland' }, lis: { city: 'Lisbon', country: 'Portugal' },
+  buc: { city: 'Bucharest', country: 'Romania' }, ams: { city: 'Amsterdam', country: 'Netherlands' },
+  ber: { city: 'Berlin', country: 'Germany' }, mad: { city: 'Madrid', country: 'Spain' },
+};
+const ISP = { northwave: 'Northwave Broadband', corvid: 'Corvid Telecom', lark: 'Larkspur Fibre' };
+function cl(ip, dev, place) {
+  const c = { ipAddress: ip };
+  if (dev) c.userAgent = dev;
+  if (place) c.geographicalContext = place;
+  return c;
+}
+const pickIp = () => pick(['203.0.113.', '198.51.100.', '192.0.2.']) + ri(2, 240);
+const DM = {
+  'user.account.lock.limit': 'Max sign in attempts exceeded', 'user.mfa.attempt_bypass': 'Attempt to bypass MFA',
+  'user.mfa.okta_verify.deny_push': 'Deny Okta Verify push', 'policy.rule.update': 'Update policy rule',
+  'system.api_token.create': 'Create API token', 'app.oauth2.client.read_client_secret': 'Read client secret',
+  'zone.update': 'Update network zone', 'security.breached_credential.detected': 'Breached credential detected',
+  'group.privilege.grant': 'Grant group administrator privilege', 'iam.role.update': 'Update custom admin role',
+  'application.policy.sign_on.deny_access': 'Deny user access to the application based on sign-on policy',
+  'system.import.start': 'Import started', 'system.import.complete': 'Import completed',
+  'security.threat.detected': 'Threat detected', 'user.session.start': 'User login to Okta',
+};
+
+const EVENTS = [];
+let seq = 0;
+const alnum = n => { let s = ''; for (let i = 0; i < n; i++) s += 'abcdefghjkmnpqrstuvwxyz23456789'[ri(0, 30)]; return s; };
+const newTx = () => 'YFAKE' + alnum(7);
+const newSess = () => 'idxFAKE' + alnum(10);
+const actorOf = p => ({ id: p.id, type: 'User', alternateId: p.alternateId, displayName: p.displayName });
+const tg = p => ({ id: p.id, type: p.type, alternateId: p.alternateId, displayName: p.displayName });
+function ev(t, type, actor, o) {
+  o = o || {};
+  if (t > NOW) return null;
+  seq++;
+  const bad = o.result === 'FAILURE' || o.result === 'DENY';
+  const e = {
+    uuid: 'uuid-FAKE-' + seq,
+    published: new Date(t).toISOString().replace('.000Z', 'Z'),
+    eventType: type,
+    displayMessage: DM[type] || type,
+    severity: o.sev || (bad ? 'WARN' : 'INFO'),
+    outcome: o.result === null ? undefined : { result: o.result || 'SUCCESS', reason: o.reason },
+    actor,
+    target: o.target || [],
+    client: o.client || {},
+    transaction: { id: o.tx || newTx(), type: o.txType || 'WEB', detail: o.detail },
+    authenticationContext: o.sess ? { externalSessionId: o.sess } : {},
+    securityContext: o.sec,
+    debugContext: { debugData: o.debug || {} },
+  };
+  EVENTS.push(e);
+  return e;
+}
+
+/* -- Priya's ordinary days (background texture) -- */
+const todayStart = Date.UTC(2026, 11, 9);
+function dayAt(d, h, m) { return todayStart - d * DAY + h * HOUR + m * MIN + ri(0, 59) * 1000; }
+for (let d = 0; d < 90; d++) {
+  const dow = new Date(todayStart - d * DAY).getUTCDay();
+  const work = dow !== 0 && dow !== 6;
+  if (!work && !chance(0.08)) continue;
+  if (work && !chance(0.9)) continue;
+  const ip = '203.0.113.' + ri(40, 44), cli = cl(ip, DEV.chrome, PLACE.dub), sec = { isp: ISP.northwave, asOrg: 'Northwave', isProxy: false };
+  const sess = newSess(), t0 = dayAt(d, 8, ri(0, 80));
+  ev(t0, 'user.session.start', actorOf(priya), { target: [], client: cli, sess, sec });
+  const napps = ri(1, 2);
+  for (let k = 0; k < napps; k++) {
+    ev(t0 + (k + 1) * ri(2, 9) * MIN, 'user.authentication.sso', actorOf(priya), { target: [tg(priya), pick(APPLIST.slice(0, 4))], client: cli, sess, sec });
+  }
+  if (chance(0.3)) ev(t0 + 40 * 1000, 'user.authentication.auth_via_mfa', actorOf(priya), { target: [tg(priya)], client: cli, sess, sec, debug: { factor: 'OKTA_VERIFY_PUSH' } });
+  const ng = pick([0, 0, 1, 2, 3]);
+  for (let k = 0; k < ng; k++) ev(dayAt(d, ri(9, 16), ri(0, 59)), 'app.oauth2.as.token.grant', actorOf(priya), { target: [pick(APPLIST.slice(0, 3))], client: cli, sess, debug: { requestUri: '/oauth2/v1/token' } });
+  if (chance(0.3)) ev(dayAt(d, 17, ri(0, 40)), 'user.session.end', actorOf(priya), { client: cli, sess, sec });
+  if (chance(0.12)) {
+    const n = pick([2, 3]);
+    for (let k = 0; k < n; k++) ev(dayAt(d, 3, 10) + k * 11 * MIN, 'user.account.update_profile', SYS, { target: [tg(priya)], txType: 'JOB', debug: { changedAttributes: 'title, department' } });
+  }
+}
+
+/* -- Marcus, the admin (background texture) -- */
+const mClient = () => cl(chance(0.8) ? '203.0.113.24' : '198.51.100.7', DEV.chrome, PLACE.dub);
+const mSec = { isp: ISP.corvid, asOrg: 'Corvid', isProxy: false };
+for (let d = 0; d < 90; d++) {
+  const dow = new Date(todayStart - d * DAY).getUTCDay();
+  if (dow === 0 || dow === 6 || !chance(0.5)) continue;
+  const sess = newSess(), c = mClient(), t0 = dayAt(d, 9, ri(0, 40));
+  ev(t0, 'user.session.start', actorOf(marcus), { client: c, sess, sec: mSec });
+  const burst = chance(0.18);
+  const acts = burst ? ri(4, 6) : ri(1, 3);
+  const kindPick = burst ? 'add' : null;
+  for (let k = 0; k < acts; k++) {
+    const t = t0 + (10 + k * (burst ? 3 : 55) + ri(0, 20)) * MIN;
+    const u = pick(staff), r = kindPick || pick(['add', 'add', 'remove', 'assign', 'profile', 'create', 'groupapp', 'update']);
+    const o = { client: c, sec: mSec };
+    if (r === 'add') ev(t, 'group.user_membership.add', actorOf(marcus), { ...o, target: [tg(u), pick(GROUPS)] });
+    else if (r === 'remove') ev(t, 'group.user_membership.remove', actorOf(marcus), { ...o, target: [tg(u), pick(GROUPS)] });
+    else if (r === 'assign') ev(t, 'application.user_membership.add', actorOf(marcus), { ...o, target: [tg(u), pick(APPLIST)] });
+    else if (r === 'update') ev(t, 'application.user_membership.update', actorOf(marcus), { ...o, target: [tg(u), pick(APPLIST)] });
+    else if (r === 'profile') ev(t, 'user.account.update_profile', actorOf(marcus), { ...o, target: [tg(u)], debug: { changedAttributes: 'title' } });
+    else if (r === 'groupapp') ev(t, 'group.application_assignment.add', actorOf(marcus), { ...o, target: [pick(GROUPS), pick(APPLIST)] });
+    else {
+      const tx = newTx(), nu = pick(staff);
+      ev(t, 'user.lifecycle.create', actorOf(marcus), { ...o, tx, target: [tg(nu)] });
+      ev(t + 3000, 'group.user_membership.add', actorOf(marcus), { ...o, tx, target: [tg(nu), pick(GROUPS)] });
+      ev(t + 5000, 'application.user_membership.add', actorOf(marcus), { ...o, tx, target: [tg(nu), pick(APPLIST)] });
+      ev(t + 8000, 'user.lifecycle.activate', actorOf(marcus), { ...o, tx, target: [tg(nu)] });
+    }
+  }
+  if (chance(0.3)) ev(t0 + 6 * HOUR, 'user.session.end', actorOf(marcus), { client: c, sess });
+}
+
+/* -- Other admins and staff (filler outside both scenarios) -- */
+for (let i = 0; i < 70; i++) {
+  const t = NOW - Math.pow(rnd(), 1.5) * 90 * DAY;
+  const a = pick([ana, tomas, staff[3], staff[7]]), u = pick(staff), ip = pickIp();
+  const c = cl(ip, pick([DEV.edge, DEV.ff, DEV.chrome]), pick([PLACE.ams, PLACE.ber, PLACE.mad]));
+  const r = pick(['add', 'assign', 'start', 'start', 'remove']);
+  if (r === 'add') ev(t, 'group.user_membership.add', actorOf(a), { client: c, target: [tg(u), pick(GROUPS)] });
+  else if (r === 'remove') ev(t, 'group.user_membership.remove', actorOf(a), { client: c, target: [tg(u), pick(GROUPS)] });
+  else if (r === 'assign') ev(t, 'application.user_membership.add', actorOf(a), { client: c, target: [tg(u), pick(APPLIST)] });
+  else ev(t, 'user.session.start', actorOf(a), { client: c, sess: newSess() });
+}
+
+/* -- Scripted episodes -- */
+const pClient = cl('203.0.113.41', DEV.chrome, PLACE.dub), pSec = { isp: ISP.northwave, asOrg: 'Northwave', isProxy: false };
+const unusual = (ip, place, isp) => ({ client: cl(ip, DEV.edge, place), sec: { isp, asOrg: isp.split(' ')[0], isProxy: chance(0.3) } });
+
+// Admin grants an admin role in one request (20h ago)
+{
+  const t = NOW - 20 * HOUR, tx = newTx(), c = cl('203.0.113.24', DEV.chrome, PLACE.dub);
+  ev(t, 'user.account.privilege.grant', actorOf(marcus), { client: c, sec: mSec, tx, target: [tg(priya)], debug: { privilegeGranted: 'Group administrator' } });
+  ev(t + 4000, 'group.user_membership.add', actorOf(marcus), { client: c, sec: mSec, tx, target: [tg(priya), G.finap] });
+  ev(t + 7000, 'application.user_membership.add', actorOf(marcus), { client: c, sec: mSec, tx, target: [tg(priya), APPS.ledger] });
+}
+// Burst of refused sign-ins from an unusual place, then lockout (5h ago)
+{
+  const t = NOW - 330 * MIN, u = unusual('192.0.2.77', PLACE.lis, ISP.lark);
+  for (let i = 0; i < 6; i++) {
+    const dbg = i < 2 ? { risk: 'level=HIGH', behaviors: 'New Geo-Location=POSITIVE, New Device=POSITIVE, New IP=POSITIVE', threatSuspected: 'true' } : {};
+    ev(t + i * 3 * MIN + ri(0, 40) * 1000, 'user.session.start', actorOf(priya), { ...u, result: 'FAILURE', reason: 'INVALID_CREDENTIALS', debug: dbg });
+  }
+  ev(t + 19 * MIN, 'user.account.lock.limit', SYS, { target: [tg(priya)], client: u.client, result: 'SUCCESS', sev: 'WARN' });
+  ev(t + 19 * MIN + 2000, 'user.account.lock', SYS, { target: [tg(priya)], sev: 'WARN' });
+  ev(t + 24 * MIN, 'user.mfa.okta_verify.deny_push', actorOf(priya), { target: [tg(priya)], client: pClient, sev: 'WARN', sec: pSec });
+  ev(NOW - 4 * HOUR, 'user.account.unlock_by_admin', actorOf(tomas), { target: [tg(priya)], client: cl('198.51.100.60', DEV.ff, PLACE.ams) });
+  ev(NOW - 215 * MIN, 'user.account.reset_password', actorOf(marcus), { target: [tg(priya)], client: cl('203.0.113.24', DEV.chrome, PLACE.dub), sec: mSec });
+  ev(NOW - 205 * MIN, 'user.mfa.factor.reset_all', actorOf(marcus), { target: [tg(priya)], client: cl('198.51.100.7', DEV.chrome, PLACE.dub), sec: mSec });
+  const s = newSess();
+  ev(NOW - 196 * MIN, 'user.account.update_password', actorOf(priya), { target: [tg(priya)], client: pClient, sec: pSec });
+  ev(NOW - 194 * MIN, 'user.session.start', actorOf(priya), { client: pClient, sec: pSec, sess: s });
+  ev(NOW - 191 * MIN, 'user.authentication.sso', actorOf(priya), { target: [tg(priya), APPS.slack], client: pClient, sec: pSec, sess: s });
+  ev(NOW - 188 * MIN, 'user.mfa.factor.activate', actorOf(priya), { target: [tg(priya)], client: pClient, sec: pSec, sess: s });
+}
+// Second refused burst from another place, with an MFA bypass attempt (4 days ago)
+{
+  const t = NOW - 4 * DAY - 3 * HOUR, u = unusual('198.51.100.23', PLACE.buc, ISP.corvid);
+  for (let i = 0; i < 9; i++) ev(t + i * 2.5 * MIN, 'user.session.start', actorOf(priya), { ...u, result: 'FAILURE', reason: 'INVALID_CREDENTIALS' });
+  ev(t + 24 * MIN, 'user.mfa.attempt_bypass', actorOf(priya), { ...u, target: [tg(priya)], result: 'DENY', reason: 'Factor bypass not allowed' });
+  ev(t + 25 * MIN, 'user.account.lock', SYS, { target: [tg(priya)], sev: 'WARN' });
+}
+// A third, older burst (38 days ago)
+{
+  const t = NOW - 38 * DAY, u = unusual('192.0.2.91', PLACE.lis, ISP.lark);
+  for (let i = 0; i < 5; i++) ev(t + i * 4 * MIN, 'user.session.start', actorOf(priya), { ...u, result: 'FAILURE', reason: 'INVALID_CREDENTIALS' });
+}
+// Rule-driven bulk add of 14 people (+2 refused), one JOB each
+{
+  const t = NOW - 2 * DAY - 700 * MIN;
+  const ppl = [staff[0], staff[1], staff[2], staff[4], priya, staff[5], staff[6], staff[8], staff[9], staff[10], staff[11], staff[12], staff[13], staff[14], staff[15], staff[16]];
+  ppl.forEach((p, i) => {
+    const bad = i === 6 || i === 12;
+    ev(t + i * 1400, 'group.user_membership.add', SYS, {
+      target: [tg(p), G.finap], txType: 'JOB', result: bad ? 'FAILURE' : 'SUCCESS', reason: bad ? 'Insufficient permissions' : undefined,
+      debug: { triggeredByGroupRuleId: '0prFAKEdeptfin' },
+    });
+  });
+}
+// Import job touching Priya's profile (12 days ago)
+{
+  const t = NOW - 12 * DAY + 3 * HOUR, tx = newTx();
+  ev(t, 'system.import.start', actorOf(marcus), { tx, txType: 'JOB', client: cl('203.0.113.24', DEV.chrome, PLACE.dub), target: [] });
+  const ppl = staff.slice(0, 24).concat([priya]);
+  ppl.forEach((p, i) => ev(t + (i + 1) * 900, 'user.account.update_profile', SYS, { tx, txType: 'JOB', target: [tg(p)], debug: { changedAttributes: 'department, title' } }));
+  ev(t + 40 * 1000, 'system.import.complete', SYS, { tx, txType: 'JOB', target: [] });
+}
+// Marcus: deactivation, policy rule update, API tokens, secret read, role changes, zone
+ev(NOW - 7 * DAY + 2 * HOUR, 'user.lifecycle.deactivate', actorOf(marcus), { target: [tg(staff[11])], client: mClient(), sec: mSec });
+{
+  const c = mClient(), tx = newTx(), t = NOW - 2.5 * DAY;
+  ev(t, 'policy.rule.update', actorOf(marcus), { client: c, tx, target: [{ id: 'rulFAKEstrict', type: 'PolicyRule', displayName: 'Strict sign-on' }, { id: '00pFAKEsignon', type: 'Policy', displayName: 'Admin sign-on' }] });
+  ev(t + 4 * MIN, 'policy.rule.update', actorOf(marcus), { client: c, target: [{ id: 'rulFAKEmfa', type: 'PolicyRule', displayName: 'MFA every sign-in' }] });
+  ev(NOW - 9 * DAY, 'system.api_token.create', actorOf(marcus), { client: c, target: [{ id: TOKEN_ID, type: 'Token', displayName: 'Provisioning script' }] });
+  ev(NOW - 2 * DAY, 'system.api_token.create', actorOf(marcus), { client: c, target: [{ id: '00TFAKEtok2', type: 'Token', displayName: 'Reporting export' }] });
+  ev(NOW - 1.2 * DAY, 'app.oauth2.client.read_client_secret', actorOf(marcus), { client: c, target: [APPS.slack] });
+  ev(NOW - 20 * DAY, 'iam.role.update', actorOf(marcus), { client: c, target: [{ id: 'cr0FAKEauditor', type: 'Role', displayName: 'Auditor' }] });
+  ev(NOW - 5 * DAY, 'group.privilege.grant', actorOf(marcus), { client: c, target: [G.help], debug: { privilegeGranted: 'Help desk administrator' } });
+  ev(NOW - 15 * DAY, 'zone.update', actorOf(ana), { client: cl('198.51.100.60', DEV.ff, PLACE.ams), target: [{ id: 'nzoFAKEoffice', type: 'NetworkZone', displayName: 'Office network' }] });
+  ev(NOW - 18 * DAY, 'user.mfa.factor.deactivate', actorOf(tomas), { client: cl('198.51.100.60', DEV.ff, PLACE.ams), target: [tg(priya)] });
+  // automation and extension actors
+  const wf = { ...actorOf(ana) };
+  ev(NOW - 8 * DAY, 'group.user_membership.add', wf, { client: cl('192.0.2.12', DEV.wf, null), target: [tg(priya), G.all] });
+  ev(NOW - 8 * DAY + 90 * 1000, 'group.user_membership.add', wf, { client: cl('192.0.2.12', DEV.wf, null), target: [tg(staff[2]), G.all] });
+  ev(NOW - 3 * DAY, 'group.user_membership.add', actorOf(marcus), { client: cl('203.0.113.24', DEV.chrome, PLACE.dub), detail: { requestApiTokenId: TOKEN_ID }, target: [tg(staff[3]), G.eng] });
+  ev(NOW - 1 * DAY, 'group.user_membership.remove', actorOf(marcus), { client: cl('203.0.113.24', DEV.unb, PLACE.dub), target: [tg(staff[6]), G.sales] });
+}
+// Priya: policy refusals, breach, a deactivation and return, skipped factor, missing fields
+{
+  const c = pClient;
+  ev(NOW - 3 * DAY, 'application.policy.sign_on.deny_access', actorOf(priya), { client: cl('198.51.100.23', DEV.edge, PLACE.buc), target: [APPS.ledger], result: 'DENY', reason: 'Policy denied access' });
+  ev(NOW - 3 * DAY + 2 * MIN, 'application.policy.sign_on.deny_access', actorOf(priya), { client: cl('198.51.100.23', DEV.edge, PLACE.buc), target: [APPS.payroll], result: 'DENY', reason: 'Policy denied access' });
+  ev(NOW - 9 * DAY, 'security.breached_credential.detected', SYS, { target: [tg(priya)], sev: 'WARN' });
+  ev(NOW - 40 * DAY, 'user.lifecycle.deactivate', actorOf(ana), { target: [tg(priya)], client: cl('198.51.100.60', DEV.ff, PLACE.ams) });
+  ev(NOW - 40 * DAY + 3 * HOUR, 'user.lifecycle.reactivate', actorOf(ana), { target: [tg(priya)], client: cl('198.51.100.60', DEV.ff, PLACE.ams) });
+  ev(NOW - 6 * DAY, 'user.authentication.auth_via_mfa', actorOf(priya), { target: [tg(priya)], client: c, result: 'SKIPPED', debug: { factor: 'OKTA_VERIFY_PUSH' } });
+  ev(NOW - 1.4 * DAY, 'user.session.start', actorOf(priya), { client: {}, sess: newSess() });
+  ev(NOW - 1.4 * DAY + 3 * MIN, 'user.authentication.sso', actorOf(priya), { client: { ipAddress: '203.0.113.42' }, target: [tg(priya), APPS.wiki] });
+  ev(NOW - 5.2 * DAY, 'group.user_membership.add', actorOf(marcus), { client: mClient(), target: [tg(priya), { id: '00gFAKEgone', type: 'UserGroup' }] });
+  ev(NOW - 22 * DAY, 'application.user_membership.add', actorOf(marcus), { client: mClient(), target: [tg(priya), { id: '0oaFAKEgone', type: 'AppInstance' }] });
+  ev(NOW - 10 * DAY, 'user.account.update_profile', actorOf(priya), { client: {}, target: [tg(priya)], debug: { changedAttributes: 'phone' } });
+}
+// The remaining unmapped marker event
+ev(NOW - 11 * DAY, 'security.threat.detected', SYS, { client: cl('192.0.2.77', null, PLACE.lis), target: [], sev: 'ERROR', result: 'DENY', reason: 'Known bad IP' });
+
+EVENTS.sort((a, b) => Date.parse(b.published) - Date.parse(a.published));
+
+/* =====================================================================
+   2. DERIVE: templates, tiers, kinds, filters, folds, buckets
+   ===================================================================== */
+const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const p2 = n => (n < 10 ? '0' : '') + n;
+const fmtHM = t => { const d = new Date(t); return p2(d.getUTCHours()) + ':' + p2(d.getUTCMinutes()); };
+const fmtDM = t => { const d = new Date(t); return MON[d.getUTCMonth()] + ' ' + d.getUTCDate(); };
+const fmtDay = t => { const d = new Date(t); return DOW[d.getUTCDay()] + ', ' + fmtDM(t); };
+const fmtDMHM = t => fmtDM(t) + ', ' + fmtHM(t);
+const fmtFull = t => { const d = new Date(t); return fmtDay(t) + ', ' + d.getUTCFullYear() + ', ' + fmtHM(t) + ':' + p2(d.getUTCSeconds()) + ' GMT'; };
+const fmtN = n => n.toLocaleString('en-US');
+const dayIdx = t => Math.floor(t / DAY);
+const NOWDAY = dayIdx(NOW);
+const hour12 = h => (h % 12 === 0 ? 12 : h % 12) + (h < 12 ? ' AM' : ' PM');
+
+// [past, gerund (single refused), count gerund, count past, short verb]
+const T = {
+  'user.session.start': ['Signed in', 'Signing in', null, 'Signed in $n times', 'Signing in'],
+  'user.session.end': ['Signed out', 'Signing out', null, null, 'Signing out'],
+  'user.session.access_admin_app': ['Opened the admin console', 'Opening the admin console'],
+  'user.authentication.sso': ['Opened $a', 'Opening $a', null, 'Opened $a $n times', 'Opening apps'],
+  'user.authentication.auth_via_mfa': ['Verified with a second factor', 'Verifying a second factor', null, 'Verified a second factor $n times', 'Verifying'],
+  'user.account.lock': ["Locked $u's account", "Locking $u's account"],
+  'user.account.unlock': ["Unlocked $u's account", "Unlocking $u's account"],
+  'user.account.unlock_by_admin': ["Unlocked $u's account", "Unlocking $u's account"],
+  'user.account.reset_password': [x => x.self ? 'Reset their own password' : 'Reset the password of $u', 'Resetting the password of $u', null, null, 'Reset password'],
+  'user.account.update_password': ["Changed $u's password", "Changing $u's password"],
+  'user.account.update_profile': [x => x.cls === 'okta' ? "Refreshed the profile of $u" : "Updated the profile of $u", 'Updating the profile of $u', 'Updating $n profiles', x => x.cls === 'okta' ? 'Refreshed $n profiles' : 'Updated $n profiles', 'Updated profile'],
+  'user.account.privilege.grant': ['Gave $u $r', 'Granting an admin role to $u', null, null, 'Gave admin role'],
+  'user.account.privilege.revoke': ['Removed $r from $u', 'Removing an admin role from $u'],
+  'user.mfa.factor.reset_all': ['Reset every factor of $u', 'Resetting every factor of $u', null, null, 'Reset factors'],
+  'user.mfa.factor.deactivate': ['Removed a factor from $u', 'Removing a factor from $u'],
+  'user.mfa.factor.activate': ['Enrolled a factor for $u', 'Enrolling a factor for $u'],
+  'user.mfa.factor.update': ['Changed a factor for $u', 'Changing a factor for $u'],
+  'user.lifecycle.create': ['Created $u', 'Creating $u', 'Creating $n people', 'Created $n people', 'Created'],
+  'user.lifecycle.activate': ['Activated $u', 'Activating $u', 'Activating $n people', 'Activated $n people'],
+  'user.lifecycle.deactivate': ['Deactivated $u', 'Deactivating $u', 'Deactivating $n people', 'Deactivated $n people', 'Deactivated'],
+  'user.lifecycle.suspend': ['Suspended $u', 'Suspending $u'],
+  'user.lifecycle.unsuspend': ['Unsuspended $u', 'Unsuspending $u'],
+  'user.lifecycle.reactivate': ['Reactivated $u', 'Reactivating $u'],
+  'user.lifecycle.delete.initiated': ['Started deleting $u', 'Deleting $u'],
+  'group.user_membership.add': ['Added $u to $g', 'Adding $u to $g', 'Adding $n people', 'Added $n people to $g', 'Added'],
+  'group.user_membership.remove': ['Removed $u from $g', 'Removing $u from $g', 'Removing $n people', 'Removed $n people from $g', 'Removed'],
+  'group.lifecycle.create': ['Created the group $g', 'Creating the group $g'],
+  'group.lifecycle.delete': ['Deleted the group $g', 'Deleting the group $g'],
+  'group.profile.update': ['Updated the group $g', 'Updating the group $g'],
+  'group.application_assignment.add': ['Assigned $a to $g', 'Assigning $a to $g', null, null, 'Assigned'],
+  'group.application_assignment.remove': ['Removed $a from $g', 'Removing $a from $g'],
+  'group.application_assignment.update': ['Changed $a for $g', 'Changing $a for $g'],
+  'application.user_membership.add': ['Assigned $a to $u', 'Assigning $a to $u', 'Assigning $a to $n people', 'Assigned $a to $n people', 'Assigned'],
+  'application.user_membership.remove': ['Removed $a from $u', 'Removing $a from $u', null, 'Removed $a from $n people'],
+  'application.user_membership.update': ['Changed $a for $u', 'Changing $a for $u', null, 'Changed $a for $n people', 'Changed assignment'],
+  'application.user_membership.change_username': ['Changed the $a username of $u', 'Changing the $a username of $u'],
+  'application.lifecycle.create': ['Created the app $a', 'Creating the app $a'],
+  'application.lifecycle.activate': ['Activated the app $a', 'Activating the app $a'],
+  'application.lifecycle.deactivate': ['Deactivated the app $a', 'Deactivating the app $a'],
+  'application.lifecycle.delete': ['Deleted the app $a', 'Deleting the app $a'],
+  'application.lifecycle.update': ['Updated the app $a', 'Updating the app $a'],
+  'app.oauth2.as.token.grant': ['Issued a token for $a', 'Issuing a token for $a', null, 'Issued $n tokens for $a', 'Issued tokens'],
+};
+const T1 = new Set(['user.account.lock', 'user.account.lock.limit', 'user.mfa.factor.reset_all', 'user.mfa.factor.deactivate', 'user.mfa.attempt_bypass',
+  'user.mfa.okta_verify.deny_push', 'user.account.privilege.grant', 'user.account.privilege.revoke', 'group.privilege.grant', 'group.privilege.revoke',
+  'iam.role.create', 'iam.role.update', 'iam.role.delete', 'iam.role.permissions.add', 'iam.role.permissions.delete', 'user.account.expire_password',
+  'user.lifecycle.password_mass_expiry', 'policy.lifecycle.create', 'policy.lifecycle.update', 'policy.lifecycle.delete', 'policy.lifecycle.activate',
+  'policy.lifecycle.deactivate', 'policy.rule.add', 'policy.rule.update', 'policy.rule.delete', 'policy.rule.activate', 'policy.rule.deactivate',
+  'zone.update', 'zone.make_blacklist', 'system.api_token.create', 'system.api_token.request_outside_allowed_range', 'app.oauth2.client.read_client_secret',
+  'security.threat.detected', 'security.attack.start', 'security.request.blocked', 'security.breached_credential.detected',
+  'user.account.report_suspicious_activity_by_enduser', 'user.lifecycle.deactivate', 'user.lifecycle.suspend', 'user.lifecycle.delete.initiated',
+  'group.user_membership.rule.error', 'group.user_membership.rule.invalidate', 'application.policy.sign_on.deny_access', 'app.app_instance.provision_sync_job.failed']);
+const T3 = new Set(['app.oauth2.as.token.grant', 'group.user_membership.rule.evaluation', 'group.user_membership.rule.trigger', 'policy.evaluate_sign_on',
+  'user.authentication.auth_via_mfa', 'user.authentication.verify', 'system.push.send_factor_verify_push', 'system.email.send_factor_verify_message',
+  'application.provision.user.push', 'application.provision.user.push_profile', 'application.provision.user.sync',
+  'app.app_instance.provision_sync_job.started', 'app.app_instance.provision_sync_job.completed', 'system.import.start', 'system.import.complete']);
+const KL = { signin: 'Sign-ins', membership: 'Memberships', access: 'Access', lifecycle: 'Lifecycle', account: 'Account', factors: 'Factors', policies: 'Policies', settings: 'Settings', rules: 'Rules', other: 'Other' };
+const KIND_ICON = { signin: 'key', membership: 'users', access: 'lock', lifecycle: 'power', account: 'user', factors: 'shield', policies: 'list', settings: 'gear', rules: 'branch', other: 'dot' };
+function kindOf(t) {
+  if (/^user\.(session|authentication)\./.test(t) || /^user\.account\.(lock|unlock)/.test(t) || /^user\.mfa\.(attempt_bypass|okta_verify)/.test(t) || /^security\./.test(t) || t === 'application.policy.sign_on.deny_access' || t === 'policy.evaluate_sign_on') return 'signin';
+  if (/^group\.user_membership\.rule\./.test(t)) return 'rules';
+  if (/^group\.user_membership\./.test(t)) return 'membership';
+  if (/^(application\.user_membership|group\.application_assignment)\./.test(t) || /privilege\./.test(t) || /^iam\./.test(t)) return 'access';
+  if (/\.lifecycle\./.test(t)) return 'lifecycle';
+  if (/^user\.mfa\.factor/.test(t)) return 'factors';
+  if (/^user\.account\./.test(t) || t === 'group.profile.update') return 'account';
+  if (/^(policy|zone)\./.test(t)) return 'policies';
+  if (/^(system|app\.oauth2\.client)/.test(t)) return 'settings';
+  return 'other';
+}
+const CLS_LABEL = { person: 'Person', self: 'Self', okta: 'Okta', rule: 'Rule', automation: 'Automation', unbound: 'Unbound' };
+const ocWord = { refused: 'Refused', landed: 'Succeeded' };
+const bad = s => !s || /^(null|unknown)$/i.test(String(s));
+
+function derive(e) {
+  const a = e.actor || {}, c = e.client || {}, res = e.outcome && e.outcome.result;
+  const dbg = (e.debugContext && e.debugContext.debugData) || {};
+  const oc = res === 'FAILURE' || res === 'DENY' ? 'refused' : res === 'SUCCESS' || res === 'ALLOW' ? 'landed' : res ? 'other' : 'absent';
+  const x = { e, id: e.uuid, t: Date.parse(e.published), type: e.eventType, oc, res, dbg, actorId: a.id };
+  x.day = dayIdx(x.t);
+  x.tx = e.transaction && e.transaction.id; x.job = e.transaction && e.transaction.type === 'JOB';
+  const sid = e.authenticationContext && e.authenticationContext.externalSessionId;
+  x.sess = sid && /^[A-Za-z0-9]{8,}$/.test(sid) && !bad(sid) ? sid : null;
+  x.targets = (e.target || []).map(t => ({ id: t.id, type: t.type, raw: t, name: t.type === 'AppInstance' ? (t.alternateId || t.displayName) : (t.displayName || t.alternateId) || null }));
+  const ut = x.targets.find(t => t.type === 'User'), gt = x.targets.find(t => t.type === 'UserGroup'), at = x.targets.find(t => t.type === 'AppInstance');
+  x.user = (ut && ut.name) || 'a person the event does not name';
+  x.group = (gt && gt.name) || 'a group the event does not name';
+  x.app = (at && at.name) || 'an app the event does not name';
+  x.role = dbg.privilegeGranted ? 'the ' + dbg.privilegeGranted + ' role' : 'an admin role';
+  x.self = !!(a.id && x.targets.some(t => t.type === 'User' && t.id === a.id));
+  x.rule = dbg.triggeredByGroupRuleId || null;
+  const ua = c.userAgent && c.userAgent.rawUserAgent || '';
+  const tok = e.transaction && e.transaction.detail && e.transaction.detail.requestApiTokenId;
+  const aname = a.displayName || a.alternateId || '';
+  const first = aname.split(' ')[0];
+  if (a.type === 'SystemPrincipal') { x.cls = x.rule ? 'rule' : 'okta'; x.label = x.rule ? 'Rule ' + (RULES[x.rule] || x.rule) : 'Okta'; x.chip = x.rule ? 'Rule' : 'Okta'; }
+  else if (tok) { x.cls = 'automation'; x.label = 'API token'; x.chip = 'API token'; }
+  else if (/Azuqua/.test(ua)) { x.cls = 'automation'; x.label = 'Workflows via ' + first; x.chip = 'Workflows'; }
+  else if (/Unbound/.test(ua)) { x.cls = 'unbound'; x.label = 'Unbound'; x.chip = 'Unbound'; }
+  else if (x.self) { x.cls = 'self'; x.label = aname; x.chip = 'Self'; }
+  else { x.cls = 'person'; x.label = aname || 'Person'; x.chip = 'Person'; }
+  x.actorName = x.cls === 'okta' ? 'Okta' : x.cls === 'rule' ? x.label : x.cls === 'automation' ? x.label : x.cls === 'unbound' ? 'Unbound' : (aname || CLS_LABEL[x.cls]);
+  x.actorLogin = a.alternateId || null;
+  x.clsGroup = x.cls === 'self' ? 'person' : x.cls;
+  x.ip = c.ipAddress || null;
+  const g = c.geographicalContext || {};
+  x.city = bad(g.city) ? null : g.city; x.country = bad(g.country) ? null : g.country;
+  x.hasClient = !!(c.ipAddress || c.userAgent);
+  x.kind = kindOf(x.type);
+  const tpl = T[x.type];
+  x.mapped = !!tpl;
+  x.tier = tierOf(x);
+  x.t1type = T1.has(x.type) || (x.type === 'user.account.reset_password' && !x.self);
+  x.text = textOf(x);
+  return x;
+}
+function tierOf(x) {
+  if (x.oc === 'refused') return 1;
+  if (x.type === 'user.account.reset_password') return x.self ? 2 : 1;
+  if (T1.has(x.type)) return 1;
+  if (x.type === 'user.account.update_profile') return x.cls === 'okta' ? 3 : 2;
+  if (T3.has(x.type)) return 3;
+  return 2;
+}
+function fill(s, x, n) {
+  return s.replace(/\$(u|g|a|r|n)/g, (m, k) => k === 'u' ? x.user : k === 'g' ? x.group : k === 'a' ? x.app : k === 'r' ? x.role : fmtN(n || 1));
+}
+const tplPart = (tpl, i, x) => typeof tpl[i] === 'function' ? tpl[i](x) : tpl[i];
+function textOf(x) {
+  const tpl = T[x.type];
+  if (!tpl) return x.e.displayMessage || x.type;
+  return x.oc === 'refused' ? fill(tpl[1], x) + ' refused' : fill(tplPart(tpl, 0, x), x);
+}
+function countText(type, n, sample, refused) {
+  const tpl = T[type];
+  if (!tpl) return sample.e.displayMessage;
+  if (refused) {
+    if (tpl[2]) return fill(tplPart(tpl, 2, sample), sample, n) + ' refused';
+    const g = fill(n > 1 ? tpl[1].replace('$u', 'people') : tpl[1], sample, n);
+    return g + ' refused' + (n > 1 ? ' ' + fmtN(n) + ' times' : '');
+  }
+  const m = tplPart(tpl, 3, sample);
+  if (n === 1) return fill(tplPart(tpl, 0, sample), sample);
+  if (m) return fill(m, sample, n);
+  return fill(tplPart(tpl, 0, sample), sample) + ' ' + fmtN(n) + ' times';
+}
+function verbOf(x) { const tpl = T[x.type]; if (!tpl) return 'Events'; return tpl[4] || fill(tplPart(tpl, 0, x), x).split(' ')[0]; }
+const ALL = EVENTS.map(derive);
+const RULE_DAYS = new Set(); // filled with scope
+function ruleDay(x) { return x.rule ? x.rule + ':' + x.day : null; }
+
+/* ---- scenarios and the read window ---- */
+const RANGE_MS = { '24h': DAY, '7d': 7 * DAY, '30d': 30 * DAY, '90d': 90 * DAY };
+const RANGE_LABEL = { '24h': 'Last 24 hours', '7d': 'Last 7 days', '30d': 'Last 30 days', '90d': 'Last 90 days' };
+const RANGE_SHORT = { '24h': '24 hours', '7d': '7 days', '30d': '30 days', '90d': '90 days' };
+const SCENARIOS = { person: 'Person: Priya Raman', admin: 'Investigation: everything by one admin', partly: 'Partly read window', empty: 'Empty', forbidden: 'Forbidden' };
+const scopeCache = {};
+function scopeEvents(scn) {
+  if (scopeCache[scn]) return scopeCache[scn];
+  let out = [];
+  if (scn === 'person' || scn === 'partly') {
+    const own = ALL.filter(x => x.actorId === priya.id || x.targets.some(t => t.id === priya.id));
+    const txs = new Set(own.map(x => x.tx)), rds = new Set(own.map(ruleDay).filter(Boolean));
+    out = ALL.filter(x => own.includes(x) || txs.has(x.tx) || (x.rule && rds.has(ruleDay(x))));
+    // a transaction shared only by Okta-owned import rows is still the same job
+  } else if (scn === 'admin') out = ALL.filter(x => x.actorId === marcus.id);
+  return scopeCache[scn] = out;
+}
+function readWindow(S) {
+  const span = RANGE_MS[S.range], since = NOW - span;
+  const inRange = scopeEvents(S.scn).filter(x => x.t >= since);
+  let cut = since, complete = true;
+  if (S.scn === 'partly' && !S.readAll) { cut = NOW - span * 0.4; complete = false; }
+  const read = inRange.filter(x => x.t >= cut);
+  const oldest = read.length ? read[read.length - 1].t : cut;
+  return { since, cut, complete, read, oldest, unreadTo: complete ? since : Math.min(oldest, cut), inRangeN: inRange.length };
+}
+
+/* ---- facets and filtering ---- */
+const FACETS = {
+  actor: { label: 'Actor', vals: x => x.actorId ? [{ id: x.actorId, name: x.actorName }] : [] },
+  person: { label: 'Person', vals: x => x.targets.filter(t => t.type === 'User').map(t => ({ id: t.id, name: t.name })) },
+  group: { label: 'Group', vals: x => x.targets.filter(t => t.type === 'UserGroup').map(t => ({ id: t.id, name: t.name })) },
+  app: { label: 'App', vals: x => x.targets.filter(t => t.type === 'AppInstance').map(t => ({ id: t.id, name: t.name })) },
+  kind: { label: 'Kind', refresh: true, vals: x => [{ id: x.kind, name: KL[x.kind] }] },
+  type: { label: 'Event type', mono: true, vals: x => [{ id: x.type, name: x.type }] },
+  outcome: { label: 'Outcome', vals: x => x.oc === 'refused' || x.oc === 'landed' ? [{ id: x.oc, name: ocWord[x.oc] }] : [] },
+  ip: { label: 'Source IP', mono: true, vals: x => x.ip ? [{ id: x.ip, name: x.ip }] : [] },
+  country: { label: 'Country', vals: x => x.country ? [{ id: x.country, name: x.country }] : [] },
+  cls: { label: 'Actor class', hidden: true, vals: x => [{ id: x.clsGroup, name: CLS_LABEL[x.clsGroup] }] },
+};
+const FKEYS = Object.keys(FACETS);
+const emptyF = () => { const f = { q: '', preset: null, win: null, req: null, sess: null }; FKEYS.forEach(k => f[k] = { in: [], ex: [] }); return f; };
+function normF(o) {
+  const f = emptyF();
+  if (!o || typeof o !== 'object') return f;
+  FKEYS.forEach(k => { if (o[k] && Array.isArray(o[k].in) && Array.isArray(o[k].ex)) f[k] = { in: o[k].in.map(String), ex: o[k].ex.map(String) }; });
+  if (o.preset === 'admin' || o.preset === 'trouble') f.preset = o.preset;
+  if (o.win && isFinite(o.win.a) && isFinite(o.win.b)) f.win = { a: +o.win.a, b: +o.win.b };
+  if (typeof o.req === 'string') f.req = o.req;
+  if (typeof o.sess === 'string') f.sess = o.sess;
+  return f;
+}
+const ADMIN_KINDS = ['membership', 'access', 'lifecycle', 'account', 'factors', 'settings', 'rules', 'policies'];
+const TROUBLE_TYPES = ['user.account.lock', 'user.account.lock.limit', 'user.mfa.okta_verify.deny_push', 'user.mfa.attempt_bypass'];
+const PRESET_TEST = {
+  admin: x => x.cls === 'person' && ADMIN_KINDS.includes(x.kind) && x.tier <= 2,
+  trouble: x => x.kind === 'signin' && (x.oc === 'refused' || TROUBLE_TYPES.includes(x.type)),
+};
+function hay(x) {
+  if (!x.hay) x.hay = [x.text, x.actorName, x.actorLogin, x.type, x.ip, x.city, x.country, x.e.outcome && x.e.outcome.reason]
+    .concat(x.targets.map(t => [t.name, t.id, t.raw.alternateId].join(' '))).filter(Boolean).join(' \n').toLowerCase();
+  return x.hay;
+}
+function matches(x, f, skip) {
+  if (skip !== 'q' && f.q && !hay(x).includes(f.q.toLowerCase())) return false;
+  for (const k of FKEYS) {
+    if (k === skip) continue;
+    const s = f[k];
+    if (!s.in.length && !s.ex.length) continue;
+    const ids = FACETS[k].vals(x).map(v => v.id);
+    if (s.in.length && !ids.some(i => s.in.includes(i))) return false;
+    if (ids.some(i => s.ex.includes(i))) return false;
+  }
+  if (f.preset && !PRESET_TEST[f.preset](x)) return false;
+  if (skip !== 'win' && f.win && !(x.t >= f.win.a && x.t < f.win.b)) return false;
+  if (f.req && x.tx !== f.req) return false;
+  if (f.sess && x.sess !== f.sess) return false;
+  return true;
+}
+const filterEvents = (xs, f, skip) => xs.filter(x => matches(x, f, skip));
+function storable(f) { const o = {}; FKEYS.forEach(k => { if (f[k].in.length || f[k].ex.length) o[k] = { in: f[k].in.slice().sort(), ex: f[k].ex.slice().sort() }; }); if (f.preset) o.preset = f.preset; return o; }
+const fkey = f => JSON.stringify(storable(f));
+const hasStorable = f => Object.keys(storable(f)).length > 0;
+const isEmptyF = f => !f.q && !f.win && !f.req && !f.sess && !hasStorable(f);
+const REFUSED_VIEW = (() => { const f = emptyF(); f.outcome.in = ['refused']; return f; })();
+
+/* ---- headlines and folds ---- */
+function headlineOf(ms, tailWord) {
+  const ref = ms.filter(m => m.oc === 'refused');
+  const more = ms.length > 1 ? ', and ' + fmtN(ms.length - 1) + ' more' : '';
+  const r1 = ref.find(m => m.t1type);
+  if (r1) return { text: r1.text + more, lead: 'ref', notable: false, lead1: r1 };
+  const t1 = ms.find(m => m.t1type);
+  if (t1) return { text: t1.text + more, lead: 'tier1', notable: true, lead1: t1 };
+  const countBy = list => { const m = new Map(); list.forEach(x => { const c = m.get(x.type) || { type: x.type, n: 0, sample: x }; c.n++; m.set(x.type, c); }); return [...m.values()].sort((a, b) => b.n - a.n || b.sample.t - a.sample.t); };
+  if (ref.length) { const top = countBy(ref)[0]; return { text: countText(top.type, top.n, top.sample, true), lead: 'ref', notable: false, lead1: top.sample }; }
+  const landed = ms.filter(m => m.oc === 'landed');
+  if (landed.length) {
+    const top = countBy(landed)[0];
+    if (top.n * 2 > landed.length) return { text: countText(top.type, top.n, top.sample, false), lead: 'count', notable: false, lead1: top.sample };
+  }
+  return { text: fmtN(ms.length) + ' changes in ' + (tailWord || 'one request'), lead: 'mixed', notable: false, lead1: ms[0] };
+}
+function shared(ms, fn) { const v = fn(ms[0]); return ms.every(m => fn(m) === v) ? v : null; }
+function foldMeta(ms, label, tailWord, noActor) {
+  const h = headlineOf(ms, tailWord), ref = ms.filter(m => m.oc === 'refused');
+  const reasons = ref.map(m => m.e.outcome && m.e.outcome.reason).filter(Boolean);
+  const reason = reasons.length && reasons.length === ref.length && reasons.every(r => r === reasons[0]) ? reasons[0] : null;
+  const actor = shared(ms, m => m.actorId);
+  const parts = [label];
+  if (actor && !noActor) parts.push(ms[0].actorName);
+  parts.push(fmtN(ms.length) + ' events read');
+  if (ref.length && h.lead !== 'ref') parts.push(fmtN(ref.length) + ' refused');
+  if (reason) parts.push('Reason: ' + reason);
+  const minTier = Math.min(...ms.map(m => m.tier));
+  return { head: h, sub: parts.join(' · '), refN: ref.length, minTier, key: h.lead1 };
+}
+function sortMembers(ms) { return ms.slice().sort((a, b) => (b.oc === 'refused') - (a.oc === 'refused') || b.t - a.t); }
+function foldAll(xs) {
+  const taken = new Set(), folds = [];
+  const pass = (keyFn, basisFn) => {
+    const m = new Map();
+    xs.forEach(x => { if (taken.has(x)) return; const k = keyFn(x); if (!k) return; (m.get(k) || m.set(k, []).get(k)).push(x); });
+    m.forEach((ms, k) => {
+      if (ms.length < 2) return;
+      ms.forEach(x => taken.add(x));
+      const b = basisFn(ms);
+      folds.push({ kind: 'fold', id: 'f:' + k, basis: b.basis, label: b.label, tail: b.tail, members: ms, t: ms[0].t, t0: ms[ms.length - 1].t });
+    });
+  };
+  pass(x => x.tx ? 'req:' + x.tx : null, ms => ms.every(m => m.job) ? { basis: 'req', label: 'Same import job', tail: 'one import job' } : { basis: 'req', label: 'Same request', tail: 'one request' });
+  pass(x => ruleDay(x), () => ({ basis: 'rule', label: 'Same rule, same day', tail: 'one rule run' }));
+  pass(x => x.cls === 'okta' ? 'sync:' + x.type + ':' + x.day : null, () => ({ basis: 'sync', label: 'Okta, same day', tail: 'one day' }));
+  pass(x => 'rep:' + x.actorId + ':' + x.type + ':' + x.oc + ':' + x.day, () => ({ basis: 'rep', label: 'Repeated, same day', tail: 'one day' }));
+  const items = folds.map(f => Object.assign(f, foldMeta(f.members, f.label, f.tail)));
+  xs.forEach(x => { if (!taken.has(x)) items.push({ kind: 'ev', id: x.id, x, t: x.t, t0: x.t }); });
+  items.sort((a, b) => b.t - a.t);
+  return items;
+}
+function storiesAll(xs) {
+  const taken = new Set(), out = [];
+  const grp = (keyFn, label, tail) => {
+    const m = new Map();
+    xs.forEach(x => { if (taken.has(x)) return; const k = keyFn(x); if (k) (m.get(k) || m.set(k, []).get(k)).push(x); });
+    m.forEach((ms, k) => { if (ms.length < 2) return; ms.forEach(x => taken.add(x)); out.push({ id: 's:' + k, label: typeof label === 'function' ? label(ms) : label, tail, members: ms }); });
+  };
+  grp(x => x.tx ? 'req:' + x.tx : null, ms => ms.every(m => m.job) ? 'Same import job' : 'Same request', 'one request');
+  grp(x => ruleDay(x), 'Same rule, same day', 'one rule run');
+  grp(x => x.kind === 'signin' && x.sess ? 'sess:' + x.sess : null, 'Same session', 'one session');
+  const byActor = new Map();
+  xs.forEach(x => { if (!taken.has(x)) (byActor.get(x.actorId) || byActor.set(x.actorId, []).get(x.actorId)).push(x); });
+  byActor.forEach((ms, a) => {
+    let cur = [];
+    ms.forEach(x => { if (cur.length && cur[cur.length - 1].t - x.t > 60 * MIN) { out.push({ id: 's:a:' + cur[0].id, label: null, tail: 'one burst', members: cur }); cur = []; } cur.push(x); });
+    if (cur.length) out.push({ id: 's:a:' + cur[0].id, label: null, tail: 'one burst', members: cur });
+  });
+  out.forEach(s => { s.members.sort((a, b) => b.t - a.t); s.t = s.members[0].t; s.t0 = s.members[s.members.length - 1].t; });
+  out.sort((a, b) => b.t - a.t);
+  return out;
+}
+function actorsAll(xs, mode) {
+  const m = new Map();
+  xs.forEach(x => {
+    let key, name, chip;
+    if (mode === 'target') {
+      const t = x.targets.find(t => t.type !== 'User') || x.targets[0];
+      key = t ? t.id : 'none'; name = t ? (t.name || 'Not logged') : 'Not logged'; chip = t ? ({ User: 'Person', UserGroup: 'Group', AppInstance: 'App' }[t.type] || t.type) : null;
+    } else { key = x.actorId; name = x.actorName; chip = x.cls === 'person' ? null : x.chip; }
+    const g = m.get(key) || m.set(key, { id: 'a:' + key, key, name, chip, members: [] }).get(key);
+    g.members.push(x);
+  });
+  const out = [...m.values()];
+  out.forEach(g => { g.members.sort((a, b) => b.t - a.t); g.t = g.members[0].t; g.ref = g.members.filter(x => x.oc === 'refused'); g.t1 = g.members.some(x => x.tier === 1); g.rank = g.ref.length ? 2 : g.t1 ? 1 : 0; });
+  out.sort((a, b) => b.rank - a.rank || b.t - a.t);
+  return out;
+}
+
+/* ---- buckets and axis ---- */
+const LADDER = [5, 15, 30, 60, 120, 180, 360, 720, 1440].map(m => m * MIN);
+function bucketSize(span) { for (const s of LADDER) if (span / s <= 96) return s; return LADDER[LADDER.length - 1]; }
+function sizeLabel(s) { return s === HOUR ? 'hour' : s < HOUR ? (s / MIN) + ' min' : s < DAY ? (s / HOUR) + ' h' : 'day'; }
+function bucketize(xs, a, b, size) {
+  const end = Math.ceil(b / size) * size, n = Math.max(1, Math.ceil((end - a) / size)), a0 = end - n * size;
+  const bk = Array.from({ length: n }, (_, i) => ({ i, a: a0 + i * size, b: a0 + (i + 1) * size, n: 0, ref: 0, t1: 0, t1ref: 0, t1ev: [], evs: [] }));
+  xs.forEach(x => { if (x.t < a0 || x.t >= end) return; const k = bk[Math.min(n - 1, Math.floor((x.t - a0) / size))]; k.n++; k.evs.push(x); if (x.oc === 'refused') k.ref++; if (x.tier === 1) { k.t1++; k.t1ev.push(x); if (x.oc === 'refused') k.t1ref++; } });
+  return bk;
+}
+function axisTicks(a, b) {
+  const span = b - a, out = [];
+  if (span <= 3 * HOUR + 1) { for (let t = Math.ceil(a / (30 * MIN)) * 30 * MIN; t < b; t += 30 * MIN) out.push({ t, label: fmtHM(t) }); }
+  else if (span <= 12 * HOUR + 1) { for (let t = Math.ceil(a / HOUR) * HOUR; t < b; t += HOUR) out.push({ t, label: fmtHM(t) }); }
+  else if (span <= 2 * DAY) { for (let t = Math.ceil(a / (3 * HOUR)) * 3 * HOUR; t < b; t += 3 * HOUR) out.push({ t, label: hour12(new Date(t).getUTCHours()) }); }
+  else if (span <= 10 * DAY) { for (let t = Math.ceil(a / DAY) * DAY; t < b; t += DAY) { const d = new Date(t); out.push({ t, label: DOW[d.getUTCDay()] + ' ' + d.getUTCDate() }); } }
+  else { for (let t = Math.ceil(a / DAY) * DAY; t < b; t += DAY) { if (new Date(t).getUTCDay() === 1) out.push({ t, label: fmtDM(t) }); } }
+  return out;
+}
+const tickStep = (a, b) => { const s = b - a; return s <= 3 * HOUR + 1 ? 30 * MIN : s <= 12 * HOUR + 1 ? HOUR : s <= 2 * DAY ? 3 * HOUR : DAY; };
+function niceMax(n) { for (const v of [1, 2, 5, 10, 20, 40, 60, 80, 100, 150, 200, 300, 500, 1000, 1200, 2000, 5000]) if (n <= v) return v; return Math.ceil(n / 1000) * 1000; }
+function quantileSteps(counts) {
+  const nz = counts.filter(c => c > 0).sort((a, b) => a - b);
+  if (!nz.length) return () => 0;
+  const q = [1, 2, 3, 4].map(i => nz[Math.min(nz.length - 1, Math.floor(nz.length * i / 5))]);
+  return c => c <= 0 ? 0 : 1 + q.filter(v => c > v).length;
+}
+
+/* =====================================================================
+   3. RENDER: state, storage, bar, chips, panel, status, list
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const PFX = 'unbound-mock:';
+const store = {
+  get(k, d) { try { const v = localStorage.getItem(PFX + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(PFX + k, JSON.stringify(v)); } catch (e) { /* storage unavailable */ } },
+  clear() { try { Object.keys(localStorage).filter(k => k.startsWith(PFX)).forEach(k => localStorage.removeItem(k)); } catch (e) { /* ignore */ } },
+};
+const oneOf = (v, list, d) => list.includes(v) ? v : d;
+const S = {
+  tl: oneOf(store.get('tl', 'A'), ['A', 'B', 'C'], 'A'),
+  list: oneOf(store.get('list', 'A'), ['A', 'B', 'C'], 'A'),
+  scn: oneOf(store.get('scn', 'person'), Object.keys(SCENARIOS), 'person'),
+  range: oneOf(store.get('range', '7d'), Object.keys(RANGE_MS), '7d'),
+  f: normF(store.get('f', null)),
+  views: (Array.isArray(store.get('views', [])) ? store.get('views', []) : []).filter(v => v && v.id).map(v => ({ id: String(v.id), f: normF(v.f), range: oneOf(v.range, Object.keys(RANGE_MS), '7d') })),
+  cmode: oneOf(store.get('cmode', 'actor'), ['actor', 'target'], 'actor'),
+  bmode: oneOf(store.get('bmode', 'kind'), ['kind', 'actor'], 'kind'),
+  panel: false, facetOpen: new Set(['outcome', 'actor']), facetAll: new Set(),
+  reveal: 50, expanded: new Set(), foldReveal: new Map(),
+  sheet: null, sheetBig: false, cursor: null, loading: null, readAll: false,
+  zoom: [], hover: null,
+};
+function persist() {
+  store.set('tl', S.tl); store.set('list', S.list); store.set('scn', S.scn); store.set('range', S.range);
+  const f = JSON.parse(JSON.stringify(S.f)); f.q = ''; store.set('f', f);
+  store.set('views', S.views.map(v => ({ id: v.id, f: JSON.parse(JSON.stringify(storableFull(v.f))), range: v.range })));
+  store.set('cmode', S.cmode); store.set('bmode', S.bmode);
+}
+function storableFull(f) { const o = emptyF(); FKEYS.forEach(k => o[k] = f[k]); o.preset = f.preset; return o; }
+
+const IC = {
+  search: '<circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/>', filter: '<path d="M2 3.5h12M4.5 8h7M7 12.5h2"/>',
+  alert: '<circle cx="8" cy="8" r="6"/><path d="M8 4.8v3.8M8 11v.1"/>', chev: '<path d="M6 3.5L10.5 8 6 12.5"/>',
+  close: '<path d="M4 4l8 8M12 4l-8 8"/>', refresh: '<path d="M13 8a5 5 0 1 1-1.6-3.7M13 2.5v3h-3"/>', plus: '<path d="M8 3v10M3 8h10"/>',
+  minus: '<path d="M3 8h10"/>', zoom: '<circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14M5 7h4M7 5v4"/>',
+  copy: '<rect x="5" y="5" width="8" height="8" rx="1"/><path d="M3 10V3.5A.5.5 0 0 1 3.5 3H10"/>', ext: '<path d="M9 3h4v4M13 3L7.5 8.5M11 9.5V13H3V5h3.5"/>',
+  key: '<circle cx="5.5" cy="8" r="2.5"/><path d="M8 8h6M12 8v2.5"/>',
+  users: '<circle cx="6" cy="6" r="2.2"/><path d="M2 13c0-2.4 1.8-3.8 4-3.8s4 1.4 4 3.8M11 5.5a2 2 0 0 1 0 3.5M12 9.5c1.3.5 2 1.6 2 3.5"/>',
+  lock: '<rect x="3.5" y="7" width="9" height="6.5" rx="1"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/>', power: '<path d="M8 2.5v5M4.8 4.6a5 5 0 1 0 6.4 0"/>',
+  user: '<circle cx="8" cy="5.5" r="2.5"/><path d="M3 13.5c0-3 2.3-4.5 5-4.5s5 1.5 5 4.5"/>', shield: '<path d="M8 2l5 2v4c0 3-2.2 4.8-5 6-2.8-1.2-5-3-5-6V4z"/>',
+  list: '<path d="M5 4h8M5 8h8M5 12h8M2.5 4h.1M2.5 8h.1M2.5 12h.1"/>',
+  gear: '<circle cx="8" cy="8" r="2"/><path d="M8 2v2M8 12v2M2 8h2M12 8h2M3.8 3.8l1.4 1.4M10.8 10.8l1.4 1.4M3.8 12.2l1.4-1.4M10.8 5.2l1.4-1.4"/>',
+  branch: '<circle cx="4.5" cy="4" r="1.5"/><circle cx="4.5" cy="12" r="1.5"/><circle cx="11.5" cy="7" r="1.5"/><path d="M4.5 5.5v5M4.5 8c0-1 .8-1 2-1h3.5"/>',
+  dot: '<circle cx="8" cy="8" r="2"/>', bolt: '<path d="M9 2L4 9h4l-1 5 5-7H8z"/>',
+};
+const ic = (n, s) => '<svg class="ic" viewBox="0 0 16 16" aria-hidden="true"' + (s ? ' style="width:' + s + 'px;height:' + s + 'px"' : '') + '>' + (IC[n] || '') + '</svg>';
+const CLS_ICON = { person: 'user', self: 'user', okta: 'gear', rule: 'branch', automation: 'bolt', unbound: 'dot' };
+const midTrunc = (s, n) => s.length <= n ? s : s.slice(0, Math.ceil(n * 0.55)) + '…' + s.slice(-Math.floor(n * 0.4));
+const shortId = id => String(id).length > 12 ? String(id).slice(0, 10) + '…' : String(id);
+const dayLabel = d => d === NOWDAY ? 'Today' : d === NOWDAY - 1 ? 'Yesterday' : fmtDay(d * DAY);
+
+/* ---- model ---- */
+let M = { items: [], filtered: [], chartEvs: [], rw: null, names: {} };
+function compute() {
+  const rw = readWindow(S), names = {};
+  rw.read.forEach(x => FKEYS.forEach(k => FACETS[k].vals(x).forEach(v => { names[k + '|' + v.id] = v.name; })));
+  const forbidden = S.scn === 'forbidden', loading = !!S.loading;
+  const floor = loading ? NOW - RANGE_MS[S.range] * S.loading.stage / 3 : -Infinity;
+  const base = loading ? rw.read.filter(x => x.t >= floor) : rw.read;
+  const filtered = forbidden || loading ? [] : filterEvents(rw.read, S.f);
+  const chartEvs = forbidden ? [] : filterEvents(base, S.f, 'win');
+  let items = [];
+  if (!forbidden && !loading) items = S.list === 'A' ? foldAll(filtered) : S.list === 'B' ? storiesAll(filtered).map(s => s.members.length > 1 ? Object.assign(s, { kind: 'story' }) : { kind: 'ev', id: s.members[0].id, x: s.members[0], t: s.t, t0: s.t }) : actorsAll(filtered, S.cmode).map(g => Object.assign(g, { kind: 'actor' }));
+  M = { rw, names, filtered, chartEvs, items, loading, forbidden, floor };
+}
+const itemEvents = it => it.kind === 'ev' ? [it.x] : it.members;
+function nameOf(k, id) { const n = M.names[k + '|' + id]; return n ? { text: n, html: esc(n) } : { text: shortId(id), html: '<span class="mono">' + esc(shortId(id)) + '</span>', id: true }; }
+
+/* ---- bar: toggle, pills ---- */
+const BUILTIN = [
+  { id: 'refused', label: 'Refused', f: REFUSED_VIEW },
+  { id: 'admin', label: 'Admin changes', f: Object.assign(emptyF(), { preset: 'admin' }) },
+  { id: 'trouble', label: 'Sign-in trouble', f: Object.assign(emptyF(), { preset: 'trouble' }), refresh: true },
+];
+function chipList(f, dropWin) {
+  const out = [];
+  FKEYS.forEach(k => {
+    ['in', 'ex'].forEach(side => f[k][side].forEach(id => {
+      const n = nameOf(k, id), lab = side === 'ex' ? 'Not' : FACETS[k].label;
+      out.push({ text: lab + ': ' + n.text, html: esc(lab) + ': ' + n.html, title: lab + ': ' + id, rm: { k, side, id } });
+    }));
+  });
+  if (f.preset) out.push({ text: f.preset === 'admin' ? 'Admin changes' : 'Sign-in trouble', html: f.preset === 'admin' ? 'Admin changes' : 'Sign-in trouble', title: 'View', rm: { special: 'preset' } });
+  if (!dropWin) {
+    if (f.win) out.push({ text: winLabel(f.win), html: esc(winLabel(f.win)), title: 'Window', rm: { special: 'win' } });
+    if (f.req) out.push({ text: 'Request: ' + shortId(f.req), html: 'Request: <span class="mono">' + esc(shortId(f.req)) + '</span>', title: 'Request ' + f.req, rm: { special: 'req' } });
+    if (f.sess) out.push({ text: 'Session: ' + shortId(f.sess), html: 'Session: <span class="mono">' + esc(shortId(f.sess)) + '</span>', title: 'Session ' + f.sess, rm: { special: 'sess' } });
+  }
+  return out;
+}
+function winLabel(w) {
+  const same = dayIdx(w.a) === dayIdx(w.b - 1);
+  return fmtDM(w.a) + ' ' + fmtHM(w.a) + '–' + (same ? '' : fmtDM(w.b) + ' ') + fmtHM(w.b);
+}
+function viewName(v) {
+  const chips = chipList(v.f, true);
+  return { text: chips.map(c => c.text).concat(RANGE_SHORT[v.range]).join(' · '), html: chips.map(c => c.html).concat(esc(RANGE_SHORT[v.range])).join(' · ') };
+}
+function viewStores(v) {
+  const o = storable(v.f), bits = [];
+  Object.keys(o).forEach(k => { if (k === 'preset') bits.push('view=' + o.preset); else { if (o[k].in.length) bits.push(k + '=' + o[k].in.join(',')); if (o[k].ex.length) bits.push('not ' + k + '=' + o[k].ex.join(',')); } });
+  bits.push('range=' + v.range);
+  return bits.join(' · ');
+}
+function renderBar() {
+  $('range').value = S.range;
+  const n = chipList(S.f).filter(c => !c.rm.special || c.rm.special === 'preset').length;
+  $('ftoggle').innerHTML = ic('filter') + (n ? '<span class="n">' + n + '</span>' : '');
+  $('ftoggle').setAttribute('aria-expanded', S.panel ? 'true' : 'false');
+  const key = fkey(S.f);
+  let h = '', matchAny = false;
+  BUILTIN.forEach(b => {
+    const on = fkey(b.f) === key; if (on) matchAny = true;
+    h += '<button type="button" class="pill" data-act="view" data-vid="' + b.id + '" aria-pressed="' + on + '"' + (b.refresh ? ' title="Reads again, ≤ 3 requests"' : '') + '>' + esc(b.label) + (b.refresh ? ic('refresh') : '') + '</button>';
+  });
+  S.views.forEach(v => {
+    const on = fkey(v.f) === key && v.range === S.range; if (on) matchAny = true;
+    const nm = viewName(v);
+    h += '<span class="pillgrp"><button type="button" class="pill" data-act="view" data-vid="' + esc(v.id) + '" aria-pressed="' + on + '" title="' + esc(viewStores(v)) + '">' + nm.html + '</button>' +
+      '<button type="button" class="pill" data-act="viewmenu" data-vid="' + esc(v.id) + '" aria-label="Options for ' + esc(nm.text) + '">' + ic('chev') + '</button></span>';
+  });
+  if (hasStorable(S.f) && !matchAny) h += '<button type="button" class="pill" data-act="saveview" aria-label="Save as view" title="Save as view">' + ic('plus') + '</button>';
+  $('pills').innerHTML = h;
+}
+function applyFilters(f, range) {
+  const q = S.f.q;
+  S.f = normF(JSON.parse(JSON.stringify(f))); S.f.q = q;
+  S.reveal = 50; S.zoom = [];
+  if (range && range !== S.range) { S.range = range; startLoad(); return; }
+  refresh();
+}
+
+/* ---- chips and status ---- */
+function renderChips() {
+  const cs = chipList(S.f);
+  const el = $('chips');
+  el.hidden = !cs.length;
+  el.innerHTML = cs.map((c, i) => '<span class="chip" title="' + esc(c.title) + '"><span class="lbl">' + c.html + '</span><button type="button" class="x" data-act="rmchip" data-i="' + i + '" aria-label="Remove ' + esc(c.text) + '">' + ic('close', 11) + '</button></span>').join('') +
+    (cs.length ? '<button type="button" class="chip clear" data-act="clear">Clear</button>' : '');
+  renderChips.list = cs;
+}
+function statusHTML() {
+  if (M.forbidden) return '';
+  const rw = M.rw, since = fmtDM(rw.since);
+  if (M.loading) return (S.loading.stage ? fmtN(M.chartEvs.length) + ' events · r' : 'R') + 'eading page ' + Math.min(3, S.loading.stage + 1) + ' of 3';
+  const n = rw.read.length, shown = M.filtered.length, fl = shown !== n;
+  if (rw.complete) return n === 0 ? 'No events since ' + since : (fl ? fmtN(shown) + ' of ' + fmtN(n) : fmtN(n)) + ' events since ' + since;
+  const base = (fl ? fmtN(shown) + ' of ' + fmtN(n) : fmtN(n)) + ' events · back to ' + fmtDMHM(rw.oldest);
+  return base + ' <button type="button" class="linkbtn" data-act="readmore" title="≤ 3 requests">Read 3 more pages ' + ic('refresh') + '</button>';
+}
+function renderStatus() { $('status').innerHTML = statusHTML(); }
+
+/* ---- filters panel ---- */
+function facetValues(k) {
+  const evs = filterEvents(M.rw.read, S.f, k), c = new Map();
+  evs.forEach(x => FACETS[k].vals(x).forEach(v => { const e = c.get(v.id) || c.set(v.id, { id: v.id, name: v.name, n: 0 }).get(v.id); e.n++; }));
+  S.f[k].in.concat(S.f[k].ex).forEach(id => { if (!c.has(id)) c.set(id, { id, name: nameOf(k, id).text, n: 0 }); });
+  return [...c.values()].sort((a, b) => b.n - a.n || String(a.name).localeCompare(String(b.name)));
+}
+function renderPanel() {
+  const el = $('panel');
+  el.hidden = !S.panel || M.forbidden;
+  if (el.hidden) return;
+  const complete = M.rw.complete;
+  el.innerHTML = FKEYS.filter(k => !FACETS[k].hidden).map(k => {
+    const F = FACETS[k], open = S.facetOpen.has(k), sel = S.f[k].in.length + S.f[k].ex.length;
+    let body = '';
+    if (open) {
+      const vals = facetValues(k), max = Math.max(1, ...vals.map(v => v.n)), all = S.facetAll.has(k), shownVals = all ? vals : vals.slice(0, 6);
+      body = '<ul class="vals">' + shownVals.map(v => {
+        const st = S.f[k].in.includes(v.id) ? 'in' : S.f[k].ex.includes(v.id) ? 'ex' : '';
+        return '<li class="val" data-st="' + st + '"><button type="button" class="vm" data-act="facetval" data-k="' + k + '" data-v="' + esc(v.id) + '" aria-pressed="' + (st === 'in') + '">' +
+          '<span class="box" aria-hidden="true">' + (st === 'in' ? '✓' : st === 'ex' ? '−' : '') + '</span>' +
+          '<span class="nm' + (F.mono ? ' mono' : '') + '">' + esc(v.name) + (st === 'ex' ? '<span class="sr"> excluded</span>' : '') + '</span>' +
+          (complete ? '<span class="ct">' + fmtN(v.n) + '</span><span class="pbar"><i style="width:' + Math.max(2, Math.round(v.n / max * 100)) + '%"></i></span>' : '') +
+          '</button><button type="button" class="ex" data-act="facetex" data-k="' + k + '" data-v="' + esc(v.id) + '" aria-label="Exclude ' + esc(v.name) + '">' + ic('minus', 12) + '</button></li>';
+      }).join('') + '</ul>' + (vals.length > 6 ? '<button type="button" class="linkbtn showall" data-act="facetall" data-k="' + k + '">' + (all ? 'Show fewer' : 'Show all') + '</button>' : '');
+    }
+    return '<div class="facet"><button type="button" class="fh" data-act="facetopen" data-k="' + k + '" aria-expanded="' + open + '">' + ic('chev').replace('class="ic"', 'class="ic chev"') + F.label + (F.refresh ? '<span title="Reads again, ≤ 3 requests">' + ic('refresh', 11) + '</span>' : '') + '<span class="cnt">' + (sel || '') + '</span></button>' + body + '</div>';
+  }).join('');
+}
+
+/* ---- list ---- */
+const kindIcon = x => ic(KIND_ICON[x.kind] || 'dot');
+function markHTML(x, ref, low) { return '<span class="mark' + (ref ? ' red' : '') + '">' + (ref ? ic('alert') : low ? '' : kindIcon(x)) + '</span>'; }
+function vbtn(f, id, name, label, cls) {
+  return '<button type="button" class="vbtn ' + (cls || '') + '" tabindex="-1" data-act="menu" data-f="' + f + '" data-id="' + esc(id) + '" data-name="' + esc(name) + '"><span class="t">' + esc(label) + '</span></button>';
+}
+function srcBtn(x) {
+  if (x.job) return '';
+  if (x.ip) return vbtn('ip', x.ip, x.ip, x.city || x.ip);
+  return '<span class="nl">Not logged</span>';
+}
+const isCur = id => S.sheet === id ? ' aria-current="true"' : '';
+function timeSpan(t0, t1) {
+  const cross = dayIdx(t0) !== dayIdx(t1);
+  return '<span class="time">' + (t0 === t1 ? fmtHM(t1) : fmtHM(t0) + '–' + fmtHM(t1)) + (cross ? '<small>from ' + fmtDM(t0) + '</small>' : '') + '</span>';
+}
+function evRow(x, o) {
+  o = o || {};
+  const ref = x.oc === 'refused', low = x.tier === 3 && !ref, key = (o.member ? 'm:' + o.member + ':' : 'e:') + x.id;
+  const badge = ref ? '<span class="badge ref">Refused</span>' : x.oc === 'other' ? '<span class="badge">' + esc(titleCase(x.res)) + '</span>' : '';
+  const cls = 'row ' + (o.member ? 'member ' : '') + (low ? 't3 low' : ref ? 'rf' : x.tier === 1 ? 't1' : 't2');
+  const pre = ref ? 'Refused. ' : x.tier === 1 ? 'Notable. ' : '';
+  const main = '<button type="button" class="row-main" data-act="open" data-eid="' + x.id + '" tabindex="-1"><span class="sr">' + pre + esc(x.text) + ', ' + fmtHM(x.t) + '</span></button>';
+  if (low || o.member) {
+    return '<li class="' + cls + '" data-key="' + key + '" data-t="' + x.t + '" data-t0="' + x.t + '"' + isCur(x.id) + '>' + main + markHTML(x, ref, low) +
+      '<div class="body"><span class="l1">' + badge + esc(x.text) + (o.noActor ? '' : ' <span class="actor3">· ' + esc(x.actorName) + '</span>') + '</span></div><span class="time">' + fmtHM(x.t) + '</span></li>';
+  }
+  const l2 = [];
+  if (!o.noActor) l2.push('<span class="fit">' + ic(CLS_ICON[x.cls], 12) + ' ' + vbtn('actor', x.actorId, x.actorName, x.actorName) + '</span>');
+  const s = srcBtn(x); if (s) l2.push(s);
+  if (!x.mapped) l2.push('<span class="mono fit">' + esc(midTrunc(x.type, 24)) + '</span>');
+  return '<li class="' + cls + '" data-key="' + key + '" data-t="' + x.t + '" data-t0="' + x.t + '"' + isCur(x.id) + '>' + main + markHTML(x, ref, false) +
+    '<div class="body"><span class="l1">' + badge + esc(x.text) + '</span><div class="l2">' + l2.join('<span aria-hidden="true">·</span>') + '</div></div><span class="time">' + fmtHM(x.t) + '</span></li>';
+}
+function titleCase(s) { return String(s || '').toLowerCase().replace(/(^|_)(\w)/g, (m, a, b) => (a ? ' ' : '') + b.toUpperCase()); }
+function chevBtn(act, id, open) { return '<button type="button" class="chev" tabindex="-1" data-act="' + act + '" data-fid="' + esc(id) + '" aria-expanded="' + open + '" aria-label="' + (open ? 'Collapse' : 'Expand') + '">' + ic('chev') + '</button>'; }
+function foldRow(f, subOverride) {
+  const open = S.expanded.has(f.id), h = f.head, ref = f.refN > 0;
+  const cls = 'row fold ' + (ref ? 'rf' : h.lead === 'tier1' ? 't1' : f.minTier === 3 ? 'low' : 't2');
+  const lead = h.lead1;
+  const badge = ref ? '<span class="badge ref">Refused</span>' : '';
+  const pre = ref ? 'Refused. ' : h.lead === 'tier1' ? 'Notable. ' : '';
+  return '<li class="' + cls + '" data-key="f:' + esc(f.id) + '" data-t="' + f.t + '" data-t0="' + f.t0 + '"' + isCur(lead.id) + '>' +
+    '<button type="button" class="row-main" data-act="open" data-eid="' + lead.id + '" tabindex="-1"><span class="sr">' + pre + esc(h.text) + ', ' + esc(subOverride || f.sub) + '</span></button>' +
+    markHTML(lead, ref, f.minTier === 3) + '<div class="body"><span class="l1">' + badge + esc(h.text) + '</span><div class="l2"><span class="fit">' + esc(subOverride || f.sub) + '</span></div></div>' +
+    timeSpan(f.t0, f.t) + chevBtn('toggle', f.id, open) + '</li>';
+}
+function memberRows(id, members, noActor) {
+  const ms = sortMembers(members), n = S.foldReveal.get(id) || 10;
+  let h = ms.slice(0, n).map(x => evRow(x, { member: id, noActor })).join('');
+  if (ms.length > n) h += '<li><button type="button" class="more sub" data-act="foldmore" data-fid="' + esc(id) + '">Show ' + Math.min(10, ms.length - n) + ' more</button></li>';
+  return h;
+}
+function storyCard(s) {
+  const open = S.expanded.has(s.id), ms = s.members, label = s.label || 'By ' + ms[0].actorName;
+  const meta = foldMeta(ms, label, s.tail, !s.label);
+  const f = Object.assign({ id: s.id, t: s.t, t0: s.t0 }, meta, { head: meta.head });
+  let h = '<li class="card">' + '<ul class="list">' + foldRow(f);
+  const sorted = ms.slice().sort((a, b) => (b.oc === 'refused') - (a.oc === 'refused') || a.tier - b.tier || b.t - a.t);
+  const routine = ms.filter(m => m.tier === 3 && m.oc !== 'refused'), rest = sorted.filter(m => !(m.tier === 3 && m.oc !== 'refused'));
+  if (!open) {
+    h += '</ul><ul class="trail">' + rest.slice(0, 3).map(m => '<li class="' + (m.oc === 'refused' ? 'ref' : '') + '"><b>' + fmtHM(m.t) + '</b><span>' + esc(m.text) + '</span></li>').join('') + '</ul>';
+    if (rest.length > 3 || routine.length) h += '<div class="tailrow">' + (rest.length > 3 ? '<button type="button" class="linkbtn" tabindex="-1" data-act="toggle" data-fid="' + esc(s.id) + '">+' + (rest.length - 3) + ' more</button>' : '') + (routine.length ? '<span>+' + routine.length + ' routine</span>' : '') + '</div>';
+  } else h += memberRows(s.id, ms, false) + '</ul>';
+  return h + '</li>';
+}
+const SPARK_N = 24;
+function sparkSVG(g) {
+  const a = M.rw.since, b = NOW, size = (b - a) / SPARK_N, ok = new Array(SPARK_N).fill(0), rf = new Array(SPARK_N).fill(0);
+  g.members.forEach(x => { const i = Math.min(SPARK_N - 1, Math.max(0, Math.floor((x.t - a) / size))); ok[i]++; if (x.oc === 'refused') rf[i]++; });
+  const mx = Math.max(1, ...ok), w = 96 / SPARK_N;
+  let s = '<svg class="spark" width="96" height="16" viewBox="0 0 96 16" role="img" aria-label="' + g.members.length + ' events over the window, ' + g.ref.length + ' refused">';
+  const unread = M.rw.complete ? 0 : Math.max(0, Math.min(96, (M.rw.unreadTo - a) / (b - a) * 96));
+  if (unread > 0) s += '<rect x="0" y="0" width="' + unread.toFixed(1) + '" height="16" fill="url(#hatch)"/>';
+  ok.forEach((c, i) => { if (c) { const h = Math.max(2, Math.round(c / mx * 10)); s += '<rect x="' + (i * w + .5).toFixed(1) + '" y="' + (11 - h) + '" width="' + (w - 1).toFixed(1) + '" height="' + h + '" fill="var(--n600)"/>'; } });
+  rf.forEach((c, i) => { if (c) s += '<rect x="' + (i * w + .5).toFixed(1) + '" y="12.5" width="' + (w - 1).toFixed(1) + '" height="3" fill="var(--danger)"/>'; });
+  return s + '<line x1="0" x2="96" y1="12" y2="12" stroke="var(--n300)"/></svg>';
+}
+function actorRow(g) {
+  const open = S.expanded.has(g.id), verbs = new Map();
+  g.members.forEach(x => verbs.set(verbOf(x), (verbs.get(verbOf(x)) || 0) + 1));
+  const top = [...verbs.entries()].sort((a, b) => b[1] - a[1]).slice(0, 2).map(v => v[0] + ' ' + v[1]).join(', ');
+  const ref = g.ref.length, l2 = fmtN(g.members.length) + (g.members.length === 1 ? ' event' : ' events') + (ref ? ' · ' + ref + ' refused' : '') + ' · ' + top;
+  const cls = 'row arow ' + (ref ? 'rf' : g.t1 ? 't1' : 't2');
+  let h = '<li class="' + cls + '" data-key="' + esc(g.id) + '" data-t="' + g.t + '" data-t0="' + g.members[g.members.length - 1].t + '">' +
+    '<button type="button" class="row-main" data-act="toggle" data-fid="' + esc(g.id) + '" tabindex="-1" aria-expanded="' + open + '"><span class="sr">' + (ref ? 'Refused. ' : '') + esc(g.name) + ', ' + esc(l2) + '</span></button>' +
+    '<span class="mark' + (ref ? ' red' : '') + '">' + (ref ? ic('alert') : g.members[0] ? ic(S.cmode === 'actor' ? CLS_ICON[g.members[0].cls] : 'dot') : '') + '</span>' +
+    '<div class="body"><span class="l1"><span class="name">' + esc(g.name) + '</span>' + (g.chip && g.chip !== g.name ? '<span class="cls">' + esc(g.chip) + '</span>' : '') + sparkSVG(g) + '</span><div class="l2"><span class="fit">' + esc(l2) + '</span></div></div>' + chevBtn('toggle', g.id, open) + '</li>';
+  if (open) h += memberRows(g.id, g.members, S.cmode === 'actor').replace(/class="row member/g, 'class="row member');
+  return h;
+}
+function itemHTML(it) {
+  if (it.kind === 'ev') return evRow(it.x);
+  if (it.kind === 'fold') return foldRow(it) + (S.expanded.has(it.id) ? memberRows(it.id, it.members, false) : '');
+  if (it.kind === 'story') return storyCard(it);
+  return actorRow(it);
+}
+function emptyHTML() {
+  const rw = M.rw;
+  if (M.forbidden) return '<div class="empty"><b>Your admin role can\'t read the System Log</b></div>';
+  if (rw.read.length === 0) {
+    if (!rw.complete) return '<div class="empty"><b>No events back to ' + fmtDMHM(rw.cut) + '</b><button type="button" class="linkbtn" data-act="readmore">Read 3 more pages</button></div>';
+    return '<div class="empty"><b>No events since ' + fmtDM(rw.since) + '</b>' + (S.range === '90d' ? 'Okta keeps 90 days.' : '') + '</div>';
+  }
+  return '<div class="empty"><b>Nothing matches.</b><button type="button" class="linkbtn" data-act="clear">Clear filters</button></div>';
+}
+function renderList() {
+  const el = $('list');
+  if (M.loading) { el.innerHTML = '<div aria-hidden="true">' + Array.from({ length: 7 }, () => '<div class="skel"><i style="width:16px"></i><div style="flex:1"><i style="width:' + 80 + '%;margin-bottom:8px"></i><i style="width:35%"></i></div></div>').join('') + '</div>'; return; }
+  if (!M.items.length) { el.innerHTML = emptyHTML(); return; }
+  const vis = M.items.slice(0, S.reveal);
+  let h = '';
+  if (S.list === 'C') {
+    h += '<div class="seg2" role="group" aria-label="Group by"><button type="button" data-act="cmode" data-m="actor" aria-pressed="' + (S.cmode === 'actor') + '">By actor</button><button type="button" data-act="cmode" data-m="target" aria-pressed="' + (S.cmode === 'target') + '">By target</button></div><ul class="list">' + vis.map(itemHTML).join('') + '</ul>';
+  } else if (S.list === 'A') {
+    let cur = null;
+    vis.forEach(it => {
+      const d = dayIdx(it.t);
+      if (d !== cur) { if (cur !== null) h += '</ul></section>'; h += '<section><div class="day"><h3>' + dayLabel(d) + '</h3></div><ul class="list">'; cur = d; }
+      h += itemHTML(it);
+    });
+    h += '</ul></section>';
+  } else h += '<ul class="list">' + vis.map(itemHTML).join('') + '</ul>';
+  if (M.items.length > S.reveal) h += '<button type="button" class="more" data-act="reveal">Show ' + Math.min(50, M.items.length - S.reveal) + ' more</button>';
+  el.innerHTML = h;
+  tabRoving();
+}
+function tabRoving() {
+  const rows = [...document.querySelectorAll('#list li[data-key]')];
+  if (!rows.length) return;
+  let cur = rows.find(r => r.dataset.key === S.cursor) || rows[0];
+  S.cursor = cur.dataset.key;
+  setTabs(cur);
+}
+function setTabs(row) {
+  document.querySelectorAll('#list [tabindex="0"]').forEach(e => e.setAttribute('tabindex', '-1'));
+  row.querySelectorAll('.row-main,.vbtn,.chev').forEach(e => e.setAttribute('tabindex', '0'));
+  const card = row.closest('li.card');
+  if (card && card.querySelector('li[data-key]') === row) card.querySelectorAll('.tailrow .linkbtn').forEach(e => e.setAttribute('tabindex', '0'));
+}
+
+/* =====================================================================
+   4. TIMELINES: A histogram, B lanes, C density strip
+   ===================================================================== */
+const TW = 448;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const winBounds = () => ({ a: M.rw.since, b: NOW });
+const spanLabel = ms => ms >= DAY ? Math.round(ms / DAY) + ' d' : Math.round(ms / HOUR) + ' h';
+const noneLabel = () => 'None in ' + RANGE_SHORT[S.range].replace(' hours', ' h').replace(' days', ' days');
+function unreadSpan() { // returns [from, to] of the part of the window shown hatched, or null
+  if (M.loading) return [M.rw.since, Math.max(M.rw.since, M.floor)];
+  if (!M.rw.complete) return [M.rw.since, M.rw.unreadTo];
+  return null;
+}
+function hatchRect(x0, x1, y, h, label) {
+  if (x1 - x0 < 1) return '';
+  return '<rect x="' + x0.toFixed(1) + '" y="' + y + '" width="' + (x1 - x0).toFixed(1) + '" height="' + h + '" fill="url(#hatch)"/>' +
+    (x1 - x0 >= 56 ? '<text x="' + (x0 + (x1 - x0) / 2).toFixed(1) + '" y="' + (y + h / 2 + 4) + '" text-anchor="middle" class="big" paint-order="stroke" stroke="#fff" stroke-width="3">' + label + '</text>' : '');
+}
+function axisSVG(a, b, x0, w, y) {
+  let s = '<line x1="' + x0 + '" x2="' + (x0 + w) + '" y1="' + y + '" y2="' + y + '" stroke="var(--n400)"/>', lastX = -99;
+  axisTicks(a, b).forEach(t => {
+    const x = x0 + (t.t - a) / (b - a) * w;
+    if (x < x0 || x > x0 + w) return;
+    s += '<line x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + y + '" y2="' + (y + 3) + '" stroke="var(--n500)"/>';
+    if (x - lastX >= 48 && x < x0 + w - 18) { s += '<text x="' + x.toFixed(1) + '" y="' + (y + 14) + '" text-anchor="middle">' + esc(t.label) + '</text>'; lastX = x; }
+  });
+  return s;
+}
+const diamond = (cx, cy, r, filled) => '<polygon points="' + cx.toFixed(1) + ',' + (cy - r) + ' ' + (cx + r).toFixed(1) + ',' + cy + ' ' + cx.toFixed(1) + ',' + (cy + r) + ' ' + (cx - r).toFixed(1) + ',' + cy + '" fill="' + (filled ? 'var(--danger)' : '#fff') + '" stroke="' + (filled ? 'var(--danger)' : 'var(--n900)') + '" stroke-width="1.2"/>';
+function bucketRead(k, size) {
+  const when = size >= DAY ? fmtDay(k.a) : DOW[new Date(k.a).getUTCDay()] + ' ' + fmtHM(k.a) + '–' + fmtHM(k.b);
+  return when + ' · ' + (k.n ? fmtN(k.n) : 'None') + (k.ref ? ' · ' + fmtN(k.ref) + ' refused' : '');
+}
+function kindCounts(skipKind) {
+  const evs = filterEvents(M.loading ? M.rw.read.filter(x => x.t >= M.floor) : M.rw.read, S.f, skipKind);
+  const c = new Map(); evs.forEach(x => c.set(x.kind, (c.get(x.kind) || 0) + 1));
+  return [...c.entries()].sort((a, b) => b[1] - a[1]);
+}
+function kindToggles(max, complete) {
+  const kc = kindCounts('kind'), shown = kc.slice(0, max), rest = kc.slice(max);
+  S.f.kind.in.forEach(k => { if (!shown.find(s => s[0] === k) && !rest.find(s => s[0] === k)) shown.push([k, 0]); });
+  let h = shown.map(([k, n]) => '<button type="button" class="toggle" data-act="kindtog" data-k="' + k + '" aria-pressed="' + S.f.kind.in.includes(k) + '">' + esc(KL[k]) + (complete ? ' ' + fmtN(n) : '') + '</button>').join('');
+  if (rest.length) h += '<button type="button" class="toggle" data-act="kindmore" aria-haspopup="menu">+' + rest.length + '</button>';
+  return h;
+}
+function legendBtn(count, complete) {
+  const on = S.f.outcome.in.includes('refused');
+  return '<button type="button" class="toggle" data-act="legend" aria-pressed="' + on + '"><span class="sw" aria-hidden="true"></span> refused' + (complete ? ' ' + fmtN(count) : '') + '</button>';
+}
+const clearWin = () => { S.f.win = null; S.zoom = []; };
+function setWin(a, b) { S.f.win = { a, b }; S.reveal = 50; refresh(); }
+
+/* ---- A: histogram ---- */
+let A = null;
+function tlA(host) {
+  const root = winBounds(), dom = S.zoom.length ? S.zoom[S.zoom.length - 1] : root;
+  const size = bucketSize(dom.b - dom.a), bk = bucketize(M.chartEvs, dom.a, dom.b, size), n = bk.length, a0 = bk[0].a, e0 = bk[n - 1].b;
+  const mx = niceMax(Math.max(0, ...bk.map(k => k.n))), GUT = 28, PW = 420, GY = 10, PH = 64, base = GY + PH, H = base + 20, bw = PW / n;
+  const xOf = t => GUT + clamp((t - a0) / (e0 - a0), 0, 1) * PW, win = S.f.win;
+  A = { bk, size, n, a0, b0: e0, GUT, PW, bw, GY, PH, mx, dom, cur: clamp(S.acur == null ? n - 1 : S.acur, 0, n - 1), anchor: null, base };
+  let s = '<svg id="a-plot" class="plot" width="' + TW + '" height="' + H + '" viewBox="0 0 ' + TW + ' ' + H + '" role="slider" tabindex="0" aria-label="Timeline" aria-valuemin="0" aria-valuemax="' + (n - 1) + '" aria-valuenow="' + A.cur + '" aria-valuetext="">';
+  s += '<text x="' + (GUT - 4) + '" y="' + (GY + 9) + '" text-anchor="end">' + fmtN(mx) + '</text><text x="' + (GUT - 4) + '" y="' + (base + 3) + '" text-anchor="end">0</text>';
+  s += '<line x1="' + GUT + '" x2="' + (GUT + PW) + '" y1="' + (GY + PH / 2) + '" y2="' + (GY + PH / 2) + '" stroke="var(--n300)" stroke-dasharray="1 3"/>';
+  bk.forEach(k => {
+    const x = GUT + k.i * bw, w = Math.max(1.5, bw - 1);
+    const faded = win && (k.b <= win.a || k.a >= win.b);
+    if (k.n) {
+      const h = Math.max(2, k.n / mx * PH), rh = k.ref ? Math.max(2, k.ref / mx * PH) : 0, okH = Math.max(0, h - rh - (rh ? 1 : 0));
+      s += '<g opacity="' + (faded ? .3 : 1) + '">' + (okH > 0 ? '<rect x="' + x.toFixed(1) + '" y="' + (base - h).toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + okH.toFixed(1) + '" fill="var(--accent)"/>' : '') +
+        (rh ? '<rect x="' + x.toFixed(1) + '" y="' + (base - rh).toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + rh.toFixed(1) + '" fill="var(--danger)"/>' : '') + '</g>';
+    }
+    if (k.t1) s += diamond(x + w / 2, 4, 3, k.t1ref > 0);
+  });
+  const un = unreadSpan();
+  if (un) s += hatchRect(xOf(un[0]), xOf(un[1]), GY, PH, M.loading ? 'Reading' : 'Not read');
+  s += axisSVG(a0, e0, GUT, PW, base);
+  if (dom.b >= NOW) s += '<line x1="' + (xOf(Math.min(NOW, dom.b)) - .5).toFixed(1) + '" x2="' + (xOf(Math.min(NOW, dom.b)) - .5).toFixed(1) + '" y1="' + GY + '" y2="' + base + '" stroke="var(--n700)"/>';
+  if (!M.chartEvs.length && !M.loading && M.rw.complete) s += '<text x="' + (GUT + PW / 2) + '" y="' + (GY + PH / 2 + 4) + '" text-anchor="middle" class="big">' + esc(noneLabel()) + '</text>';
+  if (win) { const x0 = xOf(win.a), x1 = xOf(win.b); s += '<rect x="' + x0.toFixed(1) + '" y="' + (GY - 2) + '" width="' + Math.max(2, x1 - x0).toFixed(1) + '" height="' + (PH + 2) + '" fill="rgba(47,91,216,.10)" stroke="var(--accent)" stroke-width="1.5"/>'; }
+  s += '<rect id="a-cur" x="0" y="' + GY + '" width="0" height="' + PH + '" fill="none" stroke="var(--n900)" stroke-width="1.5" display="none"/></svg>';
+  const refN = M.chartEvs.filter(x => x.oc === 'refused').length, complete = M.rw.complete && !M.loading;
+  const crumb = S.zoom.length ? '<button type="button" class="crumb" data-act="zoomout">‹ ' + spanLabel((S.zoom.length > 1 ? S.zoom[S.zoom.length - 2].b - S.zoom[S.zoom.length - 2].a : root.b - root.a)) + '</button> <span>per ' + sizeLabel(size) + '</span>' : '<span>' + fmtN(mx) + ' per ' + sizeLabel(size) + '</span>';
+  A.defaultHead = crumb;
+  let zoomBtn = '';
+  if (win && win.b - win.a > 5 * MIN) zoomBtn = '<button type="button" class="zoombtn" data-act="zoomin" aria-label="Zoom to selection" style="left:' + clamp(xOf(win.b) - 24, 0, TW - 24).toFixed(0) + 'px;top:' + (GY + 2) + 'px">' + ic('zoom') + '</button>';
+  host.innerHTML = '<div class="tl A"><div class="tlhead"><div class="l" id="a-ro">' + crumb + '</div>' + legendBtn(refN, complete) + '</div><div class="plotwrap">' + s + zoomBtn + '</div><div class="krow" id="a-kinds">' + kindToggles(3, complete) + '</div>' + aTable(bk, size) + '</div>';
+  aShow(A.cur, A.cur, false);
+}
+function aTable(bk, size) {
+  const un = unreadSpan();
+  return '<table class="sr"><caption>Events per ' + sizeLabel(size) + (un ? '; not read before ' + fmtDMHM(un[1]) : '') + '</caption><thead><tr><th>From</th><th>To</th><th>Events</th><th>Refused</th><th>Tier 1</th></tr></thead><tbody>' +
+    bk.filter(k => k.n).map(k => '<tr><td>' + fmtDMHM(k.a) + '</td><td>' + fmtDMHM(k.b) + '</td><td>' + k.n + '</td><td>' + k.ref + '</td><td>' + k.t1 + '</td></tr>').join('') + '</tbody></table>';
+}
+function aShow(i, j, visible) {
+  if (!A) return;
+  const lo = Math.min(i, j), hi = Math.max(i, j), bk = A.bk;
+  let txt;
+  if (lo === hi) txt = bucketRead(bk[lo], A.size);
+  else { const evs = bk.slice(lo, hi + 1), n = evs.reduce((s, k) => s + k.n, 0), r = evs.reduce((s, k) => s + k.ref, 0); txt = fmtHM(bk[lo].a) + '–' + fmtHM(bk[hi].b) + ' · ' + spanLabel(bk[hi].b - bk[lo].a) + ' · ' + fmtN(n) + (r ? ' · ' + fmtN(r) + ' refused' : ''); }
+  const plot = $('a-plot'), cur = $('a-cur'), ro = $('a-ro');
+  if (!plot) return;
+  plot.setAttribute('aria-valuenow', A.cur);
+  plot.setAttribute('aria-valuetext', txt + (S.f.win && bk[lo].a >= S.f.win.a && bk[hi].b <= S.f.win.b ? ', selected' : ''));
+  if (visible) {
+    cur.setAttribute('x', (A.GUT + lo * A.bw).toFixed(1)); cur.setAttribute('width', ((hi - lo + 1) * A.bw - 1).toFixed(1)); cur.removeAttribute('display');
+    ro.textContent = txt; highlightRows(bk[lo].a, bk[hi].b);
+  } else { cur.setAttribute('display', 'none'); ro.innerHTML = A.defaultHead; highlightRows(0, 0); }
+}
+function highlightRows(a, b) {
+  document.querySelectorAll('#list li.hl').forEach(e => e.classList.remove('hl'));
+  if (!b) return;
+  document.querySelectorAll('#list li[data-t]').forEach(e => { if (+e.dataset.t >= a && +e.dataset.t0 < b) e.classList.add('hl'); });
+}
+function aIndexAt(e, plot) {
+  const r = plot.getBoundingClientRect(), x = (e.clientX - r.left) * TW / r.width;
+  return clamp(Math.floor((x - A.GUT) / A.bw), 0, A.n - 1);
+}
+function aCommit(i, j) {
+  const lo = Math.min(i, j), hi = Math.max(i, j), a = A.bk[lo].a, b = A.bk[hi].b, w = S.f.win;
+  if (w && w.a === a && w.b === b) { clearWin(); S.reveal = 50; refresh(); } else setWin(Math.max(a, A.dom.a - 0), Math.min(b, NOW));
+}
+function aZoomIn(i) {
+  const w = S.f.win || (A && { a: A.bk[i].a, b: A.bk[i].b });
+  if (!w || w.b - w.a < 10 * MIN) return;
+  S.zoom.push({ a: w.a, b: w.b }); S.f.win = { a: w.a, b: w.b }; S.acur = null; refresh();
+}
+function aZoomOut() { S.zoom.pop(); S.f.win = S.zoom.length ? Object.assign({}, S.zoom[S.zoom.length - 1]) : null; S.acur = null; refresh(); }
+function aKeys(e) {
+  const n = A.n; let c = A.cur, handled = true;
+  const stepB = Math.max(1, Math.round(tickStep(A.a0, A.b0) / A.size));
+  const move = d => { if (e.shiftKey) { if (A.anchor == null) A.anchor = c; c = clamp(c + d, 0, n - 1); } else { A.anchor = null; c = clamp(c + d, 0, n - 1); } };
+  switch (e.key) {
+    case 'ArrowLeft': move(-1); break;
+    case 'ArrowRight': move(1); break;
+    case 'PageUp': A.anchor = null; c = clamp(c - stepB, 0, n - 1); break;
+    case 'PageDown': A.anchor = null; c = clamp(c + stepB, 0, n - 1); break;
+    case 'Home': A.anchor = null; c = 0; break;
+    case 'End': A.anchor = null; c = n - 1; break;
+    case 'Enter': case ' ': e.preventDefault(); if (A.anchor == null && A.bk[c].n === 1 && e.key === 'Enter') revealEvent(A.bk[c].evs[0].id, true); else aCommit(A.anchor == null ? c : A.anchor, c); return;
+    case '+': case '=': aZoomIn(c); return e.preventDefault();
+    case '-': if (S.zoom.length) aZoomOut(); return e.preventDefault();
+    case '0': S.zoom = []; clearWin(); S.acur = null; refresh(); return e.preventDefault();
+    case 'Escape': if (S.f.win) { clearWin(); refresh(); } else if (S.zoom.length) aZoomOut(); else handled = false; if (handled) e.preventDefault(); return;
+    case 't': case 'T': { let k = A.bk.findIndex((b, i) => i > c && b.t1); if (k < 0) k = A.bk.findIndex(b => b.t1); if (k >= 0) { c = k; A.anchor = null; } break; }
+    default: handled = false;
+  }
+  if (!handled) return;
+  e.preventDefault(); A.cur = c; S.acur = c; aShow(A.anchor == null ? c : A.anchor, c, true);
+}
+
+/* ---- B: lanes ---- */
+let B = null;
+const LANE_H = 30, LANE_SOLO_H = 6;
+function laneKeyOf(x) { return S.bmode === 'kind' ? x.kind : x.clsGroup; }
+const laneName = k => S.bmode === 'kind' ? (KL[k] || k) : (CLS_LABEL[k] || k);
+function tlB(host) {
+  const skip = S.bmode === 'kind' ? 'kind' : 'cls', facet = S.bmode === 'kind' ? 'kind' : 'cls';
+  const laneSrc = filterEvents(M.loading ? M.rw.read.filter(x => x.t >= M.floor) : M.rw.read, S.f, skip);
+  const cnt = new Map(); laneSrc.forEach(x => cnt.set(laneKeyOf(x), (cnt.get(laneKeyOf(x)) || 0) + 1));
+  const ranked = [...cnt.entries()].sort((a, b) => b[1] - a[1]), main = ranked.filter(r => r[0] !== 'other'), top = main.slice(0, 4).map(r => r[0]), rest = main.slice(4).map(r => r[0]).concat(cnt.has('other') ? ['other'] : []);
+  const lanes = top.map(k => ({ key: k, keys: [k], label: laneName(k) }));
+  if (rest.length) lanes.push({ key: 'other', keys: rest, label: 'Other' });
+  const solo = S.f[facet].in.length ? S.f[facet].in : null;
+  const a = M.rw.since, b = NOW, span = b - a, size = bucketSize(span), grid = bucketize([], a, b, size), n = grid.length, bw = TW / n;
+  const a0 = grid[0].a, e0 = grid[n - 1].b, X = t => (t - a0) / (e0 - a0) * TW;
+  let y = 19;
+  lanes.forEach(l => {
+    l.solo = solo ? l.keys.every(k => solo.includes(k)) && solo.length === l.keys.length : false;
+    l.collapsed = !!solo && !l.solo;
+    l.evs = M.chartEvs.filter(x => l.keys.includes(laneKeyOf(x)));
+    l.count = laneSrc.filter(x => l.keys.includes(laneKeyOf(x))).length;
+    l.top = y; l.h = l.collapsed ? LANE_SOLO_H : LANE_H; y += l.h;
+    l.bk = bucketize(l.evs, a, b, size);
+    l.peak = Math.max(0, ...l.bk.map(k => k.n));
+    l.stops = [];
+    l.bk.forEach(k => { if (k.n) l.stops.push({ kind: 'b', t: (k.a + k.b) / 2, a: k.a, b: k.b, evs: k.evs, bucket: k }); });
+    l.evs.filter(x => x.tier === 1).forEach(x => l.stops.push({ kind: 'd', t: x.t, a: x.t, b: x.t + 1, evs: [x], ev: x }));
+    l.stops.sort((p, q) => p.t - q.t || (p.kind === 'd' ? 1 : -1));
+  });
+  const H = Math.max(y, 19 + 30);
+  B = { lanes, a0, b0: e0, size, n, X, H, sel: null, solo: !!solo };
+  // restore selection
+  if (S.bsel) { const l = lanes.find(l => l.key === S.bsel.lane); if (l) { const idx = l.stops.findIndex(st => st.kind === S.bsel.kind && Math.abs(st.t - S.bsel.t) < 1); if (idx >= 0) B.sel = { lane: lanes.indexOf(l), idx }; else if (S.bsel.free) B.sel = { free: S.bsel.t, lane: lanes.indexOf(l) }; } }
+  let s = '<svg id="b-plot" class="plot" width="' + TW + '" height="' + H + '" viewBox="0 0 ' + TW + ' ' + H + '" role="slider" tabindex="0" aria-label="Timeline lanes" aria-valuemin="0" aria-valuemax="0" aria-valuenow="0" aria-valuetext="">';
+  s += axisSVG(a0, e0, 0, TW, 15).replace(/y="29"/g, 'y="11"');
+  s = s.replace(/<line x1="0" x2="448" y1="15" y2="15"[^>]*>/, '');
+  const un = unreadSpan();
+  lanes.forEach(l => {
+    const base = l.top + 12 + 14;
+    if (l.collapsed) { s += '<rect x="0" y="' + l.top + '" width="' + TW + '" height="4" fill="var(--n200)"/>'; return; }
+    s += '<line x1="0" x2="' + TW + '" y1="' + base + '" y2="' + base + '" stroke="var(--n300)"/>';
+    let peakK = null;
+    l.bk.forEach(k => {
+      if (!k.n) return;
+      const h = Math.max(2, k.n / l.peak * 14), x = k.i * bw;
+      s += '<rect x="' + x.toFixed(1) + '" y="' + (base - h).toFixed(1) + '" width="' + Math.max(1.5, bw - 1).toFixed(1) + '" height="' + h.toFixed(1) + '" fill="var(--n500)"/>';
+      if (k.ref) s += '<rect x="' + x.toFixed(1) + '" y="' + base + '" width="' + Math.max(1.5, bw - 1).toFixed(1) + '" height="4" fill="var(--danger)"/>';
+      if (!peakK || k.n > peakK.n) peakK = k;
+    });
+    if (peakK && l.peak > 1) { const px = peakK.i * bw; s += '<text x="' + (px > 170 ? px - 3 : px + bw + 3).toFixed(1) + '" y="' + (l.top + 10) + '" text-anchor="' + (px > 170 ? 'end' : 'start') + '">' + fmtN(l.peak) + '</text>'; }
+    l.stops.filter(st => st.kind === 'd').forEach(st => { s += diamond(X(st.t), base - 7, 3.5, st.ev.oc === 'refused'); });
+    if (un) s += hatchRect(X(un[0]), X(un[1]), l.top + 12, 18, M.loading ? 'Reading' : 'Not read');
+  });
+  if (!M.chartEvs.length && !M.loading && M.rw.complete) s += '<text x="' + (TW / 2) + '" y="38" text-anchor="middle" class="big">' + esc(noneLabel()) + '</text>';
+  s += '<line id="b-head" x1="0" x2="0" y1="18" y2="' + H + '" stroke="var(--accent)" stroke-width="1.5" display="none"/><line x1="' + (X(Math.min(NOW, e0)) - .5).toFixed(1) + '" x2="' + (X(Math.min(NOW, e0)) - .5).toFixed(1) + '" y1="18" y2="' + H + '" stroke="var(--n700)"/></svg>';
+  const complete = M.rw.complete && !M.loading;
+  const lbls = lanes.filter(l => !l.collapsed).map(l => '<button type="button" class="lbl-lane toggle" style="position:absolute;left:0;top:' + l.top + 'px;height:13px;line-height:11px;padding:0 3px;border:0;background:#fff;pointer-events:auto;font-size:12px" data-act="solo" data-lane="' + l.key + '" aria-pressed="' + l.solo + '">' + esc(l.label) + (complete ? ' ' + fmtN(l.count) : '') + '</button>').join('');
+  host.innerHTML = '<div class="tl B"><div class="tlhead"><div class="l" id="b-ro"></div><div class="seg2" style="margin:0" role="group" aria-label="Lanes by"><button type="button" data-act="bmode" data-m="kind" aria-pressed="' + (S.bmode === 'kind') + '">Kind</button><button type="button" data-act="bmode" data-m="actor" aria-pressed="' + (S.bmode === 'actor') + '">Actor</button></div></div>' +
+    '<div class="plotwrap">' + s + '<div style="position:absolute;inset:0;pointer-events:none">' + lbls + '</div></div><div id="b-stop"></div>' + bTable() + '</div>';
+  bSelectShow(false);
+}
+function bTable() {
+  return '<table class="sr"><caption>Marks per lane</caption><thead><tr><th>Lane</th><th>When</th><th>Events</th><th>Refused</th><th>Tier 1</th></tr></thead><tbody>' +
+    B.lanes.map(l => l.stops.map(st => '<tr><td>' + esc(l.label) + '</td><td>' + fmtDMHM(st.a) + '</td><td>' + st.evs.length + '</td><td>' + st.evs.filter(x => x.oc === 'refused').length + '</td><td>' + (st.kind === 'd' ? 1 : 0) + '</td></tr>').join('')).join('') + '</tbody></table>';
+}
+function bStopText(l, st) {
+  if (!st) return '';
+  const when = DOW[new Date(st.a).getUTCDay()] + ' ' + fmtHM(st.a);
+  if (st.kind === 'd') return when + ' · ' + l.label + ' · ' + st.ev.text;
+  const r = st.evs.filter(x => x.oc === 'refused').length;
+  return when + ' · ' + l.label + ' · ' + fmtN(st.evs.length) + (r ? ' · ' + r + ' refused' : '');
+}
+function bSelectShow(focus) {
+  const head = $('b-head'), stop = $('b-stop'), plot = $('b-plot');
+  if (!plot) return;
+  S.bshow = S.bshow || 5; let ids = new Set();
+  if (!B.sel) { head.setAttribute('display', 'none'); stop.innerHTML = ''; plot.setAttribute('aria-valuetext', 'Nothing selected'); syncCurrent(); return; }
+  const l = B.lanes[B.sel.lane];
+  if (B.sel.free != null) {
+    const x = B.X(B.sel.free); head.setAttribute('x1', x); head.setAttribute('x2', x); head.removeAttribute('display');
+    stop.innerHTML = ''; plot.setAttribute('aria-valuetext', DOW[new Date(B.sel.free).getUTCDay()] + ' ' + fmtHM(B.sel.free) + ' · ' + l.label + ' · None'); syncCurrent(); return;
+  }
+  const st = l.stops[B.sel.idx], x = B.X(st.t);
+  head.setAttribute('x1', x); head.setAttribute('x2', x); head.removeAttribute('display');
+  plot.setAttribute('aria-valuenow', B.sel.idx); plot.setAttribute('aria-valuemax', l.stops.length - 1);
+  plot.setAttribute('aria-valuetext', bStopText(l, st));
+  const evs = st.evs.slice().sort((a, b) => (b.oc === 'refused') - (a.oc === 'refused') || b.t - a.t), cap = S.bshow;
+  evs.forEach(e => ids.add(e.id));
+  stop.innerHTML = '<div class="readout" id="b-readout"><div class="rh"><span>' + esc(bStopText(l, st)) + '</span><button type="button" class="linkbtn" data-act="bnarrow">Only these in the list</button></div><ul class="list">' +
+    evs.slice(0, cap).map(e => '<li class="row member ' + (e.oc === 'refused' ? 'rf' : '') + '" data-t="' + e.t + '" data-t0="' + e.t + '"><button type="button" class="row-main" data-act="open" data-eid="' + e.id + '"><span class="sr">' + esc(e.text) + ', ' + fmtHM(e.t) + '</span></button>' + markHTML(e, e.oc === 'refused', e.tier === 3) + '<div class="body"><span class="l1">' + (e.oc === 'refused' ? '<span class="badge ref">Refused</span>' : '') + esc(e.text) + '</span></div><span class="time">' + fmtHM(e.t) + '</span></li>').join('') +
+    '</ul>' + (evs.length > cap ? '<button type="button" class="more sub" data-act="bmore">Show ' + Math.min(8, evs.length - cap) + ' more</button>' : '') + '</div>';
+  B.ids = ids; syncCurrent();
+  if (focus) { const f = stop.querySelector('.row-main'); if (f) f.focus(); }
+}
+function bPick(e, plot) {
+  const r = plot.getBoundingClientRect(), x = (e.clientX - r.left) * TW / r.width, y = (e.clientY - r.top) * B.H / r.height;
+  const li = B.lanes.findIndex(l => y >= l.top && y < l.top + l.h);
+  if (li < 0) return null;
+  const l = B.lanes[li];
+  if (l.collapsed) return { lane: li, none: true };
+  let best = null, bd = 9;
+  l.stops.forEach((st, i) => { const d = Math.abs(B.X(st.kind === 'b' ? st.t : st.t) - x) - (st.kind === 'd' ? 3 : 0); const w = st.kind === 'b' ? (B.size / (B.b0 - B.a0) * TW) / 2 + 3 : 6; if (Math.abs(B.X(st.t) - x) <= w && d < bd) { bd = d; best = i; } });
+  if (best != null) return { lane: li, idx: best };
+  const t = Math.round((B.a0 + x / TW * (B.b0 - B.a0)) / (5 * MIN)) * 5 * MIN;
+  return { lane: li, free: clamp(t, B.a0, NOW) };
+}
+function bSet(sel) {
+  B.sel = sel && !sel.none ? sel : null;
+  if (B.sel && B.sel.idx != null) { const l = B.lanes[B.sel.lane], st = l.stops[B.sel.idx]; S.bsel = { lane: l.key, kind: st.kind, t: st.t }; }
+  else if (B.sel) S.bsel = { lane: B.lanes[B.sel.lane].key, free: true, t: B.sel.free }; else S.bsel = null;
+  S.bshow = 5; bSelectShow(false);
+}
+function bKeys(e) {
+  if (!B.lanes.length) return;
+  let sel = B.sel || { lane: 0, idx: Math.max(0, B.lanes[0].stops.length - 1) }, l = B.lanes[sel.lane], handled = true, t = sel.idx != null ? l.stops[sel.idx] && l.stops[sel.idx].t : sel.free;
+  const near = (lane, time) => { const L = B.lanes[lane]; if (!L.stops.length) return null; let bi = 0, bd = 1e18; L.stops.forEach((s, i) => { const d = Math.abs(s.t - time); if (d < bd) { bd = d; bi = i; } }); return { lane, idx: bi }; };
+  const byTime = (target, dir) => { const L = B.lanes[sel.lane]; let i = dir > 0 ? L.stops.findIndex(s => s.t >= target) : (() => { for (let k = L.stops.length - 1; k >= 0; k--) if (L.stops[k].t <= target) return k; return -1; })(); if (i < 0) i = dir > 0 ? L.stops.length - 1 : 0; return { lane: sel.lane, idx: i }; };
+  let nx = null;
+  switch (e.key) {
+    case 'ArrowLeft': nx = { lane: sel.lane, idx: clamp((sel.idx == null ? l.stops.length : sel.idx) - 1, 0, Math.max(0, l.stops.length - 1)) }; break;
+    case 'ArrowRight': nx = { lane: sel.lane, idx: clamp((sel.idx == null ? -1 : sel.idx) + 1, 0, Math.max(0, l.stops.length - 1)) }; break;
+    case 'ArrowUp': { for (let k = sel.lane - 1; k >= 0 && !nx; k--) if (!B.lanes[k].collapsed) nx = near(k, t); break; }
+    case 'ArrowDown': { for (let k = sel.lane + 1; k < B.lanes.length && !nx; k++) if (!B.lanes[k].collapsed) nx = near(k, t); break; }
+    case 'PageUp': nx = byTime(t - DAY, -1); break;
+    case 'PageDown': nx = byTime(t + DAY, 1); break;
+    case 'Home': nx = { lane: sel.lane, idx: 0 }; break;
+    case 'End': nx = { lane: sel.lane, idx: Math.max(0, l.stops.length - 1) }; break;
+    case 'Enter': if (B.sel) { bSelectShow(true); e.preventDefault(); } return;
+    case 'Escape': if (B.sel) { bSet(null); e.preventDefault(); } return;
+    case 't': case 'T': { for (let k = 0; k < B.lanes.length && !nx; k++) { const L = B.lanes[(sel.lane + k) % B.lanes.length]; const from = k === 0 ? (sel.idx == null ? -1 : sel.idx) : -1; const i = L.stops.findIndex((s, j) => j > from && s.kind === 'd'); if (i >= 0) nx = { lane: B.lanes.indexOf(L), idx: i }; } break; }
+    default: handled = false;
+  }
+  if (e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) nx = byTime(t + (e.key === 'ArrowLeft' ? -HOUR : HOUR), e.key === 'ArrowLeft' ? -1 : 1);
+  if (!handled) return;
+  e.preventDefault();
+  if (nx && B.lanes[nx.lane].stops.length) bSet(nx);
+}
+
+/* ---- C: density strip ---- */
+let C = null;
+const SHADES = ['#fff', '#e4e4e7', '#a1a1aa', '#52525b', '#18181b'];
+function tlC(host) {
+  const empty = !M.filtered.length && !M.loading && M.rw.complete;
+  const a = M.rw.since, b = NOW, size = bucketSize(b - a), bk = bucketize(M.filtered, a, b, size), n = bk.length, a0 = bk[0].a, bw = TW / n, W = TW;
+  const q = quantileSteps(bk.map(k => k.n)), e0 = bk[n - 1].b, X = t => clamp((t - a0) / (e0 - a0), 0, 1) * W;
+  C = { bk, size, n, a0, b0: e0, W, X, bw };
+  const un = unreadSpan(), H = empty ? 0 : 31;
+  let s = '';
+  if (!empty) {
+    s = '<svg id="c-plot" class="plot" width="' + TW + '" height="31" viewBox="0 0 ' + TW + ' 31" role="slider" tabindex="0" aria-label="Timeline" aria-valuemin="0" aria-valuemax="' + (n - 1) + '" aria-valuenow="0" aria-valuetext=""><g transform="translate(0 0)">';
+    bk.forEach(k => {
+      const x = k.i * bw, st = q(k.n);
+      if (st) s += '<rect x="' + x.toFixed(1) + '" y="3" width="' + (bw + .3).toFixed(1) + '" height="13" fill="' + SHADES[st - 1 < 0 ? 0 : st - 1] + '"/>';
+      if (k.t1) s += diamond(x + bw / 2, 1.5, 1.8, k.t1ref > 0);
+      if (k.ref) s += '<rect x="' + (x + bw / 2 - 1.5).toFixed(1) + '" y="17" width="3" height="3" fill="var(--danger)"/>';
+    });
+    s += '<line x1="0" x2="' + W + '" y1="16.5" y2="16.5" stroke="var(--n300)"/>';
+    if (un) s += hatchRect(X(un[0]), X(un[1]), 3, 13, M.loading ? 'Reading' : 'Not read');
+    s += axisSVG(a0, e0, 0, W, 20).replace(/y="34"/g, 'y="30"').replace(/<line x1="0" x2="448"[^>]*>/, '');
+    s += '<rect id="c-br" x="0" y="2" width="6" height="15" fill="none" stroke="var(--n900)" stroke-width="2"/></g></svg>';
+  } else s = '<div class="status" style="padding:2px 0;min-height:0">' + esc(noneLabel()) + '</div>';
+  const refs = M.filtered.filter(x => x.oc === 'refused').length, t1s = M.filtered.filter(x => x.tier === 1).length, complete = M.rw.complete && !M.loading;
+  const kc = kindCounts('kind');
+  let ctrl = '<div class="krow" style="margin-top:2px;height:16px;gap:3px">' + kc.slice(0, 2).map(([k, c]) => '<button type="button" class="toggle" style="height:16px;line-height:13px" data-act="kindtog" data-k="' + k + '" aria-pressed="' + S.f.kind.in.includes(k) + '">' + esc(KL[k]) + '</button>').join('') +
+    (kc.length > 2 ? '<button type="button" class="toggle" style="height:16px;line-height:13px" data-act="kindmore">+' + (kc.length - 2) + '</button>' : '') +
+    '<span style="margin-left:auto;display:inline-flex;gap:2px;align-items:center">' +
+    '<button type="button" class="toggle" style="height:16px;padding:0 3px" data-act="cstep" data-d="-1" data-w="ref" aria-label="Earlier refused event">‹</button><button type="button" class="toggle" style="height:16px;line-height:13px" data-act="legend" aria-pressed="' + S.f.outcome.in.includes('refused') + '"><span class="sw" aria-hidden="true"></span> ' + (complete ? fmtN(refs) + ' ' : '') + 'refused</button><button type="button" class="toggle" style="height:16px;padding:0 3px" data-act="cstep" data-d="1" data-w="ref" aria-label="Later refused event">›</button>' +
+    '<button type="button" class="toggle" style="height:16px;padding:0 3px;margin-left:4px" data-act="cstep" data-d="-1" data-w="t1" aria-label="Earlier tier 1 event">‹</button><span aria-hidden="true" style="font-size:12px">◆' + (complete ? ' ' + fmtN(t1s) : '') + '</span><button type="button" class="toggle" style="height:16px;padding:0 3px" data-act="cstep" data-d="1" data-w="t1" aria-label="Later tier 1 event">›</button></span></div>';
+  host.innerHTML = '<div class="tl C" id="c-band" style="height:' + (empty ? 32 : 52) + 'px;border-bottom:1px solid var(--n200)"><div class="plotwrap" style="height:' + H + 'px">' + s + '<div class="menu" id="c-tip" style="display:none;pointer-events:none;top:36px;padding:2px 6px;font-size:12px"></div></div>' + ctrl + '</div>';
+  document.documentElement.style.setProperty('--strip-h', (empty ? 32 : 52) + 'px');
+  $('tl').firstChild.style.padding = '2px 16px 0';
+  updateBracket();
+}
+function scrollerOffset() { return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--bar-h')) + (S.tl === 'C' ? parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--strip-h')) : 0) + (S.list === 'A' ? 24 : 0); }
+function visibleRows() {
+  const sc = $('scroller'), r = sc.getBoundingClientRect(), top = r.top + scrollerOffset(), sheetH = S.sheet ? $('sheet').offsetHeight : 0, bottom = r.bottom - sheetH;
+  return [...document.querySelectorAll('#list li[data-t]')].filter(li => { const b = li.getBoundingClientRect(); return b.height && b.bottom > top + 1 && b.top < bottom; });
+}
+function updateBracket() {
+  if (S.tl !== 'C' || !C) return;
+  const br = $('c-plot') && $('c-br'); if (!br) return;
+  const rows = visibleRows(), plot = $('c-plot');
+  if (!rows.length) { br.setAttribute('width', 0); return; }
+  const tNew = Math.max(...rows.map(r => +r.dataset.t)), tOld = Math.min(...rows.map(r => +r.dataset.t0));
+  const x0 = C.X(tOld), x1 = C.X(tNew), w = Math.max(6, x1 - x0), x = clamp(x0, 0, C.W - w);
+  br.setAttribute('x', x.toFixed(1)); br.setAttribute('width', w.toFixed(1));
+  const idx = clamp(Math.floor((tNew - C.a0) / C.size), 0, C.n - 1);
+  plot.setAttribute('aria-valuenow', idx);
+  plot.setAttribute('aria-valuetext', fmtDMHM(tNew) + ' to ' + fmtHM(tOld) + ', rows ' + (M.items.findIndex(it => +rows[0].dataset.t >= it.t0 && +rows[0].dataset.t <= it.t) + 1) + ' to ' + (M.items.findIndex(it => +rows[rows.length - 1].dataset.t >= it.t0 && +rows[rows.length - 1].dataset.t <= it.t) + 1) + ' of ' + fmtN(M.items.length));
+  C.top = tNew;
+}
+function cTimeAt(e, plot) { const r = plot.getBoundingClientRect(), x = clamp((e.clientX - r.left) * TW / r.width, 0, C.W); return C.a0 + x / C.W * (C.b0 - C.a0); }
+function scrollToTime(t) {
+  let idx = M.items.findIndex(it => it.t <= t);
+  if (idx < 0) idx = M.items.length - 1;
+  if (idx < 0) return;
+  if (idx >= S.reveal) { S.reveal = Math.ceil((idx + 1) / 50) * 50; renderList(); syncCurrent(); }
+  const li = [...document.querySelectorAll('#list li[data-t]')].find(l => +l.dataset.t <= t) || [...document.querySelectorAll('#list li[data-t]')].pop();
+  if (li) scrollRowToTop(li);
+}
+function scrollRowToTop(li) {
+  const sc = $('scroller');
+  sc.scrollTop += li.getBoundingClientRect().top - (sc.getBoundingClientRect().top + scrollerOffset());
+}
+function cStep(which, dir) {
+  const pred = which === 'ref' ? x => x.oc === 'refused' : x => x.tier === 1;
+  const T0 = visibleRows().length ? Math.max(...visibleRows().map(r => +r.dataset.t)) : NOW;
+  const pool = M.filtered.filter(pred);
+  let tgt = null;
+  if (dir > 0) tgt = pool.filter(x => x.t > T0).pop() || null;   // nearest newer
+  else tgt = pool.find(x => x.t < T0) || null;                   // nearest older (pool is newest-first)
+  if (!tgt) return false;
+  revealEvent(tgt.id, true);
+  return true;
+}
+function cKeys(e) {
+  const rows = visibleRows(); const T0 = C.top || NOW; let handled = true;
+  switch (e.key) {
+    case 'ArrowLeft': scrollToTime(T0 - C.size); break;
+    case 'ArrowRight': scrollToTime(T0 + C.size); break;
+    case 'PageUp': scrollToTime(T0 - DAY); break;
+    case 'PageDown': scrollToTime(T0 + DAY); break;
+    case 'Home': $('scroller').scrollTop = 0; break;
+    case 'End': scrollToTime(0); break;
+    case ']': cStep('ref', 1); break;
+    case '[': cStep('ref', -1); break;
+    case '}': cStep('t1', 1); break;
+    case '{': cStep('t1', -1); break;
+    case 'Enter': { const f = rows[0] && rows[0].querySelector('.row-main'); if (f) f.focus(); break; }
+    default: handled = false;
+  }
+  if (handled) e.preventDefault();
+}
+
+/* ---- timeline dispatcher ---- */
+function renderTL() {
+  const host = $('tl');
+  document.documentElement.style.setProperty('--strip-h', '0px');
+  A = S.tl === 'A' ? A : null;
+  if (M.forbidden) { host.innerHTML = ''; return; }
+  if (S.tl === 'A') tlA(host); else if (S.tl === 'B') tlB(host); else tlC(host);
+}
+function syncCurrent() {
+  const ids = new Set(); if (S.sheet) ids.add(S.sheet); if (S.tl === 'B' && B && B.ids) B.ids.forEach(i => ids.add(i));
+  document.querySelectorAll('#list li[data-key]').forEach(li => { const m = li.querySelector('.row-main[data-eid]'); const on = m && ids.has(m.dataset.eid); if (on) li.setAttribute('aria-current', 'true'); else li.removeAttribute('aria-current'); });
+}
+
+/* =====================================================================
+   5. SHEET, MENUS, EVENTS, INIT
+   ===================================================================== */
+const BY_ID = new Map(ALL.map(x => [x.id, x]));
+IC.expand = '<path d="M3 6V3h3M13 6V3h-3M3 10v3h3M13 10v3h-3"/>';
+const NOUN = { User: 'Person', UserGroup: 'Group', AppInstance: 'App', Policy: 'Policy', PolicyRule: 'Policy rule', Token: 'Token', NetworkZone: 'Zone', Role: 'Role' };
+const TFACET = { User: 'person', UserGroup: 'group', AppInstance: 'app' };
+const vbtnLive = (...a) => vbtn(...a).replace(' tabindex="-1"', '');
+const oktaLink = what => '<a class="okta" href="#" data-act="okta" rel="noopener noreferrer" aria-label="Open ' + esc(what) + ' in Okta">' + ic('ext', 12) + 'Open in Okta</a>';
+const secOpen = new Set(['what']);
+function renderSheet() {
+  const el = $('sheet'), x = S.sheet && BY_ID.get(S.sheet);
+  if (!x || M.forbidden) { el.hidden = true; $('pad').style.height = '0'; if (!x) S.sheet = null; return; }
+  const was = el.dataset.eid, keepScroll = was === x.id ? el.querySelector('.sbody').scrollTop : 0;
+  el.hidden = false; el.classList.toggle('big', S.sheetBig); el.dataset.eid = x.id;
+  const ref = x.oc === 'refused', e = x.e, c = e.client || {}, dbg = x.dbg;
+  const row = (k, v) => '<dt>' + k + '</dt><dd>' + v + '</dd>';
+  let h = '<header><div class="hd"><div class="s">' + (ref ? '<span class="badge ref">Refused</span>' : x.tier === 1 ? '<span class="badge">Notable</span>' : '') + esc(x.text) + '</div><div class="tm">' + esc(fmtFull(x.t)) + '</div></div>' +
+    '<button type="button" class="iconbtn" data-act="sheetexpand" aria-label="Expand" aria-pressed="' + S.sheetBig + '">' + ic('expand') + '</button><button type="button" class="iconbtn" data-act="sheetclose" aria-label="Close">' + ic('close') + '</button></header><div class="sbody">';
+  if (x.oc !== 'absent') h += '<h4>Outcome</h4><dl>' + row('Result', (ref ? 'Refused' : x.oc === 'landed' ? 'Succeeded' : esc(titleCase(x.res))) + (e.outcome.reason ? ' · ' + esc(e.outcome.reason) : '') + ' <span class="mono">' + esc(x.res) + '</span>') + '</dl>';
+  const ev = x.cls === 'automation' ? (x.chip === 'API token' ? 'Called with API token <span class="mono">' + esc(shortId(e.transaction.detail.requestApiTokenId)) + '</span>' : 'Client product: Azuqua (Workflows)') : x.cls === 'rule' ? 'Group rule <span class="mono">' + esc(x.rule) + '</span>' : x.cls === 'unbound' ? 'Client product: Unbound' : '';
+  h += '<h4>Actor</h4><dl>' + row('Name', vbtnLive('actor', x.actorId, x.actorName, x.actorName) + ' <span class="noun">' + esc(x.chip) + '</span>') + (x.actorLogin && x.cls !== 'okta' ? row('Login', esc(x.actorLogin)) : '') + (ev ? row('Evidence', ev) : '') + '</dl><div class="acts">' + oktaLink(x.actorName) + '</div>';
+  h += '<h4>Targets</h4>' + (x.targets.length ? x.targets.map(t => {
+    const f = TFACET[t.type], noun = NOUN[t.type];
+    return '<div class="tgt"><span class="noun">' + esc(noun || t.type) + '</span>' + (t.name ? (f ? vbtnLive(f, t.id, t.name, t.name) : esc(t.name)) : '<span class="nl">Not logged</span>') + (noun ? '' : '<span class="mono">' + esc(t.type) + '</span>') + oktaLink(t.name || t.id) + '</div>';
+  }).join('') : '<div class="nl">Not logged</div>');
+  if (!x.job) {
+    const ua = c.userAgent;
+    h += '<h4>Source</h4><dl>' + row('From', x.ip ? vbtnLive('ip', x.ip, x.ip, x.ip) + (x.city ? ' · ' + esc(x.city + (x.country ? ', ' + x.country : '')) : x.country ? ' · ' + esc(x.country) : '') : '<span class="nl">Not logged</span>') +
+      row('Device', ua && ua.browser ? esc(titleCase(ua.browser) + (ua.os && ua.os !== 'Unknown' ? ' on ' + ua.os : '')) : '<span class="nl">Not logged</span>') +
+      (e.securityContext && e.securityContext.isp ? row('Network', esc(e.securityContext.isp) + (e.securityContext.asOrg ? ' · ' + esc(e.securityContext.asOrg) : '') + (e.securityContext.isProxy ? ' · Proxy' : '')) : '') +
+      (x.country ? row('Country', vbtnLive('country', x.country, x.country, x.country)) : '') + '</dl>';
+  }
+  const vd = [['Risk', dbg.risk], ['Behaviors', dbg.behaviors], ['Threat suspected', dbg.threatSuspected], ['Factor', dbg.factor]].filter(v => v[1]);
+  if (vd.length) h += '<h4>Okta\'s verdicts</h4><dl>' + vd.map(v => row(v[0], esc(v[1]))).join('') + '</dl>';
+  h += '<details data-sec="req"' + (secOpen.has('req') ? ' open' : '') + '><summary>Request and session</summary><dl>' +
+    row('Request', '<span class="cid"><span class="mono">' + esc(x.tx) + '</span><button type="button" data-act="copy" data-v="' + esc(x.tx) + '">Copy</button></span>') +
+    (x.sess ? row('Session', '<span class="cid"><span class="mono">' + esc(x.sess) + '</span><button type="button" data-act="copy" data-v="' + esc(x.sess) + '">Copy</button></span>') : '') + '</dl>' +
+    '<button type="button" class="pv" data-act="pivot" data-p="req">This request\'s events</button>' + (x.sess ? '<button type="button" class="pv" data-act="pivot" data-p="sess">This session\'s events</button>' : '') + (x.ip ? '<button type="button" class="pv" data-act="pivot" data-p="ip">This IP\'s events</button>' : '') +
+    '<span class="nl" style="font-size:12px">≤ 3 requests</span></details>';
+  h += '<details data-sec="raw"' + (secOpen.has('raw') ? ' open' : '') + '><summary>Raw</summary><dl>' + row('Event type', '<span class="mono">' + esc(x.type) + '</span>' + (x.mapped ? '' : ' <span class="nl">no plain-language template</span>')) + row('Severity', esc(e.severity)) +
+    (dbg.changedAttributes ? row('Changed', esc(dbg.changedAttributes) + ' (values not logged)') : '') + '</dl><button type="button" class="btn" data-act="copyjson">Copy JSON</button></details></div>';
+  el.innerHTML = h;
+  el.querySelector('.sbody').scrollTop = keepScroll;
+  const sh = el.offsetHeight; $('pad').style.height = sh + 'px';
+}
+function openEvent(id, focus, fromStep) {
+  if (!BY_ID.has(id)) return;
+  S.sheet = id; renderSheet(); syncCurrent();
+  const b = [...document.querySelectorAll('#list .row-main[data-eid="' + id + '"]')];
+  const m = b.find(n => n.closest('li').classList.contains('member')) || b[0];
+  if (m) { const li = m.closest('li[data-key]'); S.cursor = li.dataset.key; setTabs(li); if (focus) m.focus({ preventScroll: true }); ensureVisible(li); }
+  updateBracket();
+}
+function ensureVisible(li) {
+  const sc = $('scroller'), r = sc.getBoundingClientRect(), b = li.getBoundingClientRect(), sheetH = S.sheet ? $('sheet').offsetHeight : 0, off = scrollerOffset();
+  if (b.bottom > r.bottom - sheetH - 4) sc.scrollTop += b.bottom - (r.bottom - sheetH) + 8;
+  else if (b.top < r.top + off) sc.scrollTop -= (r.top + off) - b.top + 4;
+}
+function closeSheet() {
+  const key = S.cursor; S.sheet = null; renderSheet(); syncCurrent();
+  const li = [...document.querySelectorAll('#list li[data-key]')].find(l => l.dataset.key === key), b = li && li.querySelector('.row-main');
+  if (b) b.focus({ preventScroll: true });
+}
+function stepSheet(dir) {
+  const rows = [...document.querySelectorAll('#list .row-main[data-eid]')];
+  if (!rows.length) return;
+  let i = rows.findIndex(r => r.dataset.eid === S.sheet && (document.activeElement === r || true) && r.closest('li').dataset.key === S.cursor);
+  if (i < 0) i = rows.findIndex(r => r.dataset.eid === S.sheet);
+  const n = clamp(i + dir, 0, rows.length - 1);
+  openEvent(rows[n].dataset.eid, true);
+  const li = rows[n].closest('li[data-key]'); S.cursor = li.dataset.key; setTabs(li);
+}
+function revealEvent(id, open) {
+  const idx = M.items.findIndex(it => itemEvents(it).some(x => x.id === id));
+  if (idx < 0) return;
+  const it = M.items[idx];
+  if (idx >= S.reveal) S.reveal = Math.ceil((idx + 1) / 50) * 50;
+  if (it.kind !== 'ev') {
+    S.expanded.add(it.id);
+    const pos = sortMembers(it.members).findIndex(x => x.id === id), cur = S.foldReveal.get(it.id) || 10;
+    if (pos >= cur) S.foldReveal.set(it.id, Math.ceil((pos + 1) / 10) * 10);
+  }
+  renderList(); syncCurrent();
+  const bs = [...document.querySelectorAll('#list .row-main[data-eid="' + id + '"]')], b = bs.find(n => n.closest('li').classList.contains('member')) || bs[0];
+  if (!b) return;
+  scrollRowToTop(b.closest('li[data-key]'));
+  if (open !== false) openEvent(id, true); else b.focus({ preventScroll: true });
+  updateBracket();
+}
+
+/* ---- menus ---- */
+let menuState = null;
+function closeMenu(refocus) {
+  const host = $('menuhost'); host.innerHTML = '';
+  if (menuState && refocus && menuState.anchor && document.contains(menuState.anchor)) menuState.anchor.focus();
+  menuState = null;
+}
+function showMenu(anchor, html, extra) {
+  closeMenu();
+  const host = $('menuhost'), m = document.createElement('div');
+  m.className = 'menu'; m.setAttribute('role', 'menu'); m.innerHTML = html; host.appendChild(m);
+  const fr = $('frame').getBoundingClientRect(), r = anchor.getBoundingClientRect();
+  m.style.left = clamp(r.left - fr.left, 4, fr.width - m.offsetWidth - 8) + 'px';
+  let top = r.bottom - fr.top + 2; if (top + m.offsetHeight > fr.height - 4) top = r.top - fr.top - m.offsetHeight - 2;
+  m.style.top = Math.max(4, top) + 'px';
+  menuState = Object.assign({ anchor }, extra);
+  const f = m.querySelector('button'); if (f) f.focus();
+}
+function valueMenu(anchor) {
+  const d = anchor.dataset;
+  showMenu(anchor, '<button type="button" role="menuitem" data-act="mact" data-m="only">Only this</button><button type="button" role="menuitem" data-act="mact" data-m="exclude">Exclude</button><button type="button" role="menuitem" data-act="mact" data-m="copy">Copy</button>', { f: d.f, id: d.id, name: d.name });
+}
+function mact(m) {
+  const st = menuState; if (!st) return;
+  if (st.f) {
+    if (m === 'copy') { copyText(st.name); closeMenu(true); return; }
+    const f = S.f[st.f];
+    if (m === 'only') { f.in = [st.id]; f.ex = f.ex.filter(v => v !== st.id); } else { f.ex = f.ex.includes(st.id) ? f.ex : f.ex.concat(st.id); f.in = f.in.filter(v => v !== st.id); }
+    S.reveal = 50; closeMenu(false); refresh(); return;
+  }
+}
+function copyText(t) {
+  try { if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(t).catch(() => fallbackCopy(t)); return; } } catch (e) { /* fall through */ }
+  fallbackCopy(t);
+}
+function fallbackCopy(t) { try { const a = document.createElement('textarea'); a.value = t; a.style.position = 'fixed'; a.style.opacity = '0'; document.body.appendChild(a); a.select(); document.execCommand('copy'); a.remove(); } catch (e) { /* ignore */ } }
+
+/* ---- refresh and focus ---- */
+function layoutVars() { document.documentElement.style.setProperty('--bar-h', $('bar').offsetHeight + 'px'); }
+function captureFocus() {
+  const el = document.activeElement;
+  if (!el || el === document.body || !el.closest) return null;
+  const li = el.closest('#list li[data-key]');
+  if (li) return { sel: '#list li[data-key="' + CSS.escape(li.dataset.key) + '"] ' + (el.classList.contains('row-main') ? '.row-main' : el.dataset.act ? '[data-act="' + el.dataset.act + '"]' : '*') };
+  if (el.id && /-plot$/.test(el.id)) return { sel: '#' + el.id };
+  const a = el.dataset && el.dataset.act;
+  if (a && $('panel').contains(el)) return { sel: '#panel [data-act="' + a + '"][data-k="' + el.dataset.k + '"]' + (el.dataset.v ? '[data-v="' + CSS.escape(el.dataset.v) + '"]' : '') };
+  if (a && $('pills').contains(el)) return { sel: '#pills [data-act="' + a + '"]' + (el.dataset.vid ? '[data-vid="' + CSS.escape(el.dataset.vid) + '"]' : '') };
+  if (a && $('tl').contains(el)) return { sel: '#tl [data-act="' + a + '"]' + (el.dataset.k ? '[data-k="' + el.dataset.k + '"]' : '') + (el.dataset.lane ? '[data-lane="' + el.dataset.lane + '"]' : '') + (el.dataset.m ? '[data-m="' + el.dataset.m + '"]' : '') + (el.dataset.d ? '[data-d="' + el.dataset.d + '"]' : '') + (el.dataset.w ? '[data-w="' + el.dataset.w + '"]' : '') };
+  if (a && $('list').contains(el)) return { sel: '#list [data-act="' + a + '"]' + (el.dataset.m ? '[data-m="' + el.dataset.m + '"]' : '') };
+  return null;
+}
+function refresh() {
+  const fc = captureFocus(), top = $('scroller').scrollTop;
+  compute(); renderBar(); renderChips(); renderStatus(); renderPanel(); renderTL(); renderList(); renderSheet(); layoutVars(); syncCurrent(); persist();
+  $('scroller').scrollTop = top;
+  if (fc) { try { const t = document.querySelector(fc.sel); if (t && t !== document.activeElement) t.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
+  updateBracket();
+}
+let loadTimers = [];
+function startLoad() {
+  loadTimers.forEach(clearTimeout); loadTimers = [];
+  S.loading = { stage: 0 }; S.zoom = []; S.f.win = null; S.reveal = 50; S.sheet = null; S.bsel = null; S.expanded = new Set(); S.foldReveal = new Map(); S.cursor = null;
+  document.body.dataset.state = 'loading';
+  refresh();
+  loadTimers.push(setTimeout(() => { S.loading = { stage: 1 }; refresh(); }, 200));
+  loadTimers.push(setTimeout(() => { S.loading = { stage: 2 }; refresh(); }, 400));
+  loadTimers.push(setTimeout(() => { S.loading = null; document.body.dataset.state = 'ready'; refresh(); }, 600));
+}
+
+/* ---- mockup bar ---- */
+function renderMockbar() {
+  const seg = (id, key, vals) => { $(id).innerHTML = vals.map(v => '<button type="button" data-mb="' + key + '" data-v="' + v + '" aria-pressed="' + (S[key] === v) + '">' + v + '</button>').join(''); };
+  seg('mb-tl', 'tl', ['A', 'B', 'C']); seg('mb-list', 'list', ['A', 'B', 'C']);
+  $('mb-range').innerHTML = Object.keys(RANGE_MS).map(v => '<button type="button" data-mb="range" data-v="' + v + '" aria-pressed="' + (S.range === v) + '">' + v + '</button>').join('');
+  const sel = $('mb-scn'); if (!sel.options.length) sel.innerHTML = Object.keys(SCENARIOS).map(k => '<option value="' + k + '">' + esc(SCENARIOS[k]) + '</option>').join('');
+  sel.value = S.scn;
+}
+function setMock(key, v) {
+  if (key === 'tl') { S.tl = v; S.acur = null; S.bsel = null; closeMenu(); renderMockbar(); refresh(); setTimeout(() => { layoutVars(); updateBracket(); }, 0); }
+  else if (key === 'list') { S.list = v; S.reveal = 50; S.cursor = null; S.expanded = new Set(); S.sheet = null; renderMockbar(); refresh(); }
+  else if (key === 'range') { if (S.range === v) return; S.range = v; renderMockbar(); startLoad(); }
+}
+
+/* ---- click delegation ---- */
+document.addEventListener('click', e => {
+  const t = e.target.closest ? e.target.closest('[data-act]') : null;
+  if (menuState && !(e.target.closest && e.target.closest('.menu')) && !(t && (t.dataset.act === 'menu' || t.dataset.act === 'viewmenu' || t.dataset.act === 'kindmore'))) closeMenu(false);
+  const mb = e.target.closest && e.target.closest('[data-mb]');
+  if (mb) { setMock(mb.dataset.mb, mb.dataset.v); return; }
+  if (!t) return;
+  const d = t.dataset;
+  switch (d.act) {
+    case 'open': S.cursor = t.closest('li[data-key]') ? t.closest('li[data-key]').dataset.key : S.cursor; openEvent(d.eid, false); break;
+    case 'toggle': { const id = d.fid; S.expanded.has(id) ? S.expanded.delete(id) : S.expanded.add(id); const fc = captureFocus(); renderList(); syncCurrent(); if (fc) { const n = document.querySelector(fc.sel); if (n) n.focus({ preventScroll: true }); } updateBracket(); break; }
+    case 'foldmore': S.foldReveal.set(d.fid, (S.foldReveal.get(d.fid) || 10) + 10); renderList(); syncCurrent(); break;
+    case 'reveal': S.reveal += 50; renderList(); syncCurrent(); updateBracket(); break;
+    case 'readmore': S.readAll = true; startLoad(); break;
+    case 'menu': valueMenu(t); break;
+    case 'mact': mact(d.m); break;
+    case 'view': {
+      const b = BUILTIN.find(v => v.id === d.vid), sv = S.views.find(v => v.id === d.vid), v = b || sv;
+      if (!v) break;
+      const on = fkey(v.f) === fkey(S.f) && (!sv || sv.range === S.range);
+      applyFilters(on ? emptyF() : v.f, on ? null : sv && sv.range);
+      break;
+    }
+    case 'viewmenu': {
+      const v = S.views.find(x => x.id === d.vid); if (!v) break;
+      showMenu(t, '<div class="info">Stores: <span class="mono">' + esc(viewStores(v)) + '</span></div><hr><button type="button" role="menuitem" data-act="rmview" data-vid="' + esc(v.id) + '">Remove</button>', { view: v.id });
+      break;
+    }
+    case 'rmview': S.views = S.views.filter(v => v.id !== d.vid); closeMenu(false); refresh(); break;
+    case 'saveview': S.views.push({ id: 'v' + Date.now().toString(36) + S.views.length, f: normF(JSON.parse(JSON.stringify(storableFull(S.f)))), range: S.range }); refresh(); break;
+    case 'rmchip': {
+      const c = renderChips.list[+d.i]; if (!c) break;
+      const r = c.rm;
+      if (r.special === 'win') clearWin(); else if (r.special) S.f[r.special] = null; else S.f[r.k][r.side] = S.f[r.k][r.side].filter(v => v !== r.id);
+      S.reveal = 50; refresh(); break;
+    }
+    case 'clear': S.f = emptyF(); S.zoom = []; $('q').value = ''; S.reveal = 50; refresh(); break;
+    case 'facetopen': S.facetOpen.has(d.k) ? S.facetOpen.delete(d.k) : S.facetOpen.add(d.k); renderPanel(); break;
+    case 'facetall': S.facetAll.has(d.k) ? S.facetAll.delete(d.k) : S.facetAll.add(d.k); renderPanel(); break;
+    case 'facetval': case 'facetex': {
+      const f = S.f[d.k], ex = d.act === 'facetex' || e.altKey, v = d.v;
+      if (ex) { f.ex = f.ex.includes(v) ? f.ex.filter(i => i !== v) : f.ex.concat(v); f.in = f.in.filter(i => i !== v); }
+      else { f.in = f.in.includes(v) ? f.in.filter(i => i !== v) : f.in.concat(v); f.ex = f.ex.filter(i => i !== v); }
+      S.reveal = 50; refresh(); break;
+    }
+    case 'cmode': S.cmode = d.m; S.expanded = new Set(); renderList(); persist(); break;
+    case 'bmode': S.bmode = d.m; S.f.kind = { in: [], ex: [] }; S.f.cls = { in: [], ex: [] }; S.bsel = null; refresh(); break;
+    case 'kindtog': { const l = S.f.kind.in; S.f.kind.in = l.includes(d.k) ? l.filter(k => k !== d.k) : l.concat(d.k); S.reveal = 50; refresh(); break; }
+    case 'kindmore': {
+      const kc = kindCounts('kind').slice(S.tl === 'C' ? 2 : 3);
+      showMenu(t, kc.map(([k, n]) => '<button type="button" role="menuitem" data-act="kindtog" data-k="' + k + '">' + esc(KL[k]) + (M.rw.complete ? ' ' + fmtN(n) : '') + '</button>').join(''), {});
+      break;
+    }
+    case 'legend': { const o = S.f.outcome.in; S.f.outcome.in = o.includes('refused') ? [] : ['refused']; S.f.outcome.ex = []; S.reveal = 50; refresh(); break; }
+    case 'zoomin': aZoomIn(A ? A.cur : 0); break;
+    case 'zoomout': aZoomOut(); break;
+    case 'solo': {
+      const facet = S.bmode === 'kind' ? 'kind' : 'cls', l = B.lanes.find(l => l.key === d.lane); if (!l) break;
+      S.f[facet].in = l.solo ? [] : l.keys.slice(); S.f[facet].ex = []; S.bsel = null; S.reveal = 50; refresh(); break;
+    }
+    case 'bnarrow': { if (B && B.sel && B.sel.idx != null) { const st = B.lanes[B.sel.lane].stops[B.sel.idx]; setWin(st.a, st.b); } break; }
+    case 'bmore': S.bshow = (S.bshow || 5) + 8; bSelectShow(false); break;
+    case 'cstep': cStep(d.w, +d.d); break;
+    case 'sheetclose': closeSheet(); break;
+    case 'sheetexpand': S.sheetBig = !S.sheetBig; renderSheet(); break;
+    case 'pivot': { const x = BY_ID.get(S.sheet); if (!x) break; if (d.p === 'req') S.f.req = x.tx; else if (d.p === 'sess') S.f.sess = x.sess; else S.f.ip = { in: [x.ip], ex: [] }; S.reveal = 50; refresh(); break; }
+    case 'copy': copyText(d.v); t.textContent = 'Copied'; setTimeout(() => { if (t.isConnected) t.textContent = 'Copy'; }, 1200); break;
+    case 'copyjson': { const x = BY_ID.get(S.sheet); if (x) copyText(JSON.stringify(x.e, null, 2)); t.textContent = 'Copied'; setTimeout(() => { if (t.isConnected) t.textContent = 'Copy JSON'; }, 1200); break; }
+    case 'okta': e.preventDefault(); break;
+    default: break;
+  }
+});
+document.addEventListener('toggle', e => { const d = e.target; if (d.tagName === 'DETAILS' && d.dataset.sec) { d.open ? secOpen.add(d.dataset.sec) : secOpen.delete(d.dataset.sec); } }, true);
+
+/* ---- pointer: timelines ---- */
+const tlHost = () => $('tl');
+let drag = null, lastPress = null;
+document.addEventListener('pointerdown', e => {
+  const p = e.target.closest && e.target.closest('#a-plot, #b-plot, #c-plot');
+  if (!p) return;
+  if (e.button !== 0) return;
+  if (p.id === 'a-plot' && A) {
+    const i = aIndexAt(e, p), r = p.getBoundingClientRect(), y = (e.clientY - r.top) * (p.viewBox.baseVal.height) / r.height;
+    if (y < A.GY - 0 && A.bk[i].t1) { const ev = A.bk[i].t1ev.slice().sort((a, b) => b.t - a.t)[0]; revealEvent(ev.id, true); return; }
+    drag = { id: 'a', i0: i, x0: e.clientX, moved: false, i }; p.setPointerCapture(e.pointerId); p.focus({ preventScroll: true });
+  } else if (p.id === 'b-plot' && B) {
+    drag = { id: 'b' }; p.setPointerCapture(e.pointerId); p.focus({ preventScroll: true }); const s = bPick(e, p); if (s) bSet(s);
+  } else if (p.id === 'c-plot' && C) {
+    drag = { id: 'c' }; p.setPointerCapture(e.pointerId); p.focus({ preventScroll: true }); scrollToTime(cTimeAt(e, p));
+  }
+});
+document.addEventListener('pointermove', e => {
+  const p = e.target.closest && e.target.closest('#a-plot, #b-plot, #c-plot');
+  if (drag) {
+    const pl = $(drag.id + '-plot'); if (!pl) { drag = null; return; }
+    if (drag.id === 'a') { const i = aIndexAt(e, pl); drag.i = i; if (Math.abs(e.clientX - drag.x0) > 4) drag.moved = true; if (drag.moved) aShow(drag.i0, i, true); }
+    else if (drag.id === 'b') { const s = bPick(e, pl); if (s) bSet(s); }
+    else if (drag.id === 'c') scrollToTime(cTimeAt(e, pl));
+    return;
+  }
+  if (!p) return;
+  if (p.id === 'a-plot' && A) { const i = aIndexAt(e, p); aShow(i, i, true); }
+  else if (p.id === 'b-plot' && B) { const s = bPick(e, p), ro = $('b-ro'); if (ro) ro.textContent = s && s.idx != null ? bStopText(B.lanes[s.lane], B.lanes[s.lane].stops[s.idx]) : ''; }
+  else if (p.id === 'c-plot' && C) { const t = cTimeAt(e, p), k = C.bk[clamp(Math.floor((t - C.a0) / C.size), 0, C.n - 1)], tip = $('c-tip'), r = p.getBoundingClientRect(); tip.textContent = fmtDMHM(k.a) + ' · ' + (k.n ? fmtN(k.n) : 'None') + (k.ref ? ' · ' + fmtN(k.ref) + ' refused' : ''); tip.style.display = 'block'; tip.style.left = clamp((e.clientX - r.left), 0, 280) + 'px'; }
+});
+document.addEventListener('pointerup', e => {
+  if (!drag) return;
+  const d = drag; drag = null;
+  if (d.id === 'a' && A) {
+    if (d.moved) { const lo = Math.min(d.i0, d.i), hi = Math.max(d.i0, d.i); setWin(Math.max(A.bk[lo].a, A.dom.a), Math.min(A.bk[hi].b, NOW)); }
+    else { const now = Date.now(), dbl = lastPress && lastPress.i === d.i0 && now - lastPress.t < 400; lastPress = { i: d.i0, t: now }; if (!dbl) aCommit(d.i0, d.i0); }
+  }
+});
+document.addEventListener('pointerout', e => {
+  const p = e.target.closest && e.target.closest('#a-plot, #c-plot');
+  if (!p || drag) return;
+  if (p.contains(e.relatedTarget)) return;
+  if (p.id === 'a-plot') aShow(A.cur, A.cur, document.activeElement === p); else { const tip = $('c-tip'); if (tip) tip.style.display = 'none'; }
+});
+document.addEventListener('dblclick', e => { const p = e.target.closest && e.target.closest('#a-plot'); if (p && A) { lastPress = null; aZoomIn(aIndexAt(e, p)); } });
+document.addEventListener('focusin', e => {
+  const li = e.target.closest && e.target.closest('#list li[data-key]');
+  if (li && li.dataset.key !== S.cursor) { S.cursor = li.dataset.key; setTabs(li); }
+  if (e.target.id === 'a-plot' && A) aShow(A.cur, A.anchor == null ? A.cur : A.anchor, true);
+});
+document.addEventListener('focusout', e => { if (e.target.id === 'a-plot' && A && !drag) aShow(A.cur, A.cur, false); });
+
+/* ---- keyboard ---- */
+function inField(t) { return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT'); }
+document.addEventListener('keydown', e => {
+  const t = e.target;
+  if (menuState) {
+    const items = [...document.querySelectorAll('#menuhost [role="menuitem"]')], i = items.indexOf(document.activeElement);
+    if (e.key === 'Escape') { e.preventDefault(); closeMenu(true); return; }
+    if (e.key === 'ArrowDown') { e.preventDefault(); (items[(i + 1) % items.length] || items[0]).focus(); return; }
+    if (e.key === 'ArrowUp') { e.preventDefault(); (items[(i - 1 + items.length) % items.length] || items[0]).focus(); return; }
+    if (e.key === 'Tab') { closeMenu(false); return; }
+  }
+  if (t.id === 'a-plot' && A) { aKeys(e); if (e.defaultPrevented) e.stopPropagation(); return; }
+  if (t.id === 'b-plot' && B) { bKeys(e); return; }
+  if (t.id === 'c-plot' && C) { cKeys(e); return; }
+  if (e.key === 'Escape') {
+    if (S.sheet) { e.preventDefault(); closeSheet(); return; }
+    if (S.f.q) { $('q').value = ''; S.f.q = ''; S.reveal = 50; refresh(); return; }
+    return;
+  }
+  const inList = t.closest && t.closest('#list');
+  if (inList && t.classList.contains('row-main') && !e.altKey && !e.ctrlKey && !e.metaKey) {
+    const rows = [...document.querySelectorAll('#list li[data-key]')], li = t.closest('li[data-key]'), i = rows.indexOf(li);
+    let n = null;
+    if (e.key === 'ArrowDown' || e.key === 'j') n = rows[Math.min(rows.length - 1, i + 1)];
+    else if (e.key === 'ArrowUp' || e.key === 'k') n = rows[Math.max(0, i - 1)];
+    else if (e.key === 'Home') n = rows[0];
+    else if (e.key === 'End') n = rows[rows.length - 1];
+    else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      const ch = li.querySelector('.chev'), open = ch && ch.getAttribute('aria-expanded') === 'true';
+      if (ch && ((e.key === 'ArrowRight' && !open) || (e.key === 'ArrowLeft' && open))) { e.preventDefault(); ch.click(); }
+      return;
+    }
+    if (n) {
+      e.preventDefault(); e.stopPropagation(); S.cursor = n.dataset.key; setTabs(n);
+      const b = n.querySelector('.row-main'); b.focus({ preventScroll: true }); ensureVisible(n);
+      if (S.sheet && b.dataset.eid) openEvent(b.dataset.eid, true);
+      return;
+    }
+  }
+  if (S.sheet && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && !inField(t) && !(t.closest && t.closest('summary')) && !inList) { e.preventDefault(); stepSheet(e.key === 'ArrowDown' ? 1 : -1); return; }
+  if (e.key === '/' && !inField(t)) { e.preventDefault(); $('q').focus(); }
+});
+
+/* ---- init ---- */
+function init() {
+  const rs = $('range'); rs.innerHTML = Object.keys(RANGE_MS).map(k => '<option value="' + k + '">' + RANGE_LABEL[k] + '</option>').join('');
+  rs.addEventListener('change', () => { S.range = rs.value; renderMockbar(); startLoad(); });
+  $('mb-scn').addEventListener('change', e => { S.scn = e.target.value; S.readAll = false; S.sheet = null; renderMockbar(); startLoad(); });
+  $('mb-reset').addEventListener('click', () => { store.clear(); try { location.reload(); } catch (err) { /* ignore */ } });
+  $('ftoggle').addEventListener('click', () => { S.panel = !S.panel; renderBar(); renderPanel(); layoutVars(); });
+  let qt = null;
+  $('q').addEventListener('input', e => { clearTimeout(qt); qt = setTimeout(() => { S.f.q = e.target.value; S.reveal = 50; refresh(); }, 200); });
+  $('scroller').addEventListener('scroll', () => { if (S.tl !== 'C') return; if (init.raf) return; init.raf = requestAnimationFrame(() => { init.raf = 0; updateBracket(); }); });
+  window.addEventListener('resize', () => { layoutVars(); updateBracket(); });
+  renderMockbar();
+  document.documentElement.dataset.events = EVENTS.length;
+  document.body.dataset.state = 'ready';
+  refresh();
+}
+init();
+})();
+</script>
+</body>
+</html>

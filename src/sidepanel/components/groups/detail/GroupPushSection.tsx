@@ -32,10 +32,7 @@ interface GroupPushSectionProps {
  * Okta's assignment priority where present.
  */
 const GroupPushSection: React.FC<GroupPushSectionProps> = ({ mappings }) => (
-  <DetailSection
-    title="App push"
-    description="Applications this group's membership is pushed out to."
-  >
+  <DetailSection title="App push">
     {mappings === undefined ? (
       <p className="text-sm text-neutral-500">
         Push mappings were not loaded for this group — reload the groups list to check.

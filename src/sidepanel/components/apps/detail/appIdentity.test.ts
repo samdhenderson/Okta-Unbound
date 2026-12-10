@@ -1,7 +1,7 @@
 /**
  * Unit tests for the app header's identity descriptor: which facts appear,
  * that an unread count is omitted rather than shown as zero, and how the
- * certificate fact reads in each state.
+ * certificate notice reads in each state.
  */
 import { describe, it, expect } from 'vitest';
 import type { OktaAppListItem } from '../../../../shared/schemas/okta';
@@ -26,60 +26,70 @@ describe('appIdentity', () => {
     expect(descriptor.link).toEqual({ type: 'app', id: '0oaFAKEacmecrm', name: 'acme_crm' });
   });
 
-  it('states status, sign-on mode and id on the first row', () => {
-    expect(appIdentity(APP).rows[0]).toEqual([
-      { kind: 'status', label: 'Status', variant: 'success', text: 'Active' },
-      { kind: 'text', label: 'Sign-on', text: 'SAML 2.0' },
-      { kind: 'id', value: '0oaFAKEacmecrm', copyLabel: 'Copy app id' },
-    ]);
+  it('leads with status and sign-on mode, and hands the id to the address bar', () => {
+    const descriptor = appIdentity(APP);
+    expect(descriptor.summary.lead).toEqual({
+      mark: { tone: 'success', text: 'Active' },
+      traits: ['SAML 2.0'],
+    });
+    expect(descriptor.id).toBe('0oaFAKEacmecrm');
   });
 
   it('omits status and sign-on when Okta did not report them', () => {
-    expect(appIdentity({ id: '0oaFAKE2' } as OktaAppListItem).rows[0]).toEqual([
-      { kind: 'id', value: '0oaFAKE2', copyLabel: 'Copy app id' },
-    ]);
+    const descriptor = appIdentity({ id: '0oaFAKE2' } as OktaAppListItem);
+    expect(descriptor.summary.lead).toEqual({ mark: undefined, traits: [] });
+    expect(descriptor.id).toBe('0oaFAKE2');
   });
 
   it('omits unread counts rather than drawing a zero', () => {
-    const descriptor = appIdentity(APP, {});
-    expect(descriptor.rows[1]).toEqual([]);
-    expect(descriptor.rows[2]).toEqual([]);
+    const { summary } = appIdentity(APP, {});
+    expect(summary.counts).toEqual([]);
+    expect(summary.notice).toBeUndefined();
   });
 
   it('draws a counted zero as zero', () => {
-    const [groups, individual] = appIdentity(APP, { groupCount: 0, individualCount: 0 }).rows[1];
-    expect(groups).toMatchObject({ kind: 'metric', value: '0', label: 'groups' });
-    expect(individual).toMatchObject({
-      kind: 'metric',
-      value: '0',
-      label: 'individual assignments',
-    });
-  });
-
-  it('agrees the count labels in number', () => {
-    const [groups, individual] = appIdentity(APP, { groupCount: 1, individualCount: 1 }).rows[1];
-    expect(groups).toMatchObject({ value: '1', label: 'group' });
-    expect(individual).toMatchObject({ value: '1', label: 'individual assignment' });
-  });
-
-  it('reads a certificate Okta gave no date for as not reported', () => {
-    expect(appIdentity(APP, { certificate: { kind: 'not-reported' } }).rows[2]).toEqual([
-      { kind: 'text', label: 'Certificate', text: 'Expiry not reported' },
+    expect(appIdentity(APP, { groupCount: 0, individualCount: 0 }).summary.counts).toEqual([
+      { value: '0', label: 'assigned groups' },
+      { value: '0', label: 'individual assignments' },
     ]);
   });
 
+  it('agrees the count labels in number', () => {
+    expect(appIdentity(APP, { groupCount: 1, individualCount: 1 }).summary.counts).toEqual([
+      { value: '1', label: 'assigned group' },
+      { value: '1', label: 'individual assignment' },
+    ]);
+  });
+
+  it('reads a certificate Okta gave no date for as not reported', () => {
+    expect(appIdentity(APP, { certificate: { kind: 'not-reported' } }).summary.notice).toEqual({
+      tone: 'neutral',
+      text: 'Signing certificate expiry not reported by Okta',
+    });
+  });
+
   it.each([
-    ['ok', 200, 'neutral', `Expires ${formatDateShort(EXPIRES)}`],
-    ['warning', 12, 'warning', `Expires in 12 days, ${formatDateShort(EXPIRES)}`],
-    ['warning', 1, 'warning', `Expires in 1 day, ${formatDateShort(EXPIRES)}`],
-    ['warning', 0, 'warning', `Expires within a day, ${formatDateShort(EXPIRES)}`],
-    ['danger', -4, 'danger', `Expired ${formatDateShort(EXPIRES)}`],
-  ] as const)('reads a %s certificate with %d days left', (severity, daysLeft, variant, text) => {
+    ['ok', 200, 'neutral', `Signing certificate expires ${formatDateShort(EXPIRES)}`],
+    [
+      'warning',
+      12,
+      'warning',
+      `Signing certificate expires in 12 days, ${formatDateShort(EXPIRES)}`,
+    ],
+    ['warning', 1, 'warning', `Signing certificate expires in 1 day, ${formatDateShort(EXPIRES)}`],
+    [
+      'warning',
+      0,
+      'warning',
+      `Signing certificate expires within a day, ${formatDateShort(EXPIRES)}`,
+    ],
+    ['danger', -4, 'danger', `Signing certificate expired ${formatDateShort(EXPIRES)}`],
+  ] as const)('reads a %s certificate with %d days left', (severity, daysLeft, tone, text) => {
     expect(
       appIdentity(APP, {
         certificate: { kind: 'expires', expiresAt: EXPIRES, daysLeft, severity },
-      }).rows[2],
-    ).toEqual([{ kind: 'status', label: 'Certificate', variant, text }]);
+      }).summary.notice,
+    ).toEqual({ tone, text });
   });
 });
 

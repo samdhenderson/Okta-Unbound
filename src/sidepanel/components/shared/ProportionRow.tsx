@@ -17,8 +17,11 @@ import React from 'react';
 const MIN_FILL_PCT = 1.5;
 
 export interface ProportionRowProps {
-  /** Share of the whole, 0 to 100. The fill is never drawn narrower than 1.5%. */
-  pct: number;
+  /**
+   * Share of the whole, 0 to 100. The fill is never drawn narrower than 1.5%. `null` draws no
+   * fill: the share is not known yet, and an unknown share is not a small one.
+   */
+  pct: number | null;
   /** Foreground content, laid out as a row with its ends pushed apart. */
   children: React.ReactNode;
   /** Paints the row as selected: a ring, a wash and a stronger fill. */
@@ -60,11 +63,15 @@ const ProportionRow: React.FC<ProportionRowProps> = ({
       aria-pressed={pressed}
       aria-label={ariaLabel}
     >
-      <div className="absolute inset-y-0 left-0 w-full rounded-md bg-neutral-100" />
-      <div
-        className={`absolute inset-y-0 left-0 rounded-md ${active ? 'bg-primary-highlight' : 'bg-primary-light'}`}
-        style={{ width: `${Math.max(pct, MIN_FILL_PCT)}%` }}
-      />
+      {pct !== null && (
+        <div className="absolute inset-y-0 left-0 w-full rounded-md bg-neutral-100" />
+      )}
+      {pct !== null && (
+        <div
+          className={`absolute inset-y-0 left-0 rounded-md ${active ? 'bg-primary-highlight' : 'bg-primary-light'}`}
+          style={{ width: `${Math.max(pct, MIN_FILL_PCT)}%` }}
+        />
+      )}
       <div className="relative flex items-center justify-between gap-3">{children}</div>
     </button>
   );

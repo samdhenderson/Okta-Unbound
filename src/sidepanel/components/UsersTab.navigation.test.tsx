@@ -297,7 +297,7 @@ describe('UsersTab sub-navigation', () => {
     await renderWithAda(uev);
     await pushCompare(uev);
 
-    expect(screen.getByText('Ada Lovelace vs. another user')).toBeInTheDocument();
+    expect(screen.getByText('Ada Lovelace vs …')).toBeInTheDocument();
   });
 
   it('hides the profile body without unmounting it, so its state survives', async () => {

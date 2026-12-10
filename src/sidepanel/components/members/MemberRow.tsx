@@ -182,74 +182,78 @@ const MemberRow: React.FC<MemberRowProps> = ({
         </div>
       }
     >
-      <div className="flex min-w-0 flex-1 items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-semibold text-neutral-900">{fullName}</div>
-          <div className="truncate text-xs text-neutral-600">{user.profile.email}</div>
-          {loginDiffersFromEmail && (
-            <div className="truncate font-mono text-xs text-neutral-500">{user.profile.login}</div>
-          )}
-          {/* The caption stays its own node so it is findable as a phrase and a
-              label expecting a value is not glued to the names that follow it. */}
-          {line && (
-            <p className="mt-0.5 truncate text-xs text-neutral-600">
-              <span>{line.caption}</span>
-              {line.detail && <span> {line.detail}</span>}
-            </p>
-          )}
-          {signIn && <p className="mt-0.5 truncate text-xs text-neutral-500">{signIn}</p>}
-          {mfaScanned && (
-            <div className="mt-1.5 flex flex-wrap gap-(--sp-inline)">
-              {!mfa ? (
-                <Badge variant="neutral">Factors not read</Badge>
-              ) : mfa.factorLabels.length > 0 ? (
-                mfa.factorLabels.map((label) => (
-                  <Badge key={label} variant="info">
-                    {label}
-                  </Badge>
-                ))
-              ) : (
-                <Badge variant="danger">No MFA</Badge>
-              )}
+      <div className="min-w-0 flex-1">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="line-clamp-2 break-words text-sm font-semibold text-neutral-900">
+              {fullName}
             </div>
-          )}
-        </div>
-        <div className="flex shrink-0 flex-wrap items-center justify-end gap-(--sp-inline)">
-          {/* `flex-wrap`: at the 360px floor the verdict and status do not fit
-              one line beside a long name, and wrapping beats squeezing it. */}
-          {verdict && (
-            <Badge variant={verdict.variant} title={verdict.title}>
-              {verdict.label}
-            </Badge>
-          )}
-          <Badge variant={userStatusVariant(user.status)}>{user.status}</Badge>
-          {onRemove && !selecting && (
-            /* In the header beside the chevron, not inside the disclosure: a
-               destructive verb should not need a row expanded to be found. */
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-(--sp-inline)">
+            {/* `flex-wrap`: at the 360px floor the verdict and status do not fit
+                one line beside a long name, and wrapping beats squeezing it. */}
+            {verdict && (
+              <Badge variant={verdict.variant} title={verdict.title}>
+                {verdict.label}
+              </Badge>
+            )}
+            <Badge variant={userStatusVariant(user.status)}>{user.status}</Badge>
+            {onRemove && !selecting && (
+              /* In the header beside the chevron, not inside the disclosure: a
+                 destructive verb should not need a row expanded to be found. */
+              <IconButton
+                label={`Remove ${fullName} from this group`}
+                variant="danger"
+                size="sm"
+                onClick={() => onRemove(user)}
+              >
+                <Icon type="trash" size="sm" />
+              </IconButton>
+            )}
             <IconButton
-              label={`Remove ${fullName} from this group`}
-              variant="danger"
+              label={`${expanded ? 'Hide' : 'Show'} details for ${fullName}`}
+              variant="ghost"
               size="sm"
-              onClick={() => onRemove(user)}
+              expanded={expanded}
+              controls={disclosureId}
+              onClick={() => onToggle(user.id)}
             >
-              <Icon type="trash" size="sm" />
+              <Icon
+                type="chevron-right"
+                size="sm"
+                className={`transition-transform duration-(--dur-quick) ${expanded ? 'rotate-90' : ''}`}
+              />
             </IconButton>
-          )}
-          <IconButton
-            label={`${expanded ? 'Hide' : 'Show'} details for ${fullName}`}
-            variant="ghost"
-            size="sm"
-            expanded={expanded}
-            controls={disclosureId}
-            onClick={() => onToggle(user.id)}
-          >
-            <Icon
-              type="chevron-right"
-              size="sm"
-              className={`transition-transform duration-(--dur-quick) ${expanded ? 'rotate-90' : ''}`}
-            />
-          </IconButton>
+          </div>
         </div>
+        <div className="break-words text-xs text-neutral-600">{user.profile.email}</div>
+        {loginDiffersFromEmail && (
+          <div className="break-all font-mono text-xs text-neutral-500">{user.profile.login}</div>
+        )}
+        {/* The caption stays its own node so it is findable as a phrase and a
+              label expecting a value is not glued to the names that follow it. */}
+        {line && (
+          <p className="mt-0.5 break-words text-xs text-neutral-600">
+            <span>{line.caption}</span>
+            {line.detail && <span> {line.detail}</span>}
+          </p>
+        )}
+        {signIn && <p className="mt-0.5 break-words text-xs text-neutral-600">{signIn}</p>}
+        {mfaScanned && (
+          <div className="mt-1.5 flex flex-wrap gap-(--sp-inline)">
+            {!mfa ? (
+              <Badge variant="neutral">Factors not read</Badge>
+            ) : mfa.factorLabels.length > 0 ? (
+              mfa.factorLabels.map((label) => (
+                <Badge key={label} variant="info">
+                  {label}
+                </Badge>
+              ))
+            ) : (
+              <Badge variant="danger">No MFA</Badge>
+            )}
+          </div>
+        )}
       </div>
     </ListRow>
   );

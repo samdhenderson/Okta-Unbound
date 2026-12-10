@@ -90,11 +90,7 @@ const RuleEnvelopeSection: React.FC<RuleEnvelopeSectionProps> = ({
   return (
     <DetailSection
       title="Rule"
-      description={
-        isNew
-          ? 'The new rule’s name and the groups it assigns to.'
-          : 'The rule’s name and groups. Changes are staged in this draft until saved.'
-      }
+      description={isNew ? undefined : 'Changes are staged in this draft until saved.'}
     >
       <div className="space-y-(--sp-field)">
         <Input

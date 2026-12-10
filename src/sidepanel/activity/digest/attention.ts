@@ -70,7 +70,7 @@ export const ATTENTION_LABELS: Record<Attention, string> = {
   'new-place': 'New place',
   'new-ip': 'New IP',
   'background-differs': 'Differs from usual',
-  'change-failed': 'Did not succeed',
+  'change-failed': 'Refused',
 };
 
 /**

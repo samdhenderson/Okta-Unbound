@@ -80,7 +80,7 @@ const RuleRow: React.FC<{
 /** One headed relation list: count when populated, an honest sentence when not. */
 const RelationList: React.FC<{
   heading: string;
-  hint: string;
+  hint?: string;
   emptyMessage: string;
   rules: FormattedRule[];
   showCondition?: boolean;
@@ -106,7 +106,9 @@ const RelationList: React.FC<{
       {heading}
       {rules.length > 0 && ` (${rules.length})`}
     </h4>
-    <p className={`mt-0.5 ${subordinate ? 'text-[11px]' : 'text-xs'} text-neutral-500`}>{hint}</p>
+    {hint && (
+      <p className={`mt-0.5 ${subordinate ? 'text-[11px]' : 'text-xs'} text-neutral-500`}>{hint}</p>
+    )}
     {rules.length === 0 ? (
       <p className="mt-2 text-sm text-neutral-500">{emptyMessage}</p>
     ) : (
@@ -155,17 +157,12 @@ const CurrentGroupRuleRelations: React.FC<CurrentGroupRuleRelationsProps> = ({
         >
           Rules and the current group
         </h3>
-        <p className="mt-0.5 text-xs text-neutral-600">
-          Two opposite relationships, kept apart: rules that put members in this group, and rules
-          that only read it to decide something else.
-        </p>
       </div>
 
       <div className="space-y-(--sp-rung) p-(--sp-card)">
         <RelationList
           heading="Assigns members into this group"
-          hint="These rules add users here — the group's automated intake."
-          emptyMessage="No loaded rule assigns users to this group. Members are added manually or by app push."
+          emptyMessage="No loaded rule assigns users to this group."
           rules={assigning}
           onFocusRule={onFocusRule}
         />
@@ -173,13 +170,8 @@ const CurrentGroupRuleRelations: React.FC<CurrentGroupRuleRelationsProps> = ({
         <div className="rounded-md border border-neutral-100 bg-neutral-50 px-3 py-2.5">
           <RelationList
             heading="References this group by ID in a condition"
-            hint={
-              "These rules read this group's membership to decide some other group — they add " +
-              'nobody here. Only references by group ID are detected (isMemberOfGroup / ' +
-              'isMemberOfAnyGroup); a rule matching on group name, such as ' +
-              'isMemberOfGroupName("…"), also reads this group but is not listed.'
-            }
-            emptyMessage="No loaded rule references this group by ID in its condition. Name-based conditions are not detected, so this is not proof that nothing reads this group."
+            hint="Name-based references, such as isMemberOfGroupName(“…”), are not listed."
+            emptyMessage="No loaded rule references this group by ID."
             rules={referencing}
             showCondition
             subordinate

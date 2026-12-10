@@ -15,12 +15,12 @@
  * @see docs/page-shell.md
  */
 import type { OktaAppListItem } from '../../../../shared/schemas/okta';
-import type {
-  EntityIdentityDescriptor,
-  IdentityFact,
-  IdentityRow,
+import {
+  summaryCount,
+  type EntityIdentityDescriptor,
+  type SummaryCount,
+  type SummaryNotice,
 } from '../../shared/identityDescriptor';
-import type { BadgeVariant } from '../../shared/Badge';
 import { appDisplayLabel, appStatusVariant } from '../appFilters';
 import { formatDateShort } from '../../../../shared/utils/dateFormat';
 import type { CertificateExpiry } from './certificateExpiry';
@@ -57,51 +57,31 @@ export function appStatusWord(status: string): string {
   return status.charAt(0) + status.slice(1).toLowerCase();
 }
 
-/** A counted fact, its label pluralised to match. */
-const metric = (
-  icon: Extract<IdentityFact, { kind: 'metric' }>['icon'],
-  n: number,
-  singular: string,
-  plural: string,
-  title: string,
-): Extract<IdentityFact, { kind: 'metric' }> => ({
-  kind: 'metric',
-  icon,
-  value: n.toLocaleString(),
-  label: n === 1 ? singular : plural,
-  title,
-});
-
-/** How the certificate's severity reads as a status dot. */
-const CERTIFICATE_VARIANT: Record<'ok' | 'warning' | 'danger', BadgeVariant> = {
+/** How the certificate's severity tones its notice. */
+const CERTIFICATE_TONE: Record<'ok' | 'warning' | 'danger', SummaryNotice['tone']> = {
   ok: 'neutral',
   warning: 'warning',
   danger: 'danger',
 };
 
 /**
- * The certificate fact. Its words carry the state on their own ("Expired",
- * "Expires in 12 days"), so the dot's colour is never the only signal.
+ * The certificate notice. Its words carry the state on their own ("expired",
+ * "expires in 12 days"), so the colour is never the only signal.
  */
-function certificateFact(certificate: CertificateExpiry): IdentityFact {
+function certificateNotice(certificate: CertificateExpiry): SummaryNotice {
   if (certificate.kind === 'not-reported') {
-    return { kind: 'text', label: 'Certificate', text: 'Expiry not reported' };
+    return { tone: 'neutral', text: 'Signing certificate expiry not reported by Okta' };
   }
   const date = formatDateShort(certificate.expiresAt);
   let text: string;
-  if (certificate.severity === 'danger') text = `Expired ${date}`;
+  if (certificate.severity === 'danger') text = `Signing certificate expired ${date}`;
   else if (certificate.severity === 'warning') {
     text =
       certificate.daysLeft === 0
-        ? `Expires within a day, ${date}`
-        : `Expires in ${certificate.daysLeft} ${certificate.daysLeft === 1 ? 'day' : 'days'}, ${date}`;
-  } else text = `Expires ${date}`;
-  return {
-    kind: 'status',
-    label: 'Certificate',
-    variant: CERTIFICATE_VARIANT[certificate.severity],
-    text,
-  };
+        ? `Signing certificate expires within a day, ${date}`
+        : `Signing certificate expires in ${certificate.daysLeft} ${certificate.daysLeft === 1 ? 'day' : 'days'}, ${date}`;
+  } else text = `Signing certificate expires ${date}`;
+  return { tone: CERTIFICATE_TONE[certificate.severity], text };
 }
 
 /** What has been read about the app beyond its own row. Each is omitted until read. */
@@ -117,61 +97,46 @@ export interface AppIdentityFacts {
 /**
  * Build the header identity descriptor for an app.
  *
- * Rows are identity (status, sign-on mode, id), then the assignment counts,
- * then the certificate.
+ * The lead is the status, then the sign-on mode; the counts are the two assignment counts;
+ * the notice is the signing certificate.
  *
  * @param app - The app being browsed.
- * @param facts - What has been read about it. A fact not yet read is left out of the rows.
+ * @param facts - What has been read about it. A fact not yet read is left out.
  * @returns The descriptor the Apps tab hands to `PageHeader`.
  *
  * @example
  * ```ts
- * appIdentity(app, { groupCount: 6, certificate });
- * // rows → [[Status ● Active · Sign-on SAML 2.0 · id], [6 groups], [Certificate ● Expires 12 Mar 2027]]
+ * appIdentity(app, { groupCount: 6, certificate }).summary;
+ * // → ● Active · SAML 2.0  |  6 assigned groups
+ * //   Signing certificate expires 12 Mar 2027
  * ```
  */
 export function appIdentity(
   app: OktaAppListItem,
   facts: AppIdentityFacts = {},
 ): EntityIdentityDescriptor {
-  const identityRow: IdentityRow = [];
-  if (app.status) {
-    identityRow.push({
-      kind: 'status',
-      label: 'Status',
-      variant: appStatusVariant(app.status),
-      text: appStatusWord(app.status),
-    });
-  }
-  if (app.signOnMode) {
-    identityRow.push({ kind: 'text', label: 'Sign-on', text: signOnModeLabel(app.signOnMode) });
-  }
-  identityRow.push({ kind: 'id', value: app.id, copyLabel: 'Copy app id' });
-
-  const counts: IdentityRow = [];
+  const counts: SummaryCount[] = [];
   if (facts.groupCount !== undefined) {
-    counts.push(
-      metric('users', facts.groupCount, 'group', 'groups', 'Groups this app is assigned to'),
-    );
+    counts.push(summaryCount(facts.groupCount, 'assigned group'));
   }
   if (facts.individualCount !== undefined) {
-    counts.push(
-      metric(
-        'user',
-        facts.individualCount,
-        'individual assignment',
-        'individual assignments',
-        'People assigned this app directly, not only through a group',
-      ),
-    );
+    counts.push(summaryCount(facts.individualCount, 'individual assignment'));
   }
-
-  const certificate: IdentityRow = facts.certificate ? [certificateFact(facts.certificate)] : [];
 
   return {
     key: app.id,
     name: appDisplayLabel(app),
-    rows: [identityRow, counts, certificate],
+    id: app.id,
+    summary: {
+      lead: {
+        mark: app.status
+          ? { tone: appStatusVariant(app.status), text: appStatusWord(app.status) }
+          : undefined,
+        traits: app.signOnMode ? [signOnModeLabel(app.signOnMode)] : [],
+      },
+      counts,
+      notice: facts.certificate ? certificateNotice(facts.certificate) : undefined,
+    },
     link: { type: 'app', id: app.id, name: app.name },
   };
 }

@@ -125,9 +125,7 @@ export const NoPolicies: Story = {
   args: { policies: [], hasPolicies: false, readState: 'listed' },
   play: async ({ args, canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(
-      canvas.getByText('Okta reports this org has no app authentication policies.'),
-    ).toBeInTheDocument();
+    await expect(canvas.getByText('No app authentication policies')).toBeInTheDocument();
     await userEvent.click(canvas.getByRole('button', { name: 'Reload policies' }));
     await expect(args.onLoad).toHaveBeenCalled();
   },
@@ -158,7 +156,7 @@ export const NotLoaded: Story = {
   args: { policies: [], hasPolicies: false, readState: 'unread' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByText('Nothing has been read from Okta yet.')).toBeInTheDocument();
+    await expect(canvas.getByText('App authentication policies not loaded')).toBeInTheDocument();
   },
 };
 

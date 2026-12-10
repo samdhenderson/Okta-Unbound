@@ -28,12 +28,10 @@ export const Show: Story = {
   play: async ({ canvasElement }) => {
     await awaitShow(canvasElement);
     const show = within(canvasElement.querySelector<HTMLElement>('.guide-show') as HTMLElement);
-    await expect(
-      show.getByText(/held by this rule alone\. Nobody is removed; they stay\./),
-    ).toBeInTheDocument();
+    await expect(show.getByText(/held only by this rule\.$/)).toBeInTheDocument();
     const dialog = show.getByRole('dialog', { name: 'Deactivate rule?' });
-    await expect(within(dialog).getByText('Held by this rule alone')).toBeInTheDocument();
-    await expect(within(dialog).getByText(/held by this rule alone$/)).toBeInTheDocument();
+    await expect(within(dialog).getByText('held only by this rule')).toBeInTheDocument();
+    await expect(within(dialog).getAllByText(/only via this rule$/)[0]).toBeInTheDocument();
     await expect(show.getByRole('button', { name: 'Amara' })).toHaveAttribute(
       'aria-pressed',
       'true',
@@ -127,7 +125,7 @@ export const PreviewOpened: Story = {
     const canvas = readerCanvas(canvasElement);
     await userEvent.click(await canvas.findByRole('button', { name: 'Preview impact' }));
     const dialog = await canvas.findByRole('dialog', { name: 'Rule impact preview' });
-    await expect(within(dialog).getByText('Held by this rule alone')).toBeVisible();
+    await expect(within(dialog).getByText('held only by this rule')).toBeVisible();
     await expect(within(dialog).getByRole('button', { name: 'Close' })).toBeVisible();
   },
 };
@@ -143,7 +141,7 @@ export const ImpactOpened: Story = {
     await userEvent.click(await canvas.findByRole('button', { name: 'Deactivate rule' }));
     const dialog = await canvas.findByRole('dialog', { name: 'Deactivate rule?' });
     await expect(dialog).toBeVisible();
-    await expect(within(dialog).getByText('Held by this rule alone')).toBeVisible();
+    await expect(within(dialog).getByText('held only by this rule')).toBeVisible();
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await expect(
       canvas.queryByRole('dialog', { name: 'Deactivate rule?' }),

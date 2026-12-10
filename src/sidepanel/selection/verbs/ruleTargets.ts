@@ -218,7 +218,7 @@ export function editRuleTargetsVerb(draft: TargetEditDraft, host: RuleTargetVerb
         { groupIds: draft.nextGroupIds },
         {
           message:
-            'This rule’s target groups changed in Okta after this view loaded them, so nothing will be overwritten. Close this to see the groups it has now.',
+            'This rule’s target groups changed in Okta after this view loaded them, so nothing will be overwritten.',
           leftPhrase: 'This view loaded',
         },
         draft.names,
@@ -314,8 +314,7 @@ export function undoRuleTargetsVerb(
         metadata.after,
         metadata.before,
         {
-          message:
-            'This rule changed after your edit, so nothing will be overwritten. Close this to see the groups it has now.',
+          message: 'This rule changed after your edit, so nothing will be overwritten.',
           leftPhrase: 'Your edit left',
         },
         names,

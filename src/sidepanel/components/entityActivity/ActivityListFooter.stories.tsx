@@ -18,7 +18,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'While events read are still undrawn it offers only *Show N more* (no read). Once every event read is drawn, no read is running and older events remain, it offers *Read 3 more pages* — its cost stated — with why the last read stopped short.',
+          'While events read are still undrawn it offers only *Show N more* (no read). Once every event read is drawn, no read is running and older events remain, it offers *Read 3 more pages* — its cost in the button’s title.',
       },
     },
   },
@@ -26,7 +26,6 @@ const meta = {
     reveal: 0,
     onReveal: fn(),
     older: { available: true, reading: false, failed: false, onReadMore: fn() },
-    stopped: 'cap',
   },
   argTypes: {
     reveal: {
@@ -37,22 +36,23 @@ const meta = {
       description:
         'The read past where the last one stopped: whether older events remain, a read is running, the last one failed on a page.',
     },
-    stopped: {
-      description:
-        'Why the last read stopped short: `cap`, `cancelled` or `failed`; `null` when it did not.',
-    },
+    announcement: { description: 'What the last *Show N more* revealed, for the status.' },
   },
 } satisfies Meta<typeof ActivityListFooter>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The read stopped at its pages: the one press, its cost and why. Retargets `OlderPages`. */
+/** The read stopped at its pages: the one press, its cost as the title only; how far back is the status line's. Retargets `OlderPages`. */
 export const OlderPages: Story = {
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole('button', { name: 'Read 3 more pages' })).toBeInTheDocument();
-    await expect(canvas.getByText('A read stops every 3 pages.')).toBeInTheDocument();
-    await expect(canvas.getByText(/can be stopped from the activity bar\.$/)).toBeInTheDocument();
+    const press = canvas.getByRole('button', { name: 'Read 3 more pages' });
+    await expect(press).toHaveAttribute(
+      'title',
+      'Up to 3 requests and 3,000 events. Stoppable in the activity bar.',
+    );
+    await expect(canvas.queryByText('≤ 3 requests')).toBeNull();
+    await expect(canvas.queryByText(/stops every 3 pages/)).toBeNull();
   },
 };
 
@@ -65,31 +65,37 @@ export const MoreHeld: Story = {
   },
 };
 
-/** The last read failed on a page: said beside the press. Retargets `StoppedAndFailed`. */
+/** The last read failed: said beside the press. Retargets `StoppedAndFailed`. */
 export const Failed: Story = {
   args: {
-    stopped: 'failed',
     older: { available: true, reading: false, failed: true, onReadMore: fn() },
   },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText(/^The last read failed on a page\./)).toBeInTheDocument();
+    await expect(canvas.getByText('Last read failed.')).toBeInTheDocument();
+    await expect(canvas.getByRole('button', { name: 'Read 3 more pages' })).toBeInTheDocument();
   },
 };
 
-/** Stopped from the activity bar: said, and the press offered. */
+/** Stopped from the activity bar: the status line says so; the foot only offers the press. */
 export const StoppedFromTheBar: Story = {
-  args: { stopped: 'cancelled' },
   play: async ({ canvas }) => {
-    await expect(
-      canvas.getByText('The read was stopped from the activity bar.'),
-    ).toBeInTheDocument();
+    await expect(canvas.queryByText(/stopped from the activity bar/)).toBeNull();
+    await expect(canvas.getByRole('button', { name: 'Read 3 more pages' })).toBeInTheDocument();
+  },
+};
+
+/** The last rows were revealed and the button is gone: the count is still announced. */
+export const RevealedAll: Story = {
+  args: { reveal: 0, announcement: 'Showing 60 of 60' },
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByRole('button', { name: /^Show \d+ more$/ })).toBeNull();
+    await expect(canvas.getByRole('status')).toHaveTextContent('Showing 60 of 60');
   },
 };
 
 /** A read is running: nothing to press. */
 export const Reading: Story = {
   args: {
-    stopped: null,
     older: { available: true, reading: true, failed: false, onReadMore: fn() },
   },
   play: async ({ canvas }) => {
@@ -100,7 +106,6 @@ export const Reading: Story = {
 /** No older events and nothing undrawn: the footer draws nothing. */
 export const Whole: Story = {
   args: {
-    stopped: null,
     older: { available: false, reading: false, failed: false, onReadMore: fn() },
   },
 };

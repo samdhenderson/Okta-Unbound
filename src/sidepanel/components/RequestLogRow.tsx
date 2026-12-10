@@ -79,7 +79,7 @@ const RequestLogRow: React.FC<RequestLogRowProps> = ({ entry, isExpanded, onTogg
     >
       <div className="flex items-center gap-(--sp-inline)">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold text-neutral-900">
+          <p className="line-clamp-2 break-words text-sm font-semibold text-neutral-900">
             {isBatch ? `${entry.requestCount} requests — ${entry.reason}` : entry.reason}
           </p>
           <div className="mt-1 flex flex-wrap items-center gap-(--sp-inline)">
@@ -89,7 +89,7 @@ const RequestLogRow: React.FC<RequestLogRowProps> = ({ entry, isExpanded, onTogg
               </Badge>
             )}
             {outcomeBadge && <Badge variant={outcomeBadge.variant}>{outcomeBadge.label}</Badge>}
-            <span className="text-xs text-neutral-500">{formatActionTime(entry.timestamp)}</span>
+            <span className="text-xs text-neutral-600">{formatActionTime(entry.timestamp)}</span>
           </div>
         </div>
 

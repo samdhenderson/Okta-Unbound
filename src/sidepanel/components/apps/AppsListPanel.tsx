@@ -169,7 +169,6 @@ const AppsListPanel: React.FC<AppsListPanelProps> = memo(function AppsListPanel(
               <EmptyState
                 icon="app"
                 title="No applications match your filters"
-                description="Try adjusting your search or status filter."
                 actions={
                   activeFilterCount > 0 || hasSearchQuery
                     ? [{ label: 'Clear filters', onClick: onClearFilters, variant: 'secondary' }]
@@ -180,7 +179,6 @@ const AppsListPanel: React.FC<AppsListPanelProps> = memo(function AppsListPanel(
               <EmptyState
                 icon="app"
                 title="No applications loaded"
-                description="Load the org's application inventory to browse it here."
                 actions={[{ label: 'Load applications', onClick: onReload, variant: 'primary' }]}
               />
             )

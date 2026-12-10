@@ -199,7 +199,7 @@ const GroupInsightsPane: React.FC<GroupInsightsPaneProps> = ({
         <DetailSection
           key={mfaCoverageLanding?.key ?? 0}
           title="MFA coverage"
-          description="Opt-in scan of each member's enrolled MFA factors. Never runs automatically."
+          description="Opt-in scan. Never runs automatically."
           collapsible
           defaultOpen={mfaCoverageLanding?.open ?? false}
           summary={<p className="text-sm text-neutral-600">{mfaSummary}</p>}

@@ -11,6 +11,8 @@
  * - Past the cap, each *Read 3 more pages* is the same walk from where the last one
  *   stopped. The pane leaving the screen pauses a walk between pages; it goes on when the
  *   pane is back.
+ * - A failed first page is held with its reason code (`readFailureOf`), which the pane
+ *   renders and uses to offer a retry only where one can change the answer.
  * - A refusal is a standing fact about the admin role and is held as `forbidden`, never
  *   as an error.
  * - The first page is read refined (`activityReadPlan`): known noise is left out at the
@@ -35,6 +37,7 @@ import {
   type LogQueryAnswer,
 } from '../../hooks/useOktaApi/activityOperations';
 import type { SystemLogEvent } from '../../../shared/schemas/okta';
+import type { ReadFailure } from '../../../shared/readFailure';
 import { scopeKey, type ActivityScope } from '../../activity/activityScope';
 import { activityReadAttempts } from '../../activity/activityReadPlan';
 import {
@@ -103,7 +106,8 @@ export type EntityActivityState =
       category: CategoryRead | null;
     }
   | { kind: 'forbidden' }
-  | { kind: 'failed' }
+  /** The first page failed; `failure` is why, from the status or error type (`readFailureOf`). */
+  | { kind: 'failed'; failure: ReadFailure }
   /** Stopped from the activity bar before a page landed. */
   | { kind: 'stopped' };
 
@@ -146,6 +150,22 @@ type RawState =
       /** Pages a walk paused off screen still owes, read when the pane is back. */
       owed: number;
     });
+
+/** `events` then those of `page` not already held (a page boundary can repeat one), in order. */
+function appendNew(events: SystemLogEvent[], page: readonly SystemLogEvent[]): SystemLogEvent[] {
+  const seen = new Set(events.map((event) => event.uuid));
+  const fresh = page.filter((event) => !seen.has(event.uuid) && !!seen.add(event.uuid));
+  return fresh.length === 0 ? events : [...events, ...fresh];
+}
+
+/** What the derived items were derived under; any change re-derives every item. */
+interface DerivedFor {
+  viewpoint: ActivityViewpoint;
+  subjectId: string | null;
+}
+
+/** Whether an item's attribution rests on a recorded request id. */
+const isRecorded = (item: ActivityItem) => item.attribution.evidence.code === 'request-id-recorded';
 
 /** Hold one scope's System Log activity. */
 export function useEntityActivity({
@@ -203,7 +223,7 @@ export function useEntityActivity({
             if (lessons.requestUri) learnRequestUri(origin, lessons.requestUri);
             setRaw({
               kind: 'ready',
-              events: page.events,
+              events: appendNew([], page.events),
               next: page.next,
               window,
               reading,
@@ -216,7 +236,12 @@ export function useEntityActivity({
           }
           setRaw((prev) =>
             prev.kind === 'ready'
-              ? { ...prev, events: [...prev.events, ...page.events], next: page.next, reading }
+              ? {
+                  ...prev,
+                  events: appendNew(prev.events, page.events),
+                  next: page.next,
+                  reading,
+                }
               : prev,
           );
         },
@@ -230,7 +255,11 @@ export function useEntityActivity({
           }
           if (outcome.outcome !== 'read') {
             if (prev.kind === 'ready') return { ...prev, reading: null, stopped: 'failed' };
-            return { kind: outcome.outcome === 'forbidden' ? 'forbidden' : 'failed' };
+            if (outcome.outcome === 'forbidden') return { kind: 'forbidden' };
+            return {
+              kind: 'failed',
+              failure: (outcome.outcome === 'failed' && outcome.failure) || { code: 'unreported' },
+            };
           }
           if (prev.kind !== 'ready') return prev;
           const { end, pages } = outcome.value;
@@ -249,7 +278,7 @@ export function useEntityActivity({
     const id = ++generation.current;
     const window = resolveWindow(range, now());
     if (!window) {
-      setRaw({ kind: 'failed' });
+      setRaw({ kind: 'failed', failure: { code: 'unreported' } });
       return;
     }
     setRaw({ kind: 'loading', maxPages: ACTIVITY_READ_PAGES });
@@ -289,9 +318,33 @@ export function useEntityActivity({
     scope && scope.by !== 'transaction' && scope.by !== 'session' && scope.by !== 'actor'
       ? scope.id
       : null;
+  // Items are derived once per event and kept by uuid. A new page derives only its own
+  // events; a change of recorded ids re-derives only the events whose recorded-ness flipped.
+  const derived = useRef<{ for: DerivedFor; items: Map<string, ActivityItem> } | null>(null);
   const state = useMemo<EntityActivityState>(() => {
     if (raw.kind !== 'ready') return raw;
     const { events, next, window, reading, stopped, leftOut, category } = raw;
+    const previous =
+      derived.current && derived.current.for.viewpoint === viewpoint
+        ? derived.current.for.subjectId === subjectId
+          ? derived.current.items
+          : null
+        : null;
+    const held = new Map<string, ActivityItem>();
+    const fresh: SystemLogEvent[] = [];
+    const context = { viewpoint, subjectId, recordedRequestIds };
+    const inKind = inCategory(events, category?.kind ?? null);
+    for (const event of inKind) {
+      const item = previous?.get(event.uuid);
+      const flipped =
+        !!item &&
+        !!item.transactionId &&
+        (recordedRequestIds?.has(item.transactionId) ?? false) !== isRecorded(item);
+      if (item && !flipped) held.set(event.uuid, item);
+      else fresh.push(event);
+    }
+    for (const item of toActivityItems(fresh, context)) held.set(item.id, item);
+    derived.current = { for: { viewpoint, subjectId }, items: held };
     return {
       kind: 'ready',
       next,
@@ -301,11 +354,7 @@ export function useEntityActivity({
       leftOut,
       category,
       readFrom: readFromOf(window, events, next),
-      items: toActivityItems([...inCategory(events, category?.kind ?? null)], {
-        viewpoint,
-        subjectId,
-        recordedRequestIds,
-      }),
+      items: inKind.flatMap((event) => held.get(event.uuid) ?? []),
     };
   }, [raw, viewpoint, subjectId, recordedRequestIds]);
 

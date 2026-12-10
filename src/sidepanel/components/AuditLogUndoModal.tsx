@@ -125,8 +125,8 @@ const ConfirmBody: React.FC<{ changes: CapturedAttribute[] }> = ({ changes }) =>
       )}
 
       <p className="text-xs text-pretty text-neutral-600">
-        Okta has no rollback, so this is a new write rather than a reversal. It gets its own entry
-        in this history, linked to the one it undoes — nothing is erased.
+        Okta has no rollback. This is a new write, logged in this history and linked to the
+        original.
       </p>
     </div>
   );
@@ -134,9 +134,9 @@ const ConfirmBody: React.FC<{ changes: CapturedAttribute[] }> = ({ changes }) =>
 
 /** Where a refused undo sends the admin to look, per kind of entry. */
 const DRIFT_HINT = {
-  user: 'Open the user in Okta to see the current values and decide what should stand.',
-  'rule-targets': 'Open the rule to see its current target groups and decide what should stand.',
-  'rule-condition': 'Open the rule to see its current definition and decide what should stand.',
+  user: 'Open the user in Okta to check the current values.',
+  'rule-targets': 'Open the rule to check its current target groups.',
+  'rule-condition': 'Open the rule to check its current definition.',
 } as const;
 
 /**
@@ -167,9 +167,8 @@ const DriftedBody: React.FC<{
     </ul>
 
     <p className="text-sm text-pretty text-neutral-700">
-      Someone or something else has changed {attributeNames.length === 1 ? 'it' : 'them'} since.
-      Putting the previous values back would overwrite that change, so the undo was refused rather
-      than performed.
+      Changed since. Restoring the previous {attributeNames.length === 1 ? 'value' : 'values'} would
+      overwrite that.
     </p>
     <p className="text-xs text-pretty text-neutral-600">{DRIFT_HINT[subject]}</p>
   </div>

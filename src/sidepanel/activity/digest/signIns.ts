@@ -29,6 +29,7 @@ import {
   type RiskLevel,
 } from './eventFacts';
 import { joinSessions } from './sessionJoin';
+import { outcomeClassOf } from '../outcome';
 
 /** How a sign-in ended. `continued`: apps opened in a sign-in older than what was read. */
 export type SignInResult = 'succeeded' | 'failed' | 'denied' | 'locked' | 'continued';
@@ -77,7 +78,7 @@ export interface SignInFact {
   events: SystemLogEvent[];
 }
 
-const isFailure = (event: SystemLogEvent) => event.outcome?.result === 'FAILURE';
+const isFailure = (event: SystemLogEvent) => outcomeClassOf(event.outcome?.result) === 'refused';
 
 /** The event whose client and verdicts describe the sign-in: its start, else its newest. */
 function anchorOf(events: readonly SystemLogEvent[]): SystemLogEvent {

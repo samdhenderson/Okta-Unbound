@@ -201,7 +201,7 @@ const UserDetailPanel: React.FC<UserDetailPanelProps> = ({
         ariaLabel="User detail sections"
       />
 
-      <div className="mt-(--sp-rung) overflow-hidden rounded-md border border-neutral-200 bg-white">
+      <div className="mt-(--sp-rung) overflow-clip rounded-md border border-neutral-200 bg-white">
         <div
           role="tabpanel"
           aria-label="Groups"

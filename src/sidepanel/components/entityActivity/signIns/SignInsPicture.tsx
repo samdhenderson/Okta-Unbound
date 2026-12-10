@@ -65,7 +65,7 @@ const LEGEND: readonly LegendEntry[] = [
   { shape: 'span', tone: 'warning', words: 'Checking in from an uncommon place' },
   { shape: 'point', tone: 'primary', words: 'Sign-in' },
   { shape: 'strong-point', tone: 'danger', words: 'Sign-in worth a look' },
-  { shape: 'tick', tone: 'danger', words: 'Failed or refused' },
+  { shape: 'tick', tone: 'danger', words: 'Refused' },
 ];
 
 /** The most "two places" stated as banners; the rest are counted. */

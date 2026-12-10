@@ -60,7 +60,7 @@ function RulePickerModal<T extends MembershipRule>({
                 <ListRow as="button" density="row" onClick={() => onPick(rule)}>
                   <span className="flex w-full items-center justify-between gap-2">
                     <span
-                      className="min-w-0 flex-1 truncate text-left text-sm text-neutral-900"
+                      className="min-w-0 flex-1 line-clamp-2 break-words text-left text-sm text-neutral-900"
                       title={rule.name}
                     >
                       {rule.name}

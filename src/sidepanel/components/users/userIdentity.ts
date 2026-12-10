@@ -4,20 +4,20 @@
  *
  * @remarks
  * - Pure by design: an `OktaUser` in, plain data out. No JSX and no `oktaOrigin`.
- * - The status is always a dot-marked `status` fact labelled `Status`. The page header draws
- *   facts and no badge, so `LOCKED_OUT` and `DEPROVISIONED` sit in the same place as `ACTIVE`,
- *   told apart by their `danger` variant.
+ * - The status always leads, a dot and the Admin Console's word for it. The page header draws
+ *   no badge, so `Locked out` and `Deactivated` sit in the same place as `Active`, told apart
+ *   by their `danger` tone and ink.
  *
  * @see docs/page-shell.md
  */
 import type { OktaUser } from '../../../shared/types';
 import { userDisplayName } from '../../../shared/utils/userDisplay';
 import { formatDateShort, getRelativeTime } from '../../../shared/utils/dateFormat';
-import { userStatusVariant } from '../shared/status';
-import type {
-  EntityIdentityDescriptor,
-  IdentityFact,
-  IdentityRow,
+import { userStatusVariant, userStatusWord } from '../shared/status';
+import {
+  summaryCount,
+  type EntityIdentityDescriptor,
+  type SummaryCount,
 } from '../shared/identityDescriptor';
 
 /** Options for {@link userIdentity}. */
@@ -37,41 +37,36 @@ export interface UserIdentityOptions {
   appCount?: number;
 }
 
-/** A counted fact, with its label pluralised to match. */
-const metric = (
-  icon: Extract<IdentityFact, { kind: 'metric' }>['icon'],
-  n: number,
-  singular: string,
-  title?: string,
-): Extract<IdentityFact, { kind: 'metric' }> => ({
-  kind: 'metric',
-  icon,
-  value: n.toLocaleString(),
-  label: n === 1 ? singular : `${singular}s`,
-  title,
-});
+/**
+ * When the user last signed in, as the lead's trait. A `null` last login is Okta's answer
+ * "never", not a missing one, so it is stated; an absent one is left out.
+ */
+function lastSignIn(lastLogin: OktaUser['lastLogin']): string | null {
+  if (lastLogin === undefined) return null;
+  if (lastLogin === null) return 'Never signed in';
+  const relative = getRelativeTime(lastLogin);
+  return `Last sign-in ${relative ?? formatDateShort(lastLogin)}`;
+}
 
 /**
  * Build the header identity descriptor for a user.
  *
  * @remarks
- * - Rows are identity, then counts, then timestamps. The counts row carries groups, then
- *   apps, then the rules that grant membership.
+ * - The lead is the status in the panel's words (`Password expired`), then when the user
+ *   last signed in. The counts are groups, then apps, then the rules that grant membership.
+ *   Created and the other lifecycle dates are the Profile pane's.
  * - Facts Okta has not reported are omitted rather than zeroed. `managedBy.rules` is absent
  *   until the membership analysis has run, and both counts are absent until their payload
  *   lands.
- * - A `lastLogin` of `null` is a real answer ("never"), not a missing one, so it is stated.
  *
  * @param user - The user being browsed.
+ * @param options - The counts the tab has loaded.
  * @returns The descriptor the Users tab spreads onto `PageHeader`.
  *
  * @example
  * ```ts
- * const identity = userIdentity(user, {
- *   groupCount: memberships.length,
- *   appCount: apps?.length, // `undefined` until the apps request resolves
- * });
- * // rows → [[Status ● ACTIVE · id], [42 groups], [Last login 2 days ago]]
+ * userIdentity(user, { groupCount: memberships.length, appCount: apps?.length }).summary;
+ * // → ● Active · Last sign-in 2 days ago  |  42 groups  7 apps
  * ```
  */
 export function userIdentity(
@@ -80,44 +75,25 @@ export function userIdentity(
 ): EntityIdentityDescriptor {
   const { groupCount, appCount } = options;
 
-  // The raw Okta status string is the label on purpose: `SUSPENDED` and `LOCKED_OUT` are
-  // the terms the Admin Console uses, so a humanised version would make the panel and
-  // Okta disagree about what a user's state is called.
-  const identityRow: IdentityRow = [
-    { kind: 'status', label: 'Status', variant: userStatusVariant(user.status), text: user.status },
-    { kind: 'id', value: user.id, copyLabel: 'Copy user id' },
-  ];
-
-  const counts: IdentityRow = [];
-  if (groupCount !== undefined) {
-    counts.push(metric('users', groupCount, 'group'));
-  }
-  if (appCount !== undefined) {
-    counts.push(metric('app', appCount, 'app', 'Applications assigned to this user'));
-  }
+  const counts: SummaryCount[] = [];
+  if (groupCount !== undefined) counts.push(summaryCount(groupCount, 'group'));
+  if (appCount !== undefined) counts.push(summaryCount(appCount, 'app'));
   const managingRules = user.managedBy?.rules?.length ?? 0;
-  if (managingRules > 0) {
-    counts.push(metric('bolt', managingRules, 'rule', 'Rules that grant this user membership'));
-  }
+  if (managingRules > 0) counts.push(summaryCount(managingRules, 'membership rule'));
 
-  const timestamps: IdentityRow = [];
-  if (user.lastLogin !== undefined) {
-    const relative = getRelativeTime(user.lastLogin);
-    timestamps.push({
-      kind: 'text',
-      icon: 'clock',
-      label: 'Last login',
-      text: relative ?? (user.lastLogin ? formatDateShort(user.lastLogin) : 'never'),
-    });
-  }
-  if (user.created) {
-    timestamps.push({ kind: 'text', label: 'Created', text: formatDateShort(user.created) });
-  }
+  const signIn = lastSignIn(user.lastLogin);
 
   return {
     key: user.id,
     name: userDisplayName(user),
-    rows: [identityRow, counts, timestamps],
+    id: user.id,
+    summary: {
+      lead: {
+        mark: { tone: userStatusVariant(user.status), text: userStatusWord(user.status) },
+        traits: signIn ? [signIn] : [],
+      },
+      counts,
+    },
     link: { type: 'user', id: user.id },
   };
 }

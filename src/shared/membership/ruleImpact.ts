@@ -8,17 +8,13 @@
  *   membership. The engine is I/O-free: callers supply the rules and each target group's
  *   members. Attribution matches `shared/utils/membershipAnalysis`, and `APP_GROUP` membership
  *   is application-managed and never attributed to a group rule.
- * - This set is not "who loses access". The same population means something different per verb,
- *   and only one of the three below takes anybody out of a group. Callers name the consequence
- *   from the verb they are about to perform; the engine reports the population and nothing more.
- * - Deactivate: nobody moves. Membership remains and the rule no longer applies to new users, so
- *   the held members are simply no longer explained by any rule (**unattributed**). Reversible
- *   by reactivating.
- * - Delete with `removeUsers=false` (or omitted): they stay in the group as ordinary manual
- *   members, and the rule no longer manages the membership. Not reversible.
- * - Delete with `removeUsers=true`: Okta removes them from the group entirely. Not reversible.
- * - The population itself is not exact: a manual add cannot always be told apart from a
- *   rule-placed membership.
+ * - This set is not "who loses access". The engine reports the population; a caller states a
+ *   consequence only where Okta documents one for its verb.
+ * - Delete: Okta removes these members only when the request sets `removeUsers=true` (default
+ *   `false`). Deactivate: Okta documents that the rule stops assigning users, and nothing about
+ *   existing members, so no caller may claim they stay or go (`docs/claims.md`).
+ * - The match is by target group and exclusion, not by evaluating the condition, so a member
+ *   added by hand is counted too: Okta's member listing does not say how someone was added.
  */
 
 import type { OktaGroupRule, OktaUser, GroupType, GroupRuleStatus } from '../types';
@@ -155,8 +151,8 @@ export interface RuleImpactSummary {
   distinctMemberCount: number;
   /**
    * Distinct users held by the analyzed rule alone in at least one target group.
-   * On deactivate this is who becomes **unattributed**; on delete with
-   * `removeUsers=true` it is who is removed. It is never, on its own, a loss.
+   * On delete with `removeUsers=true` it is who Okta removes. It is never, on its
+   * own, a loss.
    */
   totalHeldSolely: number;
   /**

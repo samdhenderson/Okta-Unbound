@@ -7,6 +7,7 @@
  * @see docs/activity.md
  */
 import React, { useMemo } from 'react';
+import { outcomeClassOf } from '../../../activity/outcome';
 import { markRef, type InstrumentJump } from '../../../activity/instrument';
 import type { AppAssignee, AppReadOutcome } from '../../../hooks/useOktaApi/appDetailOperations';
 import ActivityInstrument from '../ActivityInstrument';
@@ -83,7 +84,7 @@ const AppUsePicture: React.FC<AppUsePictureProps> = ({
   const jumps: InstrumentJump[] = [];
   const signIns = use.signIns.kind === 'read' ? use.signIns.value : null;
   const refusal = signIns?.events.find(
-    (event) => event.outcome?.result === 'FAILURE' || event.outcome?.result === 'DENY',
+    (event) => outcomeClassOf(event.outcome?.result) === 'refused',
   );
   if (refusal)
     jumps.push({

@@ -12,6 +12,7 @@
  */
 import type { SystemLogEvent } from '../../../shared/schemas/okta';
 import { entityLabel } from './eventFacts';
+import { outcomeClassOf } from '../outcome';
 
 /** One person's sign-ins to the app, across the read. */
 export interface PersonUse {
@@ -47,7 +48,7 @@ export interface HasVsUses {
 }
 
 const refusedOutcome = (event: SystemLogEvent) =>
-  event.outcome?.result === 'FAILURE' || event.outcome?.result === 'DENY';
+  outcomeClassOf(event.outcome?.result) === 'refused';
 
 /**
  * Fold an app's sign-ins by person, most recently active first.

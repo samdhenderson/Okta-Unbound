@@ -352,7 +352,6 @@ const GroupMembershipsList: React.FC<GroupMembershipsListProps> = ({
           <EmptyState
             icon="users"
             title="No memberships match"
-            description="No group matches this filter, either by name or by the rule that granted it."
             actions={[{ label: 'Clear filters', onClick: clearFilters, variant: 'secondary' }]}
           />
         ) : (

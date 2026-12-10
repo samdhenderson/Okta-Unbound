@@ -3,6 +3,7 @@ import {
   formatDate,
   formatDateShort,
   formatDay,
+  formatInstant,
   formatMoment,
   formatTime,
   formatWeekdayDate,
@@ -127,5 +128,31 @@ describe('getRelativeTime', () => {
     expect(getRelativeTime('2026-07-05T12:00:00Z')).toBe('1 week ago');
     expect(getRelativeTime('2026-06-04T12:00:00Z')).toBe('1 month ago');
     expect(getRelativeTime('2025-06-14T12:00:00Z')).toBe('1 year ago');
+  });
+});
+
+describe('formatInstant', () => {
+  const at = new Date(2026, 11, 3, 8, 14, 2);
+
+  it('returns "Never" for empty input', () => {
+    expect(formatInstant(null)).toBe('Never');
+    expect(formatInstant(undefined)).toBe('Never');
+    expect(formatInstant('')).toBe('Never');
+  });
+
+  it('states the weekday, year, seconds and the zone', () => {
+    const out = formatInstant(at);
+    const zone = new Intl.DateTimeFormat(undefined, { timeZoneName: 'short' })
+      .formatToParts(at)
+      .find((part) => part.type === 'timeZoneName')?.value;
+    expect(out).toContain(weekdayOf(at));
+    expect(out).toContain('2026');
+    expect(out).toMatch(/0?8:14:02/);
+    expect(zone).toBeTruthy();
+    expect(out).toContain(zone as string);
+  });
+
+  it('does not format a date it cannot read', () => {
+    expect(formatInstant('not a date')).toBe('not a date');
   });
 });

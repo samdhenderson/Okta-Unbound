@@ -74,13 +74,7 @@ const ProfilesPane: React.FC<ProfilesPaneProps> = ({
     case 'idle':
       if (connected)
         return <Skeleton variant="row" count={2} label={`Reading ${appLabel}'s profile schema`} />;
-      return (
-        <EmptyState
-          icon="link"
-          title="No Okta tab is connected"
-          description={`Open ${appLabel}'s org in a tab to read which attributes a group could hold.`}
-        />
-      );
+      return <EmptyState icon="link" title="No Okta tab is connected" />;
     case 'preparing':
       return <Skeleton variant="row" count={2} label={`Reading ${appLabel}'s profile schema`} />;
     case 'prepare-failed':
@@ -91,7 +85,7 @@ const ProfilesPane: React.FC<ProfilesPaneProps> = ({
           title={state.kind === 'prepare-stopped' ? 'Reading stopped' : 'Nothing to compare yet'}
           description={
             state.kind === 'prepare-stopped'
-              ? 'The profile mappings were not read to the end, so what to compare is not known.'
+              ? 'The profile mappings were not read to the end.'
               : prepareFailedText(state.read)
           }
           actions={

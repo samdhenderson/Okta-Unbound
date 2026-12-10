@@ -29,11 +29,12 @@ const makeUser = (overrides: Partial<OktaUser> = {}, status: UserStatus = 'ACTIV
     },
   }) as OktaUser;
 
-/** The three rows a user descriptor always has: identity, counts, timestamps. */
-const rowsOf = (user: OktaUser, options?: UserIdentityOptions) => {
-  const [identity, counts, timestamps] = userIdentity(user, options).rows;
-  return { identity, counts, timestamps };
-};
+/** The summary's counts. */
+const countsOf = (user: OktaUser, options?: UserIdentityOptions) =>
+  userIdentity(user, options).summary.counts;
+
+/** The lead's traits. */
+const traitsOf = (user: OktaUser) => userIdentity(user).summary.lead.traits;
 
 describe('userIdentity', () => {
   it('carries the user id as the crossfade key and the display name as the title', () => {
@@ -50,59 +51,34 @@ describe('userIdentity', () => {
   });
 
   it.each([
-    ['LOCKED_OUT', 'danger'],
-    ['DEPROVISIONED', 'danger'],
-  ] as const)(
-    'states %s as a danger Status fact — the one status that must shout',
-    (status, variant) => {
-      // The label stays the raw Okta string on purpose: those are the terms the Admin
-      // Console uses, so humanising them would make the panel and Okta disagree.
-      const identity = userIdentity(makeUser({}, status));
-
-      expect(identity.badge).toBeUndefined();
-      expect(identity.rows[0]).toContainEqual({
-        kind: 'status',
-        label: 'Status',
-        variant,
-        text: status,
-      });
-    },
-  );
-
-  it.each([
-    ['ACTIVE', 'success'],
-    ['PROVISIONED', 'info'],
-    ['STAGED', 'neutral'],
-    ['SUSPENDED', 'warning'],
-  ] as const)('states %s as a Status fact rather than a badge', (status, variant) => {
-    const identity = userIdentity(makeUser({}, status));
-
-    expect(identity.badge).toBeUndefined();
-    expect(identity.rows[0]).toContainEqual({
-      kind: 'status',
-      label: 'Status',
-      variant,
-      text: status,
+    ['LOCKED_OUT', 'Locked out'],
+    ['DEPROVISIONED', 'Deactivated'],
+  ] as const)('leads %s with a danger mark — the statuses that must shout', (status, text) => {
+    // In the Admin Console's words, not Okta's all-caps code.
+    expect(userIdentity(makeUser({}, status)).summary.lead.mark).toEqual({
+      tone: 'danger',
+      text,
     });
   });
 
-  it('opens with the status fact, then the copyable user id, for a calm status', () => {
-    expect(rowsOf(makeUser()).identity).toEqual([
-      { kind: 'status', label: 'Status', variant: 'success', text: 'ACTIVE' },
-      { kind: 'id', value: '00uFAKE9z8y7x6w5v', copyLabel: 'Copy user id' },
-    ]);
+  it.each([
+    ['ACTIVE', 'success', 'Active'],
+    ['PROVISIONED', 'info', 'Pending activation'],
+    ['STAGED', 'neutral', 'Staged'],
+    ['SUSPENDED', 'warning', 'Suspended'],
+    ['PASSWORD_EXPIRED', 'warning', 'Password expired'],
+  ] as const)('leads %s with a %s "%s" mark', (status, tone, text) => {
+    expect(userIdentity(makeUser({}, status)).summary.lead.mark).toEqual({ tone, text });
   });
 
-  it('opens with the status fact, then the copyable user id, for an alarming status too', () => {
-    expect(rowsOf(makeUser({}, 'LOCKED_OUT')).identity).toEqual([
-      { kind: 'status', label: 'Status', variant: 'danger', text: 'LOCKED_OUT' },
-      { kind: 'id', value: '00uFAKE9z8y7x6w5v', copyLabel: 'Copy user id' },
-    ]);
+  it('hands the user id to the address bar', () => {
+    expect(userIdentity(makeUser()).id).toBe('00uFAKE9z8y7x6w5v');
+    expect(userIdentity(makeUser({}, 'LOCKED_OUT')).id).toBe('00uFAKE9z8y7x6w5v');
   });
 
   it('omits the group count entirely while memberships are still loading', () => {
     // Not `0 groups` — that reads as a fact about the user rather than about the fetch.
-    expect(rowsOf(makeUser()).counts).toEqual([]);
+    expect(countsOf(makeUser())).toEqual([]);
   });
 
   it.each([
@@ -110,20 +86,13 @@ describe('userIdentity', () => {
     [1, '1', 'group'],
     [1284, '1,284', 'groups'],
   ])('renders a known count of %i as "%s %s"', (groupCount, value, label) => {
-    expect(rowsOf(makeUser(), { groupCount }).counts[0]).toMatchObject({
-      icon: 'users',
-      value,
-      label,
-    });
+    expect(countsOf(makeUser(), { groupCount })[0]).toEqual({ value, label });
   });
 
   it('omits the app count entirely while the apps request is still outstanding', () => {
     // The header must not say "0 apps" about a question the panel has not asked yet.
-    // Only `groupCount` was supplied, so the counts row carries exactly that one fact.
-    const counts = rowsOf(makeUser(), { groupCount: 3 }).counts;
-
-    expect(counts).toEqual([expect.objectContaining({ icon: 'users' })]);
-    expect(counts).not.toContainEqual(expect.objectContaining({ icon: 'app' }));
+    // Only `groupCount` was supplied, so the counts carry exactly that one fact.
+    expect(countsOf(makeUser(), { groupCount: 3 })).toEqual([{ value: '3', label: 'groups' }]);
   });
 
   it.each([
@@ -133,24 +102,18 @@ describe('userIdentity', () => {
   ])('renders a known app count of %i as "%s %s"', (appCount, value, label) => {
     // Zero is a real answer once the list has loaded — the omission above is about
     // not having asked, not about having no apps.
-    expect(rowsOf(makeUser(), { groupCount: 3, appCount }).counts).toContainEqual(
-      expect.objectContaining({ kind: 'metric', icon: 'app', value, label }),
-    );
+    expect(countsOf(makeUser(), { groupCount: 3, appCount })).toContainEqual({ value, label });
   });
 
-  it('puts apps after groups on the counts row', () => {
+  it('puts apps after groups in the counts', () => {
     expect(
-      rowsOf(makeUser(), { groupCount: 3, appCount: 7 }).counts.map((fact) =>
-        fact.kind === 'metric' ? fact.icon : fact.kind,
-      ),
-    ).toEqual(['users', 'app']);
+      countsOf(makeUser(), { groupCount: 3, appCount: 7 }).map((count) => count.label),
+    ).toEqual(['groups', 'apps']);
   });
 
   it('reports an app count even when the group count has not landed', () => {
     // The two facts are independent fetches; neither gates the other.
-    expect(rowsOf(makeUser(), { appCount: 7 }).counts).toEqual([
-      expect.objectContaining({ icon: 'app', value: '7', label: 'apps' }),
-    ]);
+    expect(countsOf(makeUser(), { appCount: 7 })).toEqual([{ value: '7', label: 'apps' }]);
   });
 
   it('reports the rules that grant this user membership, when Okta named any', () => {
@@ -158,33 +121,34 @@ describe('userIdentity', () => {
       managedBy: { rules: [{ id: '0prA', name: 'Engineers' }] },
     });
 
-    expect(rowsOf(user, { groupCount: 42 }).counts).toContainEqual(
-      expect.objectContaining({ icon: 'bolt', value: '1', label: 'rule' }),
-    );
+    expect(countsOf(user, { groupCount: 42 })).toContainEqual({
+      value: '1',
+      label: 'membership rule',
+    });
   });
 
   it('says nothing about rules when the membership analysis has not run', () => {
-    expect(rowsOf(makeUser(), { groupCount: 42 }).counts).toHaveLength(1);
+    expect(countsOf(makeUser(), { groupCount: 42 })).toHaveLength(1);
   });
 
-  it('states a null last login as "never" rather than dropping the fact', () => {
+  it('states a null last login as "Never signed in" rather than dropping the fact', () => {
     // `null` is Okta answering the question; `undefined` is Okta not being asked.
-    expect(rowsOf(makeUser({ lastLogin: null })).timestamps[0]).toMatchObject({
-      label: 'Last login',
-      text: 'never',
-    });
+    expect(traitsOf(makeUser({ lastLogin: null }))).toEqual(['Never signed in']);
   });
 
-  it('renders a known last login as recency', () => {
-    expect(rowsOf(makeUser({ lastLogin: daysAgo(2) })).timestamps[0]).toMatchObject({
-      icon: 'clock',
-      label: 'Last login',
-      text: '2 days ago',
-    });
+  it('states a known last login as recency', () => {
+    expect(traitsOf(makeUser({ lastLogin: daysAgo(2) }))).toEqual(['Last sign-in 2 days ago']);
   });
 
-  it('leaves the timestamp row empty when the payload carried no dates', () => {
-    expect(rowsOf(makeUser()).timestamps).toEqual([]);
+  it('leaves the lead to the status when the payload carried no last login', () => {
+    expect(traitsOf(makeUser())).toEqual([]);
+  });
+
+  it('states no created date: the Profile pane lists the lifecycle dates', () => {
+    // `profileAttributes.lifecycleAttributes` carries Created (and Last Login) in the body.
+    expect(JSON.stringify(userIdentity(makeUser({ created: daysAgo(400) })).summary)).not.toMatch(
+      /Created|20\d\d/,
+    );
   });
 
   it('links to the user in the Admin Console', () => {

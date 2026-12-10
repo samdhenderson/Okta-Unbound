@@ -13,12 +13,13 @@
  * @see docs/components.md
  */
 import React from 'react';
+import Eyebrow from './Eyebrow';
 import Icon, { type IconType } from './Icon';
 import { useCountUp } from '../../hooks/useCountUp';
 
 /** Props for {@link StatCard}. */
 interface StatCardProps {
-  /** Uppercase label above the value. */
+  /** Uppercase label above the value; wraps, never clips. */
   title: string;
   /** The metric; numbers are rendered with thousands separators. */
   value: number | string;
@@ -137,9 +138,9 @@ const StatCard: React.FC<StatCardProps> = ({
     >
       <div className="relative flex items-center justify-between gap-3">
         <div className="flex-1 min-w-0">
-          <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500">{title}</p>
+          <Eyebrow className="block">{title}</Eyebrow>
           <p
-            className={`mt-2 text-3xl font-bold tracking-tight truncate tabular-nums transition-colors duration-(--dur-tell) ${
+            className={`mt-2 break-words text-3xl font-bold tracking-tight tabular-nums transition-colors duration-(--dur-tell) ${
               justResolved ? 'text-success-text' : config.textColor
             }`}
             style={{ fontFamily: 'var(--font-primary)' }}
@@ -147,7 +148,7 @@ const StatCard: React.FC<StatCardProps> = ({
             {displayValue}
           </p>
           {subtitle && (
-            <p className="mt-1.5 text-xs font-medium text-neutral-500 truncate">{subtitle}</p>
+            <p className="mt-1.5 break-words text-xs font-medium text-neutral-600">{subtitle}</p>
           )}
         </div>
         {icon && (

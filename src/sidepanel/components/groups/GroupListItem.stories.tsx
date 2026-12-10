@@ -316,8 +316,9 @@ export const Hover: Story = {
 };
 
 /**
- * Long name and description, exercising truncation: the name's `title` carries the
- * untruncated text, so it stays reachable once `truncate` clips it at the 360px floor.
+ * Long name and description at the 360px floor: the name wraps to two lines (its
+ * `title` carries the rest if the clamp ever cuts it) and the type badge wraps under
+ * it, while the description, a secondary line, stays on one clipped line.
  */
 export const LongText: Story = {
   args: { group: longTextGroup },

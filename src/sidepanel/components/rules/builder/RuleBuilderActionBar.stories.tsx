@@ -20,7 +20,7 @@ const meta = {
           'section. **Copy expression** is always here, `secondary`, and copies even text ' +
           'that does not parse.\n\n' +
           '**Save & activate** (inactive rule) and **Create & activate** turn the rule on, ' +
-          'which adds everyone who matches and is not undone by deactivating it again, so both ' +
+          'which adds everyone who matches, so both ' +
           'start behind **More**. Every write verb opens the `VerbRunner` confirm first.',
       },
     },
@@ -77,7 +77,10 @@ export const SaveAndActivateInTier: Story = {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: 'More' }));
     const activate = canvas.getByRole('button', { name: 'Save & activate' });
-    await expect(activate).toHaveAttribute('title', expect.stringMatching(/removes no one/));
+    await expect(activate).toHaveAttribute(
+      'title',
+      expect.stringMatching(/adds everyone who matches/),
+    );
     await userEvent.click(activate);
     await expect(args.onSaveAndActivate).toHaveBeenCalledTimes(1);
   },

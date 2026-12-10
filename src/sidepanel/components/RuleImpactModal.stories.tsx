@@ -107,8 +107,8 @@ const meta = {
     docs: {
       description: {
         component:
-          'Read-only "what does this rule hold up?" preview for a group rule: its target groups with live member counts, and how many members are held by this rule **alone**.\n\n' +
-          'In `deactivate` mode it doubles as the confirmation gate for the deactivation. Deactivating removes nobody — it leaves those members unattributed — so the copy never says they lose access.',
+          'Read-only "what does this rule hold up?" preview for a group rule: its target groups with live member counts, and how many members no other active rule assigns.\n\n' +
+          'In `deactivate` mode it is the confirm for the deactivation. It states only what Okta documents (the rule stops assigning users; only inactive rules can be edited) and nothing about existing members, which Okta does not document.',
       },
     },
   },
@@ -148,9 +148,17 @@ type Story = StoryObj<typeof meta>;
 /** Read-only preview: impact summary across target groups. */
 export const Default: Story = {};
 
-/** Deactivation-confirmation gate: nobody is removed, N become unattributed. */
+/** Deactivation confirm: the documented facts, and no claim about existing members. */
 export const DeactivateConfirm: Story = {
   args: { mode: 'deactivate' },
+  play: async () => {
+    const dialog = await within(document.body).findByRole('dialog');
+    await expect(dialog).toHaveTextContent(/stops it assigning users/);
+    await expect(dialog).toHaveTextContent(
+      'Okta doesn’t document what deactivating does to existing members.',
+    );
+    await expect(dialog).not.toHaveTextContent(/removes nobody|stay put|reactivat/i);
+  },
 };
 
 /** Capturing member counts across target groups. */
@@ -182,6 +190,7 @@ export const DeactivateAnalysisFailed: Story = {
   play: async ({ args }) => {
     const dialog = within(await within(document.body).findByRole('dialog'));
     await expect(dialog.queryByRole('button', { name: 'Deactivate rule' })).not.toBeInTheDocument();
+    await expect(dialog.getByRole('alert')).toHaveTextContent(/Deactivation waits for it/);
     await userEvent.click(dialog.getByRole('button', { name: 'Retry analysis' }));
     await expect(args.onRetry).toHaveBeenCalled();
   },
@@ -199,20 +208,14 @@ export const LargeSoleHoldList: Story = {
 
 /**
  * The org has no other group rules, so there was nothing to check this rule against —
- * distinct from `EvaluatedNoOverlap`, which reads identically on the stat tile alone.
+ * distinct from `EvaluatedNoOverlap`, which has the same count of zero.
  */
 export const NoOtherRulesInOrg: Story = {
   args: { ruleName: 'Only Rule', summary: mockNoRuleInventorySummary },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement.ownerDocument.body);
-    await expect(
-      canvas.getByText(
-        'This org has no other group rules, so there was nothing to check this rule against.',
-      ),
-    ).toBeVisible();
-    await expect(
-      canvas.queryByText(/Checked against every other group rule in the org/),
-    ).not.toBeInTheDocument();
+    await expect(canvas.getByText('No other group rules to compare against.')).toBeVisible();
+    await expect(canvas.queryByText('No members held only by this rule.')).not.toBeInTheDocument();
   },
 };
 
@@ -224,11 +227,34 @@ export const EvaluatedNoOverlap: Story = {
   args: { summary: mockEvaluatedNoOverlapSummary },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement.ownerDocument.body);
+    await expect(canvas.getByText('No members held only by this rule.')).toBeVisible();
+    await expect(canvas.queryByText(/No other group rules/)).not.toBeInTheDocument();
+  },
+};
+
+/**
+ * The 360px panel floor with a long group name: the name wraps to two lines and
+ * the headline wraps rather than truncating.
+ */
+export const NarrowLongGroupName: Story = {
+  parameters: { viewport: { value: 'sidepanelCompact' } },
+  args: {
+    summary: {
+      ...mockSummary,
+      targetGroups: [
+        {
+          ...targetWithSoleHolds,
+          groupName: 'Engineering – Platform Infrastructure – North America Contractors',
+        },
+        targetNoSoleHolds,
+      ],
+    },
+  },
+  play: async () => {
+    const dialog = within(await within(document.body).findByRole('dialog'));
+    await expect(dialog.getByText('held only by this rule')).toBeVisible();
     await expect(
-      canvas.getByText(
-        'Checked against every other group rule in the org — none collide with this one.',
-      ),
+      dialog.getByText('Engineering – Platform Infrastructure – North America Contractors'),
     ).toBeVisible();
-    await expect(canvas.queryByText(/no other group rules/)).not.toBeInTheDocument();
   },
 };

@@ -45,7 +45,7 @@ type Story = StoryObj<typeof meta>;
 /** Connected to an Okta tab, starting in live-search mode with no groups loaded yet. */
 export const Default: Story = {};
 
-/** No Okta tab connected — the "Load All Groups" action is disabled. */
+/** No Okta tab connected — the "Load all groups" action is disabled. */
 export const Disconnected: Story = {
   args: { targetTabId: null },
 };

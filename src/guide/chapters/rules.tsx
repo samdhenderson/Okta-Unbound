@@ -8,9 +8,9 @@
  *   preview cascades in over them. Every pose is the same leaf component the reader scenes use,
  *   fed the same demo rows; a beat only changes which props are live.
  * - Four scenes: scan the rule list, read one condition clause by clause against a person,
- *   preview what deactivating a rule leaves unattributed, and merge two rules that share a
- *   condition. Four more come from `parts/ruleBuilder`, because the rule builder is a rung on
- *   this tab rather than a tab of its own (`guide/chapters.ts`). Each is a real leaf component
+ *   preview which members no other rule assigns before deactivating one, and merge two rules
+ *   that share a condition. Four more come from `parts/ruleBuilder`, because the rule builder
+ *   is a rung on this tab rather than a tab of its own (`guide/chapters.ts`). Each is a real leaf component
  *   fed the demo org, under the frame rule (`docs/guide.md`): nothing here, or anything it
  *   imports, reaches the API, storage, or `chrome`.
  * - One fixture is the chapter's own: the condition the ledger reads (`LEDGER_EXPRESSION`). It
@@ -161,13 +161,13 @@ const RulesChapter: React.FC = () => {
             text: (
               <Row n={1} bind={impact}>
                 Preview impact reads every target group and writes nothing, so it keeps the row.
-                Press More and Deactivate appears with its cost printed beside it: it stops adding
-                members, and everyone it already added stays where they are.
+                Press More and Deactivate appears with what it does printed beside it: the rule
+                stops assigning users, and only an inactive rule can be edited.
               </Row>
             ),
           },
           {
-            text: 'Either press opens the same measurement. Its headline count is the people this rule holds alone, and deactivating removes none of them from a group: they stay, with no rule left to explain them.',
+            text: 'Either press opens the same measurement. Its headline count is the members no other active rule assigns to these groups.',
           },
         ]}
         minHeight={impactMode ? 720 : undefined}

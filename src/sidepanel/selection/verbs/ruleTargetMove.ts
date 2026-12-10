@@ -305,7 +305,7 @@ export function moveRuleTargetVerb(draft: TargetMoveDraft, host: RuleMoveHost): 
           host.settled({ stale: true, pausedRuleIds: [] });
           return refusal(
             'changed-since',
-            `The target groups of ${rule.name} changed in Okta after this view loaded them, so nothing will be moved. Close this to see what it has now.`,
+            `The target groups of ${rule.name} changed in Okta after this view loaded them, so nothing will be moved.`,
             driftLines(now, { groupIds: rule.groupIds }, 'This view loaded', names.byId ?? {}),
           );
         }

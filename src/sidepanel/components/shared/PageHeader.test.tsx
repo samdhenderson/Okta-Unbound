@@ -1,8 +1,8 @@
 /**
- * Tests for PageHeader, the facts row: the hidden heading, the blurb on a rung
- * with no entity, the facts drawn from the descriptor (no id, a Type fact rather
- * than a badge), what crossfades and the one-heading invariant — plus the address
- * it publishes for the active tab.
+ * Tests for PageHeader, the rung's summary: the hidden heading, the data subtitle on a
+ * rung with no entity, the summary drawn from the descriptor (no id, the type as the
+ * lead's word rather than a badge, every word whole), what crossfades and the
+ * one-heading invariant — plus the address it publishes for the active tab.
  *
  * The back button, breadcrumb and visible-title assertions moved with those
  * controls to the address bar: `panelTop/AddressBar.test.tsx` and
@@ -23,18 +23,17 @@ const AddressProbe = () => {
 const ENGINEERING: EntityIdentityDescriptor = {
   key: '00gFAKE1',
   name: 'Engineering',
-  rows: [[{ kind: 'id', value: '00gFAKE1', copyLabel: 'Copy group id' }]],
+  id: '00gFAKE1',
+  summary: { lead: { traits: [] }, counts: [] },
   link: { type: 'group', id: '00gFAKE1' },
 };
 
-/** A descriptor with one counted fact, keyed for the crossfade. */
+/** A descriptor with one count, keyed for the crossfade. */
 const withMembers = (key: string, name: string, members: string): EntityIdentityDescriptor => ({
   key,
   name,
-  rows: [
-    [{ kind: 'id', value: key, copyLabel: 'Copy group id' }],
-    [{ kind: 'metric', icon: 'users', value: members, label: 'members' }],
-  ],
+  id: key,
+  summary: { lead: { traits: [] }, counts: [{ value: members, label: 'members' }] },
 });
 
 describe('PageHeader', () => {
@@ -44,10 +43,10 @@ describe('PageHeader', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Groups' })).toBeInTheDocument();
   });
 
-  it('states a rung with no entity by its one-line description', () => {
-    render(<PageHeader title="Groups" subtitle="Manage Okta group membership" />);
+  it('states a rung with no entity by its data subtitle', () => {
+    render(<PageHeader title="Groups" subtitle="Alpha vs Beta" />);
 
-    expect(screen.getByText('Manage Okta group membership')).toBeInTheDocument();
+    expect(screen.getByText('Alpha vs Beta')).toBeInTheDocument();
   });
 
   it('renders no controls of its own — no back button, no breadcrumb trail', () => {
@@ -65,44 +64,55 @@ describe('PageHeader', () => {
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
   });
 
-  it('renders the facts row from the descriptor, as label-over-value cells', () => {
+  it('renders the summary from the descriptor, each count as its value and label', () => {
     render(
       <PageHeader title="Engineering" descriptor={withMembers('00gONE', 'Engineering', '1,284')} />,
     );
 
-    expect(screen.getByText('Members')).toBeInTheDocument();
-    expect(screen.getByText('1,284')).toBeInTheDocument();
+    expect(screen.getByRole('listitem')).toHaveTextContent('1,284 members');
   });
 
-  it('leaves the id out of the facts row — the address bar carries it', () => {
+  it('draws no summary region for an entity with nothing to say', () => {
+    const { container } = render(<PageHeader title="Engineering" descriptor={ENGINEERING} />);
+
+    expect(container.querySelector('.disclose')).toBeNull();
+  });
+
+  it('leaves the id out of the summary — the address bar carries it', () => {
     render(<PageHeader title="Engineering" descriptor={ENGINEERING} />);
 
     expect(screen.queryByText('00gFAKE1')).not.toBeInTheDocument();
   });
 
-  it('states a group type as a Type fact, not a badge', () => {
+  it('leads with a group type as a word, not a badge, and states a notice whole', () => {
+    const notice = 'Signing certificate expires in 12 days, Fri, Mar 12, 2027';
     render(
       <PageHeader
         title="Engineering"
         descriptor={{
           key: '00gFAKE1',
           name: 'Engineering',
-          rows: [[{ kind: 'status', label: 'Type', variant: 'primary', text: 'Okta group' }]],
+          summary: {
+            lead: { mark: { tone: 'primary', text: 'Okta group' }, traits: [] },
+            counts: [],
+            notice: { tone: 'warning', text: notice },
+          },
         }}
       />,
     );
 
-    expect(screen.getByText('Type')).toBeInTheDocument();
     expect(screen.getByText('Okta group')).toBeInTheDocument();
+    // The whole sentence is the node's text, not a truncated cell with a tooltip.
+    expect(screen.getByText(notice)).not.toHaveAttribute('title');
   });
 
-  it('does not state the blurb on an entity rung', () => {
-    render(<PageHeader title="Engineering" subtitle="Browse groups" descriptor={ENGINEERING} />);
+  it('does not state the subtitle on an entity rung', () => {
+    render(<PageHeader title="Engineering" subtitle="Alpha vs Beta" descriptor={ENGINEERING} />);
 
-    expect(screen.queryByText('Browse groups')).not.toBeInTheDocument();
+    expect(screen.queryByText('Alpha vs Beta')).not.toBeInTheDocument();
   });
 
-  it('holds the outgoing facts through the crossfade, then swaps them', async () => {
+  it('holds the outgoing summary through the crossfade, then swaps it', async () => {
     const { rerender } = render(
       <PageHeader title="Engineering" descriptor={withMembers('00gONE', 'Engineering', '1,284')} />,
     );
@@ -111,7 +121,7 @@ describe('PageHeader', () => {
 
     // The heading is never deferred — it is the anchor the panel is read against.
     expect(screen.getByRole('heading', { level: 1, name: 'Support' })).toBeInTheDocument();
-    // ...but the outgoing facts are still mounted, fading, one frame after the swap.
+    // ...but the outgoing summary is still mounted, fading, one frame after the swap.
     expect(screen.getByText('1,284')).toBeInTheDocument();
 
     expect(await screen.findByText('42')).toBeInTheDocument();
@@ -132,7 +142,7 @@ describe('PageHeader', () => {
     expect(screen.queryByText('1,283')).not.toBeInTheDocument();
   });
 
-  it('keeps exactly one level-1 heading across a facts swap', async () => {
+  it('keeps exactly one level-1 heading across a summary swap', async () => {
     const { rerender } = render(
       <PageHeader title="Engineering" descriptor={withMembers('00gONE', 'Engineering', '1,284')} />,
     );
@@ -148,12 +158,12 @@ describe('PageHeader', () => {
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
   });
 
-  it('closes the facts when a rung has no entity', async () => {
+  it('closes the summary when a rung has no entity', async () => {
     const { rerender } = render(
       <PageHeader title="Engineering" descriptor={withMembers('00gONE', 'Engineering', '1,284')} />,
     );
 
-    rerender(<PageHeader title="Groups" subtitle="Browse, search, and manage groups" />);
+    rerender(<PageHeader title="Groups" subtitle="Alpha vs Beta" />);
 
     await waitFor(() => {
       expect(screen.queryByText('1,284')).not.toBeInTheDocument();

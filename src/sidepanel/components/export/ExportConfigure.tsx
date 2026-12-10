@@ -56,7 +56,6 @@ const ExportConfigure: React.FC<ExportConfigureProps> = ({ tab, oktaOrigin, isAc
 
       <div>
         <h2 className="text-lg font-semibold text-neutral-900">{descriptor.displayName}</h2>
-        <p className="mt-0.5 text-sm text-neutral-600">{descriptor.description}</p>
       </div>
 
       {tab.selectionCount !== null && tab.selectionLabel !== null && (

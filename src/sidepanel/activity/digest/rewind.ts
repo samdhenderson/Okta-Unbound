@@ -61,7 +61,7 @@ export function accessChanges(items: readonly ActivityItem[]): AccessChange[] {
   const changes: AccessChange[] = [];
   for (const item of items) {
     const type = CHANGE_TYPES[item.eventType];
-    if (!type || item.outcome === 'FAILURE') continue;
+    if (!type || item.outcomeClass === 'refused') continue;
     const target = item.event.target?.find((entity) => entity.type === type.target);
     const at = Date.parse(item.published);
     if (!target?.id || !Number.isFinite(at)) continue;

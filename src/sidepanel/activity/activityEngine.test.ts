@@ -8,14 +8,9 @@ import { systemLogEventSchema, type SystemLogEvent } from '../../shared/schemas/
 import { activityFilter, isSafeScope } from './activityScope';
 import { attributeActor, actorGroupOf, WORKFLOWS_RAW_USER_AGENT } from './actorAttribution';
 import { activityKindOf, sentenceText, stateEvent } from './activitySentences';
-import {
-  countBy,
-  groupByDay,
-  storyHeadline,
-  toActivityItems,
-  type ActivityEntry,
-} from './activityItems';
+import { countBy, groupByDay, toActivityItems, type ActivityEntry } from './activityItems';
 import { toChangeEntries } from './digest/changes';
+import { foldHeadline } from './digest/foldHeadline';
 
 const USER = { id: '00uFAKEpriya', type: 'User', displayName: 'Priya Natarajan' };
 const GROUP = { id: '00gFAKEfinap', type: 'UserGroup', displayName: 'Finance – AP' };
@@ -259,6 +254,7 @@ describe('toActivityItems and toChangeEntries', () => {
       published: at(seconds),
       eventType: 'group.user_membership.add',
       actor: { id: '0oaFAKEsys', type: 'SystemPrincipal' },
+      outcome: { result: 'SUCCESS' },
       debugContext: { debugData: { triggeredByGroupRuleId: '0prFAKErule' } },
       target: [{ id: `00u${uuid}`, type: 'User', displayName: name }, GROUP],
     });
@@ -302,7 +298,7 @@ describe('toActivityItems and toChangeEntries', () => {
     expect(entries.map((entry) => entry.type)).toEqual(['event', 'story']);
     const story = entries[1] as Extract<ActivityEntry, { type: 'story' }>;
     expect(story.basis).toBe('rule');
-    expect(sentenceText(storyHeadline(story, 'group'))).toBe('4 people added');
+    expect(sentenceText(foldHeadline(story, 'group').sentence)).toBe('4 people added');
   });
 
   it('folds two events of one request, whoever made them', () => {
@@ -328,7 +324,7 @@ describe('toActivityItems and toChangeEntries', () => {
     expect(entries.map((entry) => entry.type)).toEqual(['story', 'event']);
     const story = entries[0] as Extract<ActivityEntry, { type: 'story' }>;
     expect(story.basis).toBe('request');
-    expect(sentenceText(storyHeadline(story, 'user'))).toBe('2 changes in one request');
+    expect(sentenceText(foldHeadline(story, 'user').sentence)).toBe('2 changes in one request');
   });
 
   it('keeps an unparseable date as its own day rather than dropping it', () => {
@@ -356,5 +352,70 @@ describe('toActivityItems and toChangeEntries', () => {
       ['2026-11-02', 1],
     ]);
     expect(countBy(items, (item) => item.kind)).toEqual({ account: 2, signin: 1 });
+  });
+});
+
+describe('toActivityItems outcome class, tier and time', () => {
+  const one = (over: Partial<SystemLogEvent> & Pick<SystemLogEvent, 'eventType'>) =>
+    toActivityItems([event(over)], { viewpoint: 'user' })[0];
+
+  it('classes the outcome and keeps the raw non-success string', () => {
+    expect(one({ eventType: 'user.session.start', outcome: { result: 'DENY' } })).toMatchObject({
+      outcomeClass: 'refused',
+      outcome: 'DENY',
+    });
+    expect(one({ eventType: 'user.session.start', outcome: { result: 'SUCCESS' } })).toMatchObject({
+      outcomeClass: 'landed',
+      outcome: null,
+    });
+    expect(one({ eventType: 'user.session.start', outcome: { result: 'SKIPPED' } })).toMatchObject({
+      outcomeClass: 'other',
+      outcome: 'SKIPPED',
+    });
+    expect(one({ eventType: 'user.session.start' }).outcomeClass).toBeNull();
+  });
+
+  it('ranks a refused tier-3 event first and keeps its type rank', () => {
+    const item = one({ eventType: 'policy.evaluate_sign_on', outcome: { result: 'DENY' } });
+    expect([item.tier, item.typeTier]).toEqual([1, 3]);
+    const landed = one({ eventType: 'policy.evaluate_sign_on', outcome: { result: 'ALLOW' } });
+    expect([landed.tier, landed.typeTier]).toEqual([3, 3]);
+  });
+
+  it('ranks a password reset by whether the person did it to themself', () => {
+    const own = one({
+      eventType: 'user.account.reset_password',
+      actor: USER,
+      target: [USER],
+    });
+    const byAdmin = one({
+      eventType: 'user.account.reset_password',
+      actor: ADMIN,
+      target: [USER],
+    });
+    expect([own.tier, byAdmin.tier]).toEqual([2, 1]);
+  });
+
+  it("ranks Okta's own profile update third", () => {
+    const sync = one({
+      eventType: 'user.account.update_profile',
+      actor: { id: '0oaFAKEsys', type: 'SystemPrincipal' },
+      target: [USER],
+    });
+    expect(sync.tier).toBe(3);
+  });
+
+  it('parses the time once, and leaves it null when it does not parse', () => {
+    expect(one({ eventType: 'user.session.start' }).at).toBe(
+      Date.parse('2026-12-02T15:00:00.000Z'),
+    );
+    expect(one({ eventType: 'user.session.start', published: 'garbled' }).at).toBeNull();
+  });
+
+  it('carries the template attempt phrase, and null for an untemplated type', () => {
+    expect(one({ eventType: 'something.never.seen' }).attempt).toBeNull();
+    expect(one({ eventType: 'user.session.start' }).attempt).toEqual(
+      expect.arrayContaining([expect.any(String)]),
+    );
   });
 });
