@@ -6,14 +6,17 @@
  * @remarks
  * - The menu opens in flow, so it is placed into the pressed value's own row inside the sheet.
  *   It closes when the sheet moves to another event, whose values are not the ones it was for.
- * - *Only this* and *Exclude* set the filter, never toggle it.
+ * - *Only this* and *Exclude* set the filter, never toggle it. An entity the model built an
+ *   Okta target for also offers *Open in Okta*, as a menu item.
  *
  * @see docs/activity.md
  */
 import React, { useCallback, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { FacetKey } from '../../activity/activityFilterModel';
+import { oktaAdminEntityUrl, type OktaAdminTarget } from '../../../shared/utils/oktaUrl';
 import ActivityDetailSheet, { type ActivityDetailSheetProps } from './ActivityDetailSheet';
+import type { MenuItem } from '../shared';
 import ActivityValueMenu from './ActivityValueMenu';
 
 /** Props for {@link ActivityPaneSheet}. */
@@ -29,6 +32,20 @@ interface PressedValue {
   facet: FacetKey;
   value: string;
   host: HTMLElement;
+  okta: OktaAdminTarget | null;
+}
+
+/** *Open in Okta*, when the origin and target make a correct URL. */
+function openInOkta(origin: string | null, target: OktaAdminTarget | null): MenuItem[] {
+  const url = target ? oktaAdminEntityUrl(origin, target) : null;
+  if (!url) return [];
+  return [
+    {
+      id: 'open-in-okta',
+      label: 'Open in Okta',
+      onSelect: () => window.open(url, '_blank', 'noopener,noreferrer'),
+    },
+  ];
 }
 
 /** The sheet and its value menu. */
@@ -42,10 +59,17 @@ const ActivityPaneSheet: React.FC<ActivityPaneSheetProps> = ({ onFilter, labelOf
   }
 
   const onValueMenu = useCallback(
-    (facet: FacetKey, value: string, _label: string, el: HTMLElement) => {
+    (
+      facet: FacetKey,
+      value: string,
+      _label: string,
+      el: HTMLElement,
+      okta?: OktaAdminTarget | null,
+    ) => {
       anchor.current = el;
-      const host = el.parentElement;
-      if (host) setPressed({ facet, value, host });
+      // The row holding the button (`data-menu-host`, else its parent): the menu opens in flow under it.
+      const host = el.closest<HTMLElement>('[data-menu-host]') ?? el.parentElement;
+      if (host) setPressed({ facet, value, host, okta: okta ?? null });
     },
     [],
   );
@@ -63,6 +87,7 @@ const ActivityPaneSheet: React.FC<ActivityPaneSheetProps> = ({ onFilter, labelOf
             value={pressed.value}
             label={labelOf(pressed.facet, pressed.value)}
             onFilter={onFilter}
+            extraItems={openInOkta(sheet.oktaOrigin, pressed.okta)}
           />,
           pressed.host,
         )}

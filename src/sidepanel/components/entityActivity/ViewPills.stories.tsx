@@ -56,12 +56,11 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The three built-in views; Sign-in trouble reads again and says so. */
+/** The three built-in views. */
 export const Default: Story = {
   play: async ({ canvas, args }) => {
-    await expect(canvas.getByRole('button', { name: 'Sign-in trouble' })).toHaveAttribute(
+    await expect(canvas.getByRole('button', { name: 'Sign-in trouble' })).not.toHaveAttribute(
       'title',
-      '≤ 3 requests',
     );
     await expect(canvas.queryByRole('button', { name: 'Save as view' })).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: 'Refused' }));
@@ -136,7 +135,7 @@ export const SaveOffered: Story = {
 export const SaveRefused: Story = {
   args: { onSave: fn(), refusal: 'too-many' },
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole('alert')).toHaveTextContent('Limit is 20 views');
+    await expect(canvas.getByRole('status')).toHaveTextContent('Limit is 20 views');
   },
 };
 

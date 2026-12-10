@@ -1,18 +1,18 @@
 /**
  * @module sidepanel/components/entityActivity/ActivityFilterChips
- * @description The filters in force, one removable chip each, ending in Clear.
+ * @description The filters in force, one removable chip each, ending in Clear filters.
  *
  * @remarks
  * - A chip prints the word of the facet the reader pressed (`Actor`, `Kind`…), `Not` for an
  *   exclude. An id no event named prints truncated, in mono, with the full id in `title`.
- * - Search is not a chip: its field shows it.
+ * - Search is not a chip: its field shows it. Clear filters empties the search too.
  *
  * @see docs/activity.md
  */
 import React from 'react';
 import { Button, IconButton } from '../shared';
 import Icon from '../shared/Icon';
-import { NO_FILTERS, type ActivityFilters } from '../../activity/activityFilterModel';
+import type { ActivityFilters } from '../../activity/activityFilterModel';
 import { chipsOf, removeChip, type LabelOf } from './activityFilterEdits';
 
 /** Props for {@link ActivityFilterChips}. */
@@ -20,6 +20,8 @@ export interface ActivityFilterChipsProps {
   filters: ActivityFilters;
   labelOf: LabelOf;
   onChange: (filters: ActivityFilters) => void;
+  /** Clear filters: every filter and the search text. */
+  onClear: () => void;
   /** Why the kind was picked out of the read here, for the kind chip's `title`. */
   kindTitle?: string | null;
 }
@@ -29,6 +31,7 @@ const ActivityFilterChips: React.FC<ActivityFilterChipsProps> = ({
   filters,
   labelOf,
   onChange,
+  onClear,
   kindTitle = null,
 }) => {
   const chips = chipsOf(filters, labelOf);
@@ -48,7 +51,7 @@ const ActivityFilterChips: React.FC<ActivityFilterChipsProps> = ({
                 ? kindTitle
                 : chip.title
             }
-            className="inline-flex max-w-full min-w-0 items-center gap-1 rounded-full border border-primary-highlight bg-primary-light py-0.5 pl-2.5 pr-0.5 text-xs text-primary-text"
+            className="inline-flex max-w-full min-w-0 items-center gap-1 rounded-full border border-primary-highlight bg-primary-light py-0.5 pl-2 pr-0.5 text-xs text-primary-text"
           >
             <span className="min-w-0 truncate">
               {chip.prefix && `${chip.prefix}: `}
@@ -56,22 +59,18 @@ const ActivityFilterChips: React.FC<ActivityFilterChipsProps> = ({
             </span>
             <IconButton
               label={`Remove ${printed}`}
-              variant="ghost"
+              variant="subtle"
               size="sm"
               onClick={() => onChange(removeChip(filters, chip.ref))}
             >
-              <Icon type="close" size="xs" />
+              <Icon type="close" size="sm" />
             </IconButton>
           </li>
         );
       })}
       <li>
-        <Button
-          variant="link"
-          size="xs"
-          onClick={() => onChange({ ...NO_FILTERS, search: filters.search })}
-        >
-          Clear
+        <Button variant="link" size="xs" onClick={onClear}>
+          Clear filters
         </Button>
       </li>
     </ul>

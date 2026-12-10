@@ -122,6 +122,8 @@ const ActivityPivotStack: React.FC<ActivityPivotStackProps> = ({
           <div
             key={`${index}:${pivot.by}:${pivot.id}`}
             id={levelId(level)}
+            role="group"
+            aria-labelledby={`${levelId(level)}-heading`}
             tabIndex={-1}
             hidden={!visible}
             className={visible ? 'focus:outline-none' : 'hidden'}
@@ -132,6 +134,7 @@ const ActivityPivotStack: React.FC<ActivityPivotStackProps> = ({
               onPivot={push}
               initialRange={opensAt}
               oktaOrigin={oktaOrigin}
+              headingId={`${levelId(level)}-heading`}
               backLabel={index > 0 ? labelOf(stack[index - 1].pivot) : rootLabel}
               readActivity={readActivity}
               recordedRequestIds={recordedRequestIds}

@@ -13,12 +13,9 @@ import React, { useId, useState } from 'react';
 import { CopyButton, CopyableId, DisclosureRow, TextLink } from '../shared';
 import type { ActivityItem } from '../../activity/activityItems';
 import type { ActivityPivot } from '../../activity/activityScope';
-import { ACTIVITY_READ_PAGES } from '../../hooks/useOktaApi/activityOperations';
 import type { ActivityDetail } from './activityDetail';
 import { SheetFact, SheetFacts } from './ActivitySheetParts';
-
-/** What a pivot costs, stated once beside them. */
-const PIVOT_COST = `≤ ${ACTIVITY_READ_PAGES} requests`;
+import { READ_COST_TITLE } from './activityCopy';
 
 /** A disclosure: a row and, when open, its region. */
 const Disclosure: React.FC<{ title: string; children: React.ReactNode }> = ({
@@ -76,12 +73,11 @@ export const ActivitySheetRecord: React.FC<ActivitySheetRecordProps> = ({
             <ul className="space-y-1">
               {request.pivots.map(({ pivot, text }) => (
                 <li key={pivot.by}>
-                  <TextLink size="sm" onClick={() => onPivot?.(pivot)}>
+                  <TextLink size="sm" title={READ_COST_TITLE} onClick={() => onPivot?.(pivot)}>
                     {text}
                   </TextLink>
                 </li>
               ))}
-              <li className="text-xs text-neutral-600">{PIVOT_COST}</li>
             </ul>
           )}
         </Disclosure>
@@ -91,6 +87,11 @@ export const ActivitySheetRecord: React.FC<ActivitySheetRecordProps> = ({
           <SheetFact label="Event type">
             <span className="font-mono text-xs break-all">{raw.eventType}</span>
           </SheetFact>
+          {raw.result && (
+            <SheetFact label="Result">
+              <span className="font-mono text-xs">{raw.result}</span>
+            </SheetFact>
+          )}
           {raw.severity && <SheetFact label="Severity">{raw.severity}</SheetFact>}
           {raw.changed.length > 0 && (
             <SheetFact label="Changed">{`${raw.changed.join(', ')} (values not logged)`}</SheetFact>

@@ -115,7 +115,7 @@ describe('sameStored', () => {
 describe('SAVE_REFUSAL_WORD', () => {
   it('has a word for every code the store can give', () => {
     expect(Object.keys(SAVE_REFUSAL_WORD).sort()).toEqual(
-      ['duplicate', 'invalid', 'no-origin', 'too-big', 'too-many'].sort(),
+      ['duplicate', 'invalid', 'no-origin', 'origin-limit', 'too-big', 'too-many'].sort(),
     );
   });
 });

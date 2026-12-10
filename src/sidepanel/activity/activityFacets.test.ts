@@ -30,7 +30,7 @@ function item(raw: Record<string, unknown>): ActivityItem {
   )[0];
 }
 const facetOf = (facets: Facet[], key: Facet['key']) =>
-  facets.find((f) => f.key === key) ?? { key, values: [] };
+  facets.find((f) => f.key === key) ?? { key, values: [], matching: null };
 const pairs = (f: Facet) => f.values.map((v) => [v.value, v.count]);
 
 const items = [
@@ -146,6 +146,18 @@ describe('deriveFacets', () => {
       ['signin', 1],
       ['other', 0],
     ]);
+  });
+
+  it('states how many events a facet is drawn over, so a value has a share of them', () => {
+    const f: ActivityFilters = { ...NO_FILTERS, kinds: { include: ['signin'], exclude: [] } };
+    const facets = deriveFacets(items, true, f);
+    // outcome obeys the kind: two sign-ins, one landed and one refused.
+    const outcome = facetOf(facets, 'outcome') as Facet;
+    expect(outcome.matching).toBe(2);
+    expect(outcome.values.map((v) => (v.count ?? 0) / (outcome.matching ?? 1))).toEqual([0.5, 0.5]);
+    // kind ignores its own selection: every event.
+    expect((facetOf(facets, 'kind') as Facet).matching).toBe(items.length);
+    expect((deriveFacets(items, false)[0] as Facet).matching).toBeNull();
   });
 
   it('keeps a chosen value visible even when the other filters leave it empty', () => {

@@ -5,14 +5,15 @@
  * pivots and raw type.
  *
  * @remarks
- * - A labelled region, not a dialog: no trap, no `aria-modal`, so the list behind it stays
- *   usable and the caller can step it with the arrow keys.
+ * - A section named by its sentence, not a dialog: no trap, no `aria-modal`, so the list
+ *   behind it stays usable and the caller can step it with the arrow keys.
+ * - Stepping to an end disables the pressed step button; focus moves to the other one (or Close).
  * - Escape inside the sheet calls `onClose`; the caller returns focus to the row.
  * - The value menu is the caller's: the sheet reports which value and where it was pressed.
  *
  * @see docs/activity.md
  */
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useId, useMemo, useRef, type ComponentRef } from 'react';
 import { Badge, IconButton } from '../shared';
 import Icon from '../shared/Icon';
 import type { ActivityItem } from '../../activity/activityItems';
@@ -22,6 +23,7 @@ import ActivitySentence from './ActivitySentence';
 import { deriveDetail } from './activityDetail';
 import { ActivitySheetRecord } from './ActivitySheetRecord';
 import { ActivitySheetSections } from './ActivitySheetSections';
+import { useRuleNames } from './ruleNames';
 import type { ValueMenuHandler } from './ActivitySheetParts';
 
 /** Props for {@link ActivityDetailSheet}. */
@@ -44,13 +46,20 @@ export interface ActivityDetailSheetProps {
   onPivot?: (pivot: ActivityPivot) => void;
   /** The pivot this pane already is, so it is not offered again. */
   currentPivot?: Pick<ActivityPivot, 'by' | 'id'>;
-  /** Links the pane adds under the header (*Show on picture*); omitted when it has none. */
+  /** Controls the pane adds beside the time (*Show on picture*); omitted when it has none. */
   actions?: React.ReactNode;
   /** Placement classes; the default docks to the bottom of the scroller. */
   className?: string;
 }
 
-const DOCK = 'sticky bottom-0 z-30 h-[55vh] min-h-70';
+/**
+ * The sheet's height, one value for the sheet and for the list's scroll margin behind it
+ * (`ActivityDayList`): a share of the panel, capped so the list keeps room on a short one.
+ */
+export const SHEET_HEIGHT = 'clamp(12rem,55vh,30rem)';
+/** The list's rows scroll clear of a docked sheet: {@link SHEET_HEIGHT} as a class. */
+export const DOCKED_ROW_SCROLL_MARGIN = '[&_li[data-row-id]]:scroll-mb-[clamp(12rem,55vh,30rem)]';
+const DOCK = 'sticky bottom-0 z-30 h-[clamp(12rem,55vh,30rem)]';
 
 /** The sheet. */
 const ActivityDetailSheet: React.FC<ActivityDetailSheetProps> = ({
@@ -67,11 +76,19 @@ const ActivityDetailSheet: React.FC<ActivityDetailSheetProps> = ({
   className = DOCK,
 }) => {
   const bodyRef = useRef<HTMLDivElement>(null);
+  const previous = useRef<ComponentRef<'button'>>(null);
+  const next = useRef<ComponentRef<'button'>>(null);
+  const close = useRef<ComponentRef<'button'>>(null);
+  const stepped = useRef<1 | -1 | null>(null);
+  const titleId = useId();
+  const ruleNames = useRuleNames();
   const itemId = item?.id;
   const detail = useMemo(
     () =>
-      item ? deriveDetail(item, oktaOrigin, { offerPivots: Boolean(onPivot), currentPivot }) : null,
-    [item, oktaOrigin, onPivot, currentPivot],
+      item
+        ? deriveDetail(item, oktaOrigin, { offerPivots: Boolean(onPivot), currentPivot, ruleNames })
+        : null,
+    [item, oktaOrigin, onPivot, currentPivot, ruleNames],
   );
 
   // A new event starts at its top, not where the last one was scrolled to.
@@ -79,12 +96,29 @@ const ActivityDetailSheet: React.FC<ActivityDetailSheetProps> = ({
     bodyRef.current?.scrollTo({ top: 0 });
   }, [itemId]);
 
+  // The step that reached an end disabled the button that was pressed: focus moves on to the
+  // other step, or Close, rather than falling to the page.
+  useEffect(() => {
+    const dir = stepped.current;
+    stepped.current = null;
+    if (dir === null) return;
+    const [here, other, canOther] =
+      dir === 1
+        ? [canStepNext, previous.current, canStepPrevious]
+        : [canStepPrevious, next.current, canStepNext];
+    if (!here) (canOther ? other : close.current)?.focus();
+  }, [itemId, canStepPrevious, canStepNext]);
+
+  const step = (dir: 1 | -1) => {
+    stepped.current = dir;
+    onStep(dir);
+  };
+
   if (!item || !detail) return null;
 
   return (
     <section
-      role="region"
-      aria-label="Event"
+      aria-labelledby={titleId}
       onKeyDown={(e) => {
         if (e.key === 'Escape' && !e.defaultPrevented) {
           e.preventDefault();
@@ -95,7 +129,7 @@ const ActivityDetailSheet: React.FC<ActivityDetailSheetProps> = ({
     >
       <header className="flex items-start gap-2 border-b border-neutral-200 py-2 pr-3 pl-4">
         <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-neutral-900">
+          <p id={titleId} className="text-sm font-semibold text-neutral-900">
             {detail.badge && (
               <Badge variant={detail.badge.tone} className="mr-1.5 align-middle">
                 {detail.badge.word}
@@ -103,17 +137,23 @@ const ActivityDetailSheet: React.FC<ActivityDetailSheetProps> = ({
             )}
             <ActivitySentence sentence={detail.sentence} />
           </p>
-          {detail.when && (
-            <time dateTime={detail.when.iso} className="text-xs text-neutral-600">
-              {formatInstant(detail.when.at)}
-            </time>
+          {(detail.when || actions) && (
+            <div className="flex flex-wrap items-center gap-x-(--sp-inline)">
+              {detail.when && (
+                <time dateTime={detail.when.iso} className="text-xs text-neutral-600">
+                  {formatInstant(detail.when.at)}
+                </time>
+              )}
+              {actions}
+            </div>
           )}
         </div>
         <IconButton
           label="Previous event"
           variant="subtle"
           disabled={!canStepPrevious}
-          onClick={() => onStep(-1)}
+          buttonRef={previous}
+          onClick={() => step(-1)}
         >
           <Icon type="chevron-down" size="sm" className="rotate-180" />
         </IconButton>
@@ -121,17 +161,17 @@ const ActivityDetailSheet: React.FC<ActivityDetailSheetProps> = ({
           label="Next event"
           variant="subtle"
           disabled={!canStepNext}
-          onClick={() => onStep(1)}
+          buttonRef={next}
+          onClick={() => step(1)}
         >
           <Icon type="chevron-down" size="sm" />
         </IconButton>
-        <IconButton label="Close" variant="subtle" onClick={onClose}>
+        <IconButton label="Close" variant="subtle" buttonRef={close} onClick={onClose}>
           <Icon type="close" size="sm" />
         </IconButton>
       </header>
-      {actions && <div className="border-b border-neutral-200 px-4 py-1">{actions}</div>}
       <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
-        <ActivitySheetSections detail={detail} oktaOrigin={oktaOrigin} onValueMenu={onValueMenu} />
+        <ActivitySheetSections detail={detail} onValueMenu={onValueMenu} />
         <ActivitySheetRecord detail={detail} item={item} onPivot={onPivot} />
       </div>
     </section>

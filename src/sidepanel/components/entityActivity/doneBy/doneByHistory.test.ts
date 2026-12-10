@@ -64,7 +64,7 @@ describe('doneByLists', () => {
   it('states the actions on one object in one line, the failures apart', () => {
     const sales = reach.groups.find((group) => group.id === SALES.id)!;
     expect(doneByDetail(sales)).toBe(
-      `2 changes, 1 did not complete, latest ${instrumentWhen(Date.parse('2026-12-03T09:00:00.000Z'))}`,
+      `2 changes, 1 refused, latest ${instrumentWhen(Date.parse('2026-12-03T09:00:00.000Z'))}`,
     );
   });
 
@@ -76,7 +76,7 @@ describe('doneByLists', () => {
       ),
       JORDAN.id,
     ).groups[0];
-    expect(doneByDetail(refused)).toMatch(/^1 did not complete, latest /);
+    expect(doneByDetail(refused)).toMatch(/^1 refused, latest /);
   });
 
   it('opens apps as apps', () => {

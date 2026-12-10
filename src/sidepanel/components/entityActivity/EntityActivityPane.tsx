@@ -23,6 +23,7 @@
  */
 import React, { useRef } from 'react';
 import { Button, EmptyState, ReadFailureAlert, Skeleton } from '../shared';
+import { isRetryable } from '../../../shared/readFailure';
 import { formatDateShort } from '../../../shared/utils/dateFormat';
 import { categoryOf } from '../../activity/activityFilterModel';
 import type { ActivityKind, ActivityViewpoint } from '../../activity/activitySentences';
@@ -38,7 +39,7 @@ import ActivityListFooter from './ActivityListFooter';
 import ActivityPaneSheet from './ActivityPaneSheet';
 import ActivityStatusLine from './ActivityStatusLine';
 import ReadMorePress from './ReadMorePress';
-import { RETENTION_LINE, pickedKindText } from './activityCopy';
+import { pickedKindText } from './activityCopy';
 import { RuleNamesContext } from './ruleNames';
 import { ActivityFocusContext } from './ActivityFocus';
 import { ACTIVITY_REVEAL_ROWS } from './useActivityFilters';
@@ -164,7 +165,7 @@ const EntityActivityPane: React.FC<EntityActivityPaneProps> = ({
     return (
       <div className="space-y-(--sp-rung)" aria-busy="true">
         {bar}
-        <p className="px-(--sp-row-x) text-xs text-neutral-600">{`Reading… page 1 of ${state.maxPages}`}</p>
+        <p className="px-(--sp-row-x) text-xs text-neutral-600">Reading page 1</p>
         <Skeleton variant="row" count={4} label={`Loading ${subjectLabel}'s activity`} />
       </div>
     );
@@ -188,14 +189,14 @@ const EntityActivityPane: React.FC<EntityActivityPaneProps> = ({
   }
 
   if (state.kind === 'failed') {
-    // The read's own state carries no reason code, so none is guessed (`docs/ux-guidelines.md`).
+    // The reason is the hook's (`readFailureOf`); Retry only where a retry can change it.
     return (
       <div className="space-y-(--sp-rung)">
         {bar}
         <ReadFailureAlert
           subject="Activity did not load."
-          failure={{ code: 'unreported' }}
-          onRetry={onRetry}
+          failure={state.failure}
+          onRetry={isRetryable(state.failure) ? onRetry : undefined}
         />
       </div>
     );
@@ -224,8 +225,11 @@ const EntityActivityPane: React.FC<EntityActivityPaneProps> = ({
                 read={{ readFrom: Date.parse(state.readFrom), complete: view.complete }}
                 range={f.filters.window}
                 onRange={f.setWindow}
-                kinds={f.filters.kinds}
-                onKind={(k) => f.toggle('kind', k, 'include')}
+                kinds={view.histogramKinds}
+                barKinds={view.histogramKinds.include.filter(
+                  (kind) => !f.filters.kinds.include.includes(kind),
+                )}
+                onKind={view.onKind}
                 refusedOnly={
                   f.filters.outcome.include.length === 1 &&
                   f.filters.outcome.include[0] === 'refused'
@@ -241,23 +245,19 @@ const EntityActivityPane: React.FC<EntityActivityPaneProps> = ({
             </div>
           )}
 
-          {(!none || state.reading !== null) && (
-            <div className="px-(--sp-row-x)">
-              <ActivityStatusLine
-                state={state}
-                shown={f.filtered.length}
-                older={older}
-                note={note}
-              />
-            </div>
-          )}
+          <ActivityStatusLine
+            state={state}
+            shown={view.filtered.length}
+            older={older}
+            note={note}
+            offersRead={reveal > 0}
+          />
 
           {none ? (
             !older.available ? (
               <EmptyState
                 icon="clock"
                 title={kind ? `No events since ${since}` : emptyTitle(since)}
-                description={preset === '90d' ? RETENTION_LINE : undefined}
               />
             ) : (
               state.reading === null && (
@@ -272,7 +272,7 @@ const EntityActivityPane: React.FC<EntityActivityPaneProps> = ({
                 </div>
               )
             )
-          ) : f.filtered.length > 0 ? (
+          ) : view.filtered.length > 0 ? (
             <div ref={list}>
               <ActivityDayList
                 days={view.days}
@@ -289,24 +289,17 @@ const EntityActivityPane: React.FC<EntityActivityPaneProps> = ({
           ) : (
             <div className="flex flex-wrap items-center gap-(--sp-inline) px-(--sp-row-x)">
               <p className="text-sm text-neutral-700">Nothing matches.</p>
-              <Button
-                variant="link"
-                size="sm"
-                onClick={() => {
-                  f.clear();
-                  f.setSearchText('');
-                }}
-              >
-                Clear filters
+              <Button variant="link" size="sm" onClick={view.clear}>
+                Clear
               </Button>
             </div>
           )}
 
           <ActivityListFooter
             reveal={reveal}
-            onReveal={() => f.setVisible(f.visible + reveal)}
+            onReveal={() => view.revealMore(reveal)}
             older={older}
-            stopped={state.stopped}
+            announcement={view.announcement}
           />
 
           <ActivityPaneSheet

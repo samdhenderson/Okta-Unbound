@@ -24,8 +24,10 @@ import { ACTIVITY_KIND_LABELS, type ActivityKind } from '../../activity/activity
 import type { ActivityRangePreset } from '../../activity/activityWindow';
 import type { ActorClass } from '../../activity/actorAttribution';
 import { OUTCOME_WORD, type OutcomeClass } from '../../activity/outcome';
+import { ACTOR_CLASS_LABELS } from './activityCopy';
 import {
   FACET_VALUE_LIMIT,
+  ORIGIN_LIMIT,
   SAVED_VIEW_LIMIT,
   fromStoredFilters,
   toStoredFilters,
@@ -63,18 +65,6 @@ export const FACET_WORD: Record<FacetKey, string> = {
 /** Facets whose values are codes, printed in mono. */
 export const MONO_FACETS: ReadonlySet<FacetKey> = new Set<FacetKey>(['eventType', 'sourceIp']);
 
-/** The word for each actor class. */
-export const ACTOR_CLASS_WORD: Record<ActorClass, string> = {
-  person: 'Person',
-  self: 'Self',
-  'okta-system': 'Okta',
-  'group-rule': 'Rule',
-  workflows: 'Workflows',
-  'api-token': 'API token',
-  'this-extension': 'Unbound',
-  unclassified: 'Not logged',
-};
-
 const PRESET_SHORT: Record<ActivityRangePreset, string> = {
   '24h': '24 hours',
   '7d': '7 days',
@@ -87,8 +77,9 @@ export const SAVE_REFUSAL_WORD: Record<SaveRefusal, string> = {
   duplicate: 'Already saved',
   'too-many': `Limit is ${SAVED_VIEW_LIMIT} views`,
   'too-big': `Limit is ${FACET_VALUE_LIMIT} values`,
-  invalid: 'Can’t be saved',
-  'no-origin': 'Not connected',
+  invalid: "Can't be saved",
+  'no-origin': 'No Okta tab',
+  'origin-limit': `Limit is ${ORIGIN_LIMIT} orgs`,
 };
 
 /** The built-in views. `rereads`: applying one sets a kind, which is a new read. */
@@ -313,9 +304,9 @@ export function chipsOf(f: ActivityFilters, labelOf: LabelOf): FilterChip[] {
       chips.push({
         id: `${side}:class:${value}`,
         prefix: side === 'exclude' ? 'Not' : 'Actor',
-        text: ACTOR_CLASS_WORD[value],
+        text: ACTOR_CLASS_LABELS[value],
         mono: false,
-        title: ACTOR_CLASS_WORD[value],
+        title: ACTOR_CLASS_LABELS[value],
         ref: { type: 'class', side, value },
       });
     }

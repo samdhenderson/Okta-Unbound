@@ -173,6 +173,14 @@ export interface ListRowProps {
    */
   onMouseDown?: React.MouseEventHandler<HTMLElement>;
   /**
+   * Pointer or focus reaching the row or anything in it, a stretched button included. For a
+   * row that reports what is pointed at; they do not make the row interactive.
+   */
+  onPointerEnter?: React.PointerEventHandler<HTMLElement>;
+  onPointerLeave?: React.PointerEventHandler<HTMLElement>;
+  onFocus?: React.FocusEventHandler<HTMLElement>;
+  onBlur?: React.FocusEventHandler<HTMLElement>;
+  /**
    * Toggle state for an `as="button"` row the reader can press and press again
    * to undo. Pair it with {@link ListRowProps.state} for the paint.
    */

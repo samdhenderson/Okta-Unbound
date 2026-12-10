@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useRef, useState } from 'react';
-import { expect, fn, userEvent, waitFor } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import ActivityFilterBar from './ActivityFilterBar';
+import { Select } from '../shared';
 import { useActivityFilters } from './useActivityFilters';
 import { BUILT_IN_VIEWS, makeLabelOf } from './activityFilterEdits';
 import { resetStorageSeed } from '../../../../.storybook/mocks/chrome';
@@ -13,7 +14,7 @@ import { USER_ITEMS } from './entityActivity.fixtures';
 const facetsComplete = deriveFacets(USER_ITEMS, true);
 
 /** The bar wired to the filter hook over Priya's events, as a pane wires it. */
-const Wired = ({ fullyRead }: { fullyRead: boolean }) => {
+const Wired = ({ fullyRead, leading = false }: { fullyRead: boolean; leading?: boolean }) => {
   const [preset, setPreset] = useState<ActivityRangePreset>('7d');
   const searchRef = useRef<HTMLInputElement>(null);
   const state = useActivityFilters({
@@ -38,6 +39,21 @@ const Wired = ({ fullyRead }: { fullyRead: boolean }) => {
         labelOf={state.labelOf}
         views={state.views}
         searchRef={searchRef}
+        leading={
+          leading ? (
+            <Select
+              size="sm"
+              ariaLabel="Show"
+              value="about"
+              onChange={() => {}}
+              options={[
+                { value: 'about', label: 'Changes' },
+                { value: 'signins', label: 'Sign-ins' },
+                { value: 'doneby', label: 'Done by' },
+              ]}
+            />
+          ) : undefined
+        }
       />
       <p data-testid="shown" className="px-4 py-2 text-xs text-neutral-700">
         {state.filtered.length}
@@ -62,8 +78,8 @@ const meta = {
         component:
           'Row one is the search field, the range and the Filters toggle (with the count of ' +
           'filters in force). Row two is the view pills. The band publishes `--filter-bar-h` ' +
-          'for the day headers to dock under. The range reads again and says so in its title; ' +
-          'every other filter narrows the events already read.',
+          'for the day headers to dock under. The row wraps before the search field gets narrower ' +
+          'than 120px. Every filter but the kind narrows the events already read.',
       },
     },
   },
@@ -113,7 +129,20 @@ export const PanelOpenWithChips: Story = {
     await userEvent.click(await canvas.findByRole('button', { name: /^Refused \d/ }));
     await expect(canvas.getByRole('button', { name: 'Filters, 1 applied' })).toBeVisible();
     await expect(canvas.getByRole('button', { name: 'Remove Outcome: Refused' })).toBeVisible();
-    await userEvent.click(canvas.getByRole('button', { name: 'Clear' }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Clear filters' }));
+    await expect(canvas.queryByRole('list', { name: 'Filters in force' })).toBeNull();
+  },
+};
+
+/** Clear filters empties the search field too: one label, one behaviour. */
+export const ClearFiltersClearsSearch: Story = {
+  render: () => <Wired fullyRead />,
+  play: async ({ canvas }) => {
+    const search = canvas.getByRole('searchbox', { name: 'Search events' });
+    await userEvent.click(canvas.getByRole('button', { name: 'Refused' }));
+    await userEvent.type(search, 'priya');
+    await userEvent.click(await canvas.findByRole('button', { name: 'Clear filters' }));
+    await waitFor(() => expect(search).toHaveValue(''));
     await expect(canvas.queryByRole('list', { name: 'Filters in force' })).toBeNull();
   },
 };
@@ -123,7 +152,9 @@ export const PanelPartlyRead: Story = {
   render: () => <Wired fullyRead={false} />,
   play: async ({ canvas }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Filters' }));
-    await expect(await canvas.findByRole('checkbox', { name: 'Refused' })).toBeVisible();
+    const outcome = await canvas.findByRole('list', { name: 'Outcome' });
+    await expect(within(outcome).getByRole('button', { name: 'Refused' })).toBeVisible();
+    await expect(within(outcome).queryByText(/^\d+$/)).toBeNull();
   },
 };
 
@@ -173,5 +204,20 @@ export const Narrow: Story = {
   play: async ({ canvas }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Filters' }));
     await expect(await canvas.findByRole('group', { name: 'Views' })).toBeVisible();
+  },
+};
+
+/** The User pane's view select leads the row: at 320px the search field still keeps 120px. */
+export const NarrowWithLeadingSelect: Story = {
+  render: () => (
+    <div style={{ width: 320 }}>
+      <Wired fullyRead leading />
+    </div>
+  ),
+  play: async ({ canvas }) => {
+    const search = canvas.getByRole('searchbox', { name: 'Search events' });
+    await expect(canvas.getByRole('combobox', { name: 'Show' })).toBeVisible();
+    await expect(search.getBoundingClientRect().width).toBeGreaterThanOrEqual(120);
+    await expect(canvas.getByRole('combobox', { name: 'Time range' })).toBeVisible();
   },
 };

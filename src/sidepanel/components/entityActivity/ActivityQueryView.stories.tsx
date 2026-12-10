@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { expect, fn, userEvent } from 'storybook/test';
+import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import ActivityQueryView from './ActivityQueryView';
 import { FIXTURE_NOW, MARCUS, readActivityOf, USER_EVENTS } from './entityActivity.fixtures';
 
@@ -57,6 +57,7 @@ export const ExactWindow: Story = {
     await userEvent.clear(from);
     await userEvent.type(from, '2026-12-04T09:00');
     await expect(canvas.getByText('The start must be before the end.')).toBeVisible();
+    await expect(canvas.getByLabelText('To')).toBeInvalid();
     await expect(canvas.getByRole('button', { name: 'Read this window' })).toBeDisabled();
   },
 };
@@ -79,5 +80,31 @@ export const AtThePanesRange: Story = {
     const [{ window }] = (args.readActivity as ReturnType<typeof fn>).mock.calls[0];
     const days = (Date.parse(window.until) - Date.parse(window.since)) / 86_400_000;
     await expect(days).toBeCloseTo(7, 1);
+  },
+};
+
+/**
+ * A kind pressed on the histogram narrows what is already read: no new read, the other kind
+ * pills stay, and pressing the kind again widens the list.
+ */
+export const KindPillNarrowsInMemory: Story = {
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByTestId('activity-status-line')).toHaveTextContent(/^5 events/);
+    const kinds = within(canvas.getByRole('group', { name: 'Kinds' }));
+    const names = () => kinds.getAllByRole('button').map((button) => button.textContent);
+    const before = names();
+    expect(before.length).toBeGreaterThan(1);
+    const reads = marcusPage.mock.calls.length;
+    await userEvent.click(kinds.getAllByRole('button')[0]);
+    await waitFor(() =>
+      expect(canvas.getByTestId('activity-status-line')).toHaveTextContent(/^\d of 5 events/),
+    );
+    await expect(marcusPage.mock.calls.length).toBe(reads);
+    await expect(names()).toEqual(before);
+    await userEvent.click(kinds.getAllByRole('button')[0]);
+    await waitFor(() =>
+      expect(canvas.getByTestId('activity-status-line')).toHaveTextContent(/^5 events/),
+    );
+    await expect(marcusPage.mock.calls.length).toBe(reads);
   },
 };

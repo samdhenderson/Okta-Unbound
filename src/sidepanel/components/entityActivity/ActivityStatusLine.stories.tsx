@@ -8,7 +8,7 @@ const OLDER = { available: true, reading: false, failed: false, onReadMore: fn()
 /**
  * What an Activity read holds, in one line: a count and since when once the window is read to
  * its start; while older events remain, the count read and how far back it reaches, never a
- * total; while a read runs, which page of how many.
+ * total; while a read runs, which page it is on (never of how many: later pages may not exist).
  */
 const meta = {
   title: 'Components/App screens/Activity/ActivityStatusLine',
@@ -43,7 +43,7 @@ export const Narrowed: Story = {
   },
 };
 
-/** The opening read is on its second page: no press yet. */
+/** The opening read is on its second page: no total of pages promised, no press yet. */
 export const Reading: Story = {
   args: {
     older: OLDER,
@@ -53,18 +53,66 @@ export const Reading: Story = {
     }),
   },
   play: async ({ canvas, canvasElement }) => {
-    await expect(line(canvasElement)).toHaveTextContent('14 events · reading page 2 of 3');
+    await expect(line(canvasElement)).toHaveTextContent('14 events · reading page 2');
+    await expect(line(canvasElement)).not.toHaveTextContent('of 3');
     await expect(canvas.queryByRole('button')).toBeNull();
+  },
+};
+
+/** Reading with nothing landed: only the reading text, no zero count; one announced status. */
+export const ReadingNothingLanded: Story = {
+  args: {
+    shown: 0,
+    older: OLDER,
+    state: readyState([], '/api/v1/logs?after=FAKE', {
+      reading: { pages: 0, maxPages: 3, opening: true },
+      stopped: null,
+    }),
+  },
+  play: async ({ canvas, canvasElement }) => {
+    await expect(line(canvasElement)).toHaveTextContent(/^Reading page 1$/);
+    await expect(canvasElement).not.toHaveTextContent('0 events');
+    await expect(canvas.getAllByRole('status')).toHaveLength(1);
+    await expect(canvas.getByRole('status')).toHaveTextContent(/^Reading page 1$/);
+  },
+};
+
+/** Nothing read and nothing reading: the empty state speaks; the status region stays mounted, empty. */
+export const QuietWhenEmpty: Story = {
+  args: { shown: 0, state: readyState([]) },
+  play: async ({ canvas, canvasElement }) => {
+    await expect(line(canvasElement)).toBeNull();
+    await expect(canvas.getByRole('status')).toBeEmptyDOMElement();
   },
 };
 
 /** The read stopped short of the window's start: how far back it reached, no total, the press. */
 export const ReachesBackTo: Story = {
-  args: { older: OLDER, state: readyState(USER_ITEMS, '/api/v1/logs?after=FAKE') },
+  args: {
+    older: OLDER,
+    offersRead: true,
+    state: readyState(USER_ITEMS, '/api/v1/logs?after=FAKE'),
+  },
   play: async ({ canvas, canvasElement, args }) => {
     await expect(line(canvasElement)).toHaveTextContent(/^14 events read · back to .+/);
     await userEvent.click(canvas.getByRole('button', { name: 'Read 3 more pages' }));
     await expect(args.older.onReadMore).toHaveBeenCalledTimes(1);
+  },
+};
+
+/** The list's foot offers the press (no rows hidden): the line does not repeat it. */
+export const PressLivesInTheFoot: Story = {
+  args: { older: OLDER, state: readyState(USER_ITEMS, '/api/v1/logs?after=FAKE') },
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByRole('button', { name: 'Read 3 more pages' })).toBeNull();
+  },
+};
+
+/** The count is read once: the visible line is hidden from assistive tech, the status speaks. */
+export const AnnouncedOnce: Story = {
+  play: async ({ canvas, canvasElement }) => {
+    await expect(line(canvasElement)).toHaveAttribute('aria-hidden', 'true');
+    await expect(canvas.getByRole('status')).toHaveTextContent(/^14 events since /);
   },
 };
 

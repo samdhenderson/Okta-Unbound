@@ -119,8 +119,25 @@ interface Variants {
 interface Template extends Variants {
   kind: ActivityKind;
   attempt: Variants;
-  countLanded?: (n: number, p: Parts, viewpoint: ActivityViewpoint) => Sentence | null;
-  countRefused?: (n: number, p: Parts, viewpoint: ActivityViewpoint) => Sentence | null;
+  countLanded?: (
+    n: number,
+    p: Parts,
+    viewpoint: ActivityViewpoint,
+    distinct: DistinctTargets,
+  ) => Sentence | null;
+  countRefused?: (
+    n: number,
+    p: Parts,
+    viewpoint: ActivityViewpoint,
+    distinct: DistinctTargets,
+  ) => Sentence | null;
+}
+
+/** How many different people, groups and apps a fold's events name as targets. */
+export interface DistinctTargets {
+  people: number;
+  groups: number;
+  apps: number;
 }
 
 /** A lifecycle verb for one subject type: "Activated" / "Activated Priya". */
@@ -148,20 +165,27 @@ function membershipCounts(add: boolean): Pick<Template, 'countLanded' | 'countRe
   const people = (n: number) => counted(n, 'person', 'people');
   const groups = (n: number) => counted(n, 'group', 'groups');
   return {
-    countLanded: (n, p, viewpoint) => {
-      if (viewpoint === 'group') return [`${people(n)} ${add ? 'added' : 'removed'}`];
-      if (viewpoint === 'user') return [`${add ? 'Added to' : 'Removed from'} ${groups(n)}`];
-      if (viewpoint === 'actor') {
+    // A noun counts entities: the same one hit twice is a repeat, which the fallback states.
+    countLanded: (n, p, viewpoint, d) => {
+      if (viewpoint === 'group' && n === d.people) {
+        return [`${people(n)} ${add ? 'added' : 'removed'}`];
+      }
+      if (viewpoint === 'user' && n === d.groups) {
+        return [`${add ? 'Added to' : 'Removed from'} ${groups(n)}`];
+      }
+      if (viewpoint === 'actor' && n === d.people) {
         return [`${add ? 'Added' : 'Removed'} ${people(n)} ${add ? 'to' : 'from'} `, p.group];
       }
       return null;
     },
-    countRefused: (n, p, viewpoint) => {
-      if (viewpoint === 'group') return [`${add ? 'Adding' : 'Removing'} ${people(n)} refused`];
-      if (viewpoint === 'user') {
+    countRefused: (n, p, viewpoint, d) => {
+      if (viewpoint === 'group' && n === d.people) {
+        return [`${add ? 'Adding' : 'Removing'} ${people(n)} refused`];
+      }
+      if (viewpoint === 'user' && n === d.groups) {
         return [`${add ? 'Adding to' : 'Removing from'} ${groups(n)} refused`];
       }
-      if (viewpoint === 'actor') {
+      if (viewpoint === 'actor' && n === d.people) {
         return [
           `${add ? 'Adding' : 'Removing'} ${people(n)} ${add ? 'to' : 'from'} `,
           p.group,
@@ -178,22 +202,26 @@ function assignmentCounts(add: boolean): Pick<Template, 'countLanded' | 'countRe
   const people = (n: number) => counted(n, 'person', 'people');
   const apps = (n: number) => counted(n, 'app', 'apps');
   return {
-    countLanded: (n, p, viewpoint) => {
-      if (viewpoint === 'app')
+    countLanded: (n, p, viewpoint, d) => {
+      if (viewpoint === 'app' && n === d.people) {
         return [add ? `Assigned to ${people(n)}` : `Unassigned ${people(n)}`];
-      if (viewpoint === 'user') return [add ? `Assigned ${apps(n)}` : `Unassigned from ${apps(n)}`];
-      if (viewpoint === 'actor') {
+      }
+      if (viewpoint === 'user' && n === d.apps) {
+        return [add ? `Assigned ${apps(n)}` : `Unassigned from ${apps(n)}`];
+      }
+      if (viewpoint === 'actor' && n === d.people) {
         return [add ? 'Assigned ' : 'Unassigned ', p.app, ` ${add ? 'to' : 'from'} ${people(n)}`];
       }
       return null;
     },
-    countRefused: (n, p, viewpoint) => {
-      if (viewpoint === 'app')
+    countRefused: (n, p, viewpoint, d) => {
+      if (viewpoint === 'app' && n === d.people) {
         return [add ? `Assigning to ${people(n)} refused` : `Unassigning ${people(n)} refused`];
-      if (viewpoint === 'user') {
+      }
+      if (viewpoint === 'user' && n === d.apps) {
         return [add ? `Assigning ${apps(n)} refused` : `Unassigning from ${apps(n)} refused`];
       }
-      if (viewpoint === 'actor') {
+      if (viewpoint === 'actor' && n === d.people) {
         return [
           add ? 'Assigning ' : 'Unassigning ',
           p.app,
@@ -885,23 +913,24 @@ export interface CountSample {
  * @param n - How many events the fold holds.
  * @param outcome - `refused` for events Okta refused, `landed` for the rest.
  * @param viewpoint - Whose page the sentence is written for.
+ * @param distinct - How many different entities the events name; a noun count states them only
+ *   when each event named a different one. Omitted, every event is taken to name its own.
  */
 export function countSentence(
   sample: CountSample,
   n: number,
   outcome: 'refused' | 'landed',
   viewpoint: ActivityViewpoint,
+  distinct: DistinctTargets = { people: n, groups: n, apps: n },
 ): Sentence {
   const template = EXACT[sample.eventType];
   const count = outcome === 'landed' ? template?.countLanded : template?.countRefused;
-  const stated = count?.(n, partsOf(sample.event), viewpoint);
+  const stated = count?.(n, partsOf(sample.event), viewpoint, distinct);
   if (stated) return capitalise(stated);
-  if (outcome === 'landed') return [...sample.sentence, ` ×${n.toLocaleString()}`];
-  return [
-    ...(sample.attempt ?? sample.sentence),
-    ' refused',
-    ...(n > 1 ? [` ${n.toLocaleString()} times`] : []),
-  ];
+  // More events than entities, or no count template: the events are counted, not the entities.
+  const times = n > 1 ? [` ${n.toLocaleString()} times`] : [];
+  if (outcome === 'landed') return [...sample.sentence, ...times];
+  return [...(sample.attempt ?? sample.sentence), ' refused', ...times];
 }
 
 /**

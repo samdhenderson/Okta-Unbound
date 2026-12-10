@@ -1,11 +1,20 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState, type ComponentProps } from 'react';
 import { expect, fn, userEvent, within } from 'storybook/test';
 import type { SystemLogEvent } from '../../../shared/schemas/okta';
 import { toActivityItems, type ActivityItem } from '../../activity/activityItems';
 import { Button } from '../shared';
 import ActivityDetailSheet from './ActivityDetailSheet';
+import { RuleNamesContext } from './ruleNames';
 
 const ORIGIN = 'https://example.okta.com';
+
+/** The sheet: the section that holds the Close button. It is named by its sentence. */
+const sheetOf = (canvas: { getByRole: (role: 'button', o: { name: string }) => HTMLElement }) => {
+  const sheet = canvas.getByRole('button', { name: 'Close' }).closest('section');
+  if (!sheet) throw new Error('no sheet');
+  return sheet;
+};
 
 const PRIYA = {
   id: '00uFAKEpriya',
@@ -122,7 +131,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'One event in a docked bottom sheet: a labelled region, not a dialog, so the list ' +
+          'One event in a docked bottom sheet: a section named by its sentence, not a dialog, so the list ' +
           'stays usable behind it. A fact the event did not carry is left out, or stated ' +
           '"Not logged" where the spec asks. The row value menu belongs to the caller.',
       },
@@ -154,7 +163,7 @@ type Story = StoryObj<typeof meta>;
 /** A sign-in with where it came from and what Okta judged. Closing and stepping call back. */
 export const SignInWithRisk: Story = {
   play: async ({ canvas, args }) => {
-    const sheet = canvas.getByRole('region', { name: 'Event' });
+    const sheet = sheetOf(canvas);
     await expect(sheet).not.toHaveAttribute('aria-modal');
     await expect(canvas.queryByRole('dialog')).toBeNull();
     await expect(within(sheet).getByText('Succeeded')).toBeVisible();
@@ -171,20 +180,23 @@ export const SignInWithRisk: Story = {
       '192.0.2.77',
       '192.0.2.77',
       expect.any(HTMLElement),
+      undefined,
     );
     await userEvent.click(canvas.getByRole('button', { name: 'Close' }));
     await expect(args.onClose).toHaveBeenCalledTimes(1);
   },
 };
 
-/** A refused sign-in: the badge, the attempt, Okta's reason and its raw result. */
+/** A refused sign-in: the badge, the attempt, Okta's reason; the raw result is in Raw, once. */
 export const RefusedSignIn: Story = {
   args: { item: REFUSED },
   play: async ({ canvas, args }) => {
-    const sheet = canvas.getByRole('region', { name: 'Event' });
+    const sheet = sheetOf(canvas);
     await expect(within(sheet).getAllByText('Refused').length).toBeGreaterThan(0);
     await expect(within(sheet).getByText('· INVALID_CREDENTIALS')).toBeVisible();
-    await expect(within(sheet).getByText('FAILURE')).toBeVisible();
+    await expect(within(sheet).queryByText('FAILURE')).toBeNull();
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Raw' }));
+    await expect(within(sheet).getAllByText('FAILURE')).toHaveLength(1);
     // Okta sent no verdicts: nothing says "no risk".
     await expect(within(sheet).queryByText("Okta's verdicts")).toBeNull();
     await userEvent.type(within(sheet).getByRole('button', { name: 'Close' }), '{Escape}');
@@ -192,20 +204,35 @@ export const RefusedSignIn: Story = {
   },
 };
 
-/** An admin change with three targets: a person, a group and an app. The app has no Okta link. */
+/**
+ * An admin change with three targets: a person, a group and an app. No bordered Okta buttons
+ * sit in the sheet; each value menu is handed its entity's Okta target, and the app has none.
+ */
 export const AdminChangeSeveralTargets: Story = {
   args: { item: ADMIN_CHANGE },
-  play: async ({ canvas }) => {
-    const sheet = canvas.getByRole('region', { name: 'Event' });
+  play: async ({ canvas, args }) => {
+    const sheet = sheetOf(canvas);
     await expect(within(sheet).getAllByText('Person').length).toBeGreaterThan(0);
     await expect(within(sheet).getAllByText('Group').length).toBeGreaterThan(0);
     await expect(within(sheet).getAllByText('App').length).toBeGreaterThan(0);
-    // The actor, the person and the group: three links, none for the app.
-    const links = within(sheet).getAllByRole('link', { name: /Open in Okta/ });
-    await expect(links).toHaveLength(3);
-    for (const link of links) {
-      await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
-      await expect(link.getAttribute('href')).toMatch(/^https:\/\/example\.okta\.com\//);
+    await expect(within(sheet).queryByRole('link', { name: /Open in Okta/ })).toBeNull();
+    // The actor, the person and the group are handed a target; the app is not.
+    for (const [name, okta] of [
+      ['Marcus Lee', { type: 'user', id: '00uFAKEmarcus' }],
+      ['Priya Natarajan', { type: 'user', id: '00uFAKEpriya' }],
+      ['Finance – AP', { type: 'group', id: '00gFAKEfinap' }],
+      ['NetSuite', null],
+    ] as const) {
+      await userEvent.click(
+        within(sheet).getByRole('button', { name: `More actions for ${name}` }),
+      );
+      await expect(args.onValueMenu).toHaveBeenLastCalledWith(
+        expect.any(String),
+        expect.any(String),
+        name,
+        expect.any(HTMLElement),
+        okta,
+      );
     }
   },
 };
@@ -214,7 +241,7 @@ export const AdminChangeSeveralTargets: Story = {
 export const SystemActorNoClient: Story = {
   args: { item: SYSTEM },
   play: async ({ canvas }) => {
-    const sheet = canvas.getByRole('region', { name: 'Event' });
+    const sheet = sheetOf(canvas);
     await expect(within(sheet).getAllByText('Not logged')).toHaveLength(2);
     await expect(within(sheet).queryByText('Network')).toBeNull();
     await expect(within(sheet).queryByText('Outcome')).toBeNull();
@@ -225,7 +252,7 @@ export const SystemActorNoClient: Story = {
 export const UntemplatedType: Story = {
   args: { item: UNTEMPLATED },
   play: async ({ canvas }) => {
-    const sheet = canvas.getByRole('region', { name: 'Event' });
+    const sheet = sheetOf(canvas);
     await expect(within(sheet).getByText('ProvisioningThing')).toBeVisible();
     await expect(within(sheet).getByText('Directory sync')).toBeVisible();
   },
@@ -250,7 +277,7 @@ export const LongNames320: Story = {
     ),
   ],
   play: async ({ canvas }) => {
-    const sheet = canvas.getByRole('region', { name: 'Event' });
+    const sheet = sheetOf(canvas);
     const edge = sheet.getBoundingClientRect().right;
     for (const el of sheet.querySelectorAll('*')) {
       await expect(el.getBoundingClientRect().right).toBeLessThanOrEqual(edge + 1);
@@ -265,13 +292,18 @@ export const SectionsExpanded: Story = {
     await expect(canvas.queryByText("This request's events")).toBeNull();
     await userEvent.click(canvas.getByRole('button', { name: 'Request and session' }));
     await expect(canvas.getByText('YFAKEreq0003')).toBeVisible();
-    await expect(canvas.getByText('≤ 3 requests')).toBeVisible();
+    await expect(canvas.queryByText('≤ 3 requests')).toBeNull();
+    await expect(canvas.getByRole('button', { name: "This request's events" })).toHaveAttribute(
+      'title',
+      'Up to 3 requests and 3,000 events. Stoppable in the activity bar.',
+    );
     await userEvent.click(canvas.getByRole('button', { name: "This request's events" }));
     await expect(args.onPivot).toHaveBeenCalledWith(
       expect.objectContaining({ by: 'transaction', id: 'YFAKEreq0003' }),
     );
     await userEvent.click(canvas.getByRole('button', { name: 'Raw' }));
     await expect(canvas.getByText('group.user_membership.add')).toBeVisible();
+    await expect(canvas.getByText('SUCCESS')).toBeVisible();
     await expect(canvas.getByText('title, department (values not logged)')).toBeVisible();
     await expect(canvas.getByRole('button', { name: 'Copy event JSON' })).toBeVisible();
   },
@@ -294,7 +326,7 @@ export const PivotsOffered: Story = {
   },
 };
 
-/** The pane can add a link under the header, such as *Show on picture*. */
+/** The pane can add a link beside the time, such as *Show on picture*, with no band of its own. */
 export const WithPaneAction: Story = {
   args: {
     actions: (
@@ -304,7 +336,65 @@ export const WithPaneAction: Story = {
     ),
   },
   play: async ({ canvas }) => {
-    const sheet = canvas.getByRole('region', { name: 'Event' });
+    const sheet = sheetOf(canvas);
     await expect(within(sheet).getByRole('button', { name: 'Show on picture' })).toBeVisible();
+  },
+};
+
+/** The sheet over three events, stepped by its own buttons. */
+const SteppingSheet = (args: ComponentProps<typeof ActivityDetailSheet>) => {
+  const items = [SIGN_IN, REFUSED, ADMIN_CHANGE];
+  const [index, setIndex] = useState(1);
+  return (
+    <ActivityDetailSheet
+      {...args}
+      item={items[index]}
+      canStepPrevious={index > 0}
+      canStepNext={index < items.length - 1}
+      onStep={(dir) => setIndex((i) => i + dir)}
+    />
+  );
+};
+
+/** Stepping onto the last event disables Next: focus moves to Previous, not to the page. */
+export const FocusMovesWhenAStepEnds: Story = {
+  render: (args) => <SteppingSheet {...args} />,
+  play: async ({ canvas }) => {
+    const next = canvas.getByRole('button', { name: 'Next event' });
+    next.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(next).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: 'Previous event' })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.keyboard('{Enter}');
+    await expect(canvas.getByRole('button', { name: 'Previous event' })).toBeDisabled();
+    await expect(canvas.getByRole('button', { name: 'Next event' })).toHaveFocus();
+  },
+};
+
+/** The rule that triggered a change is named as the row names it, not by its id. */
+export const RuleNamedInEvidence: Story = {
+  args: { item: SYSTEM },
+  decorators: [
+    (Story) => (
+      <RuleNamesContext.Provider value={new Map([['0prFAKEdeptfin', 'Dept is Finance']])}>
+        <Story />
+      </RuleNamesContext.Provider>
+    ),
+  ],
+  play: async ({ canvas }) => {
+    await expect(
+      canvas.getByText('Rule Dept is Finance, recorded by Okta as the trigger.'),
+    ).toBeVisible();
+  },
+};
+
+/** An event with no result shows no outcome section and no outcome word. */
+export const NoOutcome: Story = {
+  args: { item: itemOf({ uuid: 'n1', eventType: 'group.user_membership.add', actor: MARCUS }) },
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByText('Outcome')).toBeNull();
+    await expect(canvas.queryByText('Succeeded')).toBeNull();
+    await expect(canvas.queryByText('Refused')).toBeNull();
   },
 };

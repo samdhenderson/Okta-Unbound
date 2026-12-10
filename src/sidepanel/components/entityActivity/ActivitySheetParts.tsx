@@ -12,13 +12,18 @@ import React, { useId } from 'react';
 import { IconButton } from '../shared';
 import Icon from '../shared/Icon';
 import type { FacetKey } from '../../activity/activityFilterModel';
+import type { OktaAdminTarget } from '../../../shared/utils/oktaUrl';
 
-/** Opens the shared row value menu for one value; the menu itself belongs to the caller. */
+/**
+ * Opens the shared row value menu for one value; the menu itself belongs to the caller.
+ * `okta` is the entity's Admin Console target, offered in the menu as *Open in Okta*.
+ */
 export type ValueMenuHandler = (
   facet: FacetKey,
   value: string,
   label: string,
   anchor: HTMLElement,
+  okta?: OktaAdminTarget | null,
 ) => void;
 
 /** One titled section of the sheet. */
@@ -65,17 +70,19 @@ export const ValueMenuButton: React.FC<{
   facet: FacetKey | null;
   value: string | null;
   label: string;
+  okta?: OktaAdminTarget | null;
   onValueMenu?: ValueMenuHandler;
-}> = ({ facet, value, label, onValueMenu }) => {
+}> = ({ facet, value, label, okta, onValueMenu }) => {
   if (!onValueMenu || !facet || !value) return null;
   return (
     <IconButton
       label={`More actions for ${label}`}
       variant="subtle"
       hasPopup="menu"
-      onClick={(e) => onValueMenu(facet, value, label, e.currentTarget)}
+      className="shrink-0"
+      onClick={(e) => onValueMenu(facet, value, label, e.currentTarget, okta)}
     >
-      <Icon type="more" size="xs" />
+      <Icon type="more" size="sm" />
     </IconButton>
   );
 };

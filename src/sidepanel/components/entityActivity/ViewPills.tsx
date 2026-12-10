@@ -22,8 +22,6 @@ import {
   type ViewNamePart,
 } from './activityFilterEdits';
 
-const READS_AGAIN = '≤ 3 requests';
-
 /** Props for {@link ViewPills}. */
 export interface ViewPillsProps {
   builtIns: readonly { id: BuiltInViewId; label: string; rereads: boolean }[];
@@ -76,16 +74,8 @@ const ViewPills: React.FC<ViewPillsProps> = ({
         className="flex items-center gap-(--sp-inline) overflow-x-auto whitespace-nowrap py-1"
       >
         {builtIns.map((view) => (
-          <FilterPill
-            key={view.id}
-            active={active === view.id}
-            onClick={() => onApply(view.id)}
-            title={view.rereads ? READS_AGAIN : undefined}
-          >
-            <span className="inline-flex items-center gap-1">
-              {view.label}
-              {view.rereads && <Icon type="refresh" size="xs" />}
-            </span>
+          <FilterPill key={view.id} active={active === view.id} onClick={() => onApply(view.id)}>
+            {view.label}
           </FilterPill>
         ))}
         {saved.map((view) => {
@@ -109,7 +99,7 @@ const ViewPills: React.FC<ViewPillsProps> = ({
                   setMenuFor(menuFor === view.id ? null : view.id);
                 }}
               >
-                <Icon type="chevron-down" size="xs" />
+                <Icon type="chevron-down" size="sm" />
               </IconButton>
             </span>
           );
@@ -121,7 +111,7 @@ const ViewPills: React.FC<ViewPillsProps> = ({
         )}
       </div>
       {refusal && (
-        <p role="alert" className="pb-1 text-xs text-danger-text">
+        <p role="status" className="pb-1 text-xs text-danger-text">
           {SAVE_REFUSAL_WORD[refusal]}
         </p>
       )}

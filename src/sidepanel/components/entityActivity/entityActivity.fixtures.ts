@@ -210,6 +210,7 @@ export const GROUP_EVENTS: SystemLogEvent[] = [
     published: at(0, 9, 5, 50 - index * 12 < 0 ? 0 : 50 - index * 12),
     eventType: 'group.user_membership.add',
     actor: OKTA,
+    outcome: { result: 'SUCCESS' },
     target: [{ id: `00uFAKEm${index}`, type: 'User', displayName: name }, FINANCE_AP],
     debugContext: { debugData: { triggeredByGroupRuleId: '0prFAKEdeptfin' } },
   })),

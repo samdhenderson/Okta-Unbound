@@ -323,9 +323,21 @@ describe('countSentence', () => {
   });
 
   it('falls back to the sentence and a times mark when no template counts', () => {
-    expect(count('user.lifecycle.activate', 5, 'landed', 'user')).toBe('Activated ×5');
+    expect(count('user.lifecycle.activate', 5, 'landed', 'user')).toBe('Activated 5 times');
     expect(count('user.session.start', 6, 'refused', 'user')).toBe('Signing in refused 6 times');
     expect(count('user.session.start', 1, 'refused', 'user')).toBe('Signing in refused');
+  });
+
+  it('counts people only when each event names a different one', () => {
+    const type = 'group.user_membership.add';
+    const same = { people: 1, groups: 1, apps: 0 };
+    const states = (distinct: { people: number; groups: number; apps: number }) =>
+      sentenceText(countSentence(sample(type, 'group'), 3, 'landed', 'group', distinct));
+    expect(states(same)).toBe('Priya Natarajan added 3 times');
+    expect(states({ people: 3, groups: 1, apps: 0 })).toBe('3 people added');
+    expect(sentenceText(countSentence(sample(type, 'group'), 3, 'refused', 'group', same))).toBe(
+      'Adding Priya Natarajan refused 3 times',
+    );
   });
 
   it('falls back to the sentence when the sample has no attempt', () => {

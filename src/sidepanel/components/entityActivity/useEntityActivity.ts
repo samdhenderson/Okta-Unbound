@@ -11,6 +11,8 @@
  * - Past the cap, each *Read 3 more pages* is the same walk from where the last one
  *   stopped. The pane leaving the screen pauses a walk between pages; it goes on when the
  *   pane is back.
+ * - A failed first page is held with its reason code (`readFailureOf`), which the pane
+ *   renders and uses to offer a retry only where one can change the answer.
  * - A refusal is a standing fact about the admin role and is held as `forbidden`, never
  *   as an error.
  * - The first page is read refined (`activityReadPlan`): known noise is left out at the
@@ -35,6 +37,7 @@ import {
   type LogQueryAnswer,
 } from '../../hooks/useOktaApi/activityOperations';
 import type { SystemLogEvent } from '../../../shared/schemas/okta';
+import type { ReadFailure } from '../../../shared/readFailure';
 import { scopeKey, type ActivityScope } from '../../activity/activityScope';
 import { activityReadAttempts } from '../../activity/activityReadPlan';
 import {
@@ -103,7 +106,8 @@ export type EntityActivityState =
       category: CategoryRead | null;
     }
   | { kind: 'forbidden' }
-  | { kind: 'failed' }
+  /** The first page failed; `failure` is why, from the status or error type (`readFailureOf`). */
+  | { kind: 'failed'; failure: ReadFailure }
   /** Stopped from the activity bar before a page landed. */
   | { kind: 'stopped' };
 
@@ -251,7 +255,11 @@ export function useEntityActivity({
           }
           if (outcome.outcome !== 'read') {
             if (prev.kind === 'ready') return { ...prev, reading: null, stopped: 'failed' };
-            return { kind: outcome.outcome === 'forbidden' ? 'forbidden' : 'failed' };
+            if (outcome.outcome === 'forbidden') return { kind: 'forbidden' };
+            return {
+              kind: 'failed',
+              failure: (outcome.outcome === 'failed' && outcome.failure) || { code: 'unreported' },
+            };
           }
           if (prev.kind !== 'ready') return prev;
           const { end, pages } = outcome.value;
@@ -270,7 +278,7 @@ export function useEntityActivity({
     const id = ++generation.current;
     const window = resolveWindow(range, now());
     if (!window) {
-      setRaw({ kind: 'failed' });
+      setRaw({ kind: 'failed', failure: { code: 'unreported' } });
       return;
     }
     setRaw({ kind: 'loading', maxPages: ACTIVITY_READ_PAGES });

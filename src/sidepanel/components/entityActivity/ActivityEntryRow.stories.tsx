@@ -3,6 +3,7 @@ import { expect, fn, userEvent, within } from 'storybook/test';
 import ActivityEntryRow from './ActivityEntryRow';
 import { RuleNamesContext } from './ruleNames';
 import {
+  GRANT_FOLD,
   LONG,
   MISSING,
   NOTABLE,
@@ -114,7 +115,8 @@ export const FoldCollapsed: Story = {
   args: { entry: RULE_FOLD, viewpoint: 'group' },
   play: async ({ canvas, args }) => {
     await expect(canvas.getByText('Refused')).toBeVisible();
-    await expect(canvas.getByText(/Same rule, same day · .*14 events read/)).toBeVisible();
+    await expect(canvas.getByText('Same rule, same day')).toBeVisible();
+    await expect(canvas.getByText('14 events read')).toBeVisible();
     const chevron = canvas.getByRole('button', { expanded: false });
     await userEvent.click(chevron);
     await expect(args.onToggle).toHaveBeenCalledTimes(1);
@@ -135,5 +137,42 @@ export const Narrow: Story = {
   parameters: { narrow: true },
   play: async ({ canvas }) => {
     await expect(canvas.getByText(/Bartholomew/)).toBeVisible();
+  },
+};
+
+/** Hover and focus on the row reach the pane: the picture rings the row's events. */
+export const PointsOnHoverAndFocus: Story = {
+  args: { entry: { type: 'event', item: PLAIN }, onPoint: fn(), onHover: fn() },
+  play: async ({ canvas, args }) => {
+    const press = canvas.getByRole('button', { name: /^Added to Finance – AP/ });
+    await userEvent.hover(press);
+    await expect(args.onPoint).toHaveBeenLastCalledWith([PLAIN.id]);
+    await expect(args.onHover).toHaveBeenLastCalledWith(PLAIN.published);
+    await userEvent.unhover(press);
+    await expect(args.onPoint).toHaveBeenLastCalledWith(null);
+    (args.onPoint as ReturnType<typeof fn>).mockClear();
+    await userEvent.tab();
+    await expect(press).toHaveFocus();
+    await expect(args.onPoint).toHaveBeenLastCalledWith([PLAIN.id]);
+  },
+};
+
+/** The current row says so on its focusable button, and the button adds no tooltip. */
+export const CurrentRow: Story = {
+  args: { entry: { type: 'event', item: PLAIN }, current: true },
+  play: async ({ canvas }) => {
+    const press = canvas.getByRole('button', { name: /^Added to Finance – AP/ });
+    await expect(press).toHaveAttribute('aria-current', 'true');
+    await expect(press.getAttribute('title')).toBe('');
+  },
+};
+
+/** A fold led by a landed tier-1 event is not "Refused" because a member was: it says "1 refused". */
+export const FoldLedByLandedEvent: Story = {
+  args: { entry: GRANT_FOLD, viewpoint: 'actor' },
+  play: async ({ canvas }) => {
+    await expect(canvas.queryByText('Refused')).toBeNull();
+    await expect(canvas.getByRole('button', { name: /^Notable\. / })).toBeVisible();
+    await expect(canvas.getByText(/1 refused/)).toBeVisible();
   },
 };

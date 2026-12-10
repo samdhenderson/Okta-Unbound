@@ -19,6 +19,8 @@ import {
   fromStoredFilters,
   ACTIVITY_VIEWS_STORAGE_KEY,
   SAVED_VIEW_LIMIT,
+  ORIGIN_LIMIT,
+  ORIGIN_MAX,
   FACET_VALUE_LIMIT,
   LAST_USED_TTL_MS,
   EMPTY_ORIGIN_VIEWS,
@@ -244,7 +246,7 @@ describe('normalizeFile: caps', () => {
     expect(saved[0].id).toBe('v0');
   });
 
-  it('drops a facet side over FACET_VALUE_LIMIT rather than trimming it', () => {
+  it('drops a whole view whose facet side is over FACET_VALUE_LIMIT, never a broader one', () => {
     const ids = Array.from({ length: FACET_VALUE_LIMIT + 1 }, (_, i) => `00uFAKE${i}`);
     const exact = ids.slice(0, FACET_VALUE_LIMIT);
     const raw = view({
@@ -252,8 +254,74 @@ describe('normalizeFile: caps', () => {
     });
     const keeps = view({ id: 'v2', filters: { lens: null, actorIds: facet(exact) } });
     const saved = normalizeFile(fileOf({ [ORG_A]: originOf([raw, keeps]) })).origins[ORG_A].saved;
-    expect(saved[0].filters.actorIds).toBeUndefined();
-    expect(saved[1].filters.actorIds?.include).toHaveLength(FACET_VALUE_LIMIT);
+    expect(saved.map((v) => v.id)).toEqual(['v2']);
+    expect(saved[0].filters.actorIds?.include).toHaveLength(FACET_VALUE_LIMIT);
+  });
+
+  it('drops a whole last-used record whose enum side is over the cap', () => {
+    const kinds = Array.from({ length: FACET_VALUE_LIMIT + 1 }, (_, i) => `k${i}`);
+    const origin = originOf([], {
+      app: { preset: '7d', at: NOW, filters: { lens: null, kinds: facet(kinds) } },
+      group: lastUsed(),
+    });
+    const kept = normalizeFile(fileOf({ [ORG_A]: origin })).origins[ORG_A].lastUsed;
+    expect(kept.app).toBeUndefined();
+    expect(kept.group).toBeDefined();
+  });
+
+  it('refuses a 21st org and an over-long origin on write, with a code, and keeps what is there', async () => {
+    for (let i = 0; i < ORIGIN_LIMIT; i += 1) {
+      await savedViewStore.save(`https://org${i}.example.okta.com`, view());
+    }
+    const before = JSON.stringify(store[ACTIVITY_VIEWS_STORAGE_KEY]);
+    const twenty1 = await savedViewStore.save('https://org-extra.example.okta.com', view());
+    expect(twenty1).toMatchObject({ saved: null, refused: 'origin-limit' });
+    const long = await savedViewStore.save(`https://${'a'.repeat(ORIGIN_MAX)}.okta.com`, view());
+    expect(long).toMatchObject({ saved: null, refused: 'invalid' });
+    expect(JSON.stringify(store[ACTIVITY_VIEWS_STORAGE_KEY])).toBe(before);
+    // An org already filed still saves, and every org survives a read.
+    const again = await savedViewStore.save(
+      'https://org0.example.okta.com',
+      view({ id: 'v2', preset: '30d' }),
+    );
+    expect(again.refused).toBeNull();
+    expect(Object.keys(normalizeFile(store[ACTIVITY_VIEWS_STORAGE_KEY]).origins)).toHaveLength(
+      ORIGIN_LIMIT,
+    );
+  });
+
+  it('does not file last-used under a 21st org, and says so', async () => {
+    for (let i = 0; i < ORIGIN_LIMIT; i += 1) {
+      await savedViewStore.save(`https://org${i}.example.okta.com`, view());
+    }
+    const out = await savedViewStore.setLastUsed(
+      'https://org-extra.example.okta.com',
+      'app',
+      lastUsed(),
+    );
+    expect(out).toEqual(EMPTY_ORIGIN_VIEWS);
+    expect(Object.keys(normalizeFile(store[ACTIVITY_VIEWS_STORAGE_KEY]).origins)).toHaveLength(
+      ORIGIN_LIMIT,
+    );
+  });
+
+  it('lands two overlapping updates', async () => {
+    const [a, b] = await Promise.all([
+      savedViewStore.save(ORG_A, view({ id: 'a' })),
+      savedViewStore.save(ORG_A, view({ id: 'b', preset: '30d' })),
+    ]);
+    expect(a.refused).toBeNull();
+    expect(b.refused).toBeNull();
+    const ids = (await savedViewStore.read(ORG_A)).saved.map((v) => v.id).sort();
+    expect(ids).toEqual(['a', 'b']);
+    await Promise.all([
+      savedViewStore.remove(ORG_A, 'a'),
+      savedViewStore.setLastUsed(ORG_A, 'app', lastUsed({ at: Date.now() })),
+      savedViewStore.save(ORG_B, view({ id: 'c' })),
+    ]);
+    expect((await savedViewStore.read(ORG_A)).saved.map((v) => v.id)).toEqual(['b']);
+    expect((await savedViewStore.read(ORG_A)).lastUsed.app).toBeDefined();
+    expect((await savedViewStore.read(ORG_B)).saved).toHaveLength(1);
   });
 
   it('removes duplicate view ids and duplicate values, and sorts values', () => {

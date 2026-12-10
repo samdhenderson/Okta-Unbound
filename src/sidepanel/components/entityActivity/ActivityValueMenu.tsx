@@ -7,7 +7,8 @@
  * - A thin layer over the shared `Menu`, so focus, Escape and the keys are the shared ones.
  * - `onFilter` sets, it does not toggle: pressing *Only this* twice does the same thing twice.
  *   A caller extends the menu with `extraItems` (Open, Open in Okta) that sit before Copy.
- * - Copy puts the name on the clipboard, or the id when no event named it.
+ * - Copy says what it copies: *Copy name*, or *Copy ID* when no event named it, *Copy IP*,
+ *   *Copy event type*, *Copy country*.
  *
  * @see docs/activity.md
  */
@@ -30,6 +31,14 @@ export interface ActivityValueMenuProps {
   extraItems?: readonly MenuItem[];
   align?: MenuAlign;
   id?: string;
+}
+
+/** What Copy puts on the clipboard, in the menu's own words. */
+function copyWord(facet: FacetKey, label: string | null): string {
+  if (facet === 'sourceIp') return 'IP';
+  if (facet === 'eventType') return 'event type';
+  if (facet === 'country') return 'country';
+  return label === null ? 'ID' : 'name';
 }
 
 /** The value menu. */
@@ -59,7 +68,7 @@ const ActivityValueMenu: React.FC<ActivityValueMenuProps> = ({
         { id: 'only', label: 'Only this', onSelect: () => onFilter(facet, value, 'include') },
         { id: 'exclude', label: 'Exclude', onSelect: () => onFilter(facet, value, 'exclude') },
         ...extraItems,
-        { id: 'copy', label: 'Copy', onSelect: () => void copy(name) },
+        { id: 'copy', label: `Copy ${copyWord(facet, label)}`, onSelect: () => void copy(name) },
       ]}
     />
   );

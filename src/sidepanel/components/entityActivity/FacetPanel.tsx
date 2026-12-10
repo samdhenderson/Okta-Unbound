@@ -5,16 +5,16 @@
  *
  * @remarks
  * - A value shows a count and a proportion bar only when the facet value carries a count, which
- *   it does once the window is fully read. Before that it shows the name alone: a page is not a
- *   total, and an unread count is absent, never 0.
+ *   it does once the window is fully read. Before that it shows the name alone, in the same
+ *   control: a page is not a total, and an unread count is absent, never 0. The bar is the
+ *   value's share of the events matching the other filters.
  * - Exclude is its own button, so the keyboard reaches it; nothing depends on Alt-click.
- * - Kind wears `refresh`: choosing one kind reads again.
  * - A long list is capped; chosen values always show.
  *
  * @see docs/activity.md
  */
 import React, { useState } from 'react';
-import { Button, Checkbox, DisclosureRow, IconButton, ProportionRow } from '../shared';
+import { Button, DisclosureRow, IconButton, ProportionRow } from '../shared';
 import Icon from '../shared/Icon';
 import type { ActivityFilters, FacetKey } from '../../activity/activityFilterModel';
 import type { Facet, FacetValue } from '../../activity/activityFacets';
@@ -38,11 +38,12 @@ interface ValueRowProps {
   facetKey: FacetKey;
   value: FacetValue;
   state: 'include' | 'exclude' | null;
-  max: number;
+  /** The events the facet's counts are drawn over; `null` while the window is partly read. */
+  matching: number | null;
   onToggle: FacetPanelProps['onToggle'];
 }
 
-const ValueRow: React.FC<ValueRowProps> = ({ facetKey, value, state, max, onToggle }) => {
+const ValueRow: React.FC<ValueRowProps> = ({ facetKey, value, state, matching, onToggle }) => {
   const printed = valueText(facetKey, value.value, (k, v) => staticLabelOf(k, v) ?? value.label);
   const name = (
     <span
@@ -57,27 +58,28 @@ const ValueRow: React.FC<ValueRowProps> = ({ facetKey, value, state, max, onTogg
   return (
     <li className="flex items-center gap-1">
       <div className="min-w-0 flex-1">
-        {value.count === null ? (
-          <Checkbox
-            checked={state === 'include'}
-            onChange={() => onToggle(facetKey, value.value, 'include')}
-            label={name}
-            className="min-w-0 px-2.5 py-1.5"
-          />
-        ) : (
-          <ProportionRow
-            pct={max > 0 ? (value.count / max) * 100 : 0}
-            pressed={state === 'include'}
-            ariaLabel={`${printed.text} ${value.count.toLocaleString()}`}
-            active={state === 'include'}
-            onClick={() => onToggle(facetKey, value.value, 'include')}
-          >
-            {name}
+        <ProportionRow
+          pct={
+            value.count === null || matching === null
+              ? null
+              : matching > 0
+                ? (value.count / matching) * 100
+                : 0
+          }
+          pressed={state === 'include'}
+          ariaLabel={
+            value.count === null ? undefined : `${printed.text} ${value.count.toLocaleString()}`
+          }
+          active={state === 'include'}
+          onClick={() => onToggle(facetKey, value.value, 'include')}
+        >
+          {name}
+          {value.count !== null && (
             <span className="shrink-0 text-xs font-medium tabular-nums text-neutral-700">
               {value.count.toLocaleString()}
             </span>
-          </ProportionRow>
-        )}
+          )}
+        </ProportionRow>
       </div>
       <IconButton
         label={`Exclude ${printed.text}`}
@@ -87,7 +89,7 @@ const ValueRow: React.FC<ValueRowProps> = ({ facetKey, value, state, max, onTogg
         className={state === 'exclude' ? 'bg-neutral-200 text-neutral-900' : ''}
         onClick={() => onToggle(facetKey, value.value, 'exclude')}
       >
-        <Icon type="minus" size="xs" />
+        <Icon type="minus" size="sm" />
       </IconButton>
     </li>
   );
@@ -116,7 +118,6 @@ const FacetPanel: React.FC<FacetPanelProps> = ({ id, facets, filters, onToggle }
           const chosen = set.include.length + set.exclude.length;
           const isOpen = open.has(key);
           const listId = `${id}-${key}`;
-          const max = Math.max(0, ...facet.values.map((v) => v.count ?? 0));
           const stateOf = (v: string) =>
             set.include.includes(v) ? 'include' : set.exclude.includes(v) ? 'exclude' : null;
           const showAll = all.has(key);
@@ -135,11 +136,6 @@ const FacetPanel: React.FC<FacetPanelProps> = ({ id, facets, filters, onToggle }
                 className="px-1 py-1"
               >
                 <span className="font-semibold text-neutral-900">{FACET_WORD[key]}</span>
-                {key === 'kind' && (
-                  <span title="≤ 3 requests" className="text-neutral-500">
-                    <Icon type="refresh" size="xs" />
-                  </span>
-                )}
                 {chosen > 0 && (
                   <span className="ml-auto pr-1 tabular-nums text-neutral-700">{chosen}</span>
                 )}
@@ -153,7 +149,7 @@ const FacetPanel: React.FC<FacetPanelProps> = ({ id, facets, filters, onToggle }
                         facetKey={key}
                         value={v}
                         state={stateOf(v.value)}
-                        max={max}
+                        matching={facet.matching}
                         onToggle={onToggle}
                       />
                     ))}

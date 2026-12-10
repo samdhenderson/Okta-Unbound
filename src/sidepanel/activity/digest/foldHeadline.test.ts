@@ -10,6 +10,7 @@ import { ALEX, fakeEvent, JORDAN } from './digest.fixtures';
 import {
   foldHeadline,
   foldSubtitle,
+  headlineRefused,
   foldSummary,
   STORY_BASIS_LABEL,
   type StoryEntry,
@@ -38,6 +39,7 @@ const add = (minute: number, over: Raw = {}): Raw => ({
   published: at(minute),
   eventType: 'group.user_membership.add',
   actor: JORDAN,
+  outcome: { result: 'SUCCESS' },
   target: [{ ...ALEX, id: `00uFAKE${minute}` }, FINANCE],
   ...over,
 });
@@ -151,8 +153,70 @@ describe('foldHeadline: the order of the rule', () => {
       target: [ALEX],
     });
     expect(text(fold([update(3), update(2), update(1)], 'user', 'sync'), 'user')).toBe(
-      'Profile refreshed by Okta ×3',
+      'Profile updated by Okta 3 times',
     );
+  });
+});
+
+describe('foldHeadline: a count of people counts people', () => {
+  it('does not say 3 people for one person added three times', () => {
+    const again = (minute: number) => add(minute, { target: [ALEX, FINANCE] });
+    const story = fold([again(3), again(2), again(1)], 'group', 'repeat');
+    expect(text(story)).toBe('Alex Rivera added 3 times');
+  });
+
+  it('still says 3 people for three different people', () => {
+    expect(text(fold([add(3), add(2), add(1)], 'group', 'repeat'))).toBe('3 people added');
+  });
+
+  it('does the same for a refused count and from the user and actor viewpoints', () => {
+    const again = (minute: number) => refusedAdd(minute, { target: [ALEX, FINANCE] });
+    expect(text(fold([again(3), again(2)], 'group', 'repeat'))).toBe(
+      'Adding Alex Rivera refused 2 times',
+    );
+    expect(text(fold([add(3), add(2)], 'user', 'repeat'), 'user')).toBe(
+      'Added to Finance – AP 2 times',
+    );
+  });
+});
+
+describe('foldHeadline: an event with no outcome', () => {
+  it('is not counted as landed', () => {
+    const bare = (minute: number) => add(minute, { outcome: undefined });
+    expect(text(fold([bare(3), bare(2), bare(1)], 'group', 'rule'))).toBe(
+      '3 changes in one rule on one day',
+    );
+  });
+});
+
+describe('headlineRefused and the subtitle count of other refusals', () => {
+  it('reads a refusal from the lead, not from a refused member', () => {
+    const led = fold([grant(5), grant(4, { target: [PRIYA] }), refusedAdd(3)], 'user');
+    expect(headlineRefused(foldHeadline(led, 'user'))).toBe(false);
+    expect(foldSubtitle(foldSummary(led, 'user'))).toContain('1 refused');
+    const refusedLead = fold([grant(5, { outcome: { result: 'FAILURE' } }), add(4)], 'user');
+    expect(headlineRefused(foldHeadline(refusedLead, 'user'))).toBe(true);
+  });
+
+  it('a refusal lead still counts the other refused events', () => {
+    const story = fold(
+      [grant(6, { outcome: { result: 'FAILURE' } }), refusedAdd(5), refusedAdd(4), add(3)],
+      'user',
+    );
+    expect(foldSubtitle(foldSummary(story, 'user'))).toBe(
+      'Same request · 4 events read · 2 more refused',
+    );
+  });
+
+  it('a refused lead with no other refusals adds nothing', () => {
+    const story = fold([grant(5, { outcome: { result: 'FAILURE' } }), add(4)], 'user');
+    expect(foldSubtitle(foldSummary(story, 'user'))).not.toMatch(/refused/);
+  });
+
+  it('does not repeat a count the headline already states', () => {
+    const story = fold([add(3), add(2), add(1)], 'group', 'rule');
+    expect(text(story)).toBe('3 people added');
+    expect(foldSubtitle(foldSummary(story, 'group'))).toBe('Same rule, same day');
   });
 });
 
@@ -270,7 +334,7 @@ describe('foldSubtitle: worked examples', () => {
     const story = fold([6, 5, 4, 3, 2, 1].map(signIn), 'actor', 'repeat');
     expect(text(story, 'actor')).toBe('Signing in refused 6 times');
     expect(foldSubtitle(foldSummary(story, 'actor'))).toBe(
-      'Repeated, same day · 6 events read · Reason: INVALID_CREDENTIALS',
+      'Repeated, same day · Reason: INVALID_CREDENTIALS',
     );
   });
 });

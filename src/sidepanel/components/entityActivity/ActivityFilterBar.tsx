@@ -8,7 +8,8 @@
  *   headers dock under it. The panel and the chips scroll with the list.
  * - Search is client-side over the events read; the field's text is held by the caller and
  *   committed to the filters after a pause (`useActivityFilters`).
- * - The range reads again and says so in its `title`, with the cost.
+ * - The row wraps: on a narrow panel the leading view select, the range and Filters drop to a
+ *   second line before the search field gets narrower than 120px.
  *
  * @see docs/activity.md
  */
@@ -18,6 +19,7 @@ import Icon from '../shared/Icon';
 import { usePublishedHeight } from '../../hooks/usePublishedHeight';
 import {
   activeFilterCount,
+  NO_FILTERS,
   type ActivityFilters,
   type FacetKey,
 } from '../../activity/activityFilterModel';
@@ -28,7 +30,6 @@ import {
   type ActivityRangePreset,
 } from '../../activity/activityWindow';
 import { toggleFacet, type LabelOf } from './activityFilterEdits';
-import { READ_COST_TITLE } from './activityCopy';
 import ActivityFilterChips from './ActivityFilterChips';
 import FacetPanel from './FacetPanel';
 import ViewPills, { type ViewPillsProps } from './ViewPills';
@@ -84,9 +85,9 @@ const ActivityFilterBar: React.FC<ActivityFilterBarProps> = ({
         ref={bandRef}
         className="sticky top-[calc(var(--header-h,0px)+var(--strip-h,0px))] z-20 border-b border-neutral-200 bg-white px-(--sp-row-x) pt-(--sp-inline)"
       >
-        <div className="flex items-center gap-(--sp-inline)">
-          {leading}
-          <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-(--sp-inline) gap-y-1">
+          {leading && <div className="shrink-0">{leading}</div>}
+          <div className="min-w-30 flex-1">
             <Input
               size="sm"
               fullWidth
@@ -102,22 +103,18 @@ const ActivityFilterBar: React.FC<ActivityFilterBarProps> = ({
                 searchText ? (
                   <IconButton
                     label="Clear search"
-                    variant="ghost"
+                    variant="subtle"
                     size="sm"
                     onClick={() => onSearchText('')}
                   >
-                    <Icon type="close" size="xs" />
+                    <Icon type="close" size="sm" />
                   </IconButton>
                 ) : undefined
               }
             />
           </div>
           {preset && onPresetChange && (
-            <span
-              title={`Reads again. ${READ_COST_TITLE}`}
-              className="inline-flex shrink-0 items-center gap-1"
-            >
-              <Icon type="refresh" size="xs" className="text-neutral-500" />
+            <div className="shrink-0">
               <Select
                 size="sm"
                 ariaLabel="Time range"
@@ -128,7 +125,7 @@ const ActivityFilterBar: React.FC<ActivityFilterBarProps> = ({
                   label: ACTIVITY_PRESET_LABELS[value],
                 }))}
               />
-            </span>
+            </div>
           )}
           <FilterToggle
             open={panelOpen}
@@ -146,6 +143,10 @@ const ActivityFilterBar: React.FC<ActivityFilterBarProps> = ({
         filters={filters}
         labelOf={labelOf}
         onChange={onChange}
+        onClear={() => {
+          onChange(NO_FILTERS);
+          onSearchText('');
+        }}
         kindTitle={kindTitle}
       />
     </>

@@ -151,6 +151,37 @@ describe('useEntityActivity: the refusal ladder', () => {
     expect(get).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    [
+      'a 429',
+      { success: false, status: 429, error: 'Too Many Requests' },
+      { code: 'rate-limited' },
+    ],
+    ['no response', { success: false, status: 0, error: 'Failed to fetch' }, { code: 'transport' }],
+    [
+      'a 503',
+      { success: false, status: 503, error: 'Unavailable' },
+      { code: 'server', status: 503 },
+    ],
+    ['a 404', { success: false, status: 404, error: 'Not found' }, { code: 'not-found' }],
+    ['a 401', { success: false, status: 401, error: 'Unauthorized' }, { code: 'session-expired' }],
+  ])(
+    'holds %s on the first page as a failure with its reason code',
+    async (_name, reply, failure) => {
+      const get = vi.fn().mockResolvedValue(reply);
+      const { result } = render(get);
+      await waitFor(() => expect(result.current.state.kind).toBe('failed'));
+      expect(result.current.state).toEqual({ kind: 'failed', failure });
+    },
+  );
+
+  it('holds a thrown read with no evidence as unreported, not a guess', async () => {
+    const get = vi.fn().mockRejectedValue(new Error('boom'));
+    const { result } = render(get);
+    await waitFor(() => expect(result.current.state.kind).toBe('failed'));
+    expect(result.current.state).toEqual({ kind: 'failed', failure: { code: 'unreported' } });
+  });
+
   it('reads nothing while the pane is not ready', () => {
     const get = vi.fn();
     render(get, { ready: false });

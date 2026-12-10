@@ -158,6 +158,31 @@ export const RULE_ITEMS: ActivityItem[] = itemsOf(RULE_EVENTS, {
 });
 export const RULE_FOLD = toChangeEntries(RULE_ITEMS)[0];
 
+/** One request: a role granted, and a group add Okta refused. The grant leads and landed. */
+export const GRANT_FOLD = toChangeEntries(
+  itemsOf([
+    {
+      uuid: 'r-grant',
+      published: at(11, 20, 30),
+      eventType: 'user.account.privilege.grant',
+      actor: MARCUS,
+      target: [PRIYA],
+      transaction: { id: 'tx-FAKEgrant' },
+      debugContext: { debugData: { privilegeGranted: 'Group administrator' } },
+      outcome: { result: 'SUCCESS' },
+    },
+    {
+      uuid: 'r-grant-add',
+      published: at(11, 20, 29),
+      eventType: 'group.user_membership.add',
+      actor: MARCUS,
+      target: [PRIYA, FINANCE_AP],
+      transaction: { id: 'tx-FAKEgrant' },
+      outcome: { result: 'DENY', reason: 'Insufficient permissions' },
+    },
+  ]),
+)[0];
+
 /** Every state in one list, newest first, for the day list. */
 export const MIXED_ITEMS: ActivityItem[] = [
   NOTABLE,

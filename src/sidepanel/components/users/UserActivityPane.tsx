@@ -47,7 +47,7 @@ const VIEWS_IN_ORDER: readonly UserActivityView[] = ['about', 'signins', 'doneby
 const VIEWS: Record<
   UserActivityView,
   {
-    label: (name: string) => string;
+    label: string;
     by: 'user-about' | 'user-signins' | 'user-doneby';
     preset: ActivityRangePreset;
     note?: string;
@@ -55,22 +55,21 @@ const VIEWS: Record<
   }
 > = {
   about: {
-    label: (name) => `Changes to ${name}`,
+    label: 'Changes',
     by: 'user-about',
     preset: '90d',
     empty: (since) => `No changes since ${since}`,
   },
   signins: {
-    label: (name) => `${name}'s sign-ins`,
+    label: 'Sign-ins',
     by: 'user-signins',
     preset: '7d',
     empty: (since) => `No sign-ins since ${since}`,
   },
   doneby: {
-    label: (name) => `Done by ${name}`,
+    label: 'Done by',
     by: 'user-doneby',
     preset: '90d',
-    note: 'Their own sign-ins: see Sign-ins.',
     empty: (since) => `No actions since ${since}`,
   },
 };
@@ -93,7 +92,7 @@ const UserActivityPane: React.FC<UserActivityPaneProps> = ({ initialView = 'abou
       onChange={(value) => choose(value as UserActivityView)}
       options={(Object.keys(VIEWS) as UserActivityView[]).map((key) => ({
         value: key,
-        label: VIEWS[key].label(name),
+        label: VIEWS[key].label,
       }))}
     />
   );

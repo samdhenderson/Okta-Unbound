@@ -97,9 +97,32 @@ type Story = StoryObj<typeof meta>;
 const sliderOf = (canvasElement: HTMLElement) =>
   within(canvasElement).getByRole('slider', { name: 'Events over time' });
 
+/**
+ * The chart measures its box after mount, and a new width can re-bin it and end a key
+ * preview. Wait until the drawn width is the box's before pressing keys.
+ */
+const settled = async (canvasElement: HTMLElement) => {
+  const svg = canvasElement.querySelector('svg');
+  const wrap = sliderOf(canvasElement).parentElement?.parentElement;
+  await waitFor(() =>
+    expect(Number(svg?.getAttribute('width'))).toBe(
+      Math.floor(wrap?.getBoundingClientRect().width ?? 0),
+    ),
+  );
+};
+
+/** Press a key and wait for the readout to move, since a preview commits on the next render. */
+const pressAndRead = async (slider: HTMLElement, key: string) => {
+  const before = slider.getAttribute('aria-valuetext');
+  await userEvent.keyboard(key);
+  await waitFor(() => expect(slider.getAttribute('aria-valuetext')).not.toBe(before));
+  return slider.getAttribute('aria-valuetext') ?? '';
+};
+
 /** Arrow keys preview a bucket, Enter commits it as the Window range, Escape clears it. */
 export const Day: Story = {
   play: async ({ canvasElement, args }) => {
+    await settled(canvasElement);
     const slider = sliderOf(canvasElement);
     slider.focus();
     await userEvent.keyboard('{ArrowLeft}{ArrowLeft}');
@@ -124,11 +147,28 @@ export const Week: Story = {
   },
 };
 
+/** Day buckets start on local midnight, so each bar's left edge sits on its axis tick. */
 export const Month: Story = {
   args: {
     items: events(2600, NOW - 30 * DAY, NOW, { tier1Every: 400 }),
     window: windowOf(30 * DAY),
     read: { readFrom: NOW - 30 * DAY, complete: true },
+  },
+  play: async ({ canvasElement }) => {
+    await settled(canvasElement);
+    const svg = canvasElement.querySelector('svg') as SVGSVGElement;
+    const ticks = [...svg.querySelectorAll('line')]
+      .filter((line) => line.getAttribute('x1') === line.getAttribute('x2'))
+      .filter((line) => Number(line.getAttribute('y2')) - Number(line.getAttribute('y1')) === 4)
+      .map((line) => Number(line.getAttribute('x1')));
+    const bars = [...svg.querySelectorAll('rect[height]')]
+      .map((rect) => Number(rect.getAttribute('x')))
+      .filter((x) => Number.isFinite(x));
+    const inside = ticks.filter((x) => x > 40 && x < Number(svg.getAttribute('width')) - 2);
+    await expect(inside.length).toBeGreaterThan(3);
+    for (const x of inside) {
+      await expect(bars.some((left) => Math.abs(left - x) <= 1)).toBe(true);
+    }
   },
 };
 
@@ -171,13 +211,13 @@ export const EmptyWindow: Story = {
 export const OneEvent: Story = {
   args: { items: events(1, NOW - 5 * HOUR, NOW - 5 * HOUR, { refusedEvery: 0 }) },
   play: async ({ canvasElement, args }) => {
+    await settled(canvasElement);
     const slider = sliderOf(canvasElement);
     slider.focus();
-    await userEvent.keyboard('{Home}');
-    // The single event lies in one bucket; walk to it with the next-key-bucket search.
-    for (let step = 0; step < 200; step += 1) {
-      if (/, 1 event(,|$)/.test(slider.getAttribute('aria-valuetext') ?? '')) break;
-      await userEvent.keyboard('{ArrowRight}');
+    let text = await pressAndRead(slider, '{Home}');
+    // The single event lies in one bucket: walk to it, one committed move at a time.
+    for (let step = 0; step < 200 && !/, 1 event(,|$)/.test(text); step += 1) {
+      text = await pressAndRead(slider, '{ArrowRight}');
     }
     await expect(slider.getAttribute('aria-valuetext')).toMatch(/, 1 event(,|$)/);
     await userEvent.keyboard('{Enter}');
@@ -241,7 +281,7 @@ export const KindToggle: Story = {
         'true',
       ),
     );
-    await userEvent.click(canvas.getByRole('button', { name: /refused/ }));
+    await userEvent.click(canvas.getByRole('button', { name: /Refused/ }));
     await expect(args.onRefused).toHaveBeenCalled();
   },
 };
@@ -255,4 +295,20 @@ export const Narrow: Story = {
       </div>
     ),
   ],
+};
+
+/** A kind pressed in the list narrows the bars in memory; the other kinds stay on offer. */
+export const BarsNarrowedToAKind: Story = {
+  args: { barKinds: ['membership'] },
+  play: async ({ canvasElement, args }) => {
+    const canvas = within(canvasElement);
+    const events = canvasElement.querySelectorAll('table tbody tr td:nth-child(3)');
+    const total = [...events].reduce(
+      (sum, td) => sum + Number(td.textContent?.replace(/,/g, '')),
+      0,
+    );
+    await expect(total).toBe(args.items.filter((item) => item.kind === 'membership').length);
+    // The pills are still built from every item.
+    await expect(canvas.getByRole('button', { name: /^Sign-ins/ })).toBeVisible();
+  },
 };

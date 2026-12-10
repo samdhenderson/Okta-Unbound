@@ -16,7 +16,11 @@
  * - The last-used record carries no ids: an id would name another page's entities. It expires
  *   after {@link LAST_USED_TTL_MS}. A deliberate save has no expiry; the caps bound it.
  * - Caps are enforced in the writer and re-applied in `normalizeFile`. A save that would break a
- *   cap, a pattern or a duplicate is refused whole, never trimmed.
+ *   cap, a pattern or a duplicate is refused whole, never trimmed; so is a save under a 21st org
+ *   or an origin over {@link ORIGIN_MAX}. On read, a view or last-used record with a facet side
+ *   over the cap is dropped whole, never narrowed to a broader one.
+ * - Writes run one at a time on a module queue, so overlapping updates both land. Another panel
+ *   instance can still race this one: `chrome.storage` has no transaction.
  * - `select(file, origin)` is the only read path, so one org's views never reach another's.
  *
  * @see docs/adr/0036-activity-saved-views-store-enums-and-ids.md
@@ -48,7 +52,7 @@ export const LAST_USED_TTL_MS = 30 * 86_400_000;
 export const ORIGIN_LIMIT = 20;
 
 /** The longest org origin accepted as a key. */
-const ORIGIN_MAX = 200;
+export const ORIGIN_MAX = 200;
 
 /** Keys that must never become a property of a plain object built from storage. */
 const FORBIDDEN_KEYS: ReadonlySet<string> = new Set(['__proto__', 'constructor', 'prototype']);
@@ -260,20 +264,29 @@ function own(o: Record<string, unknown>, key: string): unknown {
 /** How many entries a raw facet side holds, for the cap check (0 when it is not an array). */
 const rawLength = (v: unknown): number => (Array.isArray(v) ? v.length : 0);
 
-/** Keep the values that pass `ok`, unique and sorted, within the cap. A side over the cap is dropped. */
-function cleanSide<T extends string>(raw: unknown, ok: (v: unknown) => v is T): T[] {
-  if (!Array.isArray(raw) || raw.length > FACET_VALUE_LIMIT) return [];
-  return sortedUnique(raw.filter(ok));
+/** Marks a facet side over the cap: the view it belongs to means something else without it. */
+const OVER_CAP = Symbol('over-cap');
+
+/** Keep the values that pass `ok`, unique and sorted. A side over the cap is {@link OVER_CAP}. */
+function cleanSide<T extends string>(
+  raw: unknown,
+  ok: (v: unknown) => v is T,
+): T[] | typeof OVER_CAP {
+  if (!Array.isArray(raw)) return [];
+  return raw.length > FACET_VALUE_LIMIT ? OVER_CAP : sortedUnique(raw.filter(ok));
 }
 
+/** A cleaned facet, `undefined` when empty, or {@link OVER_CAP} when a side was over the cap. */
 function cleanFacet<T extends string>(
   raw: unknown,
   ok: (v: unknown) => v is T,
-): StoredFacet<T> | undefined {
+): StoredFacet<T> | undefined | typeof OVER_CAP {
   if (!isRecord(raw)) return undefined;
   const exclude = cleanSide(own(raw, 'exclude'), ok);
+  const rawInclude = cleanSide(own(raw, 'include'), ok);
+  if (exclude === OVER_CAP || rawInclude === OVER_CAP) return OVER_CAP;
   // Exclude wins in the filter model, so a value on both sides is kept on the exclude side only.
-  const include = cleanSide(own(raw, 'include'), ok).filter((v) => !exclude.includes(v));
+  const include = rawInclude.filter((v) => !exclude.includes(v));
   return include.length === 0 && exclude.length === 0 ? undefined : { include, exclude };
 }
 
@@ -287,33 +300,42 @@ function cleanLens(raw: unknown): ActivityLens | null {
   return isMember(LENSES, raw) ? raw : null;
 }
 
-/** The enum-only part, shared by saved views and last-used records. */
-function cleanEnumFilters(raw: Record<string, unknown>): LastUsed['filters'] {
+/**
+ * The enum-only part, shared by saved views and last-used records. `null` when a side is over
+ * the cap: the record is dropped whole, since without that side it would show more.
+ */
+function cleanEnumFilters(raw: Record<string, unknown>): LastUsed['filters'] | null {
   const out: LastUsed['filters'] = { lens: cleanLens(own(raw, 'lens')) };
   const kinds = cleanFacet(own(raw, 'kinds'), isKind);
-  if (kinds) out.kinds = kinds;
   const outcome = cleanFacet(own(raw, 'outcome'), isOutcome);
-  if (outcome) out.outcome = outcome;
   const actorClasses = cleanFacet(own(raw, 'actorClasses'), isActorClass);
+  if (kinds === OVER_CAP || outcome === OVER_CAP || actorClasses === OVER_CAP) return null;
+  if (kinds) out.kinds = kinds;
+  if (outcome) out.outcome = outcome;
   if (actorClasses) out.actorClasses = actorClasses;
   return out;
 }
 
 function cleanFilters(raw: unknown): StoredFilters | null {
   if (!isRecord(raw)) return null;
-  const out: StoredFilters = cleanEnumFilters(raw);
+  const enums = cleanEnumFilters(raw);
+  if (!enums) return null;
+  const out: StoredFilters = enums;
   const actorIds = cleanFacet(own(raw, 'actorIds'), isTargetId);
+  if (actorIds === OVER_CAP) return null;
   if (actorIds) out.actorIds = actorIds;
   const rawTargets = own(raw, 'targets');
   if (isRecord(rawTargets)) {
     const targets: Partial<Record<TargetType, StoredFacet>> = {};
     for (const type of TARGET_TYPES) {
       const facet = cleanFacet(own(rawTargets, type), isTargetId);
+      if (facet === OVER_CAP) return null;
       if (facet) targets[type] = facet;
     }
     if (Object.keys(targets).length > 0) out.targets = targets;
   }
   const eventTypes = cleanFacet(own(raw, 'eventTypes'), isEventType);
+  if (eventTypes === OVER_CAP) return null;
   if (eventTypes) out.eventTypes = eventTypes;
   return out;
 }
@@ -340,7 +362,8 @@ function cleanLastUsed(raw: unknown): LastUsed | null {
   const at = own(raw, 'at');
   const filters = own(raw, 'filters');
   if (!isMember(ACTIVITY_PRESETS, preset) || !isTime(at) || !isRecord(filters)) return null;
-  return { preset, filters: cleanEnumFilters(filters), at };
+  const clean = cleanEnumFilters(filters);
+  return clean ? { preset, filters: clean, at } : null;
 }
 
 /** The identity of what a view shows, so the same filters are not saved twice. */
@@ -414,7 +437,9 @@ export type SaveRefusal =
   /** A facet side holds more than {@link FACET_VALUE_LIMIT} values. */
   | 'too-big'
   /** No org is connected to file the view under. */
-  | 'no-origin';
+  | 'no-origin'
+  /** The file already holds {@link ORIGIN_LIMIT} orgs and this is a new one. */
+  | 'origin-limit';
 
 /** The size of every facet side in a filter set, read defensively: the input may be untrusted. */
 const facetSizes = (f: unknown): number[] => {
@@ -523,6 +548,22 @@ function pruneFile(file: ActivityViewsFile, now: number): ActivityViewsFile {
 // Store
 // ---------------------------------------------------------------------------------------------
 
+/** Why the file cannot hold this org: an origin {@link normalizeFile} would drop on the next read. */
+function originRefusal(file: ActivityViewsFile, origin: string): 'invalid' | 'origin-limit' | null {
+  if (origin.length > ORIGIN_MAX) return 'invalid';
+  if (hasOwn(file.origins, origin)) return null;
+  return Object.keys(file.origins).length >= ORIGIN_LIMIT ? 'origin-limit' : null;
+}
+
+/** Writes queue here: a read-modify-write that overlapped another would lose one of them. */
+let queue: Promise<unknown> = Promise.resolve();
+
+function serially<T>(task: () => Promise<T>): Promise<T> {
+  const run = queue.then(task, task);
+  queue = run.catch(() => undefined);
+  return run;
+}
+
 /** The result of attempting to save. */
 export interface SaveOutcome {
   /** The org's views after the attempt; unchanged when refused. */
@@ -551,17 +592,31 @@ class SavedViewStore {
     }
   }
 
-  /** Apply `mutate` to one org's views and persist. */
-  private async update<T>(
+  /**
+   * Apply `mutate` to one org's views and persist. Updates run one at a time, so two that
+   * overlap both land. An org the file cannot hold ({@link originRefusal}) is refused on write,
+   * with a code, rather than written and dropped by the next read.
+   */
+  private update<T>(
     origin: string | null | undefined,
     mutate: (o: OriginViews) => { views: OriginViews; result: T },
     fallback: T,
+    refused: (code: 'invalid' | 'origin-limit') => T = () => fallback,
   ): Promise<T> {
-    if (!origin || FORBIDDEN_KEYS.has(origin)) return fallback;
-    const file = await this.readFile();
-    const { views, result } = mutate(this.select(file, origin));
-    await this.writeFile({ ...file, origins: { ...file.origins, [origin]: views } });
-    return result;
+    if (!origin || FORBIDDEN_KEYS.has(origin)) return Promise.resolve(fallback);
+    return serially(async () => {
+      const file = await this.readFile();
+      const code = originRefusal(file, origin);
+      if (code) {
+        log.warn('Refused to file views under this org', {
+          code: `activity_views_${code.replace('-', '_')}`,
+        });
+        return refused(code);
+      }
+      const { views, result } = mutate(this.select(file, origin));
+      await this.writeFile({ ...file, origins: { ...file.origins, [origin]: views } });
+      return result;
+    });
   }
 
   /**
@@ -595,6 +650,7 @@ class SavedViewStore {
         return { views: next, result: { views: next, saved: next.saved[0], refused: null } };
       },
       noOrigin,
+      (code) => ({ views: EMPTY_ORIGIN_VIEWS, saved: null, refused: code }),
     );
   }
 
@@ -642,13 +698,15 @@ class SavedViewStore {
    *
    * @param origin - Okta org origin to forget.
    */
-  async clearOrigin(origin: string): Promise<void> {
-    const file = await this.readFile();
-    if (!hasOwn(file.origins, origin)) return;
-    const origins = { ...file.origins };
-    delete origins[origin];
-    await this.writeFile({ ...file, origins });
-    log.info('Cleared saved views for one origin', { code: 'activity_views_cleared' });
+  clearOrigin(origin: string): Promise<void> {
+    return serially(async () => {
+      const file = await this.readFile();
+      if (!hasOwn(file.origins, origin)) return;
+      const origins = { ...file.origins };
+      delete origins[origin];
+      await this.writeFile({ ...file, origins });
+      log.info('Cleared saved views for one origin', { code: 'activity_views_cleared' });
+    });
   }
 
   /**

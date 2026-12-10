@@ -18,7 +18,13 @@ import React, { useMemo } from 'react';
 import { Badge, IconButton, ListRow, StretchedButton } from '../shared';
 import Icon from '../shared/Icon';
 import type { ActivityEntry, ActivityItem } from '../../activity/activityItems';
-import { foldSubtitle, foldSummary, type FoldSummary } from '../../activity/digest/foldHeadline';
+import {
+  foldSubtitle,
+  foldSubtitleParts,
+  foldSummary,
+  headlineRefused,
+  type FoldSummary,
+} from '../../activity/digest/foldHeadline';
 import { sentenceText, type ActivityViewpoint } from '../../activity/activitySentences';
 import { OUTCOME_WORD } from '../../activity/outcome';
 import ActivitySentence from './ActivitySentence';
@@ -124,7 +130,7 @@ const ActivityEntryRow: React.FC<ActivityEntryRowProps> = ({
   const actorText = useActorText(head.attribution);
 
   const rank: RowRank = folded
-    ? folded.refused > 0
+    ? headlineRefused(folded.headline)
       ? 'refused'
       : folded.headline.notable
         ? 'notable'
@@ -136,9 +142,9 @@ const ActivityEntryRow: React.FC<ActivityEntryRowProps> = ({
   const sentence = folded ? folded.headline.sentence : rowSentence(head);
   const text = sentenceText(sentence);
   const time = rowTime(isFold ? entry.items : [head]);
-  const subtitle = folded
-    ? foldSubtitle(folded, folded.sharedActor && !hideActor ? (actorText ?? undefined) : undefined)
-    : null;
+  const sharedActorName = folded?.sharedActor && !hideActor ? (actorText ?? undefined) : undefined;
+  const subtitle = folded ? foldSubtitle(folded, sharedActorName) : null;
+  const subtitleParts = folded ? foldSubtitleParts(folded, sharedActorName) : null;
   const opened = !isFold && openId === head.id;
   const openTarget = folded ? folded.headline.leadItem.id : head.id;
   const label = [`${RANK_PREFIX[rank]}${text}`, subtitle, time.text].filter(Boolean).join(', ');
@@ -159,6 +165,10 @@ const ActivityEntryRow: React.FC<ActivityEntryRowProps> = ({
       density="row"
       state={current || opened ? 'highlighted' : 'default'}
       ariaCurrent={current || opened}
+      onPointerEnter={() => point(true)}
+      onPointerLeave={() => point(false)}
+      onFocus={() => point(true)}
+      onBlur={() => point(false)}
       className={`hover:bg-neutral-50 ${compact ? 'min-h-7' : 'min-h-13'} ${member ? 'bg-neutral-50 pl-9' : ''} ${className}`}
       dataAttributes={{
         'data-row-id': id,
@@ -169,83 +179,93 @@ const ActivityEntryRow: React.FC<ActivityEntryRowProps> = ({
     >
       <StretchedButton
         label={label}
+        title=""
+        current={current || opened}
         onClick={press}
         tabIndex={tabbable === undefined ? undefined : tabbable ? 0 : -1}
       />
       <div
-        className="contents"
-        onPointerEnter={() => point(true)}
-        onPointerLeave={() => point(false)}
-        onFocus={() => point(true)}
-        onBlur={() => point(false)}
+        className={`pointer-events-none relative z-10 flex @container ${compact ? 'items-center' : 'items-start'} gap-(--sp-inline) [&_a]:pointer-events-auto [&_button]:pointer-events-auto`}
       >
-        <div
-          className={`pointer-events-none relative z-10 flex @container ${compact ? 'items-center' : 'items-start'} gap-(--sp-inline) [&_a]:pointer-events-auto [&_button]:pointer-events-auto`}
-        >
-          <ActivityRowMark rank={rank} kind={head.kind} compact={compact} />
-          <div className="min-w-0 flex-1">
-            {compact ? (
-              <p className={`truncate text-xs ${WEIGHT[rank]}`}>
-                <OutcomeBadge item={head} />
-                <ActivitySentence sentence={sentence} />
-                {!hideActor && (
-                  <span className="font-normal text-neutral-600">
-                    {' · '}
-                    {actorText ?? <span className="italic">Not logged</span>}
-                  </span>
-                )}
-              </p>
-            ) : (
-              <>
-                <p className={`line-clamp-2 text-sm ${WEIGHT[rank]}`}>
-                  {folded ? (
-                    folded.refused > 0 && (
-                      <Badge variant="danger" className="mr-1.5 align-middle">
-                        {OUTCOME_WORD.refused}
-                      </Badge>
-                    )
-                  ) : (
-                    <OutcomeBadge item={head} />
-                  )}
-                  <ActivitySentence sentence={sentence} />
-                </p>
-                {subtitle ? (
-                  <p className="text-xs text-neutral-600">{subtitle}</p>
+        <ActivityRowMark rank={rank} kind={head.kind} compact={compact} />
+        <div className="min-w-0 flex-1">
+          {compact ? (
+            <p className={`truncate text-xs ${WEIGHT[rank]}`}>
+              <OutcomeBadge item={head} />
+              <ActivitySentence sentence={sentence} />
+              {!hideActor && (
+                <span className="font-normal text-neutral-600">
+                  {' · '}
+                  {actorText ?? <span className="italic">Not logged</span>}
+                </span>
+              )}
+            </p>
+          ) : (
+            <>
+              <p className={`line-clamp-2 text-sm ${WEIGHT[rank]}`}>
+                {folded ? (
+                  headlineRefused(folded.headline) && (
+                    <Badge variant="danger" className="mr-1.5 align-middle">
+                      {OUTCOME_WORD.refused}
+                    </Badge>
+                  )
                 ) : (
-                  <ActivityRowMeta
-                    attribution={head.attribution}
-                    hideActor={hideActor}
-                    source={rowSource(head)}
-                    rawType={rowRawType(head, text)}
-                  />
+                  <OutcomeBadge item={head} />
                 )}
-              </>
-            )}
-          </div>
-          <time
-            dateTime={head.published}
-            className="shrink-0 text-right text-xs whitespace-nowrap text-neutral-600 tabular-nums"
-          >
-            {time.text}
-            {time.from && <small className="block text-[11px] text-neutral-600">{time.from}</small>}
-          </time>
-          {isFold && (
-            <IconButton
-              label={`Show the events in ${text}`}
-              variant="ghost"
-              size="sm"
-              expanded={isExpanded}
-              className="-my-1 shrink-0"
-              onClick={() => onToggle?.(id)}
-            >
-              <Icon
-                type="chevron-right"
-                size="sm"
-                className={`transition-transform duration-(--dur-quick) ${isExpanded ? 'rotate-90' : ''}`}
-              />
-            </IconButton>
+                <ActivitySentence sentence={sentence} />
+              </p>
+              {subtitleParts ? (
+                <p className="flex min-w-0 text-xs text-neutral-600">
+                  {subtitleParts.map((part, i) => {
+                    // A name or a reason may be long: it gives way. A count never does.
+                    const cut = part.kind === 'actor' || part.kind === 'reason';
+                    return (
+                      <React.Fragment key={part.kind}>
+                        {i > 0 && <span className="shrink-0 whitespace-pre"> · </span>}
+                        <span
+                          title={cut ? part.text : undefined}
+                          className={cut ? 'min-w-0 truncate' : 'shrink-0 whitespace-nowrap'}
+                        >
+                          {part.text}
+                        </span>
+                      </React.Fragment>
+                    );
+                  })}
+                </p>
+              ) : (
+                <ActivityRowMeta
+                  attribution={head.attribution}
+                  hideActor={hideActor}
+                  source={rowSource(head)}
+                  rawType={rowRawType(head, text)}
+                />
+              )}
+            </>
           )}
         </div>
+        <time
+          dateTime={head.published}
+          className="shrink-0 text-right text-xs whitespace-nowrap text-neutral-600 tabular-nums"
+        >
+          {time.text}
+          {time.from && <small className="block text-xs text-neutral-600">{time.from}</small>}
+        </time>
+        {isFold && (
+          <IconButton
+            label={`Show the events in ${text}`}
+            variant="subtle"
+            size="sm"
+            expanded={isExpanded}
+            className="-my-1 shrink-0"
+            onClick={() => onToggle?.(id)}
+          >
+            <Icon
+              type="chevron-right"
+              size="sm"
+              className={`transition-transform duration-(--dur-quick) ${isExpanded ? 'rotate-90' : ''}`}
+            />
+          </IconButton>
+        )}
       </div>
     </ListRow>
   );

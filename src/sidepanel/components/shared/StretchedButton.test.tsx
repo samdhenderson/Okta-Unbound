@@ -21,6 +21,13 @@ describe('StretchedButton', () => {
     );
   });
 
+  it('reports the current card on the focusable button and can show no tooltip', () => {
+    render(<StretchedButton label="Open" title="" current onClick={vi.fn()} />);
+    const btn = screen.getByRole('button', { name: 'Open' });
+    expect(btn).toHaveAttribute('aria-current', 'true');
+    expect(btn).toHaveAttribute('title', '');
+  });
+
   it('points at the element that names its card, so repeated labels stay distinguishable', () => {
     render(
       <div>

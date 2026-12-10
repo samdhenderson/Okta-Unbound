@@ -34,6 +34,11 @@ export interface FacetValue {
 export interface Facet {
   key: FacetKey;
   values: readonly FacetValue[];
+  /**
+   * The events the counts are drawn over: those matching every filter but this facet's own.
+   * A value's share is its count over this. `null` unless the window is fully read.
+   */
+  matching: number | null;
 }
 
 const KEYS: readonly FacetKey[] = [
@@ -86,12 +91,14 @@ export function deriveFacets(
   f: ActivityFilters = NO_FILTERS,
 ): Facet[] {
   const tallies = new Map<FacetKey, Map<string, Tally>>(KEYS.map((k) => [k, new Map()]));
+  const under = new Map<FacetKey, number>(KEYS.map((k) => [k, 0]));
   const mapOf = (key: FacetKey): Map<string, Tally> => tallies.get(key) ?? new Map();
   for (const item of items) {
     const mask = axisFailures(item, f);
     for (const key of KEYS) {
       const own = AXIS_BIT[key];
       const counts = (mask & ~own) === 0;
+      if (counts) under.set(key, (under.get(key) ?? 0) + 1);
       const map = mapOf(key);
       const seenHere = new Set<string>();
       for (const { value, label } of facetEntriesOf(item, key)) {
@@ -120,6 +127,6 @@ export function deriveFacets(
         return va < vb ? -1 : va > vb ? 1 : 0;
       })
       .map(([value, t]) => ({ value, label: t.label, count: fullyRead ? t.matching : null }));
-    return { key, values };
+    return { key, values, matching: fullyRead ? (under.get(key) ?? 0) : null };
   });
 }

@@ -5,12 +5,12 @@
  *
  * @remarks
  * - Pure render over {@link ActivityDetail}; every link and menu is already gated there.
- * - Okta links are omitted, never disabled, when the model built no target.
+ * - *Open in Okta* is an item of the value menu, offered only when the model built a target.
  *
  * @see docs/activity.md
  */
 import React from 'react';
-import { Badge, EntityLink, OpenInOktaLink } from '../shared';
+import { Badge, EntityLink } from '../shared';
 import type { ActivityDetail, DetailActor, DetailEntity, DetailTarget } from './activityDetail';
 import {
   NotLogged,
@@ -21,9 +21,8 @@ import {
   type ValueMenuHandler,
 } from './ActivitySheetParts';
 
-/** What the sections that link need. */
+/** What the sections that open a menu need. */
 interface LinkProps {
-  oktaOrigin: string | null;
   onValueMenu?: ValueMenuHandler;
 }
 
@@ -42,66 +41,65 @@ const EntityName: React.FC<{ entity: DetailEntity }> = ({ entity }) => {
   return entity.name ? <span className="min-w-0 break-words">{entity.name}</span> : <NotLogged />;
 };
 
-/** The actor: name, login, class, the evidence and the ways to reach them. */
-const ActorSection: React.FC<{ actor: DetailActor } & LinkProps> = ({
-  actor,
-  oktaOrigin,
-  onValueMenu,
-}) => {
+/** The actor: name and class on one line with the menu, then login and evidence. */
+const ActorSection: React.FC<{ actor: DetailActor } & LinkProps> = ({ actor, onValueMenu }) => {
   const label = actor.name ?? actor.id ?? 'the actor';
   return (
     <SheetSection title="Actor">
-      <SheetFacts>
-        <SheetFact label="Name">
-          <EntityName entity={actor} />
-          {actor.classLabel && <Badge variant="neutral">{actor.classLabel}</Badge>}
+      <div data-menu-host>
+        <div className="flex items-center gap-1.5 text-sm">
+          <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+            <EntityName entity={actor} />
+            {actor.classLabel && <Badge variant="neutral">{actor.classLabel}</Badge>}
+          </span>
           <ValueMenuButton
             facet={actor.facet}
             value={actor.menuValue}
             label={label}
+            okta={actor.okta}
             onValueMenu={onValueMenu}
           />
-        </SheetFact>
-        {actor.login && <SheetFact label="Login">{actor.login}</SheetFact>}
-        <SheetFact label="Evidence">
-          <span className="text-xs text-neutral-700">{actor.evidence}</span>
-        </SheetFact>
-      </SheetFacts>
-      {actor.okta && (
-        <div className="pt-1">
-          <OpenInOktaLink oktaOrigin={oktaOrigin} target={actor.okta} />
         </div>
+      </div>
+      {(actor.login || actor.evidence) && (
+        <SheetFacts>
+          {actor.login && <SheetFact label="Login">{actor.login}</SheetFact>}
+          {actor.evidence && (
+            <SheetFact label="Evidence">
+              <span className="text-xs text-neutral-700">{actor.evidence}</span>
+            </SheetFact>
+          )}
+        </SheetFacts>
       )}
     </SheetSection>
   );
 };
 
-/** One target: its noun, name, raw type when unmapped, and its links. */
-const TargetRow: React.FC<{ target: DetailTarget } & LinkProps> = ({
-  target,
-  oktaOrigin,
-  onValueMenu,
-}) => (
-  <li className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm">
-    {target.noun && <Badge variant="neutral">{target.noun}</Badge>}
-    <EntityName entity={target} />
-    {target.rawType && (
-      <span className="font-mono text-xs text-neutral-700 break-all">{target.rawType}</span>
-    )}
-    <ValueMenuButton
-      facet={target.facet}
-      value={target.menuValue}
-      label={target.name ?? target.id ?? 'this target'}
-      onValueMenu={onValueMenu}
-    />
-    {target.okta && <OpenInOktaLink oktaOrigin={oktaOrigin} target={target.okta} />}
+/** One target: its noun, name and raw type when unmapped, and its menu. */
+const TargetRow: React.FC<{ target: DetailTarget } & LinkProps> = ({ target, onValueMenu }) => (
+  <li data-menu-host className="text-sm">
+    <div className="flex items-center gap-1.5">
+      <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
+        {target.noun && <Badge variant="neutral">{target.noun}</Badge>}
+        <EntityName entity={target} />
+        {target.rawType && (
+          <span className="font-mono text-xs text-neutral-700 break-all">{target.rawType}</span>
+        )}
+      </span>
+      <ValueMenuButton
+        facet={target.facet}
+        value={target.menuValue}
+        label={target.name ?? target.id ?? 'this target'}
+        okta={target.okta}
+        onValueMenu={onValueMenu}
+      />
+    </div>
   </li>
 );
 
 /** What the sections show, in order. */
 export const ActivitySheetSections: React.FC<{ detail: ActivityDetail } & LinkProps> = ({
   detail,
-  oktaOrigin,
   onValueMenu,
 }) => {
   const { outcome, source, verdicts, targets } = detail;
@@ -112,13 +110,10 @@ export const ActivitySheetSections: React.FC<{ detail: ActivityDetail } & LinkPr
           <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-neutral-900">
             <span className="font-medium">{outcome.word}</span>
             {outcome.reason && <span>{`· ${outcome.reason}`}</span>}
-            {outcome.showRaw && (
-              <span className="font-mono text-xs text-neutral-700">{outcome.raw}</span>
-            )}
           </p>
         </SheetSection>
       )}
-      <ActorSection actor={detail.actor} oktaOrigin={oktaOrigin} onValueMenu={onValueMenu} />
+      <ActorSection actor={detail.actor} onValueMenu={onValueMenu} />
       <SheetSection title="Targets">
         {targets.length === 0 ? (
           <NotLogged />
@@ -128,7 +123,6 @@ export const ActivitySheetSections: React.FC<{ detail: ActivityDetail } & LinkPr
               <TargetRow
                 key={`${target.id ?? 'none'}-${index}`}
                 target={target}
-                oktaOrigin={oktaOrigin}
                 onValueMenu={onValueMenu}
               />
             ))}

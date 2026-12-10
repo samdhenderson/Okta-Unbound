@@ -18,11 +18,11 @@ import { actorKey } from '../activityItems';
 import {
   countSentence,
   type ActivityViewpoint,
+  type DistinctTargets,
   type EntityRef,
   type Sentence,
 } from '../activitySentences';
 import type { EventTier } from '../eventTiers';
-import { didNotLand } from '../outcome';
 
 /** A fold of several events. */
 export type StoryEntry = Extract<ActivityEntry, { type: 'story' }>;
@@ -38,7 +38,15 @@ export interface FoldHeadline {
   leadItem: ActivityItem;
   /** A landed tier-1 event leads: the row wears the Notable bar. */
   notable: boolean;
+  /** How many refused events the headline itself states. */
+  refusedStated: number;
+  /** The headline's own count is the whole fold's events, so the subtitle need not say it. */
+  countsAll: boolean;
 }
+
+/** The headline states a refusal, as opposed to a refusal elsewhere in the fold. */
+export const headlineRefused = (headline: FoldHeadline): boolean =>
+  headline.lead === 'refused-tier1' || headline.lead === 'refused-count';
 
 /** What a fold shares, in words. */
 export const STORY_BASIS_LABEL: Record<StoryBasis, string> = {
@@ -82,6 +90,22 @@ function namedEntities(sentence: Sentence): EntityRef[] {
   );
 }
 
+/** How many different people, groups and apps the events name as targets. */
+function distinctTargets(items: readonly ActivityItem[]): DistinctTargets {
+  const seen = {
+    User: new Set<string>(),
+    UserGroup: new Set<string>(),
+    AppInstance: new Set<string>(),
+  };
+  for (const item of items) {
+    for (const target of item.event.target ?? []) {
+      if (target.type && target.type in seen && target.id)
+        seen[target.type as keyof typeof seen].add(target.id);
+    }
+  }
+  return { people: seen.User.size, groups: seen.UserGroup.size, apps: seen.AppInstance.size };
+}
+
 /**
  * State a count of one type's events. When the sentence names a group or app, only the events
  * that share it are counted, so the sentence never names an entity some of its events did not touch.
@@ -92,12 +116,11 @@ function statedCount(
   bucket: readonly ActivityItem[],
   outcome: 'refused' | 'landed',
   viewpoint: ActivityViewpoint,
-): { sentence: Sentence; leadItem: ActivityItem } {
+): { sentence: Sentence; leadItem: ActivityItem; counted: number } {
   const sample = bucket[0];
-  const named = namedEntities(countSentence(sample, bucket.length, outcome, viewpoint));
-  if (named.length === 0) {
-    return { sentence: countSentence(sample, bucket.length, outcome, viewpoint), leadItem: sample };
-  }
+  const all = countSentence(sample, bucket.length, outcome, viewpoint, distinctTargets(bucket));
+  const named = namedEntities(all);
+  if (named.length === 0) return { sentence: all, leadItem: sample, counted: bucket.length };
   const sharing = bucket.filter((item) =>
     named.every((ref) =>
       ref.id === null
@@ -105,7 +128,11 @@ function statedCount(
         : item.event.target?.some((target) => target.id === ref.id),
     ),
   );
-  return { sentence: countSentence(sample, sharing.length, outcome, viewpoint), leadItem: sample };
+  return {
+    sentence: countSentence(sample, sharing.length, outcome, viewpoint, distinctTargets(sharing)),
+    leadItem: sample,
+    counted: sharing.length,
+  };
 }
 
 /**
@@ -125,41 +152,69 @@ export function foldHeadline(story: StoryEntry, viewpoint: ActivityViewpoint): F
       lead: 'refused-tier1',
       leadItem: refusedTier1,
       notable: false,
+      refusedStated: 1,
+      countsAll: false,
     };
   }
   const tier1 = items.find((item) => item.typeTier === 1);
   if (tier1) {
-    return { sentence: [...tier1.sentence, more], lead: 'tier1', leadItem: tier1, notable: true };
+    return {
+      sentence: [...tier1.sentence, more],
+      lead: 'tier1',
+      leadItem: tier1,
+      notable: true,
+      refusedStated: 0,
+      countsAll: false,
+    };
   }
 
   const refused = byType(items.filter(isRefused));
   if (refused.length > 0) {
     // The most refused type; a tie goes to the type whose newest event is newest.
     const top = refused.reduce((best, bucket) => (bucket.length > best.length ? bucket : best));
-    const { sentence, leadItem } = statedCount(top, 'refused', viewpoint);
-    return { sentence, lead: 'refused-count', leadItem, notable: false };
+    const { sentence, leadItem, counted } = statedCount(top, 'refused', viewpoint);
+    return {
+      sentence,
+      lead: 'refused-count',
+      leadItem,
+      notable: false,
+      refusedStated: counted,
+      countsAll: counted === items.length,
+    };
   }
 
   const n = items.length;
   if (story.basis === 'sync') {
     return {
-      sentence: [`Profile refreshed by Okta ×${n.toLocaleString()}`],
+      sentence: [`Profile updated by Okta ${n.toLocaleString()} times`],
       lead: 'landed-count',
       leadItem: items[0],
       notable: false,
+      refusedStated: 0,
+      countsAll: true,
     };
   }
-  const landed = items.filter((item) => !didNotLand(item.outcomeClass));
+  // An event with no outcome is not counted as landed.
+  const landed = items.filter((item) => item.outcomeClass === 'landed');
   const dominant = byType(landed).find((bucket) => bucket.length * 2 > landed.length);
   if (dominant) {
-    const { sentence, leadItem } = statedCount(dominant, 'landed', viewpoint);
-    return { sentence, lead: 'landed-count', leadItem, notable: false };
+    const { sentence, leadItem, counted } = statedCount(dominant, 'landed', viewpoint);
+    return {
+      sentence,
+      lead: 'landed-count',
+      leadItem,
+      notable: false,
+      refusedStated: 0,
+      countsAll: counted === items.length,
+    };
   }
   return {
     sentence: [`${countText(n, 'change', 'changes')} in ${MIXED_IN[story.basis]}`],
     lead: 'mixed',
     leadItem: items[0],
     notable: false,
+    refusedStated: 0,
+    countsAll: true,
   };
 }
 
@@ -205,21 +260,39 @@ export function foldSummary(story: StoryEntry, viewpoint: ActivityViewpoint): Fo
   };
 }
 
+/** One piece of a fold's second line. A name or a reason may be long, so a row may cut those. */
+export interface SubtitlePart {
+  text: string;
+  kind: 'basis' | 'actor' | 'count' | 'refused' | 'reason';
+}
+
 /**
- * The fold's second line: what it shares, who did it, how many events were read, how many were
- * refused (unless the headline already says so) and why.
+ * The fold's second line in pieces: what it shares, who did it, how many events were read
+ * (unless the headline's count is that), how many more were refused than the headline states,
+ * and why.
  *
  * @param summary - A fold's summary.
  * @param actorName - The shared actor's name, when the row prints it in the line.
  */
-export function foldSubtitle(summary: FoldSummary, actorName?: string): string {
-  const parts = [summary.basisLabel];
-  if (summary.sharedActor && actorName) parts.push(actorName);
-  parts.push(`${countText(summary.eventsRead, 'event', 'events')} read`);
-  const { lead } = summary.headline;
-  if (summary.refused > 0 && lead !== 'refused-tier1' && lead !== 'refused-count') {
-    parts.push(`${summary.refused.toLocaleString()} refused`);
+export function foldSubtitleParts(summary: FoldSummary, actorName?: string): SubtitlePart[] {
+  const parts: SubtitlePart[] = [{ text: summary.basisLabel, kind: 'basis' }];
+  if (summary.sharedActor && actorName) parts.push({ text: actorName, kind: 'actor' });
+  const { headline } = summary;
+  if (!headline.countsAll) {
+    parts.push({ text: `${countText(summary.eventsRead, 'event', 'events')} read`, kind: 'count' });
   }
-  if (summary.sharedReason) parts.push(`Reason: ${summary.sharedReason}`);
-  return parts.join(' · ');
+  const others = summary.refused - headline.refusedStated;
+  if (others > 0) {
+    const more = headlineRefused(headline) ? ' more' : '';
+    parts.push({ text: `${others.toLocaleString()}${more} refused`, kind: 'refused' });
+  }
+  if (summary.sharedReason) parts.push({ text: `Reason: ${summary.sharedReason}`, kind: 'reason' });
+  return parts;
+}
+
+/** {@link foldSubtitleParts} as one string, for an accessible name. */
+export function foldSubtitle(summary: FoldSummary, actorName?: string): string {
+  return foldSubtitleParts(summary, actorName)
+    .map((part) => part.text)
+    .join(' · ');
 }

@@ -57,7 +57,9 @@ interface StretchedButtonProps {
    * arrow keys. Omit it everywhere else.
    */
   tabIndex?: 0 | -1;
-  /** Tooltip text; defaults to `label`. */
+  /** The card is the current item of its set; reflected as `aria-current`. */
+  current?: boolean;
+  /** Tooltip text; defaults to `label`. An empty string shows none. */
   title?: string;
   disabled?: boolean;
   /**
@@ -96,6 +98,7 @@ const StretchedButton: React.FC<StretchedButtonProps> = ({
   checked,
   tabIndex,
   title,
+  current,
   disabled = false,
   className = '',
   onIntent,
@@ -111,6 +114,7 @@ const StretchedButton: React.FC<StretchedButtonProps> = ({
       aria-controls={controls}
       role={checked === undefined ? undefined : 'radio'}
       aria-checked={checked}
+      aria-current={current ? 'true' : undefined}
       tabIndex={tabIndex}
       title={title ?? label}
       onClick={onClick}

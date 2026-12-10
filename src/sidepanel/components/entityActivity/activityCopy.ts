@@ -1,7 +1,7 @@
 /**
  * @module sidepanel/components/entityActivity/activityCopy
  * @description The words every Activity pane shares: attribution evidence in
- * plain language, outcomes, counts and the retention line.
+ * plain language, outcomes and counts.
  *
  * @remarks
  * - Pure. Copy is derived from typed fields and never read back for a decision.
@@ -11,27 +11,25 @@
 import type { ActorAttribution, ActorClass } from '../../activity/actorAttribution';
 import { ACTIVITY_KIND_LABELS } from '../../activity/activitySentences';
 import type { CategoryRead } from '../../activity/activityReadState';
-import { SYSTEM_LOG_RETENTION_DAYS } from '../../../shared/utils/systemLog';
 import { ACTIVITY_READ_PAGES } from '../../hooks/useOktaApi/activityOperations';
 
-/** The retention fact, stated where a window is empty or chosen exactly. */
-export const RETENTION_LINE = `Okta keeps ${SYSTEM_LOG_RETENTION_DAYS} days.`;
-
-/** What a press that reads costs, as the token printed beside it. */
-export const READ_COST = `≤ ${ACTIVITY_READ_PAGES} requests`;
-
-/** What {@link READ_COST} buys, for the `title` of the control that starts a read. */
-export const READ_COST_TITLE = `Up to ${(ACTIVITY_READ_PAGES * 1000).toLocaleString()} events. Stoppable in the activity bar.`;
+/** What a press that reads costs, for the `title` of the control that starts it. */
+export const READ_COST_TITLE = `Up to ${ACTIVITY_READ_PAGES} requests and ${(ACTIVITY_READ_PAGES * 1000).toLocaleString()} events. Stoppable in the activity bar.`;
 
 /** The one press that reads past where a read stopped. */
 export const READ_MORE_LABEL = `Read ${ACTIVITY_READ_PAGES} more pages`;
 
 /**
- * Why an event is attributed as it is, in one sentence.
+ * Why an event is attributed as it is, in one sentence. `null` where the class badge already
+ * says it all (a person, the page's own subject).
  *
  * @param attribution - The event's attribution.
+ * @param ruleNames - Group-rule names by id; a rule not named is stated by its id.
  */
-export function attributionEvidenceText(attribution: ActorAttribution): string {
+export function attributionEvidenceText(
+  attribution: ActorAttribution,
+  ruleNames: ReadonlyMap<string, string> = new Map(),
+): string | null {
   const { evidence } = attribution;
   switch (evidence.code) {
     case 'request-id-recorded':
@@ -41,13 +39,13 @@ export function attributionEvidenceText(attribution: ActorAttribution): string {
     case 'api-token-id':
       return `API token ${evidence.tokenId}; the actor is its owner.`;
     case 'triggered-by-group-rule':
-      return `Rule ${evidence.ruleId}, recorded by Okta as the trigger.`;
+      return `Rule ${ruleNames.get(evidence.ruleId) ?? evidence.ruleId}, recorded by Okta as the trigger.`;
     case 'actor-is-subject':
-      return 'The actor is the person this page is about.';
+      return null;
     case 'actor-type':
       return evidence.actorType === 'SystemPrincipal'
         ? 'Okta System; no rule recorded as the trigger.'
-        : 'A user account.';
+        : null;
     case 'actor-type-unmapped':
       return evidence.actorType
         ? `The actor's type, ${evidence.actorType}, is not one this panel classifies.`
@@ -78,7 +76,7 @@ export const ACTOR_CLASS_LABELS: Record<ActorClass, string> = {
   'this-extension': 'Unbound',
   workflows: 'Workflows',
   'api-token': 'API token',
-  'group-rule': 'Group rule',
+  'group-rule': 'Rule',
   'okta-system': 'Okta',
   self: 'Self',
   person: 'Person',

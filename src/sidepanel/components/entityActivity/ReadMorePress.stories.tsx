@@ -3,8 +3,8 @@ import { expect, fn, userEvent } from 'storybook/test';
 import ReadMorePress from './ReadMorePress';
 
 /**
- * The one press that reads past where an Activity read stopped, with its cost
- * beside it — offered by the list's foot, the picture's readout and About's
+ * The one press that reads past where an Activity read stopped, its cost in its
+ * title — offered by the list's foot, the picture's readout and About's
  * withheld lists alike.
  */
 const meta = {
@@ -18,14 +18,16 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** Older events remain: the press and what it costs. */
+/** Older events remain: the press; what it costs is its title. */
 export const Offered: Story = {
   play: async ({ canvas, args }) => {
-    await expect(canvas.getByText('≤ 3 requests')).toHaveAttribute(
+    const press = canvas.getByRole('button', { name: 'Read 3 more pages' });
+    await expect(press).toHaveAttribute(
       'title',
-      'Up to 3,000 events. Stoppable in the activity bar.',
+      'Up to 3 requests and 3,000 events. Stoppable in the activity bar.',
     );
-    await userEvent.click(canvas.getByRole('button', { name: 'Read 3 more pages' }));
+    await expect(canvas.queryByText('≤ 3 requests')).toBeNull();
+    await userEvent.click(press);
     await expect(args.older.onReadMore).toHaveBeenCalledTimes(1);
   },
 };
@@ -38,11 +40,11 @@ export const Reading: Story = {
   },
 };
 
-/** The last read failed: said before the cost. */
+/** The last read failed: said beside the press. */
 export const AfterAFailure: Story = {
   args: { older: { available: true, reading: false, failed: true, onReadMore: fn() } },
   play: async ({ canvas }) => {
-    await expect(canvas.getByText('Last read failed. ≤ 3 requests')).toBeVisible();
+    await expect(canvas.getByText('Last read failed.')).toBeVisible();
   },
 };
 

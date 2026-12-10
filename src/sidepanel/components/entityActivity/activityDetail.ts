@@ -82,7 +82,8 @@ export interface DetailActor extends DetailEntity {
   login: string | null;
   /** The class chip's word; `null` when the panel did not classify the actor. */
   classLabel: string | null;
-  evidence: string;
+  /** Why it was attributed so; `null` where the class chip says it all. */
+  evidence: string | null;
 }
 
 /** One target. */
@@ -122,11 +123,9 @@ export interface ActivityDetail {
   sentence: Sentence;
   badge: { word: string; tone: 'danger' | 'neutral' } | null;
   when: { at: number; iso: string } | null;
+  /** `null` when the event carries no result: no word is drawn, none is assumed. */
   outcome: {
     word: string;
-    raw: string;
-    /** Show the raw value beside the word; not when the word is the raw value title-cased. */
-    showRaw: boolean;
     reason: string | null;
     refused: boolean;
   } | null;
@@ -140,13 +139,15 @@ export interface ActivityDetail {
     sessionId: string | null;
     pivots: DetailPivot[];
   };
-  raw: { eventType: string; severity: string | null; changed: string[] };
+  raw: { eventType: string; result: string | null; severity: string | null; changed: string[] };
 }
 
 /** What the caller wires. */
 export interface DetailOptions {
   /** Whether the pane handles pivots. */
   offerPivots?: boolean;
+  /** Group-rule names by id, for the rule evidence line. */
+  ruleNames?: ReadonlyMap<string, string>;
   /** The pivot this pane already is, so it is not offered again. */
   currentPivot?: Pick<ActivityPivot, 'by' | 'id'>;
 }
@@ -169,7 +170,9 @@ function entityOf(
   id: string | null | undefined,
   name: string | null,
 ): DetailEntity & { info: TypeInfo | null } {
-  const info = (type && TYPE_INFO[type]) || null;
+  // Own keys only: an Okta-supplied `type` such as "constructor" must not walk the prototype.
+  const info =
+    type && Object.prototype.hasOwnProperty.call(TYPE_INFO, type) ? TYPE_INFO[type] : null;
   const safeId = isSafeEntityId(id) ? id : null;
   const entityType = info?.entityType ?? null;
   return {
@@ -299,7 +302,7 @@ export function deriveDetail(
     login: login && login !== actorBase.name ? login : null,
     classLabel:
       attribution.actorClass === 'unclassified' ? null : ACTOR_CLASS_LABELS[attribution.actorClass],
-    evidence: attributionEvidenceText(attribution),
+    evidence: attributionEvidenceText(attribution, options.ruleNames),
   };
   // A person's own page opens by `navId`; only a `User` actor has one.
   if (attribution.actor.type !== 'User') {
@@ -334,8 +337,6 @@ export function deriveDetail(
       outcomeClass && result
         ? {
             word: outcomeClass === 'other' ? outcomeText(result) : OUTCOME_WORD[outcomeClass],
-            raw: result,
-            showRaw: outcomeClass !== 'other',
             reason: item.outcomeReason,
             refused,
           }
@@ -351,6 +352,7 @@ export function deriveDetail(
     },
     raw: {
       eventType: item.eventType,
+      result,
       severity: clean(event.severity),
       changed: changedAttributes(event),
     },

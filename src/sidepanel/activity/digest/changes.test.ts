@@ -66,7 +66,7 @@ describe('toChangeEntries', () => {
     );
     expect(entries).toHaveLength(1);
     expect(sentenceText(foldHeadline(story(entries[0]), 'user').sentence)).toBe(
-      'Profile refreshed by Okta ×3',
+      'Profile updated by Okta 3 times',
     );
   });
 

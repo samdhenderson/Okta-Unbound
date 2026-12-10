@@ -15,7 +15,7 @@ const labelOf: LabelOf = (key, value) =>
 const filters = (over: Partial<ActivityFilters>): ActivityFilters => ({ ...NO_FILTERS, ...over });
 
 /**
- * The filters in force, one removable chip each, ending in Clear. A chip prints the word of the
+ * The filters in force, one removable chip each, ending in Clear filters. A chip prints the word of the
  * facet the reader pressed; an id no event named prints truncated, in mono.
  */
 const meta = {
@@ -26,6 +26,7 @@ const meta = {
   args: {
     labelOf,
     onChange: fn(),
+    onClear: fn(),
     filters: filters({
       actorIds: { include: ['00uFAKEmarcus'], exclude: [] },
       outcome: { include: ['refused'], exclude: [] },
@@ -82,12 +83,12 @@ export const LongNamesNarrow: Story = {
   },
 };
 
-/** Clear drops every filter but the search. */
-export const ClearKeepsSearch: Story = {
+/** Clear filters hands the whole clear (filters and search) to the bar. */
+export const ClearFilters: Story = {
   args: { filters: filters({ outcome: { include: ['refused'], exclude: [] }, search: 'priya' }) },
   play: async ({ canvas, args }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Clear' }));
-    await expect(args.onChange).toHaveBeenCalledWith({ ...NO_FILTERS, search: 'priya' });
+    await userEvent.click(canvas.getByRole('button', { name: 'Clear filters' }));
+    await expect(args.onClear).toHaveBeenCalledTimes(1);
   },
 };
 

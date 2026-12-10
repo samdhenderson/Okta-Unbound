@@ -32,7 +32,8 @@ const Harness = (props: Omit<ActivityValueMenuProps, 'open' | 'onClose' | 'retur
 
 /**
  * Only this, Exclude and Copy for a pressed value, built on the shared `Menu`. It opens in flow
- * under what was pressed; a caller adds Open or Open in Okta before Copy.
+ * under what was pressed; a caller adds Open or Open in Okta before Copy. Copy names what it
+ * copies: *Copy name*, *Copy ID*, *Copy IP*.
  */
 const meta = {
   title: 'Components/App screens/Activity/ActivityValueMenu',
@@ -82,6 +83,25 @@ export const IdWithoutName: Story = {
     await expect(
       await canvas.findByRole('menu', { name: 'Actions for 00uFAKEnobodyknows' }),
     ).toBeVisible();
+    await expect(canvas.getByRole('menuitem', { name: 'Copy ID' })).toBeVisible();
+  },
+};
+
+/** Copy says what it copies: a name, an IP, an event type. */
+export const CopySaysWhatItCopies: Story = {
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Open menu' }));
+    await expect(await canvas.findByRole('menuitem', { name: 'Copy name' })).toBeVisible();
+    await expect(canvas.queryByRole('menuitem', { name: 'Copy' })).toBeNull();
+  },
+};
+
+/** An address is copied as an IP. */
+export const CopyIp: Story = {
+  args: { facet: 'sourceIp', value: '192.0.2.77', label: null },
+  play: async ({ canvas }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Open menu' }));
+    await expect(await canvas.findByRole('menuitem', { name: 'Copy IP' })).toBeVisible();
   },
 };
 
@@ -94,6 +114,6 @@ export const WithExtraItems: Story = {
   play: async ({ canvas }) => {
     await userEvent.click(canvas.getByRole('button', { name: 'Open menu' }));
     const names = (await canvas.findAllByRole('menuitem')).map((i) => i.textContent);
-    await expect(names).toEqual(['Only this', 'Exclude', 'Open', 'Copy']);
+    await expect(names).toEqual(['Only this', 'Exclude', 'Open', 'Copy name']);
   },
 };

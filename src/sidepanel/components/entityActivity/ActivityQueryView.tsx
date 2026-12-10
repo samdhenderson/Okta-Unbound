@@ -28,7 +28,7 @@ import {
   type ActivityRangePreset,
 } from '../../activity/activityWindow';
 import { formatDate } from '../../../shared/utils/dateFormat';
-import { READ_COST, READ_COST_TITLE, RETENTION_LINE } from './activityCopy';
+import { READ_COST_TITLE } from './activityCopy';
 
 /** Props for {@link ActivityQueryView}. */
 export interface ActivityQueryViewProps {
@@ -48,6 +48,8 @@ export interface ActivityQueryViewProps {
   /** What the reader pivoted from, for the Back control. */
   backLabel: string;
   ruleNames?: ReadonlyMap<string, string>;
+  /** `id` of the heading, so the level that holds this view can be named by it. */
+  headingId?: string;
   /** Injected clock, for stories. */
   now?: () => number;
 }
@@ -88,6 +90,7 @@ const ActivityQueryView: React.FC<ActivityQueryViewProps> = ({
   ruleNames,
   initialRange = DEFAULT_RANGE,
   oktaOrigin = null,
+  headingId,
   now = Date.now,
 }) => {
   const scope = useMemo(() => pivotScope(pivot), [pivot]);
@@ -154,12 +157,14 @@ const ActivityQueryView: React.FC<ActivityQueryViewProps> = ({
           <Icon type="arrow-left" size="sm" />
           {`Back to ${backLabel}`}
         </Button>
-        <h3 className="text-sm font-semibold text-neutral-900">{heading(pivot)}</h3>
+        <h3 id={headingId} className="text-sm font-semibold text-neutral-900">
+          {heading(pivot)}
+        </h3>
         {pivot.by === 'actor' && pivot.actorType === 'User' && (
           <EntityLink type="user" id={pivot.id} name={pivot.label} />
         )}
         {pivot.by !== 'actor' && (
-          <p className="truncate font-mono text-[11px] text-neutral-600" title={pivot.id}>
+          <p className="truncate font-mono text-xs text-neutral-600" title={pivot.id}>
             {pivot.id}
           </p>
         )}
@@ -181,21 +186,32 @@ const ActivityQueryView: React.FC<ActivityQueryViewProps> = ({
           }}
         >
           <div className="space-y-(--sp-inline)">
-            <Input type="datetime-local" label="From" size="sm" value={from} onChange={setFrom} />
-            <Input type="datetime-local" label="To" size="sm" value={to} onChange={setTo} />
+            <Input
+              type="datetime-local"
+              label="From"
+              size="sm"
+              value={from}
+              onChange={setFrom}
+              hint={`Times in ${utcOffset(now())}. Earliest: ${formatDate(floorIso)}.`}
+            />
+            <Input
+              type="datetime-local"
+              label="To"
+              size="sm"
+              value={to}
+              onChange={setTo}
+              error={windowError ?? undefined}
+            />
           </div>
-          <p className="text-xs text-neutral-600">
-            {`Times in ${utcOffset(now())}. Earliest: ${formatDate(floorIso)}. ${RETENTION_LINE}`}
-          </p>
-          {windowError && <p className="text-xs text-danger-text">{windowError}</p>}
-          <div className="flex flex-wrap items-center gap-(--sp-inline)">
-            <Button type="submit" variant="primary" size="sm" disabled={Boolean(windowError)}>
-              Read this window
-            </Button>
-            <span className="text-xs text-neutral-600" title={READ_COST_TITLE}>
-              {READ_COST}
-            </span>
-          </div>
+          <Button
+            type="submit"
+            variant="primary"
+            size="sm"
+            title={READ_COST_TITLE}
+            disabled={Boolean(windowError)}
+          >
+            Read this window
+          </Button>
         </form>
       )}
 

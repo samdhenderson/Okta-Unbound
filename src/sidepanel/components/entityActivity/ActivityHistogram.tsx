@@ -54,6 +54,11 @@ export interface ActivityHistogramProps {
   range: TimeWindowFilter | null;
   onRange: (range: TimeWindowFilter | null) => void;
   kinds: FacetSet<ActivityKind>;
+  /**
+   * Kinds the bars are narrowed to, in memory. The kind pills still count every item, so the
+   * other kinds stay on offer. Empty or omitted: every kind.
+   */
+  barKinds?: readonly ActivityKind[];
   onKind: (kind: ActivityKind) => void;
   refusedOnly: boolean;
   onRefused: () => void;
@@ -76,6 +81,7 @@ const ActivityHistogram: React.FC<ActivityHistogramProps> = ({
   range,
   onRange,
   kinds,
+  barKinds,
   onKind,
   refusedOnly,
   onRefused,
@@ -84,6 +90,7 @@ const ActivityHistogram: React.FC<ActivityHistogramProps> = ({
   older,
 }) => {
   const uid = useId();
+  const keysId = `${uid}-keys`;
   const wrap = useRef<HTMLDivElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(UNMEASURED_W);
@@ -103,12 +110,27 @@ const ActivityHistogram: React.FC<ActivityHistogramProps> = ({
 
   const zoomState = useHistogramZoom(`${window.since}|${window.until}`);
   const { readFrom, complete } = read;
+  const narrowed = barKinds && barKinds.length > 0;
+  const barItems = useMemo(
+    () => (narrowed ? items.filter((item) => barKinds.includes(item.kind)) : items),
+    [items, barKinds, narrowed],
+  );
   const h = useMemo(
-    () => buildHistogram(items, window, width, { readFrom, complete }, zoomState.zoom),
+    () => buildHistogram(barItems, window, width, { readFrom, complete }, zoomState.zoom),
     // The window's two bounds identify it; the object may be new each render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [items, window.since, window.until, width, readFrom, complete, zoomState.zoom],
+    [barItems, window.since, window.until, width, readFrom, complete, zoomState.zoom],
   );
+  // The pills count every kind, whatever the bars show.
+  const allKindTotals = useMemo(
+    () =>
+      narrowed
+        ? buildHistogram(items, window, width, { readFrom, complete }, zoomState.zoom).kinds
+        : null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [narrowed, items, window.since, window.until, width, readFrom, complete, zoomState.zoom],
+  );
+  const pillKinds = allKindTotals ?? h.kinds;
 
   const selected = useMemo(() => fromFilterWindow(h, range), [h, range]);
   const input = useHistogramInput({
@@ -150,12 +172,12 @@ const ActivityHistogram: React.FC<ActivityHistogramProps> = ({
   const touchesUnread = selected !== null && rangeReadout(h, selected).partial;
 
   const toggles = useMemo(() => {
-    const listed = h.kinds.map((k) => ({ kind: k.kind, total: k.total }));
+    const listed = pillKinds.map((k) => ({ kind: k.kind, total: k.total }));
     for (const kind of kinds.include) {
       if (!listed.some((k) => k.kind === kind)) listed.push({ kind, total: null });
     }
     return listed;
-  }, [h.kinds, kinds.include]);
+  }, [pillKinds, kinds.include]);
   const shown = allKinds ? toggles : toggles.slice(0, KINDS_SHOWN);
   const hidden = toggles.length - KINDS_SHOWN;
 
@@ -183,7 +205,7 @@ const ActivityHistogram: React.FC<ActivityHistogramProps> = ({
           </span>
         </div>
         <LegendItem
-          label="refused"
+          label="Refused"
           swatch={INSTRUMENT_TONE_PAINT.danger}
           trailing={h.refusedTotal === null ? undefined : h.refusedTotal.toLocaleString()}
           pressed={refusedOnly}
@@ -191,12 +213,18 @@ const ActivityHistogram: React.FC<ActivityHistogramProps> = ({
         />
       </div>
 
+      <p id={keysId} className="sr-only">
+        Left and right move by bucket, Shift extends, Page keys jump, Enter selects, Plus zooms in,
+        Minus zooms out, 0 resets, T finds the next notable event, Escape clears.
+      </p>
       <div className="relative">
         <div
           ref={box}
           role="slider"
           tabIndex={0}
           aria-label="Events over time"
+          aria-roledescription="timeline"
+          aria-describedby={keysId}
           aria-valuemin={0}
           aria-valuemax={Math.max(0, now)}
           aria-valuenow={valueNow}

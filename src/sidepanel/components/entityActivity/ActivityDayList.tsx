@@ -27,6 +27,7 @@ import { localDayKey, type ActivityDay, type ActivityEntry } from '../../activit
 import { foldSummary, type FoldSummary } from '../../activity/digest/foldHeadline';
 import { sentenceText, type ActivityViewpoint } from '../../activity/activitySentences';
 import ActivityEntryRow from './ActivityEntryRow';
+import { DOCKED_ROW_SCROLL_MARGIN } from './ActivityDetailSheet';
 import { useActivityFocus } from './ActivityFocus';
 import { rowOf, useRovingList, type RovingRow } from './useRovingList';
 
@@ -285,7 +286,7 @@ const ActivityDayList: React.FC<ActivityDayListProps> = ({
       ref={container}
       onKeyDown={onKeyDown}
       onFocus={onFocus}
-      className={`space-y-(--sp-rung) ${docked ? '[&_li[data-row-id]]:scroll-mb-[max(55vh,17.5rem)]' : ''}`}
+      className={`space-y-(--sp-rung) ${docked ? DOCKED_ROW_SCROLL_MARGIN : ''}`}
       data-testid={headings ? 'activity-days' : undefined}
     >
       {days.map((day) => (

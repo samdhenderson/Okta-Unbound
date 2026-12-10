@@ -254,6 +254,7 @@ describe('toActivityItems and toChangeEntries', () => {
       published: at(seconds),
       eventType: 'group.user_membership.add',
       actor: { id: '0oaFAKEsys', type: 'SystemPrincipal' },
+      outcome: { result: 'SUCCESS' },
       debugContext: { debugData: { triggeredByGroupRuleId: '0prFAKErule' } },
       target: [{ id: `00u${uuid}`, type: 'User', displayName: name }, GROUP],
     });

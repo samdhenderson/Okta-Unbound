@@ -149,7 +149,10 @@ describe('readActivity: the first page', () => {
     expect((await walk(vi.fn().mockResolvedValue(refused))).result).toEqual({
       outcome: 'forbidden',
     });
-    expect((await walk(vi.fn().mockResolvedValue(broken))).result).toEqual({ outcome: 'failed' });
+    expect((await walk(vi.fn().mockResolvedValue(broken))).result).toMatchObject({
+      outcome: 'failed',
+      failure: { code: 'server' },
+    });
   });
 
   it('answers a 400 by moving down the ladder, and says which rung answered', async () => {
@@ -168,7 +171,7 @@ describe('readActivity: the first page', () => {
     const attempts = activityReadAttempts(APP, { requestUri: false }, null);
     const { result } = await walk(makeApiRequest, { attempts });
     expect(makeApiRequest).toHaveBeenCalledTimes(attempts.length);
-    expect(result).toEqual({ outcome: 'failed' });
+    expect(result).toEqual({ outcome: 'failed', failure: { code: 'refused', status: 400 } });
   });
 
   it('sends the category as its event types', async () => {

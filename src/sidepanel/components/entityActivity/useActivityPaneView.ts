@@ -12,6 +12,11 @@
  * - The histogram is fed every filter but its own window, so its bars and kind toggles agree
  *   with the list and the range it sets does not erase the bars it is set on.
  * - `/` is heard on the pane, never the document, and only outside a text field.
+ * - A kind pressed on the histogram narrows what is already read (`pressedKind`); it starts no
+ *   read, and the other pills stay. The filter bar's kind control still reads Okta.
+ * - *Show N more* moves focus to the first row it drew and announces the count, so the press
+ *   going away loses no focus.
+ * - An open event the filters then hide closes its sheet, focus back on the list.
  *
  * @see docs/activity.md
  */
@@ -99,7 +104,21 @@ export function useActivityPaneView(options: ActivityPaneViewOptions) {
     onCategoryChange,
     isActive,
   });
-  const { filtered, visible, setVisible, clear, setWindow } = filters;
+  const { visible, setVisible, setWindow } = filters;
+  const [pressedKind, setPressedKind] = useState<ActivityKind | null>(null);
+  const filtered = useMemo(
+    () =>
+      pressedKind === null
+        ? filters.filtered
+        : filters.filtered.filter((item) => item.kind === pressedKind),
+    [filters.filtered, pressedKind],
+  );
+  const { clear: clearFilters, setSearchText } = filters;
+  const clear = useCallback(() => {
+    setPressedKind(null);
+    clearFilters();
+    setSearchText('');
+  }, [clearFilters, setSearchText]);
 
   const entries = useMemo(() => toChangeEntries(filtered), [filtered]);
   const days = useMemo(() => groupByDay(revealEntries(entries, visible)), [entries, visible]);
@@ -111,6 +130,45 @@ export function useActivityPaneView(options: ActivityPaneViewOptions) {
   };
 
   const open = useActivityOpenEvent(list);
+
+  // *Show N more*: focus the first row drawn (the press may be gone once everything shows) and say so.
+  const firstRevealed = useRef<string | null>(null);
+  const [announcement, setAnnouncement] = useState('');
+  const revealMore = useCallback(
+    (by: number) => {
+      const next = entries[visible];
+      firstRevealed.current = next ? (next.type === 'story' ? next.id : next.item.id) : null;
+      const shown = Math.min(entries.length, visible + by);
+      setAnnouncement(`Showing ${shown.toLocaleString()} of ${entries.length.toLocaleString()}`);
+      setVisible(visible + by);
+    },
+    [entries, visible, setVisible],
+  );
+  useEffect(() => {
+    const id = firstRevealed.current;
+    if (!id) return;
+    firstRevealed.current = null;
+    // Matched by comparison, not a selector: ids are Okta-supplied text.
+    const row = Array.from(
+      list.current?.querySelectorAll<HTMLElement>('li[data-row-id]') ?? [],
+    ).find((el) => el.dataset.rowId === id);
+    row?.querySelector<HTMLElement>('button')?.focus();
+  }, [visible, list]);
+
+  // An open event the filters now hide closes its sheet, as long as it was once in the list.
+  const { openId, close } = open;
+  const wasListed = useRef(false);
+  useEffect(() => {
+    if (openId === null) {
+      wasListed.current = false;
+      return;
+    }
+    if (filtered.some((item) => item.id === openId)) wasListed.current = true;
+    else if (wasListed.current) {
+      wasListed.current = false;
+      close();
+    }
+  }, [openId, filtered, close]);
   const focus: ActivityFocusValue = useActivityFocusValue({
     items: items ?? [],
     filtered,
@@ -141,7 +199,6 @@ export function useActivityPaneView(options: ActivityPaneViewOptions) {
   );
 
   const searchRef = useRef<HTMLInputElement>(null);
-  const { openId, close } = open;
   const onKeyDown = useCallback(
     (event: KeyboardEvent<HTMLElement>) => {
       if (event.defaultPrevented) return;
@@ -167,11 +224,32 @@ export function useActivityPaneView(options: ActivityPaneViewOptions) {
     onFiltersReady?.(filtersReady);
   }, [filtersReady, onFiltersReady]);
 
+  const onKind = useCallback(
+    (kind: ActivityKind) => {
+      if (filters.filters.kinds.include.includes(kind)) filters.toggle('kind', kind, 'include');
+      else setPressedKind((was) => (was === kind ? null : kind));
+    },
+    [filters],
+  );
+  const histogramKinds = useMemo(
+    () =>
+      pressedKind === null
+        ? filters.filters.kinds
+        : { ...filters.filters.kinds, include: [...filters.filters.kinds.include, pressedKind] },
+    [filters.filters.kinds, pressedKind],
+  );
+
   return {
     ready,
     items,
     complete,
     filters,
+    filtered,
+    clear,
+    revealMore,
+    announcement,
+    onKind,
+    histogramKinds,
     entries,
     days,
     older,

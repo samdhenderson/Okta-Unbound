@@ -37,29 +37,30 @@ const bare = (over: Partial<SystemLogEvent> = {}) =>
   itemOf({ actor: undefined, target: undefined, client: undefined, outcome: undefined, ...over });
 
 describe('outcome', () => {
-  it('is absent when the event carries no result', () => {
-    expect(deriveDetail(bare(), ORIGIN).outcome).toBeNull();
+  it('is absent when the event carries no result, and no raw result either', () => {
+    const d = deriveDetail(bare(), ORIGIN);
+    expect(d.outcome).toBeNull();
+    expect(d.raw.result).toBeNull();
+    expect(d.badge).toBeNull();
   });
 
-  it('states the house word, the reason and the raw result for a refusal', () => {
-    const out = deriveDetail(
+  it('states the house word and the reason for a refusal; the raw result is in Raw', () => {
+    const d = deriveDetail(
       itemOf({ outcome: { result: 'FAILURE', reason: 'INVALID_CREDENTIALS' } }),
       ORIGIN,
-    ).outcome;
-    expect(out).toEqual({
+    );
+    expect(d.outcome).toEqual({
       word: 'Refused',
-      raw: 'FAILURE',
-      showRaw: true,
       reason: 'INVALID_CREDENTIALS',
       refused: true,
     });
+    expect(d.raw.result).toBe('FAILURE');
   });
 
   it('says Succeeded for a landed result and Okta’s own word for another', () => {
     expect(deriveDetail(itemOf(), ORIGIN).outcome?.word).toBe('Succeeded');
     const other = deriveDetail(itemOf({ outcome: { result: 'SKIPPED' } }), ORIGIN).outcome;
     expect(other?.word).toBe('Skipped');
-    expect(other?.showRaw).toBe(false);
   });
 });
 
@@ -340,6 +341,7 @@ describe('raw', () => {
     );
     expect(d.raw).toEqual({
       eventType: 'user.account.update_profile',
+      result: 'SUCCESS',
       severity: 'INFO',
       changed: ['title', 'department'],
     });
@@ -347,5 +349,40 @@ describe('raw', () => {
 
   it('leaves severity out when absent', () => {
     expect(deriveDetail(itemOf(), ORIGIN).raw.severity).toBeNull();
+  });
+});
+
+describe('type lookup', () => {
+  it.each(['constructor', 'toString', '__proto__', 'hasOwnProperty'])(
+    'does not map an Okta-supplied type that names an Object member: %s',
+    (type) => {
+      const d = deriveDetail(
+        itemOf({ target: [{ id: GROUP_ID, type, displayName: 'Odd' }] }),
+        ORIGIN,
+      );
+      expect(d.targets[0].noun).toBeNull();
+      expect(d.targets[0].entityType).toBeNull();
+      expect(d.targets[0].rawType).toBe(type);
+    },
+  );
+});
+
+describe('actor evidence', () => {
+  it('is left out where the class badge says it all', () => {
+    expect(deriveDetail(itemOf(), ORIGIN).actor.evidence).toBeNull();
+  });
+
+  it('names a rule by its name when the snapshot holds it, else by its id', () => {
+    const rule = itemOf({
+      actor: { id: '00uFAKEsystem00001', type: 'SystemPrincipal', displayName: 'Okta System' },
+      debugContext: { debugData: { triggeredByGroupRuleId: '0prFAKEdeptfin' } },
+    });
+    const named = deriveDetail(rule, ORIGIN, {
+      ruleNames: new Map([['0prFAKEdeptfin', 'Dept is Finance']]),
+    });
+    expect(named.actor.evidence).toBe('Rule Dept is Finance, recorded by Okta as the trigger.');
+    expect(deriveDetail(rule, ORIGIN).actor.evidence).toBe(
+      'Rule 0prFAKEdeptfin, recorded by Okta as the trigger.',
+    );
   });
 });

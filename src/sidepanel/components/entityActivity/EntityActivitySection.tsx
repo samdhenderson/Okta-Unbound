@@ -21,6 +21,7 @@ import { useEntityActivityPane } from './useEntityActivityPane';
 import type { EntityActivityState, ReadLogQueries } from './useEntityActivity';
 import { useSnapshotRuleNames } from './ruleNames';
 import { useOktaApi } from '../../hooks/useOktaApi';
+import { useReloadAfterSignIn } from '../../hooks/useReloadAfterSignIn';
 import type { ActivityScope } from '../../activity/activityScope';
 import type { ActivityViewpoint } from '../../activity/activitySentences';
 import type { ActivityRangePreset } from '../../activity/activityWindow';
@@ -93,6 +94,8 @@ const EntityActivitySection: React.FC<EntityActivitySectionProps> = ({
   });
   const ruleNames = useSnapshotRuleNames(oktaOrigin ?? null);
   const { reload, state } = activity;
+  // A read that failed because the session ended reads again once it is back.
+  useReloadAfterSignIn(state.kind === 'failed' ? state.failure : null, reload, isActive);
   const seenSignal = useRef(reloadSignal);
   const readOnce = state.kind !== 'idle';
   useEffect(() => {

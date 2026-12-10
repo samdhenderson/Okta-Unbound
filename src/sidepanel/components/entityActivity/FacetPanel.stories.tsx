@@ -11,6 +11,7 @@ const complete = deriveFacets(USER_ITEMS, true);
 const manyApps: Facet[] = [
   {
     key: 'app',
+    matching: 105,
     values: Array.from({ length: 14 }, (_, i) => ({
       value: `0oaFAKEapp${String(i).padStart(2, '0')}`,
       label: `Application number ${i + 1}`,
@@ -41,8 +42,7 @@ const meta = {
         component:
           'Pressing a value includes it; the minus beside it excludes it, by keyboard as well ' +
           'as pointer. A value’s count is `null` while the window is partly read, and then no ' +
-          'number is drawn, never 0. Kind wears the refresh glyph because choosing one reads ' +
-          'again. A long list is capped, and *Show N more* lists the rest.',
+          'number is drawn, never 0. A long list is capped, and *Show N more* lists the rest.',
       },
     },
   },
@@ -67,11 +67,35 @@ export const FacetsComplete: Story = {
   },
 };
 
+/** A bar is the value's share of the events matching the other filters, not of the largest value. */
+export const BarsAreShares: Story = {
+  args: {
+    facets: [
+      {
+        key: 'outcome',
+        matching: 8,
+        values: [
+          { value: 'landed', label: null, count: 6 },
+          { value: 'refused', label: null, count: 2 },
+        ],
+      },
+    ],
+  },
+  play: async ({ canvas }) => {
+    const fill = (name: RegExp) =>
+      canvas.getByRole('button', { name }).querySelector<HTMLElement>('[style*="width"]')?.style
+        .width;
+    await expect(fill(/^Succeeded 6/)).toBe('75%');
+    await expect(fill(/^Refused 2/)).toBe('25%');
+  },
+};
+
 /** Partly read: names only. No number, no bar, no zero. */
 export const FacetsPartlyRead: Story = {
   args: { facets: partlyRead },
   play: async ({ canvas }) => {
-    await expect(canvas.getByRole('checkbox', { name: 'Refused' })).toBeVisible();
+    const refused = canvas.getByRole('button', { name: 'Refused' });
+    await expect(refused).toHaveAttribute('aria-pressed', 'false');
     await expect(canvas.queryByText(/^\d+$/)).toBeNull();
     await expect(canvas.queryByText('0')).toBeNull();
   },
@@ -140,7 +164,13 @@ export const ChosenPastTheCap: Story = {
 /** An id no event named: truncated, in mono. */
 export const IdWithoutName: Story = {
   args: {
-    facets: [{ key: 'actor', values: [{ value: '00uFAKEnobodyknows', label: null, count: null }] }],
+    facets: [
+      {
+        key: 'actor',
+        matching: null,
+        values: [{ value: '00uFAKEnobodyknows', label: null, count: null }],
+      },
+    ],
   },
   play: async ({ canvas }) => {
     await expect(canvas.getByText('00uFAKEnob…')).toHaveClass('font-mono');

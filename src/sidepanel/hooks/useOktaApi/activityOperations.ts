@@ -25,6 +25,7 @@ import { nextPageUrl } from '@/shared/utils/oktaPagination';
 import { createLogger } from '@/shared/utils/logger';
 import { refinedWalkEstimate } from '@/shared/scheduler/planEstimate';
 import { wasCancelled } from '@/shared/scheduler/requestResult';
+import { readFailureOf, readFailureOfStatus, type ReadFailure } from '@/shared/readFailure';
 import { OperationCancelledError } from '@/shared/scheduler/cancellation';
 import { ACTIVITY_READ_REASON, type ActivityScope } from '../../activity/activityScope';
 import type {
@@ -53,8 +54,12 @@ export type ActivityReadOutcome<T> =
   | { outcome: 'forbidden' }
   /** HTTP 400: Okta refused the filter itself, so the caller may retry without a clause. */
   | { outcome: 'rejected' }
-  /** Anything else: an unsafe id, a rate limit, a server or transport failure. */
-  | { outcome: 'failed' };
+  /**
+   * Anything else: an unsafe id, a rate limit, a server or transport failure.
+   * `failure` is the reason, derived from the status or error type; absent only
+   * where no evidence reached the read.
+   */
+  | { outcome: 'failed'; failure?: ReadFailure };
 
 /**
  * The pages one read takes: the opening read of a pane (3,000 events, unless
@@ -195,12 +200,13 @@ export function createActivityOperations(coreApi: CoreApi) {
             : response.status === HTTP_BAD_REQUEST
               ? 'rejected'
               : 'failed';
+        const failure = readFailureOfStatus(response.status);
         log.error('activity read failed', {
           code: outcome,
           scope: read.kind,
           status: response.status,
         });
-        return { outcome };
+        return outcome === 'failed' ? { outcome, failure } : { outcome };
       }
       const rawSize = Array.isArray(response.data) ? response.data.length : 0;
       const events = parseOktaList(systemLogEventSchema, response.data, 'GET /api/v1/logs');
@@ -211,8 +217,14 @@ export function createActivityOperations(coreApi: CoreApi) {
     } catch (error) {
       if (error instanceof OperationCancelledError) return { outcome: 'cancelled' };
       log.error('activity read failed', { code: 'failed', scope: read.kind });
-      return { outcome: 'failed' };
+      return { outcome: 'failed', failure: readFailureOf(error) };
     }
+  };
+
+  /** A filter Okta refused down to the last rung: a 400 no retry changes. */
+  const refused = {
+    outcome: 'failed' as const,
+    failure: readFailureOfStatus(HTTP_BAD_REQUEST),
   };
 
   /** The reason and log label for a scope's reads. */
@@ -278,7 +290,7 @@ export function createActivityOperations(coreApi: CoreApi) {
             if (first.outcome !== 'rejected') break;
           }
           if (first.outcome !== 'read') {
-            return first.outcome === 'rejected' ? { outcome: 'failed' as const } : first;
+            return first.outcome === 'rejected' ? refused : first;
           }
           pages = 1;
           next = first.value.next;
@@ -305,8 +317,7 @@ export function createActivityOperations(coreApi: CoreApi) {
             break;
           }
           if (page.outcome !== 'read') {
-            if (pages === 0)
-              return page.outcome === 'rejected' ? { outcome: 'failed' as const } : page;
+            if (pages === 0) return page.outcome === 'rejected' ? refused : page;
             end = 'failed';
             break;
           }

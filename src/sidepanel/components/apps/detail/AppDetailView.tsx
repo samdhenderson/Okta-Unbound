@@ -203,7 +203,6 @@ const AppDetailView: React.FC<AppDetailViewProps> = ({
               client={api}
               reloadSignal={activityReload}
               emptyTitle={(since) => `No changes since ${since}`}
-              note="Excludes sign-ins."
               picture={({ state, readLogQueries }) => (
                 <AppUsePicture
                   appId={app.id}
