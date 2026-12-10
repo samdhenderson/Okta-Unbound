@@ -422,11 +422,11 @@ Enforced at the single fetch choke point,
   [risk 1](./security-risks.md#risk-1-data-on-disk-is-not-encrypted) and argued in
   [ADR-0006](./adr/0006-saved-collections.md).
 - **Saved Activity views.** [`savedViewStore.ts`](../src/sidepanel/activity/savedViewStore.ts)
-  keeps saved filters in one `chrome.storage.local` key, `okta_unbound_activity_views`, in the
-  `{ version, origins }` envelope, read only through `select(file, origin)`. A view holds enums, a range preset, entity ids and
+  keeps saved filters in one `chrome.storage.local` key, `okta_unbound_activity_views`, read
+  only through `select(file, origin)`. A view holds enums, a range preset, entity ids and
   event type codes that pass `activityScope`'s patterns. Never a name, search text, IP,
-  country, time window or event. Caps: 20 views per org, 25 values per facet side, applied on
-  write and on read; an over-cap save is refused whole. Last-used carries no ids and
+  country, time window or event. Caps (20 orgs, 20 views per org, 25 values per facet side)
+  refuse a write with a code and drop an over-cap view whole on read. Last-used carries no ids and
   expires in 30 days; a saved view does not expire. Argued in
   [ADR-0036](./adr/0036-activity-saved-views-store-enums-and-ids.md).
 - **Activity events and recorded request ids (memory only, session only).** The Activity
@@ -435,8 +435,8 @@ Enforced at the single fetch choke point,
   state and are discarded when the pane unmounts or the panel closes. They are never written
   to `chrome.storage`, IndexedDB or the entity cache, never exported (there is no Activity
   CSV), and never logged: `activityOperations` logs the scope kind and outcome only and passes
-  `logQuery: false`, so the request log records `/api/v1/logs?<withheld>`. The one way event
-  content leaves the panel is _Copy event JSON_, which puts one whole event on the clipboard.
+  `logQuery: false`, so the request log records `/api/v1/logs?<withheld>`. Event content
+  leaves the panel only by a copy the admin presses: one whole event as JSON, or one value.
   The other reads the Activity pictures make on request are React state only and never
   cached, and the org report is keyed on the
   connected tab and origin. `systemLogCapabilities` is a memory-only per-origin map.

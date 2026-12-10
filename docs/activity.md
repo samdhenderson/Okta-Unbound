@@ -27,7 +27,7 @@ Unfamiliar word? See the [glossary](./README.md#glossary).
   reads until the range is read to its start or 3 pages (3,000 events, `ACTIVITY_READ_PAGES`) are
   read. It is one walk declared with `coreApi.withPlan` (_Read the System Log_) and stoppable from the activity bar. It reads again only when the scope, range or kind changes
   ([the reads decision](./adr/0032-activity-reads-what-the-range-and-kind-name.md), an architecture decision record).
-- **Past the cap, one press.** _Read 3 more pages_, cost stated beside it, walks on from where the
+- **Past the cap, one press.** _Read 3 more pages_, its cost in the title, walks on from where the
   last walk stopped. It is the only read-older press.
 - **A walk ends one of five ways** (`ActivityReadEnd`): `end`, `cap`, `cancelled` (stopped from
   the activity bar, never shown as a failure), `failed` (a later page failed; what was read
@@ -90,7 +90,7 @@ rule that matches wins:
    authorized the connection
    ([the attribution decision](./adr/0030-activity-attribution-reads-evidence-fields.md)).
 3. **API token**: `transaction.detail.requestApiTokenId` is set.
-4. **Group rule**: the actor is a `SystemPrincipal` and
+4. **Rule**: the actor is a `SystemPrincipal` and
    `debugContext.debugData.triggeredByGroupRuleId` is a valid rule id.
 5. **Okta**: any other `SystemPrincipal`.
 6. **Self**: the actor is the subject of the page. An actor scope has no subject, so nothing in
@@ -134,7 +134,7 @@ A fold's headline is the first that applies (`digest/foldHeadline.ts`):
 1. The newest refused tier-1 event, else the newest tier-1 event (the row then wears the Notable
    mark), each followed by `, and N more`.
 2. A count of the most-refused type, written from the attempt.
-3. For a sync, `Profile refreshed by Okta ×N`.
+3. For a sync, `Profile updated by Okta N times`.
 4. A count of the type holding a strict majority of the landed events.
 5. `N changes` and what they share (`in one request`, `in one import job`, `in one rule on one
 day`, `in one day`).
@@ -175,7 +175,7 @@ The bar holds the search field, the range, a Filters toggle and the view pills.
 ## The status line and the list
 
 One line above the list says what was read: `1,204 events since Dec 2` when the range is read to
-its start, `1,000 events · reading page 2 of 3` during a walk, `3,000 events read · back to Dec 6,
+its start, `1,000 events · reading page 2` during a walk, `3,000 events read · back to Dec 6,
 09:02` with _Read 3 more pages_ when it stopped short. A filter makes it `12 of 3,000 events`. A
 separate screen-reader line speaks the read's count, so typing in search announces nothing.
 
@@ -185,7 +185,7 @@ open and close a fold.
 
 ## The detail sheet
 
-An opened event docks a sheet at the pane's foot, a labelled region and not a dialog, so the list
+An opened event docks a sheet at the pane's foot, a section named by its sentence and not a dialog, so the list
 stays usable and the arrow keys step it. It states what happened and when, the outcome and
 reason, the actor and the evidence for its class, the targets, the source, Okta's verdicts and,
 collapsed, the ids, pivots and raw type; a section the event did not carry is left out. A pressed value offers _Only this_, _Exclude_, _Open_ or _Open in Okta_ (where the id and the validated org origin allow), then _Copy_. A fold opens on its lead event.

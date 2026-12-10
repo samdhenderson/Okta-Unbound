@@ -49,11 +49,15 @@ days.
 
 **Caps.** 20 saved views per org. 25 values per facet side. 20 orgs per file, and 6
 last-used records per org, one per surface. Origins longer than 200 characters are
-dropped. The writer enforces every cap and `normalizeFile` applies each of them again on
+not kept. The writer enforces every cap and `normalizeFile` applies each of them again on
 read, so no caller and no hand-edited file can get past them. A save that would break a
 cap, fails a pattern, or duplicates an existing view (same id, or same surface, range and
-filters) is refused whole with a reason code. It is never trimmed, because a view that
-quietly lost three actors would mean something else.
+filters) is refused whole with a reason code. So is a write under a 21st org (`origin-limit`)
+or an origin over 200 characters (`invalid`): nothing is written that the next read would
+drop. It is never trimmed, because a view that quietly lost three actors would mean
+something else. For the same reason, on read a view or last-used record with a facet side
+over 25 values is dropped whole, never narrowed to a broader one. Writes run one at a time,
+so two that overlap both land.
 
 **Shape.** One key, `okta_unbound_activity_views`, holding
 `{ version: 1, origins: { [origin]: { saved, lastUsed } } }`, laid out like

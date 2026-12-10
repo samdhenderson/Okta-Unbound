@@ -18,13 +18,13 @@ What the Activity redesign left out on purpose, and why. Each item is a decision
 
 ## Histogram
 
-- **Buckets aligned to clock edges.** Buckets start at the window's start, so a bucket's edges are the window's, not the clock's.
 - **Hover on a bucket highlighting its rows.** Pointing at a row marks its bucket; the other direction is not built.
 
 ## Code and data
 
 - **Virtualising the list.** Rows are revealed fifty entries at a time, and nothing is windowed.
 - **Validating `published` in the schema.** Items parse `published` where they use it; the schema should reject a bad one once.
+- **A shared removable-chip primitive.** The filter chip is hand-built in `ActivityFilterChips`; a primitive would carry the tone, the 24px remove target and the spacing once.
 - **Merging the duplicated URL builders in `activityOperations.ts`** (`queryUrl` and `firstPageUrl`).
 
 ## Needs a live org to verify
