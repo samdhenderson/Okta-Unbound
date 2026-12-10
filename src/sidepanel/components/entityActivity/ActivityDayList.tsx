@@ -293,7 +293,7 @@ const ActivityDayList: React.FC<ActivityDayListProps> = ({
         <div key={day.key}>
           {headings && (
             <div
-              className={`sticky ${DAY_TOP} z-20 flex h-6 items-center border-b border-neutral-200 bg-neutral-100 px-(--sp-row-x)`}
+              className={`sticky ${DAY_TOP} z-15 flex h-6 items-center border-b border-neutral-200 bg-neutral-100 px-(--sp-row-x)`}
             >
               <h3 className="text-xs font-semibold text-neutral-700">{dayLabel(day.published)}</h3>
             </div>
