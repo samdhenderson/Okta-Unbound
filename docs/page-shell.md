@@ -249,6 +249,8 @@ not apply to it ([action-bars.md](./action-bars.md)).
   context. A forwards-filled entrance animation keeps a `transform`, which is a stacking
   context, so `animate-push-in` and `animate-pop-in` fill `backwards`. A 1px divider above a
   docked strip is the symptom.
+- **A card around a sticky band clips with `overflow-clip`, never `overflow-hidden`.** `hidden`
+  makes the card a scroll container, so the band pins inside the card, pushed down by its `top`.
 - **A docked strip's verbs land on the column's edge by a derived travel**, never a constant
   ([action-bars.md](./action-bars.md#the-band)).
 
