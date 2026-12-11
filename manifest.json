@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Unbound for Okta",
-  "description": "Group, user & rule management for Okta admins — bulk ops, rule-impact analysis, and local audit logging.",
+  "description": "Why an Okta user or group has what it has, and bulk group, user and rule changes after you confirm. Runs in your own session.",
   "permissions": [
     "activeTab",
     "storage",

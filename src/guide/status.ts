@@ -51,10 +51,7 @@ export interface ChapterStanding {
 export type FeatureChapterId = Exclude<ChapterId, 'welcome' | 'roadmap'>;
 
 export const CHAPTER_STANDING: Readonly<Record<FeatureChapterId, ChapterStanding>> = {
-  home: {
-    status: 'in-progress',
-    note: 'Home was rebuilt around its tasks by kind, and the list is still growing: a task joins it once the panel can open the page that answers it in one press.',
-  },
+  home: { status: 'shipped' },
   users: { status: 'shipped' },
   groups: { status: 'shipped' },
   apps: {
@@ -70,10 +67,7 @@ export const CHAPTER_STANDING: Readonly<Record<FeatureChapterId, ChapterStanding
     status: 'capped',
     note: 'Export does what it does and is not growing. New columns, yes; new kinds of export, by request.',
   },
-  history: {
-    status: 'in-progress',
-    note: 'History records and undoes the writes this panel makes. It is being widened to cover more of them.',
-  },
+  history: { status: 'shipped' },
   selection: { status: 'shipped' },
   launchpad: { status: 'shipped' },
 };
